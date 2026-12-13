@@ -27,18 +27,18 @@
     'B8', 'B9', 'B10', 'B11', 'B12', 'B13', 'B14', 'B15'];
   var PC_ROW = ['C13', 'C14', 'C15', 'VBAT', '3V3', 'GND', '5V', '3V3'];
   var EXTRA = [
-    { key: 'BOOT0', x: 285, y: 256, side: 'x', bare: true },
-    { key: 'BOOT0', x: 285, y: 282, side: 'x', bare: true },
-    { key: 'GND', x: 285, y: 308, side: 'x', bare: true },
-    { key: 'BOOT1', x: 285, y: 336, side: 'x', bare: true },
-    { key: 'GND', x: 285, y: 362, side: 'x', bare: true }
+    { key: 'BOOT0', x: 282, y: 264, side: 'x', bare: true },
+    { key: 'BOOT0', x: 282, y: 288, side: 'x', bare: true },
+    { key: 'GND', x: 282, y: 312, side: 'x', bare: true },
+    { key: 'BOOT1', x: 282, y: 352, side: 'x', bare: true },
+    { key: 'GND', x: 282, y: 370, side: 'x', bare: true }
   ];
   var PAD_DY = 28;
-  var PA_X = 86;
+  var PA_X = 85.5;
   var PA_Y = 230;
-  var PB_X = 692;
+  var PB_X = 699.5;
   var PB_Y = 230;
-  var PC_X = 520;
+  var PC_X = 519.5;
   var PC_Y = 250;
   var BOARD_W = 760;
   var BOARD_H = 680;

@@ -4795,7 +4795,7 @@ button.ba-pad-cell { cursor: pointer; }
   font-size: 7.5px;
   line-height: 1;
   color: #e8f2ff;
-  opacity: .92;
+  opacity: 1;
   pointer-events: none;
 }
 .ba-pad-cell.t span { left: 50%; top: 120%; transform: translateX(-50%); }
@@ -5761,23 +5761,29 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                                 <feDropShadow dx="0" dy="1.1" stdDeviation="1.1" flood-color="#04101f" flood-opacity=".5"/>
                               </filter>
                             </defs>
-<!-- 板体：纯色阻焊 + 深色板边，无任何渐变 -->
+<!-- 板体：配色对齐 8051 板（亮蓝阻焊 + 深蓝板边），不用渐变 -->
                             <rect x="2" y="2" width="756" height="676" rx="13" fill="#0b2c55"/>
-                            <rect x="5" y="5" width="750" height="664" rx="11" fill="#1f5398"/>
-                            <rect x="5" y="669" width="750" height="6" fill="#0e3059"/>
-                            <rect x="5" y="675" width="750" height="3" fill="#071d38"/>
-                            <rect x="6" y="5" width="748" height="1.6" fill="#2c64ad"/>
+                            <rect x="5" y="5" width="750" height="664" rx="11" fill="#1a4788"/>
+                            <rect x="5" y="669" width="750" height="6" fill="#123a6b"/>
+                            <rect x="5" y="675" width="750" height="3" fill="#08203c"/>
+                            <rect x="6" y="5" width="748" height="1.6" fill="#20559c"/>
                             <rect x="9" y="9" width="742" height="656" rx="9" fill="none"
-                                  stroke="#7ba8db" stroke-opacity=".3" stroke-width="1.2"/>
-              
-                            <!-- 四个定位孔 -->
-                            <g fill="none" stroke="#cfd8e3" stroke-opacity=".8" stroke-width="1.6">
-                              <circle cx="26" cy="26" r="7"/><circle cx="734" cy="26" r="7"/>
-                              <circle cx="26" cy="654" r="7"/><circle cx="734" cy="654" r="7"/>
+                                  stroke="#7ba8db" stroke-opacity=".3" stroke-width=".7"/>
+
+                            <!-- 四个定位孔：金色环 + 深色内孔（与 8051 板同款） -->
+                            <g>
+                              <circle cx="26" cy="26" r="6" fill="#12335c" stroke="#c9a95c" stroke-width="1.1"/>
+                              <circle cx="734" cy="26" r="6" fill="#12335c" stroke="#c9a95c" stroke-width="1.1"/>
+                              <circle cx="26" cy="654" r="6" fill="#12335c" stroke="#c9a95c" stroke-width="1.1"/>
+                              <circle cx="734" cy="654" r="6" fill="#12335c" stroke="#c9a95c" stroke-width="1.1"/>
+                              <circle cx="26" cy="26" r="3" fill="#0a1e36"/>
+                              <circle cx="734" cy="26" r="3" fill="#0a1e36"/>
+                              <circle cx="26" cy="654" r="3" fill="#0a1e36"/>
+                              <circle cx="734" cy="654" r="3" fill="#0a1e36"/>
                             </g>
               
                             <!-- 走线 / 过孔 -->
-                            <g fill="none" stroke="#a8cbee" stroke-opacity=".17" stroke-width="1.2">
+                            <g fill="none" stroke="#9fc4ea" stroke-opacity=".16" stroke-width="1.2">
                               <path d="M60 124 L60 182 L120 182"/>
                               <path d="M230 212 L230 242 L292 242"/>
                               <path d="M470 212 L470 242 L432 242"/>
@@ -5787,8 +5793,14 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                                             <path d="M660 640 L660 664"/>
                               <path d="M575 340 L575 356"/>
                               <path d="M598 309 L620 309 L620 250"/>
+                              <path d="M150 330 L150 300 L200 300"/>
+                              <path d="M150 350 L150 386 L205 386"/>
+                              <path d="M120 430 L120 468 L160 468"/>
+                              <path d="M250 470 L250 500 L286 500"/>
+                              <path d="M470 424 L500 424 L500 452"/>
+                              <path d="M560 430 L560 452 L588 452"/>
                             </g>
-                            <g fill="none" stroke="#bcd9f5" stroke-opacity=".13" stroke-width="1">
+                            <g fill="none" stroke="#9fc4ea" stroke-opacity=".16" stroke-width="1">
                               <path d="M326 320 L250 320 L160 230 L100 230"/>
                               <path d="M326 329 L250 329 L179 258 L100 258"/>
                               <path d="M326 338 L250 338 L198 286 L100 286"/>
@@ -5807,8 +5819,11 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                               <path d="M168 236 L168 166"/>
                               <path d="M508 320 L470 320 L470 300"/>
                               <path d="M508 348 L478 348 L478 372"/>
+                              <path d="M200 330 L230 330 L230 356"/>
+                              <path d="M205 386 L232 386 L232 410"/>
+                              <path d="M470 452 L440 452 L440 466"/>
                             </g>
-                            <g fill="#c9a45a" fill-opacity=".5">
+                            <g fill="#12335c" stroke="#9fc4ea" stroke-opacity=".5" stroke-width=".8">
                               <circle cx="60" cy="124" r="1.6"/><circle cx="120" cy="182" r="1.6"/>
                               <circle cx="230" cy="212" r="1.6"/><circle cx="470" cy="212" r="1.6"/>
                               <circle cx="520" cy="518" r="1.6"/><circle cx="300" cy="518" r="1.6"/>
@@ -5819,18 +5834,21 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                               <circle cx="250" cy="320" r="1.6"/><circle cx="250" cy="356" r="1.6"/>
                               <circle cx="462" cy="320" r="1.6"/><circle cx="462" cy="356" r="1.6"/>
                               <circle cx="482" cy="320" r="1.6"/><circle cx="496" cy="356" r="1.6"/>
+                              <circle cx="150" cy="300" r="1.6"/><circle cx="150" cy="386" r="1.6"/>
+                              <circle cx="120" cy="468" r="1.6"/><circle cx="286" cy="500" r="1.6"/>
+                              <circle cx="500" cy="452" r="1.6"/><circle cx="588" cy="452" r="1.6"/>
                             </g>
               
                             <!-- 8 位数码管（两块四位，段形与 C51 板同一套） -->
                               <g filter="url(#bsh)">
-                                <rect x="35" y="21" width="370" height="102" rx="6" fill="none" stroke="#7ba8db" stroke-opacity=".3" stroke-width="1"/>
+                                <rect x="35" y="21" width="370" height="102" rx="6" fill="none" stroke="#7ba8db" stroke-opacity=".3" stroke-width=".8"/>
                                 <rect x="40" y="26" width="360" height="92" rx="3" fill="#3a3b33" stroke="#1c1d18"/>
                                 <rect x="45" y="31" width="350" height="82" rx="2" fill="#26271f"/>
                                 <g fill="#07090c">
                                   <circle cx="47" cy="33" r="2.2"/><circle cx="393" cy="33" r="2.2"/>
                                   <circle cx="47" cy="111" r="2.2"/><circle cx="393" cy="111" r="2.2"/>
                                 </g>
-                                <g transform="translate(43,0)">
+                                <g transform="translate(47.5,0)">
                                   <g fill="#5c6057">
                                     <polygon points="12.24,43.00 30.80,43.00 34.28,46.48 30.80,49.96 12.24,49.96 8.76,46.48"/>
                                     <polygon points="31.96,46.48 35.44,49.96 35.44,68.52 31.96,72.00 28.48,68.52 28.48,49.96"/>
@@ -5842,7 +5860,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                                   </g>
                                   <circle cx="38" cy="97" r="2.2" fill="#a9ac9f"/>
                                 </g>
-                                <g transform="translate(86,0)">
+                                <g transform="translate(90.5,0)">
                                   <g fill="#5c6057">
                                     <polygon points="12.24,43.00 30.80,43.00 34.28,46.48 30.80,49.96 12.24,49.96 8.76,46.48"/>
                                     <polygon points="31.96,46.48 35.44,49.96 35.44,68.52 31.96,72.00 28.48,68.52 28.48,49.96"/>
@@ -5854,7 +5872,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                                   </g>
                                   <circle cx="38" cy="97" r="2.2" fill="#a9ac9f"/>
                                 </g>
-                                <g transform="translate(129,0)">
+                                <g transform="translate(133.5,0)">
                                   <g fill="#5c6057">
                                     <polygon points="12.24,43.00 30.80,43.00 34.28,46.48 30.80,49.96 12.24,49.96 8.76,46.48"/>
                                     <polygon points="31.96,46.48 35.44,49.96 35.44,68.52 31.96,72.00 28.48,68.52 28.48,49.96"/>
@@ -5866,7 +5884,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                                   </g>
                                   <circle cx="38" cy="97" r="2.2" fill="#a9ac9f"/>
                                 </g>
-                                <g transform="translate(172,0)">
+                                <g transform="translate(176.5,0)">
                                   <g fill="#5c6057">
                                     <polygon points="12.24,43.00 30.80,43.00 34.28,46.48 30.80,49.96 12.24,49.96 8.76,46.48"/>
                                     <polygon points="31.96,46.48 35.44,49.96 35.44,68.52 31.96,72.00 28.48,68.52 28.48,49.96"/>
@@ -5878,7 +5896,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                                   </g>
                                   <circle cx="38" cy="97" r="2.2" fill="#a9ac9f"/>
                                 </g>
-                                <g transform="translate(225,0)">
+                                <g transform="translate(219.5,0)">
                                   <g fill="#5c6057">
                                     <polygon points="12.24,43.00 30.80,43.00 34.28,46.48 30.80,49.96 12.24,49.96 8.76,46.48"/>
                                     <polygon points="31.96,46.48 35.44,49.96 35.44,68.52 31.96,72.00 28.48,68.52 28.48,49.96"/>
@@ -5890,7 +5908,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                                   </g>
                                   <circle cx="38" cy="97" r="2.2" fill="#a9ac9f"/>
                                 </g>
-                                <g transform="translate(268,0)">
+                                <g transform="translate(262.5,0)">
                                   <g fill="#5c6057">
                                     <polygon points="12.24,43.00 30.80,43.00 34.28,46.48 30.80,49.96 12.24,49.96 8.76,46.48"/>
                                     <polygon points="31.96,46.48 35.44,49.96 35.44,68.52 31.96,72.00 28.48,68.52 28.48,49.96"/>
@@ -5902,7 +5920,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                                   </g>
                                   <circle cx="38" cy="97" r="2.2" fill="#a9ac9f"/>
                                 </g>
-                                <g transform="translate(311,0)">
+                                <g transform="translate(305.5,0)">
                                   <g fill="#5c6057">
                                     <polygon points="12.24,43.00 30.80,43.00 34.28,46.48 30.80,49.96 12.24,49.96 8.76,46.48"/>
                                     <polygon points="31.96,46.48 35.44,49.96 35.44,68.52 31.96,72.00 28.48,68.52 28.48,49.96"/>
@@ -5914,7 +5932,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                                   </g>
                                   <circle cx="38" cy="97" r="2.2" fill="#a9ac9f"/>
                                 </g>
-                                <g transform="translate(354,0)">
+                                <g transform="translate(348.5,0)">
                                   <g fill="#5c6057">
                                     <polygon points="12.24,43.00 30.80,43.00 34.28,46.48 30.80,49.96 12.24,49.96 8.76,46.48"/>
                                     <polygon points="31.96,46.48 35.44,49.96 35.44,68.52 31.96,72.00 28.48,68.52 28.48,49.96"/>
@@ -5926,20 +5944,20 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                                   </g>
                                   <circle cx="38" cy="97" r="2.2" fill="#a9ac9f"/>
                                 </g>
-                                <text x="64" y="110" text-anchor="middle" font-size="4.6" fill="#b7cfec" font-family="monospace">1</text>
-                                <text x="107" y="110" text-anchor="middle" font-size="4.6" fill="#b7cfec" font-family="monospace">2</text>
-                                <text x="150" y="110" text-anchor="middle" font-size="4.6" fill="#b7cfec" font-family="monospace">3</text>
-                                <text x="193" y="110" text-anchor="middle" font-size="4.6" fill="#b7cfec" font-family="monospace">4</text>
-                                <text x="246" y="110" text-anchor="middle" font-size="4.6" fill="#b7cfec" font-family="monospace">5</text>
-                                <text x="289" y="110" text-anchor="middle" font-size="4.6" fill="#b7cfec" font-family="monospace">6</text>
-                                <text x="332" y="110" text-anchor="middle" font-size="4.6" fill="#b7cfec" font-family="monospace">7</text>
-                                <text x="375" y="110" text-anchor="middle" font-size="4.6" fill="#b7cfec" font-family="monospace">8</text>
+                                <text x="69.5" y="110" text-anchor="middle" font-size="4.6" fill="#b7cfec" font-family="monospace">1</text>
+                                <text x="112.5" y="110" text-anchor="middle" font-size="4.6" fill="#b7cfec" font-family="monospace">2</text>
+                                <text x="155.5" y="110" text-anchor="middle" font-size="4.6" fill="#b7cfec" font-family="monospace">3</text>
+                                <text x="198.5" y="110" text-anchor="middle" font-size="4.6" fill="#b7cfec" font-family="monospace">4</text>
+                                <text x="241.5" y="110" text-anchor="middle" font-size="4.6" fill="#b7cfec" font-family="monospace">5</text>
+                                <text x="284.5" y="110" text-anchor="middle" font-size="4.6" fill="#b7cfec" font-family="monospace">6</text>
+                                <text x="327.5" y="110" text-anchor="middle" font-size="4.6" fill="#b7cfec" font-family="monospace">7</text>
+                                <text x="370.5" y="110" text-anchor="middle" font-size="4.6" fill="#b7cfec" font-family="monospace">8</text>
                                 <text x="220" y="133" text-anchor="middle" font-size="5.6" fill="#e8f2ff"
                                       fill-opacity=".75" font-family="monospace">8-DIGIT</text>
                               </g>
 
                               <!-- 数码管驱动：SOP-16，引脚在两侧 -->
-                            <g fill="#d8b25f">
+                            <g fill="#b9c0c7">
                               <rect x="50" y="160" width="5" height="7"/><rect x="61" y="160" width="5" height="7"/>
                               <rect x="72" y="160" width="5" height="7"/><rect x="83" y="160" width="5" height="7"/>
                               <rect x="94" y="160" width="5" height="7"/><rect x="105" y="160" width="5" height="7"/>
@@ -5972,16 +5990,16 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                               <g filter="url(#bsh)">
                                 <rect x="451" y="30" width="49" height="126" rx="2" fill="#14171b"/>
                               </g>
-                              <circle cx="467" cy="48" r="8" fill="#d8b25f" stroke="#a8772a"/>
+                              <circle cx="467" cy="48" r="8" fill="#c9a95c" stroke="#a1873f"/>
                               <circle cx="467" cy="48" r="3" fill="#171b20"/>
                               <text x="483" y="50" font-size="5.4" fill="#eef5ff" font-weight="600" font-family="monospace">3V3</text>
-                              <circle cx="467" cy="80" r="8" fill="#d8b25f" stroke="#a8772a"/>
+                              <circle cx="467" cy="80" r="8" fill="#c9a95c" stroke="#a1873f"/>
                               <circle cx="467" cy="80" r="3" fill="#171b20"/>
                               <text x="483" y="82" font-size="5.4" fill="#eef5ff" font-weight="600" font-family="monospace">DIO</text>
-                              <circle cx="467" cy="112" r="8" fill="#d8b25f" stroke="#a8772a"/>
+                              <circle cx="467" cy="112" r="8" fill="#c9a95c" stroke="#a1873f"/>
                               <circle cx="467" cy="112" r="3" fill="#171b20"/>
                               <text x="483" y="114" font-size="5.4" fill="#eef5ff" font-weight="600" font-family="monospace">CLK</text>
-                              <circle cx="467" cy="144" r="8" fill="#d8b25f" stroke="#a8772a"/>
+                              <circle cx="467" cy="144" r="8" fill="#c9a95c" stroke="#a1873f"/>
                               <circle cx="467" cy="144" r="3" fill="#171b20"/>
                               <text x="483" y="146" font-size="5.4" fill="#eef5ff" font-weight="600" font-family="monospace">GND</text>
                               <text x="467" y="24" text-anchor="middle" font-size="5.6" fill="#e8f2ff"
@@ -5989,13 +6007,13 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               
                             <!-- 8x8 点阵屏（配色与 C51 板同一套） -->
 <g filter="url(#bsh)">
-                                <rect x="546" y="21" width="178" height="178" rx="5" fill="none" stroke="#7ba8db" stroke-opacity=".3" stroke-width="1"/>
+                                <rect x="546" y="21" width="178" height="178" rx="5" fill="none" stroke="#7ba8db" stroke-opacity=".3" stroke-width=".8"/>
                                 <rect x="551" y="26" width="168" height="168" rx="2" fill="#171a1f" stroke="#08090c"/>
                                 <g fill="#07090c">
                                   <circle cx="559" cy="33" r="2.4"/><circle cx="711" cy="33" r="2.4"/>
                                   <circle cx="559" cy="187" r="2.4"/><circle cx="711" cy="187" r="2.4"/>
                                 </g>
-                                <g fill="#282d34">
+                                <g fill="#282d34" transform="translate(3,0)">
                               <circle cx="569" cy="46" r="6"/><circle cx="587" cy="46" r="6"/><circle cx="605" cy="46" r="6"/><circle cx="623" cy="46" r="6"/><circle cx="641" cy="46" r="6"/><circle cx="659" cy="46" r="6"/><circle cx="677" cy="46" r="6"/><circle cx="695" cy="46" r="6"/>
                                   <circle cx="569" cy="64" r="6"/><circle cx="587" cy="64" r="6"/><circle cx="605" cy="64" r="6"/><circle cx="623" cy="64" r="6"/><circle cx="641" cy="64" r="6"/><circle cx="659" cy="64" r="6"/><circle cx="677" cy="64" r="6"/><circle cx="695" cy="64" r="6"/>
                                   <circle cx="569" cy="82" r="6"/><circle cx="587" cy="82" r="6"/><circle cx="605" cy="82" r="6"/><circle cx="623" cy="82" r="6"/><circle cx="641" cy="82" r="6"/><circle cx="659" cy="82" r="6"/><circle cx="677" cy="82" r="6"/><circle cx="695" cy="82" r="6"/>
@@ -6017,10 +6035,12 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                               <rect x="501.5" y="246.5" width="4" height="4"/>
                             </g>
 
-                            <!-- 排针底座：左 PA / 右 PB / 中 PC 与电源 -->
-                            <rect x="74" y="218" width="23" height="446" rx="2" fill="#e2c235" stroke="#a98d19" stroke-width=".8" filter="url(#bsh)"/>
-                            <rect x="688" y="218" width="23" height="446" rx="2" fill="#e2c235" stroke="#a98d19" stroke-width=".8" filter="url(#bsh)"/>
-                            <rect x="508" y="238" width="23" height="220" rx="2" fill="#e2c235" stroke="#a98d19" stroke-width=".8" filter="url(#bsh)"/>
+                            <!-- 排针底座：左 PA / 右 PB / 中 PC 与电源（亮黄，与 8051 板同款） -->
+                            <g filter="url(#bsh)">
+                              <rect x="74" y="218" width="23" height="446" rx="2" fill="#e2c235" stroke="#a98d19" stroke-width=".8"/>
+                              <rect x="688" y="218" width="23" height="446" rx="2" fill="#e2c235" stroke="#a98d19" stroke-width=".8"/>
+                              <rect x="508" y="238" width="23" height="220" rx="2" fill="#e2c235" stroke="#a98d19" stroke-width=".8"/>
+                            </g>
               
                             <!-- Micro-USB -->
                             <g filter="url(#bsh)">
@@ -6036,7 +6056,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               
                             <!-- USB 转串口 -->
                             <g filter="url(#bsh)">
-                              <g fill="#d8b25f">
+                              <g fill="#b9c0c7">
                                 <rect x="198" y="238" width="6" height="6"/><rect x="212" y="238" width="6" height="6"/>
                                 <rect x="226" y="238" width="6" height="6"/><rect x="240" y="238" width="6" height="6"/>
                                 <rect x="198" y="286" width="6" height="6"/><rect x="212" y="286" width="6" height="6"/>
@@ -6052,10 +6072,10 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                             <!-- 3.3 V 稳压 -->
                             <g>
                               <rect x="192" y="316" width="34" height="44" rx="1.5" fill="#1b1f24" stroke="#333a42" stroke-width="1"/>
-                              <rect x="200" y="310" width="18" height="8" fill="#d8b25f"/>
-                              <rect x="196" y="358" width="6" height="8" fill="#d8b25f"/>
-                              <rect x="206" y="358" width="6" height="8" fill="#d8b25f"/>
-                              <rect x="216" y="358" width="6" height="8" fill="#d8b25f"/>
+                              <rect x="200" y="310" width="18" height="8" fill="#b9c0c7"/>
+                              <rect x="196" y="358" width="6" height="8" fill="#b9c0c7"/>
+                              <rect x="206" y="358" width="6" height="8" fill="#b9c0c7"/>
+                              <rect x="216" y="358" width="6" height="8" fill="#b9c0c7"/>
                               <text x="209" y="342" text-anchor="middle" font-size="6" fill="#98a3ae" font-family="monospace">3.3</text>
                               <text x="232" y="341" font-size="4.2" fill="#e8f2ff" fill-opacity=".6" font-family="monospace">AMS1117</text>
                               <text x="196" y="376" font-size="4" fill="#cfe0ff" fill-opacity=".42" font-family="monospace">U3</text>
@@ -6087,28 +6107,52 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                                                             <text x="216" y="598" font-size="4" fill="#cfe0ff" fill-opacity=".42" font-family="monospace">BT1</text>
                             </g>
               
-                            <!-- 主控 LQFP48 -->
+                            <!-- 主控 LQFP48：青色插座 + 四边焊盘排 + 芯片本体（插座配色与 8051 板同款） -->
                             <g filter="url(#bsh)">
-                              <line x1="326" y1="320" x2="326" y2="382" stroke="#d8b25f" stroke-width="8" stroke-dasharray="2.8 4"/>
-                              <line x1="428" y1="320" x2="428" y2="382" stroke="#d8b25f" stroke-width="8" stroke-dasharray="2.8 4"/>
-                              <line x1="344" y1="300" x2="410" y2="300" stroke="#d8b25f" stroke-width="8" stroke-dasharray="2.8 4"/>
-                              <line x1="344" y1="402" x2="410" y2="402" stroke="#d8b25f" stroke-width="8" stroke-dasharray="2.8 4"/>
-                              <rect x="332" y="306" width="90" height="90" rx="2.5" fill="#1a1f24" stroke="#05070a" stroke-width="1"/>
+                              <rect x="317" y="291" width="120" height="120" rx="4" fill="#31b3b8" stroke="#1d8489" stroke-width="1"/>
+                              <rect x="322" y="296" width="110" height="110" rx="3" fill="#2ba3a8"/>
+                              <g fill="#b9c0c7">
+                                <!-- 左侧 12 根 -->
+                                <rect x="327.5" y="309" width="4.5" height="3.4"/><rect x="327.5" y="316.8" width="4.5" height="3.4"/>
+                                <rect x="327.5" y="324.6" width="4.5" height="3.4"/><rect x="327.5" y="332.4" width="4.5" height="3.4"/>
+                                <rect x="327.5" y="340.2" width="4.5" height="3.4"/><rect x="327.5" y="348" width="4.5" height="3.4"/>
+                                <rect x="327.5" y="355.8" width="4.5" height="3.4"/><rect x="327.5" y="363.6" width="4.5" height="3.4"/>
+                                <rect x="327.5" y="371.4" width="4.5" height="3.4"/><rect x="327.5" y="379.2" width="4.5" height="3.4"/>
+                                <rect x="327.5" y="387" width="4.5" height="3.4"/><rect x="327.5" y="394.8" width="4.5" height="3.4"/>
+                                <!-- 右侧 12 根 -->
+                                <rect x="422" y="309" width="4.5" height="3.4"/><rect x="422" y="316.8" width="4.5" height="3.4"/>
+                                <rect x="422" y="324.6" width="4.5" height="3.4"/><rect x="422" y="332.4" width="4.5" height="3.4"/>
+                                <rect x="422" y="340.2" width="4.5" height="3.4"/><rect x="422" y="348" width="4.5" height="3.4"/>
+                                <rect x="422" y="355.8" width="4.5" height="3.4"/><rect x="422" y="363.6" width="4.5" height="3.4"/>
+                                <rect x="422" y="371.4" width="4.5" height="3.4"/><rect x="422" y="379.2" width="4.5" height="3.4"/>
+                                <rect x="422" y="387" width="4.5" height="3.4"/><rect x="422" y="394.8" width="4.5" height="3.4"/>
+                                <!-- 顶部 12 根 -->
+                                <rect x="336" y="301.5" width="3.4" height="4.5"/><rect x="343.8" y="301.5" width="3.4" height="4.5"/>
+                                <rect x="351.6" y="301.5" width="3.4" height="4.5"/><rect x="359.4" y="301.5" width="3.4" height="4.5"/>
+                                <rect x="367.2" y="301.5" width="3.4" height="4.5"/><rect x="375" y="301.5" width="3.4" height="4.5"/>
+                                <rect x="382.8" y="301.5" width="3.4" height="4.5"/><rect x="390.6" y="301.5" width="3.4" height="4.5"/>
+                                <rect x="398.4" y="301.5" width="3.4" height="4.5"/><rect x="406.2" y="301.5" width="3.4" height="4.5"/>
+                                <rect x="414" y="301.5" width="3.4" height="4.5"/><rect x="418.6" y="301.5" width="3.4" height="4.5"/>
+                                <!-- 底部 12 根 -->
+                                <rect x="336" y="396" width="3.4" height="4.5"/><rect x="343.8" y="396" width="3.4" height="4.5"/>
+                                <rect x="351.6" y="396" width="3.4" height="4.5"/><rect x="359.4" y="396" width="3.4" height="4.5"/>
+                                <rect x="367.2" y="396" width="3.4" height="4.5"/><rect x="375" y="396" width="3.4" height="4.5"/>
+                                <rect x="382.8" y="396" width="3.4" height="4.5"/><rect x="390.6" y="396" width="3.4" height="4.5"/>
+                                <rect x="398.4" y="396" width="3.4" height="4.5"/><rect x="406.2" y="396" width="3.4" height="4.5"/>
+                                <rect x="414" y="396" width="3.4" height="4.5"/><rect x="418.6" y="396" width="3.4" height="4.5"/>
+                              </g>
+                              <rect x="332" y="306" width="90" height="90" rx="2.5" fill="#1a1d22" stroke="#05070a" stroke-width="1"/>
                               <rect x="334" y="307" width="86" height="1.8" fill="#2b323a"/>
                               <circle cx="341" cy="315" r="2.4" fill="#68727e"/>
-                                <g fill="none" stroke="#dfe9ff" stroke-opacity=".22" stroke-width="1">
-                                  <path d="M330 296h14M330 296v14"/><path d="M424 296h-14M424 296v14"/>
-                                  <path d="M330 406h14M330 406v-14"/><path d="M424 406h-14M424 406v-14"/>
-                                </g>
-                              <text x="377" y="346" text-anchor="middle" font-size="7.6" fill="#cfd8e3"
+                              <text x="377" y="346" text-anchor="middle" font-size="7.6" fill="#cfd6dd"
                                     font-family="monospace">STM32F103C8T6</text>
                               <text x="377" y="358" text-anchor="middle" font-size="4.6" fill="#8d99a7"
                                     font-family="monospace">LQFP48</text>
-                              <text x="330" y="419" font-size="4" fill="#cfe0ff" fill-opacity=".42" font-family="monospace">U1</text>
+                              <text x="330" y="419" font-size="4" fill="#cfe0ff" fill-opacity=".55" font-family="monospace">U1</text>
                             </g>
               
                             <!-- 8 MHz 晶振：HC-49 金属壳 + 两条引脚 -->
-                            <g filter="url(#bsh)">
+                            <g filter="url(#bsh)" transform="translate(7,0)">
                               <rect x="437" y="330" width="26" height="36" rx="13" fill="#b9c1c9" stroke="#6f777f" stroke-width="1"/>
                               <rect x="439.5" y="332.5" width="21" height="31" rx="10.5" fill="#e3e8ed"/>
                               <rect x="442" y="335" width="16" height="6" rx="3" fill="#f4f7fa"/>
@@ -6132,7 +6176,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                             <!-- BOOT0 / BOOT1：黑色排针座 + 金色针 + 黄色跳线帽 -->
                             <g>
                               <rect x="268" y="246" width="28" height="82" rx="2" fill="#14171b" stroke="#2e343b" stroke-width=".8"/>
-                              <g fill="#d8b25f" stroke="#a8772a" stroke-width=".6">
+                              <g fill="#c9a95c" stroke="#a1873f" stroke-width=".6">
                                 <circle cx="282" cy="264" r="6.8"/>
                                 <circle cx="282" cy="288" r="6.8"/>
                                 <circle cx="282" cy="312" r="6.8"/>
@@ -6142,13 +6186,13 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                                 <circle cx="282" cy="288" r="2.5"/>
                                 <circle cx="282" cy="312" r="2.5"/>
                               </g>
-                              <rect x="270.4" y="254" width="23.2" height="45" rx="3" fill="#e3b93a" stroke="#a8871f" stroke-width=".8"/>
-                              <rect x="272" y="256" width="20" height="3" rx="1.5" fill="#f3d878"/>
+                              <rect x="270.4" y="254" width="23.2" height="45" rx="3" fill="#e2c235" stroke="#a98d19" stroke-width=".8"/>
+                              <rect x="272" y="256" width="20" height="3" rx="1.5" fill="#f0dc9a"/>
                               <text x="264" y="242" text-anchor="end" font-size="4.6" fill="#e8f2ff"
                                     fill-opacity=".85" font-family="monospace">BOOT0</text>
 
                               <rect x="268" y="336" width="28" height="60" rx="2" fill="#14171b" stroke="#2e343b" stroke-width=".8"/>
-                              <g fill="#d8b25f" stroke="#a8772a" stroke-width=".6">
+                              <g fill="#c9a95c" stroke="#a1873f" stroke-width=".6">
                                 <circle cx="282" cy="352" r="6.8"/>
                                 <circle cx="282" cy="370" r="6.8"/>
                                 <circle cx="282" cy="388" r="6.8"/>
@@ -6158,8 +6202,8 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                                 <circle cx="282" cy="370" r="2.5"/>
                                 <circle cx="282" cy="388" r="2.5"/>
                               </g>
-                              <rect x="270.4" y="342" width="23.2" height="33" rx="3" fill="#e3b93a" stroke="#a8871f" stroke-width=".8"/>
-                              <rect x="272" y="344" width="20" height="3" rx="1.5" fill="#f3d878"/>
+                              <rect x="270.4" y="342" width="23.2" height="33" rx="3" fill="#e2c235" stroke="#a98d19" stroke-width=".8"/>
+                              <rect x="272" y="344" width="20" height="3" rx="1.5" fill="#f0dc9a"/>
                               <text x="264" y="332" text-anchor="end" font-size="4.6" fill="#e8f2ff"
                                     fill-opacity=".85" font-family="monospace">BOOT1</text>
                             </g>
@@ -6175,8 +6219,8 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               
                             <!-- 8 个 LED（造型与 C51 板同一套） -->
                               <g filter="url(#bsh)">
-                                <rect x="311" y="459" width="150" height="34" rx="2" fill="none"
-                                      stroke="#7ba8db" stroke-opacity=".26" stroke-width="1"/>
+                                <rect x="310" y="459" width="150" height="34" rx="2" fill="none"
+                                      stroke="#7ba8db" stroke-opacity=".3" stroke-width=".8"/>
                                 <g>
                                   <circle cx="322" cy="470" r="7.5" fill="#1d232b" stroke="#3b4450" stroke-width=".8"/>
                                   <circle cx="322" cy="470" r="5" fill="#7d3a30"/>
@@ -6231,7 +6275,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               
                             <!-- 24C02 EEPROM -->
                             <g filter="url(#bsh)">
-                              <g fill="#d8b25f">
+                              <g fill="#b9c0c7">
                                 <rect x="556" y="290" width="6" height="6"/><rect x="568" y="290" width="6" height="6"/>
                                 <rect x="580" y="290" width="6" height="6"/><rect x="592" y="290" width="6" height="6"/>
                                 <rect x="556" y="322" width="6" height="6"/><rect x="568" y="322" width="6" height="6"/>
@@ -6247,9 +6291,9 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                             <!-- WIFI 模块接口 -->
                             <g>
                               <rect x="552" y="368" width="60" height="26" rx="2" fill="#14171b"/>
-                              <g fill="#c9a45a">
-                                <rect x="558" y="374" width="9" height="14" rx="1.5"/><rect x="572" y="374" width="9" height="14" rx="1.5"/>
-                                <rect x="586" y="374" width="9" height="14" rx="1.5"/><rect x="600" y="374" width="9" height="14" rx="1.5"/>
+                              <g fill="#b9c0c7">
+                                <rect x="556.5" y="374" width="9" height="14" rx="1.5"/><rect x="570.5" y="374" width="9" height="14" rx="1.5"/>
+                                <rect x="584.5" y="374" width="9" height="14" rx="1.5"/><rect x="598.5" y="374" width="9" height="14" rx="1.5"/>
                               </g>
                               <text x="582" y="404" text-anchor="middle" font-size="4.4" fill="#e8f2ff"
                                     fill-opacity=".8" font-family="monospace">WIFI</text>
@@ -6265,8 +6309,8 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               
                             <!-- 4x4 矩阵按键（造型与 C51 板同一套） -->
                               <g>
-                                <rect x="507" y="464" width="166" height="182" rx="3" fill="none"
-                                      stroke="#7ba8db" stroke-opacity=".3" stroke-width="1"/>
+                                <rect x="506" y="464" width="166" height="182" rx="3" fill="none"
+                                      stroke="#7ba8db" stroke-opacity=".3" stroke-width=".8"/>
                                 <g>
                                   <rect x="511" y="471" width="30" height="30" rx="3" fill="#b8bfc6" stroke="#8c959e" stroke-width=".8"/>
                                   <rect x="514" y="474" width="24" height="24" rx="2" fill="#e9edf0" stroke="#c2cad2" stroke-width=".6"/>
@@ -6370,7 +6414,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                               <!-- 独立按键 K1~K4（造型与 C51 板同一套） -->
                               <g>
                                 <rect x="294" y="556" width="182" height="54" rx="3" fill="none"
-                                      stroke="#7ba8db" stroke-opacity=".3" stroke-width="1"/>
+                                      stroke="#7ba8db" stroke-opacity=".3" stroke-width=".8"/>
                                 <g>
                                   <rect x="301" y="564" width="30" height="30" rx="3" fill="#b8bfc6" stroke="#8c959e" stroke-width=".8"/>
                                   <rect x="304" y="567" width="24" height="24" rx="2" fill="#e9edf0" stroke="#c2cad2" stroke-width=".6"/>
@@ -6402,7 +6446,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                               <!-- 传感器接口 -->
                             <g>
                               <rect x="350" y="616" width="54" height="21" rx="2" fill="#14171b" stroke="#2e343b" stroke-width=".8"/>
-                              <g fill="#d8b25f" stroke="#a8772a" stroke-width=".6">
+                              <g fill="#c9a95c" stroke="#a1873f" stroke-width=".6">
                                 <circle cx="361" cy="626.5" r="6"/>
                                 <circle cx="377" cy="626.5" r="6"/>
                                 <circle cx="393" cy="626.5" r="6"/>
@@ -16467,18 +16511,18 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     'B8', 'B9', 'B10', 'B11', 'B12', 'B13', 'B14', 'B15'];
   var PC_ROW = ['C13', 'C14', 'C15', 'VBAT', '3V3', 'GND', '5V', '3V3'];
   var EXTRA = [
-    { key: 'BOOT0', x: 285, y: 256, side: 'x', bare: true },
-    { key: 'BOOT0', x: 285, y: 282, side: 'x', bare: true },
-    { key: 'GND', x: 285, y: 308, side: 'x', bare: true },
-    { key: 'BOOT1', x: 285, y: 336, side: 'x', bare: true },
-    { key: 'GND', x: 285, y: 362, side: 'x', bare: true }
+    { key: 'BOOT0', x: 282, y: 264, side: 'x', bare: true },
+    { key: 'BOOT0', x: 282, y: 288, side: 'x', bare: true },
+    { key: 'GND', x: 282, y: 312, side: 'x', bare: true },
+    { key: 'BOOT1', x: 282, y: 352, side: 'x', bare: true },
+    { key: 'GND', x: 282, y: 370, side: 'x', bare: true }
   ];
   var PAD_DY = 28;
-  var PA_X = 86;
+  var PA_X = 85.5;
   var PA_Y = 230;
-  var PB_X = 692;
+  var PB_X = 699.5;
   var PB_Y = 230;
-  var PC_X = 520;
+  var PC_X = 519.5;
   var PC_Y = 250;
   var BOARD_W = 760;
   var BOARD_H = 680;
@@ -22852,9 +22896,11 @@ void main(void)
     nativeChipHotIndex = hotRegions.length;
     hot(254, 294, 120, 266, '主控芯片 STC89C52RC：40 脚，12 兆晶振（一个机器周期 = 1 微秒）。仿真执行的就是烧进这里的程序。');
 
-    /* 晶振 */
-    box(svg, 400, 288, 34, 14, 6, '#c9d1d9', '#8e99a4', .8);
-    silk(svg, 417, 314, '晶振 12 兆', 5.5, 'middle', { fill: '#c6dcf5' });
+    /* 晶振：放在主控锁紧座与点阵之间的空档（x 374~418），避免压到点阵边框 */
+    box(svg, 368, 270, 7, 3.2, 1, '#c3cad1');
+    box(svg, 375, 266, 30, 13, 6.5, '#c9d1d9', '#8e99a4', .8);
+    box(svg, 405, 270, 5, 3.2, 1, '#c3cad1');
+    silk(svg, 390, 292, '晶振 12 兆', 5.5, 'middle', { fill: '#c6dcf5' });
 
     /* ============ 蜂鸣器 / 时钟芯片 / 电池 ============ */
     circ(svg, 68, 336, 27, '#20242a', '#0d1014', 1);

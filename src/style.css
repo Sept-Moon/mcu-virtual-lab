@@ -4772,7 +4772,7 @@ button.ba-pad-cell { cursor: pointer; }
   font-size: 7.5px;
   line-height: 1;
   color: #e8f2ff;
-  opacity: .92;
+  opacity: 1;
   pointer-events: none;
 }
 .ba-pad-cell.t span { left: 50%; top: 120%; transform: translateX(-50%); }
