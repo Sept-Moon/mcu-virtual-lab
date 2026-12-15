@@ -30,8 +30,13 @@ FONT_FLOOR = 4.4
 FONT_SCALE = 1.09
 
 
+ARM_FS_BUCKETS = (4.8, 5.5, 6.2)
+
+
 def _fs(v):
-    return _n(max(FONT_FLOOR, float(v) * FONT_SCALE))
+    """丝印只允许三档字号，任何原始值都就近归并。"""
+    raw = float(v) * FONT_SCALE
+    return _n(min(ARM_FS_BUCKETS, key=lambda b: abs(b - raw)))
 
 
 def _scale_fonts(s):
