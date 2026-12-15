@@ -157,10 +157,19 @@
   var SEG_ORDER = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
 
   var SILK = '#eaf2fb';
+  /* 丝印统一处理：
+     1) 小字加一圈深色描边（paint-order:stroke），压住蓝色阻焊底，5~6px 也能看清；
+     2) 5px 以上的字号整体放大约 1/5，压到 6px 以下的小字不再出现。 */
+  var SILK_SCALE = 1.45;
+  var SILK_HALO = '#08223f';
   function silk(parent, x, y, str, size, anchor, extra) {
+    var fs = size || 7;
+    if (fs >= 5) fs = Math.round(fs * SILK_SCALE * 100) / 100;
     var a = {
-      'font-size': size || 7, fill: SILK, 'text-anchor': anchor || 'start',
-      'font-family': '"Microsoft YaHei", "PingFang SC", sans-serif', opacity: .95
+      'font-size': fs, fill: SILK, 'text-anchor': anchor || 'start',
+      'font-family': '"Microsoft YaHei", "PingFang SC", sans-serif', opacity: .95,
+      stroke: SILK_HALO, 'stroke-width': 1.8, 'stroke-linejoin': 'round',
+      'paint-order': 'stroke'
     };
     for (var k in (extra || {})) a[k] = extra[k];
     return svgText(parent, x, y, str, a);
@@ -282,6 +291,11 @@
 
   function buildBoard() {
     var host = $('board');
+    /* 板面坐标来自 src/c51-geom.json（构建时内联成 window.C51_GEOM）：
+       数码管、点阵、LED 排、键盘、独立键、两列排针、主控座、晶振这些
+       重复阵列和容易互相压边的件只在这里取数，绘制与动画仍在本函数里。 */
+    var G = (typeof window !== 'undefined' && window.C51_GEOM) || null;
+    if (!G) throw new Error('C51_GEOM 未加载：请用 npm run build 重新构建页面');
     host.innerHTML = '';
     var svg = svgEl('svg', { viewBox: '0 0 656 722', role: 'img' }, host);
 
@@ -300,14 +314,15 @@
     hotRegions = [];
 
     /* ============ 液晶屏模块（插在板上，立起来） ============ */
-    box(svg, 300, 14, 340, 92, 4, '#0c4f37', '#073526');
+    var L = G.lcd;
+    box(svg, L.x, L.y, L.w, L.h, 4, '#0c4f37', '#073526');
     /* 四角安装孔 + 内屏顶部内阴影，让它看起来是有厚度的模块 */
-    [[311, 25], [629, 25], [311, 95], [629, 95]].forEach(function (hh) {
-      circ(svg, hh[0], hh[1], 3.4, '#062a1d');
-      circ(svg, hh[0], hh[1], 1.7, '#0f5a3f');
+    [[11, 11], [L.w - 11, 11], [11, L.h - 11], [L.w - 11, L.h - 11]].forEach(function (o) {
+      circ(svg, L.x + o[0], L.y + o[1], 3.4, '#062a1d');
+      circ(svg, L.x + o[0], L.y + o[1], 1.7, '#0f5a3f');
     });
-    box(svg, 320, 30, 300, 60, 2, 'url(#lcdG)', '#7d9560');
-    box(svg, 320, 30, 300, 7, 2, 'rgba(20,40,24,.14)');
+    box(svg, L.screen.x, L.screen.y, L.screen.w, L.screen.h, 2, 'url(#lcdG)', '#7d9560');
+    box(svg, L.screen.x, L.screen.y, L.screen.w, 7, 2, 'rgba(20,40,24,.14)');
     lcd1602Group = svgEl('g', {}, svg);
     lcdLines = [];
     for (var r = 0; r < 2; r++) {
@@ -327,12 +342,15 @@
     hot(296, 10, 348, 100, 'LCD1602：RS 接 P2.6、RW 接 P2.5、E 接 P2.7，数据线走 P0；点上方「屏」按钮可换 LCD12864（ST7920，128×64，四行字符）。');
 
     /* ============ 板体 ============ */
-    box(svg, 8, 104, 640, 596, 10, 'url(#pcbG)', '#0b2c55', 1.2);
-    var innerB = box(svg, 15, 111, 626, 582, 7, 'none', '#7ba8db', .7);
+    var B = G.board;
+    box(svg, B.x, B.y, B.w, B.h, B.r, 'url(#pcbG)', '#0b2c55', 1.2);
+    var innerB = box(svg, B.inner.x, B.inner.y, B.inner.w, B.inner.h, B.inner.r, 'none', '#7ba8db', .7);
     innerB.setAttribute('opacity', .3);
-    [[26, 122], [630, 122], [26, 682], [630, 682]].forEach(function (pt) {
-      circ(svg, pt[0], pt[1], 6, '#12335c', '#c9a95c', 1.1);
-      circ(svg, pt[0], pt[1], 3, '#0a1e36');
+    [[B.holeInset, B.holeInset], [B.w - B.holeInset, B.holeInset],
+     [B.holeInset, B.h - B.holeInset], [B.w - B.holeInset, B.h - B.holeInset]].forEach(function (o) {
+      var hx = B.x + o[0], hy = B.y + o[1];
+      circ(svg, hx, hy, B.holeR, '#12335c', '#c9a95c', 1.1);
+      circ(svg, hx, hy, B.holeInnerR, '#0a1e36');
     });
 
     /* ============ 板面走线与过孔：让空白的蓝色区域不至于太假 ============ */
@@ -358,24 +376,25 @@
 
     /* ============ 8 位数码管：两个四位一体 ============ */
     segEls = []; dpEls = [];
-    [[24, 0], [200, 4]].forEach(function (grp) {
-      var gx = grp[0];
-      box(svg, gx, 116, 164, 78, 3, '#3a3b33', '#1c1d18');
-      box(svg, gx + 5, 120, 154, 70, 2, '#26271f');
+    var DG = G.digits;
+    DG.groups.forEach(function (grp) {
+      var gx = grp.x;
+      box(svg, gx, DG.y, DG.w, DG.h, 3, '#3a3b33', '#1c1d18');
+      box(svg, gx + DG.padX, DG.y + DG.padY, DG.padW, DG.padH, 2, '#26271f');
       for (var i = 0; i < 4; i++) {
-        var idx = grp[1] + i;
-        var dx = gx + 9 + i * 38;
-        var dg = svgEl('g', { transform: 'translate(' + dx + ',122)' }, svg);
+        var idx = grp.first + i;
+        var dx = gx + DG.dx + i * DG.pitch;
+        var dg = svgEl('g', { transform: 'translate(' + dx + ',' + DG.translateY + ')' }, svg);
         var segs = {};
         SEG_ORDER.forEach(function (s) {
           segs[s] = svgEl('polygon', { points: SEG_SHAPE[s], fill: '#5c6057' }, dg);
         });
         segEls.push(segs);
         dpEls.push(circ(dg, 31, 53, 2.6, '#a9ac9f'));
-        silk(svg, dx + 13, 208, String(idx + 1), 6, 'middle', { fill: '#b7cfec' });
+        silk(svg, dx + 13, DG.labelY, String(idx + 1), 6, 'middle', { fill: '#b7cfec' });
       }
     });
-    silk(svg, 24, 226, '8 位数码管 · 段选 P0 · 位选 P2.2~P2.4', 6.5);
+    silk(svg, 24, 226, '8 位数码管 · P0 段选', 6.5);
     hot(20, 112, 348, 90, '8 位数码管：段选接 P0，位选由 P2.2~P2.4 经 74HC138 译码。任何一位亮着，都说明程序正在不停扫描它（视觉暂留）。');
 
     /* 排阻 / 驱动芯片 / 滤波电容 */
@@ -384,7 +403,7 @@
       box(svg, 30, 242 + rp * 18, 104, 13, 1, '#d8c9a1', '#a3926a', .6);
       for (var rd = 0; rd < 7; rd++) circ(svg, 40 + rd * 14, 248.5 + rp * 18, 1.6, '#5f5236');
     }
-    silk(svg, 30, 238, '排阻', 5.5, 'start', { fill: '#c6dcf5' });
+    silk(svg, 30, 240, '排阻', 5.5, 'start', { fill: '#c6dcf5' });
     box(svg, 150, 242, 30, 15, 1.2, '#1a1d22');
     for (var p1 = 0; p1 < 4; p1++) {
       box(svg, 152 + p1 * 7, 238, 3.5, 4, .4, '#b9c0c7');
@@ -409,34 +428,36 @@
     silk(svg, 382, 172, '液晶接口', 5.5);
 
     /* ============ 8×8 点阵 ============ */
-    box(svg, 418, 146, 180, 180, 2, '#171a1f', '#08090c');
+    var M = G.matrix;
+    box(svg, M.x, M.y, M.size, M.size, 2, '#171a1f', '#08090c');
     dotEls = [];
-    for (var mr = 0; mr < 8; mr++) {
-      for (var mc = 0; mc < 8; mc++) {
-        dotEls.push(circ(svg, 430 + mc * 22, 158 + mr * 22, 6, '#282d34'));
+    for (var mr = 0; mr < M.cells; mr++) {
+      for (var mc = 0; mc < M.cells; mc++) {
+        dotEls.push(circ(svg, M.x + M.dx + mc * M.pitch, M.y + M.dy + mr * M.pitch, M.r, '#282d34'));
       }
     }
-    silk(svg, 418, 338, '8×8 点阵 · 74HC595 驱动', 6.5);
+    silk(svg, M.x, M.labelY, '8×8 点阵 · 595 驱动', 6.5);
     hot(414, 142, 188, 188, '8×8 点阵：74HC595 串行移位（SER=P3.4 / RCLK=P3.5 / SRCLK=P3.6），P0 行选低有效。');
 
     /* ============ 8 个 LED（右侧一排） ============ */
     ledEls = []; ledHalo = [];
-    for (var j = 0; j < 8; j++) {
-      var cx = 432 + j * 22;
-      ledHalo.push(circ(svg, cx, 358, 11, '#ff7a4a'));
+    var LE = G.leds;
+    for (var j = 0; j < LE.n; j++) {
+      var cx = LE.x0 + j * LE.pitch;
+      ledHalo.push(circ(svg, cx, LE.y, LE.haloR, '#ff7a4a'));
       ledHalo[j].setAttribute('opacity', 0);
-      circ(svg, cx, 358, 7.5, '#1d232b', '#3b4450', .8);
-      ledEls.push(circ(svg, cx, 358, 5.5, '#7d3a30'));
-      silk(svg, cx, 377, 'D' + (j + 1), 5, 'middle', { fill: '#dbe8f7' });
+      circ(svg, cx, LE.y, LE.r, '#1d232b', '#3b4450', .8);
+      ledEls.push(circ(svg, cx, LE.y, LE.coreR, '#7d3a30'));
+      silk(svg, cx, LE.y + 19, 'D' + (j + 1), 5, 'middle', { fill: '#dbe8f7' });
     }
     hot(418, 344, 182, 40, '8 个 LED：接 P2 口，低电平点亮（写 0 亮、写 1 灭）。D1 对应 P2.0，D8 对应 P2.7。');
 
     /* ============ 主控：青色锁紧座 + 单片机 ============ */
-    yellowHeader(svg, 238, 300, 12, 20, true);
-    yellowHeader(svg, 378, 300, 12, 20, true);
-    box(svg, 258, 298, 112, 262, 4, '#31b3b8', '#1d8489', 1);
-    box(svg, 266, 306, 96, 246, 3, '#2ba3a8');
-    box(svg, 276, 314, 76, 186, 2, '#1b2027', '#0a0d11');
+    G.headers.forEach(function (h) { yellowHeader(svg, h.x, h.y, h.n, h.pitch, true); });
+    var MC = G.mcu;
+    box(svg, MC.x, MC.y, MC.w, MC.h, 4, '#31b3b8', '#1d8489', 1);
+    box(svg, MC.x + 8, MC.y + 8, MC.w - 16, MC.h - 16, 3, '#2ba3a8');
+    box(svg, MC.x + 18, MC.y + 16, MC.w - 36, MC.h - 76, 2, '#1b2027', '#0a0d11');
     var chipLbl = svgEl('g', { transform: 'rotate(-90 314 407)' }, svg);
     nativeChipTextEl = svgText(chipLbl, 314, 412, 'STC 89C52RC', {
       'font-size': 14, fill: '#cfd6dd', 'text-anchor': 'middle',
@@ -457,11 +478,12 @@
     nativeChipHotIndex = hotRegions.length;
     hot(254, 294, 120, 266, '主控芯片 STC89C52RC：40 脚，12 兆晶振（一个机器周期 = 1 微秒）。仿真执行的就是烧进这里的程序。');
 
-    /* 晶振：放在主控锁紧座与点阵之间的空档（x 374~418），避免压到点阵边框 */
-    box(svg, 368, 270, 7, 3.2, 1, '#c3cad1');
-    box(svg, 375, 266, 30, 13, 6.5, '#c9d1d9', '#8e99a4', .8);
-    box(svg, 405, 270, 5, 3.2, 1, '#c3cad1');
-    silk(svg, 390, 292, '晶振 12 兆', 5.5, 'middle', { fill: '#c6dcf5' });
+    /* 晶振：放在主控锁紧座与点阵之间的空档，避免压到点阵边框 */
+    var CY = G.crystal;
+    box(svg, CY.x - CY.pinGap - CY.pinW, CY.pinY, CY.pinW, CY.pinH, 1, '#c3cad1');
+    box(svg, CY.x, CY.y, CY.w, CY.h, 6.5, '#c9d1d9', '#8e99a4', .8);
+    box(svg, CY.x + CY.w + CY.pinGap, CY.pinY, CY.rightW, CY.pinH, 1, '#c3cad1');
+    silk(svg, CY.x + CY.w / 2, CY.y + CY.h + 13, '晶振 12 兆', 5.5, 'middle', { fill: '#c6dcf5' });
 
     /* ============ 蜂鸣器 / 时钟芯片 / 电池 ============ */
     circ(svg, 68, 336, 27, '#20242a', '#0d1014', 1);
@@ -479,7 +501,7 @@
 
     circ(svg, 96, 288, 12, '#c8ced5', '#8b959e', .8);
     circ(svg, 96, 288, 8, '#aab3bb');
-    silk(svg, 96, 306, '时钟电池', 5, 'middle', { fill: '#c6dcf5' });
+    silk(svg, 108, 316, '时钟电池', 5, 'end', { fill: '#c6dcf5' });
     hot(82, 272, 116, 82, 'DS1302 时钟与备用电池：接 P3.4~P3.6，可掉电走时。开发板右侧可调时间、开关备用电池。');
 
     /* ============ 模数 / 数模模块 ============ */
@@ -512,21 +534,21 @@
     hot(30, 484, 178, 122, 'USB 转串口、USB 供电口、电源开关：真板子靠这里下载程序和供电；仿真不需要，仅还原外观。');
 
     /* ============ 4×4 矩阵键盘：可以真的按 ============ */
-    var kx0 = 424, ky0 = 392, kp = 44, ks = 30;
+    var KP = G.keypad;
     for (var kr = 0; kr < 4; kr++) {
       for (var kc = 0; kc < 4; kc++) {
-        var bx = kx0 + kc * kp, by = ky0 + kr * kp;
+        var bx = KP.x0 + kc * KP.pitch, by = KP.y0 + kr * KP.pitch;
         var kg = svgEl('g', { style: 'cursor:pointer' }, svg);
         kg.setAttribute('data-mkey', kr + ',' + kc);
-        box(kg, bx, by, ks, ks, 3, '#b8bfc6', '#8c959e', .8);
-        var kface = box(kg, bx + 3, by + 3, ks - 6, ks - 6, 2, '#e9edf0', '#c2cad2', .6);
-        circ(kg, bx + ks / 2, by + ks / 2, 2.8, '#b5573a');
+        box(kg, bx, by, KP.size, KP.size, 3, '#b8bfc6', '#8c959e', .8);
+        var kface = box(kg, bx + 3, by + 3, KP.size - 6, KP.size - 6, 2, '#e9edf0', '#c2cad2', .6);
+        circ(kg, bx + KP.size / 2, by + KP.size / 2, 2.8, '#b5573a');
         /* 键面印的就是 ScanKeypad() 返回的键码：第 r 行第 c 列 = r*4+c+1（左上角是 1） */
-        silk(kg, bx + ks / 2, by + ks + 9, String(kr * 4 + kc + 1), 5, 'middle', { fill: '#c6dcf5' });
-        bindKeypadKey(kr, kc, kg, kface, bx, by, ks);
+        silk(kg, bx + KP.size / 2, by + KP.size + KP.labelDy, String(kr * 4 + kc + 1), 5, 'middle', { fill: '#c6dcf5' });
+        bindKeypadKey(kr, kc, kg, kface, bx, by, KP.size);
       }
     }
-    silk(svg, 424, 586, '4×4 矩阵键盘 · 可按住', 6.5);
+    silk(svg, 424, 586, '4×4 键盘', 6.5);
     hot(418, 576, 184, 18, '4×4 矩阵键盘：行接 P1.7~P1.4，列接 P1.3~P1.0。把某一列拉低再读行（或把某一行拉低再读列）就是"行列扫描"；键面上印的数字就是 ScanKeypad() 返回的键码。按住任意一个键试试。');
 
     /* ============ 风扇 / 直流电机（右下角） ============ */
@@ -557,22 +579,23 @@
     /* ============ 独立按键 K1~K4 ============ */
     var keyDefs = [['K1', 'P3.1'], ['K2', 'P3.0'], ['K3', 'P3.2'], ['K4', 'P3.3']];
     keyEls = {};
+    var KB = G.keys;
     keyDefs.forEach(function (kd, idx) {
-      var bx = 148 + idx * 42, by = 634, s = 30;
+      var bx = KB.x0 + idx * KB.pitch, by = KB.y, s = KB.size;
       var g = svgEl('g', { style: 'cursor:pointer' }, svg);
       box(g, bx, by, s, s, 3, '#b8bfc6', '#8c959e', .8);
       var face = box(g, bx + 3, by + 3, s - 6, s - 6, 2, '#e9edf0', '#c2cad2', .6);
       circ(g, bx + s / 2, by + s / 2, 2.8, '#b5573a');
-      silk(g, bx + s / 2, by + 42, kd[0], 7, 'middle', { 'font-weight': 700 });
-      silk(g, bx + s / 2, by + 52, kd[1], 5.5, 'middle', { fill: '#c6dcf5' });
+      silk(g, bx + s / 2, by + 40, kd[0], 7, 'middle', { 'font-weight': 700 });
+      silk(g, bx + s / 2, by + 54, kd[1], 5.5, 'middle', { fill: '#c6dcf5' });
       keyEls[kd[0]] = { g: g, rect: face };
       bindKey(kd[0], kd[1], g, face, bx, by, s);
     });
-    silk(svg, 148, 626, '独立按键 · 按住 = 低电平', 6);
+    silk(svg, 148, 626, '独立按键 · 低有效', 6);
 
     /* 无线模块接口 / 温度传感器 / 红外接收 */
     blackHeader(svg, 322, 638, 4, 2, 10);
-    silk(svg, 322, 634, '无线模块接口', 5.5);
+    silk(svg, 322, 628, '无线模块接口', 5.5);
     box(svg, 388, 640, 14, 24, 2, '#1a1d22');
     silk(svg, 406, 656, 'DS18B20', 5, 'start', { fill: '#c6dcf5' });
     circ(svg, 392, 686, 8, '#14181d');
@@ -582,7 +605,7 @@
     hot(376, 672, 70, 32, '红外接收头：接 P3.2，配合右侧虚拟遥控器发 NEC 帧；程序用轮询或定时器都能解码。');
 
     /* 跳线帽 */
-    [[300, 610], [340, 610], [196, 480], [196, 510]].forEach(function (jp) {
+    [[300, 598], [340, 598], [196, 480], [196, 510]].forEach(function (jp) {
       box(svg, jp[0], jp[1], 14, 18, 1.5, '#e2c235', '#a98d19', .6);
       box(svg, jp[0] + 3, jp[1] + 3, 8, 3, .6, '#3a2f08');
       box(svg, jp[0] + 3, jp[1] + 12, 8, 3, .6, '#3a2f08');

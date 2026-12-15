@@ -1,0 +1,31 @@
+{
+  "_comment": "8051 开发板板面里「重复阵列 + 容易互相压边」的坐标。build.py 内联成 window.C51_GEOM，src/app.js 的 buildBoard() 直接读。绘制顺序与动画句柄仍留在 app.js，这里只管数字。",
+  "board": {
+    "x": 8, "y": 104, "w": 640, "h": 596, "r": 10,
+    "inner": { "x": 15, "y": 111, "w": 626, "h": 582, "r": 7 },
+    "holeInset": 18, "holeR": 6, "holeInnerR": 3
+  },
+  "lcd": {
+    "x": 300, "y": 14, "w": 340, "h": 92,
+    "screen": { "x": 320, "y": 30, "w": 300, "h": 60 }
+  },
+  "digits": {
+    "y": 116, "w": 164, "h": 78,
+    "groups": [{ "x": 24, "first": 0 }, { "x": 200, "first": 4 }],
+    "padX": 5, "padY": 4, "padW": 154, "padH": 70,
+    "dx": 9, "pitch": 38, "translateY": 122, "labelY": 208
+  },
+  "matrix": {
+    "x": 418, "y": 146, "size": 180,
+    "cells": 8, "pitch": 22, "r": 6, "dx": 12, "dy": 12, "labelY": 338
+  },
+  "leds": { "x0": 432, "y": 358, "pitch": 22, "n": 8, "haloR": 11, "r": 7.5, "coreR": 5.5 },
+  "keypad": { "x0": 424, "y0": 392, "pitch": 44, "size": 30, "labelDy": 9 },
+  "keys": { "x0": 148, "y": 634, "pitch": 42, "size": 30 },
+  "headers": [
+    { "x": 238, "y": 300, "n": 12, "pitch": 20 },
+    { "x": 378, "y": 300, "n": 12, "pitch": 20 }
+  ],
+  "mcu": { "x": 258, "y": 298, "w": 112, "h": 262 },
+  "crystal": { "x": 375, "y": 266, "w": 30, "h": 13, "pinY": 270, "pinH": 3.2, "pinW": 7, "pinGap": 0, "rightW": 5 }
+}

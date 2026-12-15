@@ -4713,6 +4713,19 @@ html.ios .transport .circle:disabled { background: transparent; color: var(--fai
   padding-bottom: 4px;
 }
 .ba-main { width: 100%; max-width: 620px; min-width: 0; }
+/* 全屏看板：STM32 板也要铺满，板面丝印才有实际可读尺寸 */
+.board-panel.board-full #board-arm { inset: 0; padding: 0; }
+.board-panel.board-full .ba-main { max-width: none; height: 100%; align-items: stretch; }
+.board-panel.board-full .ba-card { height: 100%; display: flex; align-items: center; justify-content: center; }
+.board-panel.board-full .ba-pcb { height: 100%; width: auto; max-width: 100%; }
+/* 全屏看板是“只看板”的模式，浮层提示一律让开，别糊在板子上 */
+body.zoomed #ios-toast { display: none; }
+
+/* 看板模式下把右侧说明列与下方读数条收起来，整块屏只留给板子 */
+.board-panel.board-full .ba-side { display: none; }
+.board-panel.board-full #board-arm > *:not(.ba-main) { display: none; }
+.board-panel.board-full .ba-caption { display: none; }
+.board-panel.board-full .ba-main { flex: 1 1 auto; min-height: 0; }
 /* 实物板：蓝色阻焊、丝印、焊盘全部画在 SVG 里，焊盘用 HTML 叠上去好点击 */
 .ba-card { display: block; }
 .ba-pcb {
@@ -4730,6 +4743,10 @@ html.ios .transport .circle:disabled { background: transparent; color: var(--fai
   width: 100%;
   height: 100%;
   border-radius: 10px;
+}
+/* 板上丝印：不加描边，靠提高亮度和不透明度压在阻焊底上 */
+.ba-art text {
+  paint-order: fill;
 }
 .ba-pins { position: absolute; inset: 0; pointer-events: none; }
 .ba-pins .ba-pad-cell { pointer-events: auto; }
@@ -4769,17 +4786,18 @@ button.ba-pad-cell { cursor: pointer; }
   position: absolute;
   white-space: nowrap;
   font-family: var(--mono);
-  font-size: 7.5px;
+  font-size: 8px;
   line-height: 1;
-  color: #e8f2ff;
-  opacity: 1;
+  color: #f2f8ff;
+  opacity: .96;
   pointer-events: none;
+  text-shadow: 0 1px 1px rgba(4, 16, 31, .55);
 }
 .ba-pad-cell.t span { left: 50%; top: 120%; transform: translateX(-50%); }
 .ba-pad-cell.b span { left: 50%; top: auto; bottom: 120%; transform: translateX(-50%); }
-.ba-pad-cell.s span { left: auto; right: 215%; top: 50%; transform: translateY(-50%); font-size: 6.8px; }
-.ba-pad-cell.e span { left: 128%; right: auto; top: 50%; transform: translateY(-50%); font-size: 6.8px; }
-.ba-pad-cell.w span { left: auto; right: 128%; top: 50%; transform: translateY(-50%); font-size: 6.8px; }
+.ba-pad-cell.s span { left: auto; right: 215%; top: 50%; transform: translateY(-50%); font-size: 7.4px; }
+.ba-pad-cell.e span { left: 120%; right: auto; top: 50%; transform: translateY(-50%); font-size: 7.2px; }
+.ba-pad-cell.w span { left: auto; right: 128%; top: 50%; transform: translateY(-50%); font-size: 7.4px; }
 .ba-pad-cell.x .ba-pad { display: none; }
 #ba-pins .ba-pad-cell.t:first-child .ba-pad { border-radius: 0; }
 .ba-pad-cell.hi .ba-pad { box-shadow: 0 0 0 2px #7cc4ff; }
@@ -4944,32 +4962,35 @@ button.ba-pad-cell { cursor: pointer; }
 }
 .ba-note { margin: 0; font-size: 9px; line-height: 1.5; color: var(--faint); }
 
-/* STM32 工程下的降级说明：默认不占位，切到 STM32 才出现 */
+/* STM32 工程下的降级说明：默认不占位，切到 STM32 才出现。
+   只当一行旁注用，不加底色和描边，免得像“提示卡片”一样抢视线。 */
 .arm-note {
   display: none;
   margin: 0 0 10px;
-  padding: 7px 9px;
-  border: 1px solid rgba(210, 162, 74, .3);
-  border-radius: 5px;
-  background: rgba(210, 162, 74, .08);
+  padding: 0 0 0 8px;
+  border: 0;
+  border-left: 2px solid var(--line);
+  border-radius: 0;
+  background: none;
   font-size: 9.5px;
-  line-height: 1.55;
-  color: var(--muted);
+  line-height: 1.6;
+  color: var(--faint);
 }
 body.arm-chip #board-arm-note,
 body.arm-chip #lesson-arm-note { display: block; }
 body.arm-chip .dev-body .dev-group { display: none; }
 body.arm-chip #lesson-list .lesson-item { opacity: .5; }
-/* 电路实验台是整屏 iframe，提示条走绝对定位，不挤压画面 */
+/* 电路实验台是整屏 iframe，降级说明并到工具条这一行里，不再浮在画面上压住工具按钮 */
 #page-circuit { position: relative; }
 .arm-note-bar {
-  position: absolute;
-  left: 14px;
-  right: 14px;
-  top: 46px;
-  z-index: 3;
+  position: static;
+  flex: 0 1 auto;
+  min-width: 0;
   margin: 0;
-  box-shadow: 0 8px 18px rgba(0, 0, 0, .28);
+  padding: 0 0 0 9px;
+  border-left: 2px solid var(--line);
+  box-shadow: none;
+  color: var(--faint);
 }
 body.arm-chip #circuit-arm-note { display: block; }
 

@@ -1,12 +1,40 @@
 """把 src/ 下的模块拼成单文件 HTML，双击即可离线使用。"""
 import datetime
+import json
 import pathlib
+import sys
 
 base = pathlib.Path(__file__).parent
 src = base / 'src'
+sys.path.insert(0, str(base / 'tools'))
+import gen_arm_board  # noqa: E402
+
 # 构建戳：标题栏右上角显示，用来确认打开的是不是最新版
 stamp = '构建 ' + datetime.datetime.now().strftime('%m-%d %H:%M')
 tpl = (src / 'index.template.html').read_text(encoding='utf-8').replace('__BUILD__', stamp)
+
+# STM32 板面的坐标只有一个数据源：src/arm-geom.json。
+# 模板里留 <!--@ARM:xxx--> 占位，这里用生成脚本填回去，同时把同一份几何塞给交互层。
+geom = json.loads((src / 'arm-geom.json').read_text(encoding='utf-8'))
+for name, frag in gen_arm_board.fragments(geom).items():
+    mark = '<!--@ARM:%s-->' % name
+    if mark not in tpl:
+        raise SystemExit('模板缺少占位符：' + mark)
+    tpl = tpl.replace(mark, frag)
+if '<!--@ARM:' in tpl:
+    raise SystemExit('模板里还有没填上的板面占位符')
+tpl = tpl.replace('/*__ARMGEOM__*/',
+                  'window.ARM_GEOM = ' + json.dumps(geom, ensure_ascii=False,
+                                                    separators=(',', ':')) + ';')
+
+# 8051 板的重复阵列（数码管/点阵/LED/键盘/独立键/排针/主控/晶振）同样只有一个数据源。
+c51 = json.loads((src / 'c51-geom.json').read_text(encoding='utf-8'))
+if '/*__C51GEOM__*/' not in tpl:
+    raise SystemExit('模板缺少占位符：/*__C51GEOM__*/')
+tpl = tpl.replace('/*__C51GEOM__*/',
+                  'window.C51_GEOM = ' + json.dumps(c51, ensure_ascii=False,
+                                                    separators=(',', ':')) + ';')
+
 for key, fn in [('STYLE', 'style.css'), ('VM', 'vm.js'), ('HW', 'hw.js'),
                 ('ARM', 'arm.js'), ('STM32', 'stm32f103.js'),
                 ('STM32DEMO', 'stm32-demo.js'),

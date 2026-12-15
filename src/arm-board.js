@@ -20,39 +20,19 @@
     return list;
   })();
 
-  /* 完整开发板（100×89 mm）的 IO 排针：左侧 PA、右侧 PB、中间 PC 与电源 */
-  var PA_ROW = ['A0', 'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7',
-    'A8', 'A9', 'A10', 'A11', 'A12', 'A15', 'GND', '3V3'];
-  var PB_ROW = ['B0', 'B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7',
-    'B8', 'B9', 'B10', 'B11', 'B12', 'B13', 'B14', 'B15'];
-  var PC_ROW = ['C13', 'C14', 'C15', 'VBAT', '3V3', 'GND', '5V', '3V3'];
-  var EXTRA = [
-    { key: 'BOOT0', x: 282, y: 264, side: 'x', bare: true },
-    { key: 'BOOT0', x: 282, y: 288, side: 'x', bare: true },
-    { key: 'GND', x: 282, y: 312, side: 'x', bare: true },
-    { key: 'BOOT1', x: 282, y: 352, side: 'x', bare: true },
-    { key: 'GND', x: 282, y: 370, side: 'x', bare: true }
-  ];
-  var PAD_DY = 28;
-  var PA_X = 85.5;
-  var PA_Y = 230;
-  var PB_X = 699.5;
-  var PB_Y = 230;
-  var PC_X = 519.5;
-  var PC_Y = 250;
-  var BOARD_W = 760;
-  var BOARD_H = 680;
-
-  /* ---------- 按键 ----------
-     20 个键面在 SVG 里分别是 4×4 矩阵（左上 511,471，格距 42，键面 30）
-     和 4 个独立键（301/347/393/439，y 564）。这里只放透明的点击区，
-     白帽红点还是 SVG 画的那一套，不重复画。 */
-  var KP_X = 511;
-  var KP_Y = 471;
-  var KP_P = 42;
-  var KEY_S = 30;
-  var KB_X = [301, 347, 393, 439];
-  var KB_Y = 564;
+  /* 板面几何只有一份源：src/arm-geom.json。
+     build.py 把它内联成 window.ARM_GEOM，SVG 和这里的点击区读同一组坐标，
+     所以不会再有「SVG 挪了、热区没挪」的错位。 */
+  var GEOM = null;
+  function geom() {
+    if (!GEOM) {
+      GEOM = (typeof window !== 'undefined' && window.ARM_GEOM) || null;
+      if (!GEOM) throw new Error('ARM_GEOM 未加载：请用 npm run build 重新构建页面');
+    }
+    return GEOM;
+  }
+  function boardW() { return geom().board.w; }
+  function boardH() { return geom().board.h; }
 
   /* 接线：矩阵行 PB0~PB3、列 PB4~PB7；独立键 K1=PA0、K2~K4=PB8~PB10 */
   var WIRING = {
@@ -126,8 +106,8 @@
     if (gpio) el.type = 'button';
     else el.setAttribute('aria-hidden', 'true');
     el.className = 'ba-pad-cell ' + side + (gpio ? '' : ' fixed');
-    el.style.left = (x / BOARD_W * 100).toFixed(3) + '%';
-    el.style.top = (y / BOARD_H * 100).toFixed(3) + '%';
+    el.style.left = (x / boardW() * 100).toFixed(3) + '%';
+    el.style.top = (y / boardH() * 100).toFixed(3) + '%';
     if (gpio) {
       el.setAttribute('data-pin', key);
       el.title = opts.label !== undefined ? opts.label : labelOf(key);
@@ -172,10 +152,10 @@
     var el = document.createElement('button');
     el.type = 'button';
     el.className = 'ba-kcell';
-    el.style.left = (x / BOARD_W * 100).toFixed(3) + '%';
-    el.style.top = (y / BOARD_H * 100).toFixed(3) + '%';
-    el.style.width = (w / BOARD_W * 100).toFixed(3) + '%';
-    el.style.height = (h / BOARD_H * 100).toFixed(3) + '%';
+    el.style.left = (x / boardW() * 100).toFixed(3) + '%';
+    el.style.top = (y / boardH() * 100).toFixed(3) + '%';
+    el.style.width = (w / boardW() * 100).toFixed(3) + '%';
+    el.style.height = (h / boardH() * 100).toFixed(3) + '%';
     el.setAttribute('aria-label', label);
     el.title = label;
     el.setAttribute('data-key', spec.code);
@@ -212,11 +192,13 @@
     var host = $('ba-keys');
     if (!host || host.childElementCount) return;
     keyCells.length = 0;
+    var km = geom().keys.matrix;
+    var kp = geom().keys.pad;
     var r, c;
     for (r = 0; r < WIRING.keyRows.length; r++) {
       for (c = 0; c < WIRING.keyCols.length; c++) {
         keyCells.push(addKeyCell(host, { kind: 'matrix', row: r, col: c, code: 'M' + r + c },
-          KP_X + c * KP_P, KP_Y + r * KP_P, KEY_S, KEY_S,
+          km.x0 + c * km.pitch, km.y0 + r * km.pitch, km.size, km.size,
           '矩阵键盘 · 第' + (r + 1) + '行第' + (c + 1) + '列，键码 ' + (r * 4 + c + 1)
             + '：行 PB' + r + '、列 PB' + (4 + c) + '，按住不放程序才读得到。'));
       }
@@ -224,7 +206,7 @@
     for (r = 0; r < PAD_KEY_NAMES.length; r++) {
       var wire = WIRING.padKeys[r];
       keyCells.push(addKeyCell(host, { kind: 'pad', port: wire[0], pin: wire[1], code: 'K' + (r + 1) },
-        KB_X[r], KB_Y, KEY_S, KEY_S,
+        kp.xs[r], kp.y, kp.size, kp.size,
         PAD_KEY_NAMES[r] + ' · P' + wire[0] + wire[1]
           + '：独立按键，按下就是把 P' + wire[0] + wire[1] + ' 拉低接地。'));
     }
@@ -235,18 +217,18 @@
     var pins = $('ba-pins');
     if (!pins || pins.childElementCount) return;
     cells = [];
-    var i;
-    for (i = 0; i < PA_ROW.length; i++) {
-      addPad(pins, PA_ROW[i], PA_X, PA_Y + i * PAD_DY, 'e');
+    var g = geom();
+    var i, r, row;
+    for (r = 0; r < g.rows.length; r++) {
+      row = g.rows[r];
+      for (i = 0; i < row.labels.length; i++) {
+        addPad(pins, row.labels[i], row.x, row.y + i * row.dy, row.side);
+      }
     }
-    for (i = 0; i < PB_ROW.length; i++) {
-      addPad(pins, PB_ROW[i], PB_X, PB_Y + i * PAD_DY, 'e');
-    }
-    for (i = 0; i < PC_ROW.length; i++) {
-      addPad(pins, PC_ROW[i], PC_X, PC_Y + i * PAD_DY, 's');
-    }
-    for (i = 0; i < EXTRA.length; i++) {
-      addPad(pins, EXTRA[i].key, EXTRA[i].x, EXTRA[i].y, EXTRA[i].side, EXTRA[i]);
+    for (i = 0; i < g.boot.pads.length; i++) {
+      var bp = g.boot.pads[i];
+      var hd = g.boot.headers[bp.h];
+      addPad(pins, bp.key, hd.x + g.boot.pinOffset, hd.holes[bp.i], 'x', { bare: true });
     }
     buildKeys();
   }

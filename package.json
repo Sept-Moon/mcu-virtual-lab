@@ -56,7 +56,8 @@
     "shots:desktop": "node tools/shots-desktop.js",
     "release:local": "npm run build && npm run lint && npm test && npm run test:desktop && npm run arm:slim && npm run dist:win",
     "verify": "node tools/verify.js",
-    "test:stm32-ui": "node tools/check-armboard-ui.js"
+    "test:stm32-ui": "node tools/check-armboard-ui.js",
+    "test:c51-ui": "node tools/check-c51-board.js"
   },
   "build": {
     "appId": "com.syh.c51lab",

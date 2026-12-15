@@ -275,6 +275,26 @@ async function overlays(page) {
   ok(lessonNote, '讲义页出现「只覆盖 8051」提示');
   await page.evaluate(() => document.getElementById('page-board').classList.add('active'));
 
+  /* 7.5 板上丝印不许互相压字（与 51 板同一条规则） */
+  const silkCrowd = await page.evaluate(() => {
+    const svg = document.querySelector('#board-arm .ba-art');
+    const items = Array.prototype.slice.call(svg.querySelectorAll('text')).map(t => {
+      const b = t.getBBox();
+      return { s: (t.textContent || '').trim(), x: b.x, y: b.y, w: b.width, h: b.height };
+    }).filter(t => t.s);
+    const bad = [];
+    for (let i = 0; i < items.length; i++) {
+      for (let j = i + 1; j < items.length; j++) {
+        const a = items[i], b = items[j];
+        const dx = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+        const dy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+        if (dx > 1 && dy > 1) bad.push([a.s, b.s]);
+      }
+    }
+    return bad;
+  });
+  ok(silkCrowd.length === 0, '丝印之间没有互相压字', silkCrowd.slice(0, 4));
+
   /* 8. 从自绘菜单切回 8051：板子整块还原，也不弹东西 */
   await switchChipByMenu(page, 'stc15f2k60s2');
   s = await page.evaluate(() => ({

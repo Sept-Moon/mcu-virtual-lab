@@ -107,6 +107,8 @@ sandbox.self = sandbox;
 sandbox.globalThis = sandbox;
 
 const ctx = vmModule.createContext(sandbox);
+// 板面坐标在构建时由 build.py 内联成 window.C51_GEOM，这里按同样口径喂一份
+sandbox.C51_GEOM = JSON.parse(fs.readFileSync(path.join(__dirname, 'src', 'c51-geom.json'), 'utf-8'));
 for (const f of ['vm.js', 'hw.js', 'encoding.js', 'app.js']) {
   const code = fs.readFileSync(path.join(__dirname, 'src', f), 'utf-8');
   try {
