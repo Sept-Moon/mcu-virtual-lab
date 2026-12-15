@@ -2422,12 +2422,14 @@ body.zoomed .appbar { display: none; }
 .dev-card {
   position: relative;
   padding: 12px 12px 12px;
-  /* 器件卡只靠一条极细描边界定范围，不再铺灰底——大面积淡底就是“生硬”的来源 */
-  border: 1px solid rgba(255, 255, 255, .07); border-radius: var(--r-sm);
-  background: none;
+  /* 卡片重新给回底色：抬高一层的蓝石墨面 + 顶部一层很淡的高光，不是原来的灰色块 */
+  border: 1px solid var(--line-soft); border-radius: var(--r-sm);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .045), rgba(255, 255, 255, 0) 64%),
+    var(--surface, var(--panel-soft));
   transition: border-color .18s var(--ease), background .18s var(--ease);
 }
-.dev-card:hover { border-color: rgba(255, 255, 255, .14); }
+.dev-card:hover { border-color: var(--line); }
 .dev-head { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; min-width: 0; }
 .dev-head b {
   flex: 1 1 auto; min-width: 0; font-size: var(--fs-5); font-weight: 600; color: var(--ink);
@@ -2453,9 +2455,8 @@ html.ios.light .dev-panel .dev-action { color: #0062cc; }
 html.ios.light .dev-panel .dev-action:hover { color: #004f9e; }
 .dev-readout {
   margin: 1px 0 12px; padding: 8px 8px;
-  border: 1px solid rgba(255, 255, 255, .07); border-radius: var(--r-sm);
-  /* 读数窗不再用实心灰块，改成 4% 白，和器件卡一起“退到背景里” */
-  background: rgba(255, 255, 255, .04); color: var(--ink);
+  border: 1px solid var(--line-soft); border-radius: var(--r-sm);
+  background: var(--inset); color: var(--ink);
   font: var(--fs-6)/1.4 var(--mono); letter-spacing: .02em; text-align: center;
   font-variant-numeric: tabular-nums;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -3279,16 +3280,19 @@ html.light #board svg { filter: drop-shadow(0 14px 30px rgba(16, 24, 40, .15)); 
 
 html.ios {
   color-scheme: dark;
-  --bg: #000;
-  --fg-rgb: 255, 255, 255;
-  --inset: #1c1c1e;
-  --ink: #f2f2f7;
-  --muted: rgba(235, 235, 245, var(--a-3));
-  --faint: rgba(235, 235, 245, var(--a-5));
-  --line: rgba(84, 84, 88, .52);
-  --line-soft: rgba(84, 84, 88, .3);
-  --panel: #1c1c1e;
-  --panel-soft: #1c1c1e;
+  /* 中性色从纯黑灰改成「蓝石墨」：底色带一点冷调，和开发板的蓝呼应，
+     纯 #000 + #1c1c1e 的搭配会显得发死、块面之间只有明度差没有色相差 */
+  --bg: #0a0c11;
+  --fg-rgb: 235, 241, 250;
+  --inset: #0e1119;
+  --ink: #eef3fa;
+  --muted: rgba(232, 238, 247, var(--a-3));
+  --faint: rgba(232, 238, 247, var(--a-5));
+  --line: rgba(126, 148, 180, .34);
+  --line-soft: rgba(126, 148, 180, .2);
+  --panel: #151922;
+  --panel-soft: #151922;
+  --surface: #1a1f2a;
   --hover: rgba(255, 255, 255, var(--a-5));
   --white: #fff;
   --accent: #4da3ff;
