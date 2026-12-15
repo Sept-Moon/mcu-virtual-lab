@@ -310,23 +310,23 @@ html.desktop.light .dm-title, html.desktop.light .dm-head { color: rgba(36, 56, 
 .head-right { margin-left: auto; display: flex; align-items: center; gap: 16px; }
 .head-btn {
   appearance: none;
-  border: 1px solid rgba(var(--fg-rgb), var(--a-5));
-  background: rgba(var(--fg-rgb), var(--a-5));
+  /* 顶上这几颗小胶囊不用发丝描边：1px 半透明环在 1× 屏上只会显得毛躁，改成纯色块 */
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, .09);
   color: var(--muted);
   font-family: var(--sans);
-  font-size: var(--fs-2);
+  font-size: var(--fs-3);
   line-height: 1;
   letter-spacing: .02em;
-  padding: 4px 8px;
-  border-radius: var(--r-sm);
+  padding: 4px 10px;
+  border-radius: var(--r-full);
   cursor: pointer;
   white-space: nowrap;
-  transition: color .2s var(--ease), background .2s var(--ease), border-color .2s var(--ease);
+  transition: color .2s var(--ease), background .2s var(--ease);
 }
 .head-btn:hover {
   color: var(--ink);
-  background: rgba(var(--fg-rgb), var(--a-5));
-  border-color: rgba(var(--fg-rgb), var(--a-5));
+  background: rgba(255, 255, 255, .14);
 }
 .head-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
@@ -334,8 +334,8 @@ html.desktop.light .dm-title, html.desktop.light .dm-head { color: rgba(36, 56, 
    结构照参考图：一条胶囊轨道 + 两枚图标（太阳在左、月亮在右）+ 压在当前档位上的白色圆滑块。
    描边跟「空白工程」状态胶囊同一路数：1px 发丝线（--line），不再用深色粗环。 */
 .theme-sw {
-  --ts-track: rgba(var(--fg-rgb), var(--a-5));
-  --ts-ring: var(--line);
+  --ts-track: rgba(255, 255, 255, .07);
+  --ts-ring: rgba(255, 255, 255, .1);
   --ts-knob: #ffffff;
   --ts-sun-on: #2f7d6d;
   --ts-moon-on: #2f7d6d;
@@ -370,9 +370,9 @@ html.desktop.light .dm-title, html.desktop.light .dm-head { color: rgba(36, 56, 
 .theme-sw .ts-ic {
   position: absolute;
   top: 50%;
-  width: 12px;
-  height: 12px;
-  margin-top: -6px;
+  width: 14px;
+  height: 14px;
+  margin-top: -7px;
   pointer-events: none;
   transition: color .22s var(--ease), opacity .22s var(--ease);
 }

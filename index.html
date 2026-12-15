@@ -333,23 +333,23 @@ html.desktop.light .dm-title, html.desktop.light .dm-head { color: rgba(36, 56, 
 .head-right { margin-left: auto; display: flex; align-items: center; gap: 16px; }
 .head-btn {
   appearance: none;
-  border: 1px solid rgba(var(--fg-rgb), var(--a-5));
-  background: rgba(var(--fg-rgb), var(--a-5));
+  /* 顶上这几颗小胶囊不用发丝描边：1px 半透明环在 1× 屏上只会显得毛躁，改成纯色块 */
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, .09);
   color: var(--muted);
   font-family: var(--sans);
-  font-size: var(--fs-2);
+  font-size: var(--fs-3);
   line-height: 1;
   letter-spacing: .02em;
-  padding: 4px 8px;
-  border-radius: var(--r-sm);
+  padding: 4px 10px;
+  border-radius: var(--r-full);
   cursor: pointer;
   white-space: nowrap;
-  transition: color .2s var(--ease), background .2s var(--ease), border-color .2s var(--ease);
+  transition: color .2s var(--ease), background .2s var(--ease);
 }
 .head-btn:hover {
   color: var(--ink);
-  background: rgba(var(--fg-rgb), var(--a-5));
-  border-color: rgba(var(--fg-rgb), var(--a-5));
+  background: rgba(255, 255, 255, .14);
 }
 .head-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
@@ -357,8 +357,8 @@ html.desktop.light .dm-title, html.desktop.light .dm-head { color: rgba(36, 56, 
    结构照参考图：一条胶囊轨道 + 两枚图标（太阳在左、月亮在右）+ 压在当前档位上的白色圆滑块。
    描边跟「空白工程」状态胶囊同一路数：1px 发丝线（--line），不再用深色粗环。 */
 .theme-sw {
-  --ts-track: rgba(var(--fg-rgb), var(--a-5));
-  --ts-ring: var(--line);
+  --ts-track: rgba(255, 255, 255, .07);
+  --ts-ring: rgba(255, 255, 255, .1);
   --ts-knob: #ffffff;
   --ts-sun-on: #2f7d6d;
   --ts-moon-on: #2f7d6d;
@@ -393,9 +393,9 @@ html.desktop.light .dm-title, html.desktop.light .dm-head { color: rgba(36, 56, 
 .theme-sw .ts-ic {
   position: absolute;
   top: 50%;
-  width: 12px;
-  height: 12px;
-  margin-top: -6px;
+  width: 14px;
+  height: 14px;
+  margin-top: -7px;
   pointer-events: none;
   transition: color .22s var(--ease), opacity .22s var(--ease);
 }
@@ -5126,7 +5126,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     <button id="btn-keys" class="head-btn" type="button" title="快捷键一览" aria-label="查看快捷键">?</button>
     <button id="btn-theme" class="theme-sw" type="button" title="切换浅色 / 深色主题" aria-label="切换浅色或深色主题" aria-pressed="false">
       <span class="ts-knob" aria-hidden="true"></span>
-      <svg class="ts-ic ts-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M5.1 5.1l1.6 1.6M17.3 17.3l1.6 1.6M18.9 5.1l-1.6 1.6M6.7 17.3l-1.6 1.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <svg class="ts-ic ts-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><path d="M12 3.4v1.8M12 18.8v1.8M3.4 12h1.8M18.8 12h1.8M6.2 6.2l1.3 1.3M16.5 16.5l1.3 1.3M17.8 6.2l-1.3 1.3M7.5 16.5l-1.3 1.3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
       <svg class="ts-ic ts-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4 14.1A8.6 8.6 0 1 1 9.9 3.6a6.6 6.6 0 0 0 10.5 10.5Z" fill="currentColor"/></svg>
     </button>
     <span id="status" class="status">已停止</span>
