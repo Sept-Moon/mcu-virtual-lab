@@ -1365,7 +1365,7 @@ window.addEventListener('message', function (e) {
   </div>
   <div class="head-right">
     <span class="head-note">电阻电容电感 · 二极管三极管 · 电路定理</span>
-    <span class="build-tag" id="build-tag">构建 12-18 22:37</span>
+    <span class="build-tag" id="build-tag">构建 12-18 22:49</span>
   </div>
 </header>
 
@@ -1405,12 +1405,12 @@ window.addEventListener('message', function (e) {
           <div class="lib-section" id="sec-wujian">
             <div class="lib-title">实物元件（插进面包板孔）</div>
             <div class="palette" id="palette-wujian"></div>
-            <div class="lib-tip"><span>点一下放到画布；选中后按 Delete / Backspace，或点右栏「删除这个元件」，R 旋转 90°。</span></div>
+            <div class="lib-tip"><span>点一下放到画布；选中后 Delete 删除，R 旋转 90°。</span></div>
           </div>
           <div class="lib-section" id="sec-db">
             <div class="lib-title">杜邦线（点两个孔连接）</div>
             <div class="db-yanse" id="db-yanse"></div>
-            <div class="lib-tip"><span>先选颜色，再依次点面包板上的两个孔就连一根杜邦线；点已有的线选中，Delete 删除。</span></div>
+            <div class="lib-tip"><span>选颜色，点两个孔连一根；Delete 删除。</span></div>
           </div>
           <div class="lib-section" id="sec-palette">
             <div class="lib-title">点一下放到画布</div>
@@ -1433,8 +1433,8 @@ window.addEventListener('message', function (e) {
         <div class="canvas-wrap" id="canvas-wrap">
           <canvas id="canvas-dots" class="canvas-dots" aria-hidden="true"></canvas>
           <svg id="circuit" xmlns="http://www.w3.org/2000/svg" aria-label="电路图"></svg>
-          <div class="canvas-hint" id="canvas-hint">从左边点一个元件开始搭电路
-滚轮缩放 · 空格 + 拖动平移</div>
+          <div class="canvas-hint" id="canvas-hint">点左边的元件放到画布
+滚轮缩放，空格拖动</div>
           <div class="ckt-pin-tip" id="ckt-pin-tip" hidden></div>
           <div class="canvas-tools">
             <button id="btn-hand" class="ghost" type="button" title="抓手工具：拖动画布（再点一次退出，或按空格临时使用）">抓手</button>
@@ -1457,7 +1457,7 @@ window.addEventListener('message', function (e) {
         <div class="tran" id="ban-tran-box" hidden>
           <div class="la-h">
             <b>瞬态分析</b>
-            <span class="la-note">把电容、电感按时间推进，横轴是仿真时间</span>
+            <span class="la-note">电容电感按时间推进，横轴是仿真时间</span>
             <span class="sp"></span>
             <button id="tran-run" class="ghost" type="button">▶ 开始</button>
             <button id="tran-reset" class="ghost" type="button">复位</button>
@@ -1478,11 +1478,11 @@ window.addEventListener('message', function (e) {
       <aside class="panel data-panel">
         <div class="panel-h"><span class="idx">03</span><h2 id="param-title">元件参数</h2></div>
         <div class="panel-b" id="param-list">
-          <div class="empty-note">选中画布上的元件，这里可以改它的参数</div>
+          <div class="empty-note">选中元件后可改参数</div>
         </div>
         <div class="panel-h sub-h"><span class="idx">04</span><h2>实时计算</h2></div>
         <div class="panel-b readout" id="readout">
-          <div class="empty-note">搭好电路后，这里显示电压、电流和功率</div>
+          <div class="empty-note">搭好电路后显示电压、电流、功率</div>
         </div>
       </aside>
     </div>
@@ -1514,12 +1514,12 @@ window.addEventListener('message', function (e) {
         <div class="hex-asm" id="pin-asm" hidden></div>
         <div class="panel-h sub-h"><span class="idx">02</span><h2>端口电平</h2><span class="sp"></span></div>
         <div class="panel-b pin-status" id="pin-status">
-          <div class="empty-note">点运行后，P0~P3 各脚电平实时显示（红=低电平 0，灰=高电平 1）</div>
+          <div class="empty-note">运行后实时显示 P0~P3 电平；红=0，灰=1</div>
         </div>
         <div class="panel-h sub-h"><span class="idx">03</span><h2>飞线</h2><span class="sp"></span>
           <button id="pin-clear-wire" class="ghost" type="button">清空</button></div>
         <div class="panel-b pin-wires-box" id="pin-wires">
-          <div class="empty-note">点两个引脚即可拉一根飞线（如 P2.0 → P3.2）。</div>
+          <div class="empty-note">点两个引脚拉一根飞线，如 P2.0 → P3.2</div>
         </div>
       </aside>
 
@@ -1544,7 +1544,7 @@ window.addEventListener('message', function (e) {
         <div class="la" id="pin-la-box" hidden>
           <div class="la-h">
             <b>逻辑分析仪</b>
-            <span class="la-note">记录程序写端口，横轴是虚拟时间</span>
+            <span class="la-note">记录端口写入，横轴是虚拟时间</span>
             <span class="sp"></span>
             <label>端口<select id="la-port" class="mini-sel"><option>P0</option><option selected>P1</option><option>P2</option><option>P3</option></select></label>
             <label>测量位<select id="la-bit" class="mini-sel"><option value="0" selected>0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option></select></label>
@@ -7992,7 +7992,7 @@ window.addEventListener('message', function (e) {
     if (banTitleQian != null) {
       var t1 = $('ckt-title'), d1 = $('ckt-desc');
       if (t1) t1.textContent = components.length ? banTitleQian : '自由搭建';
-      if (d1) d1.textContent = components.length ? banDescQian : '从左边元件库取元件';
+      if (d1) d1.textContent = components.length ? banDescQian : '';
       banTitleQian = null; banDescQian = null;
     }
     if (banQian != null) {
@@ -10374,7 +10374,7 @@ window.addEventListener('message', function (e) {
     selectedWire = null;
     if (!pendingPin) {
       pendingPin = { id: id, pin: pin };
-      $('ckt-status').textContent = '已选中引脚，再点另一个引脚连线（点空白处取消）';
+      $('ckt-status').textContent = '已选中引脚，再点另一个';
       render();
       return;
     }
@@ -10651,7 +10651,7 @@ window.addEventListener('message', function (e) {
     var row2 = el('div', 'param-row', null, host);
     el('label', null, '朝向', row2);
     el('span', 'pv', (ban.rot || 0) + '°', row2);
-    el('div', 'empty-note', '拖动这块板靠近另一块会自动磁吸拼接；点板上的两个方孔就能连一根杜邦线。', host);
+    el('div', 'empty-note', '两块板靠近会磁吸拼接；点两个方孔连一根杜邦线。', host);
     var act = el('div', 'comp-actions', null, host);
     var del = el('button', 'ghost danger', '删除这块面包板', act);
     del.type = 'button';
@@ -10701,11 +10701,11 @@ window.addEventListener('message', function (e) {
     }
     /* 面包板页不显示原理图元件的参数面板（画布上那些元件已被隐藏） */
     if (banKai) {
-      el('div', 'empty-note', '选中面包板或实物元件，这里显示它的详情', host);
+      el('div', 'empty-note', '选中面包板或元件后显示详情', host);
       return;
     }
     if (!selected || !compAt(selected)) {
-      el('div', 'empty-note', '选中画布上的元件或导线，这里显示它的详情', host);
+      el('div', 'empty-note', '选中元件或导线后显示详情', host);
       return;
     }
     var c = compAt(selected);
@@ -10782,7 +10782,7 @@ window.addEventListener('message', function (e) {
       wudian: '未接电源', budian: '回路不成立', kong: '未求解'
     };
     if (!wujian.length) {
-      el('div', 'empty-note', '面包板还没插元件：从左边「实物元件」拖一个到孔上，再用杜邦线把电池接进来。', host);
+      el('div', 'empty-note', '面包板是空的。从左边拖元件插到孔上，再用杜邦线接电池。', host);
       return;
     }
     var qj = qjJieguo || wjQiuJie();
@@ -10945,7 +10945,7 @@ window.addEventListener('message', function (e) {
 
     /* 自由搭建：用通用求解器 */
     if (!sol || !sol.ok) {
-      el('div', 'empty-note', sol ? (sol.error || '电路未闭合，无法求解') : '搭好电路后，这里显示电压、电流和功率', host);
+      el('div', 'empty-note', sol ? (sol.error || '电路未闭合，无法求解') : '搭好电路后显示电压、电流、功率', host);
       return;
     }
     /* 节点电压 */
@@ -12362,7 +12362,7 @@ window.addEventListener('message', function (e) {
       components = []; wires = [];
       selected = null; selectedWire = null; pendingPin = null;
       currentPreset = '';
-      $('ckt-title').textContent = '自由搭建'; $('ckt-desc').textContent = '从左边元件库取元件';
+      $('ckt-title').textContent = '自由搭建'; $('ckt-desc').textContent = '';
       syncPresetButtons();
     }
     scheduleSaveCircuit();
@@ -14939,7 +14939,7 @@ window.addEventListener('message', function (e) {
   function renderWireList() {
     var host = $('pin-wires');
     if (!wires.length) {
-      host.innerHTML = '<div class="empty-note">点两个引脚就能拉一根飞线（如 P2.0 → P3.2）。也可以用滚轮放大到芯片上再点。</div>';
+      host.innerHTML = '<div class="empty-note">点两个引脚拉一根飞线，如 P2.0 → P3.2</div>';
       return;
     }
     var h = '';
