@@ -1334,6 +1334,15 @@ html.ios .drc-item .drc-hint { font-size: 10.5px; }
 html.ios .checklist .ck-item { font-size: 11.5px; }
 html.ios .fablist .fab-item { font-size: 11px; }
 
+/* 元件库帮助文案降级成一行脚注：不再用强调色卡片和标题，避免整栏像新手引导 */
+.lib-tip,
+html.ios .lib-tip {
+  margin: 6px 0 14px; padding: 0 2px; border: 0; border-radius: 0; background: none;
+  font-size: var(--fs-2); color: var(--faint); line-height: 1.65;
+}
+.lib-tip span,
+html.ios .lib-tip span { color: inherit; }
+.lib-tip b { display: none; }
 
 </style>
 <script>
@@ -1365,7 +1374,7 @@ window.addEventListener('message', function (e) {
   </div>
   <div class="head-right">
     <span class="head-note">电阻电容电感 · 二极管三极管 · 电路定理</span>
-    <span class="build-tag" id="build-tag">构建 12-18 22:49</span>
+    <span class="build-tag" id="build-tag">构建 12-18 22:54</span>
   </div>
 </header>
 
@@ -1390,31 +1399,30 @@ window.addEventListener('message', function (e) {
       <aside class="panel lib-panel">
         <div class="panel-h"><span class="idx">01</span><h2>元件库</h2></div>
         <div class="panel-b">
+          <div class="lib-section" id="sec-palette">
+            <div class="lib-title">基础元件</div>
+            <div class="palette" id="palette"></div>
+          </div>
           <div class="lib-section" id="sec-presets">
-            <div class="lib-title">预置电路（示例）</div>
+            <div class="lib-title">示例电路</div>
             <div class="presets" id="presets"></div>
           </div>
-          <div class="lib-tip" id="lib-tip">
-            <b>怎么连线</b>
-            <span>拖两个引脚连线；单击导线选中、Delete 删除。滚轮缩放，空格拖动平移。</span>
-          </div>
           <div class="lib-section" id="sec-breadboard">
-            <div class="lib-title">面包板（可多块拼接）</div>
+            <div class="lib-title">面包板</div>
             <div class="palette" id="palette-breadboard"></div>
           </div>
+          <div class="lib-tip" id="lib-tip">
+            <span>拖动引脚连线，Delete 删除。</span>
+          </div>
           <div class="lib-section" id="sec-wujian">
-            <div class="lib-title">实物元件（插进面包板孔）</div>
+            <div class="lib-title">实物元件</div>
             <div class="palette" id="palette-wujian"></div>
             <div class="lib-tip"><span>点一下放到画布；选中后 Delete 删除，R 旋转 90°。</span></div>
           </div>
           <div class="lib-section" id="sec-db">
-            <div class="lib-title">杜邦线（点两个孔连接）</div>
+            <div class="lib-title">杜邦线</div>
             <div class="db-yanse" id="db-yanse"></div>
             <div class="lib-tip"><span>选颜色，点两个孔连一根；Delete 删除。</span></div>
-          </div>
-          <div class="lib-section" id="sec-palette">
-            <div class="lib-title">点一下放到画布</div>
-            <div class="palette" id="palette"></div>
           </div>
         </div>
       </aside>
@@ -7973,18 +7981,18 @@ window.addEventListener('message', function (e) {
     var hint = $('canvas-hint');
     if (hint) {
       if (banQian == null) banQian = hint.innerHTML;
-      hint.innerHTML = '点左侧「全尺寸 830 点」放一块面包板\n元件拖到孔上自动吸附 · 滚轮缩放 · 空格 + 拖动平移';
+      hint.innerHTML = '点左侧放一块面包板\n元件拖到孔上自动吸附';
     }
     var tip = $('lib-tip');
     if (tip) {
       if (banTipQian == null) banTipQian = tip.innerHTML;
-      tip.innerHTML = '<b>面包板怎么用</b><span>先放一块板，再把电阻、LED 等实物元件拖到孔上会自动吸附；点两个孔连一根杜邦线，右侧实时判定回路是否成立、元件会不会亮。</span>';
+      tip.innerHTML = '<span>点两个孔连线。</span>';
     }
     if (banYiDao) { render(); return; }
     banYiDao = true;
     $('ckt-status').textContent = breadboards.length
-      ? ('面包板模式：已有 ' + breadboards.length + ' 块板，点两个孔连杜邦线，元件拖到孔上自动吸附')
-      : '面包板模式：点左侧「全尺寸 830 点」或「半尺寸 400 点」放一块板';
+      ? ('面包板模式 · ' + breadboards.length + ' 块板')
+      : '面包板模式：先放一块板';
     render();
   }
   function chuBanMoShi() {
@@ -8919,7 +8927,7 @@ window.addEventListener('message', function (e) {
   /* ================= 预置电路 ================= */
   var PRESETS = {
     led: {
-      title: 'LED 限流电路', desc: '5V 点亮 Vf≈2V 的 LED，R=(VCC−Vf)/If',
+      title: 'LED 限流电路', desc: '5V · Vf 2V · 600Ω',
       build: function () {
         return {
           comps: [
@@ -8938,7 +8946,7 @@ window.addEventListener('message', function (e) {
       }
     },
     divider: {
-      title: '分压采样电路', desc: 'R1=10k、R2=20k，中间抽头送 ADC',
+      title: '分压采样电路', desc: '10kΩ / 20kΩ · 抽头 3.33V',
       build: function () {
         return {
           comps: [
@@ -8957,7 +8965,7 @@ window.addEventListener('message', function (e) {
       }
     },
     rc: {
-      title: 'RC 充放电', desc: 'R=10k、C=100μF，τ=RC=1s',
+      title: 'RC 充放电', desc: '10kΩ · 100μF · τ 1s',
       build: function () {
         return {
           comps: [
@@ -8978,7 +8986,7 @@ window.addEventListener('message', function (e) {
       }
     },
     transistor: {
-      title: '三极管开关驱动 LED', desc: '5V/18.7mA/β=100，Rb 取 7.5kΩ 留 3 倍饱和裕量',
+      title: '三极管开关驱动 LED', desc: 'β 100 · Rb 7.5kΩ · Ic 18.7mA',
       build: function () {
         return {
           comps: [
@@ -10782,7 +10790,7 @@ window.addEventListener('message', function (e) {
       wudian: '未接电源', budian: '回路不成立', kong: '未求解'
     };
     if (!wujian.length) {
-      el('div', 'empty-note', '面包板是空的。从左边拖元件插到孔上，再用杜邦线接电池。', host);
+      el('div', 'empty-note', '面包板上还没有元件', host);
       return;
     }
     var qj = qjJieguo || wjQiuJie();
@@ -11029,7 +11037,7 @@ window.addEventListener('message', function (e) {
         components.push(c);
         selected = c.id;
         selectedWire = null;
-        $('ckt-status').textContent = '已放置 ' + KINDS[kind].label + '，点引脚连线';
+        $('ckt-status').textContent = '已放置 ' + KINDS[kind].label;
         render();
       });
     });
@@ -11071,7 +11079,7 @@ window.addEventListener('message', function (e) {
         breadboards.push(ban);
         selectedBan = ban.id; selected = null; selectedWire = null;
         wangLuoZang();
-        $('ckt-status').textContent = '已放置 ' + kuan.ming + '，拖动靠近另一块可磁吸拼接';
+        $('ckt-status').textContent = '已放置 ' + kuan.ming;
         render();
         /* 第一块板放下去时按实际尺寸收进视野：830 点整板很宽，
            沿用上一页的 160% 缩放会把两头都裁掉，只剩中间几列。 */
@@ -11153,7 +11161,7 @@ window.addEventListener('message', function (e) {
   function dianKong(dizhi) {
     if (!dbDiyiji) {
       dbDiyiji = dizhi;
-      $('ckt-status').textContent = '再点一个孔完成杜邦线（Esc 取消）';
+      $('ckt-status').textContent = '再点一个孔，Esc 取消';
       render();
       return;
     }
