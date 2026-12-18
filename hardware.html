@@ -341,9 +341,23 @@ html.ban-mode #btn-reset-ckt { display: none; }
   border-radius: var(--r-sm); padding: 4px 8px; font-family: var(--mono); font-size: var(--fs-3);
 }
 .comp-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.comp-actions.three { grid-template-columns: repeat(3, 1fr); }
+.comp-actions.one { grid-template-columns: 1fr; }
 .comp-actions .ghost { padding: 8px 8px; text-align: center; }
 .comp-actions .danger { color: var(--danger); border-color: rgba(255,122,107,.28); }
 .comp-actions .danger:hover { background: rgba(255,122,107,.1); color: var(--danger); }
+.param-row input[type=text]:focus { outline: none; border-color: var(--accent); }
+.param-row.slider-only { margin-top: -6px; }
+.param-row.toggle-row { display: flex; align-items: center; justify-content: space-between; }
+.param-row.toggle-row label { margin-bottom: 0; }
+.toggle-wrap { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-2); color: var(--muted); }
+.switch { position: relative; width: 38px; height: 22px; padding: 0; border: 0; border-radius: 11px;
+  background: rgba(120,120,128,.35); cursor: pointer; transition: background .18s; }
+.switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px;
+  border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.28); transition: transform .18s; }
+.switch.on { background: var(--accent); }
+.switch.on::after { transform: translateX(16px); }
+.param-note { margin: 8px 0 2px; font-size: var(--fs-2); color: var(--faint); line-height: 1.7; }
 .wire-info { font-size: var(--fs-2); line-height: 1.8; color: var(--muted); margin-bottom: 10px; }
 .wire-info .wi-row { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line-soft); }
 .wire-info .wi-row span { color: var(--muted); }
@@ -1374,7 +1388,7 @@ window.addEventListener('message', function (e) {
   </div>
   <div class="head-right">
     <span class="head-note">电阻电容电感 · 二极管三极管 · 电路定理</span>
-    <span class="build-tag" id="build-tag">构建 12-18 22:54</span>
+    <span class="build-tag" id="build-tag">构建 12-18 23:05</span>
   </div>
 </header>
 
@@ -10436,9 +10450,10 @@ window.addEventListener('message', function (e) {
     /* 阻值类：文本输入 + 滑块 */
     if (kd === 'dianzu' || kd === 'dianweiqi') {
       var rz = el('div', 'param-row', null, host);
-      var lab = el('label', null, '阻值（可输入 10k / 4R7）', rz);
+      el('label', null, '阻值', rz);
       var inp = el('input', null, null, rz);
-      inp.type = 'text'; inp.value = C.fmtR(wj.r).replace(' ', '');
+      inp.type = 'text'; inp.title = '可输入 10k、4R7、1M';
+      inp.value = C.fmtR(wj.r).replace(' ', '');
       inp.addEventListener('change', function () {
         var v = C.parseValue(this.value);
         if (isFinite(v) && v > 0) {
@@ -10447,16 +10462,14 @@ window.addEventListener('message', function (e) {
           render();
         } else this.value = C.fmtR(wj.r).replace(' ', '');
       });
-      var hz = el('div', 'param-row', null, host);
-      var hl = el('label', null, '快速调节', hz);
-      var hv = el('span', 'pv', C.fmtR(wj.r), hl);
+      var hz = el('div', 'param-row slider-only', null, host);
       var hs = el('input', null, null, hz);
-      hs.type = 'range';
+      hs.type = 'range'; hs.setAttribute('aria-label', '阻值');
       if (kd === 'dianzu') { hs.min = 10; hs.max = 100000; hs.step = 10; } else { hs.min = 100; hs.max = 10000; hs.step = 100; }
       hs.value = wj.r;
       hs.addEventListener('input', function () {
         wj.r = parseFloat(this.value) || 1;
-        hv.textContent = C.fmtR(wj.r);
+        inp.value = C.fmtR(wj.r).replace(' ', '');
         wangLuoZang();
         render(true);
       });
@@ -10485,31 +10498,45 @@ window.addEventListener('message', function (e) {
         b.title = p[0];
         b.onclick = function () { pushHistory(); wj.yanse = p[1]; render(); scheduleSaveCircuit(); };
       });
-      el('div', 'formula', '长脚是阳极（A），短脚是阴极（K）；接反了不亮。', host);
+      el('div', 'param-note', '长脚阳极，短脚阴极。', host);
     } else if (kd === 'kaiguan') {
-      var kb = el('button', 'ghost', wj.bihe ? '拨回断开位置' : '拨到闭合位置', host);
-      kb.style.marginTop = '10px';
-      kb.onclick = function () { pushHistory(); wj.bihe = !wj.bihe; wangLuoZang(); render(); scheduleSaveCircuit(); };
-      el('div', 'formula', '闭合后两个引脚在器件内部导通，等价于一根导线。', host);
+      var krow = el('div', 'param-row toggle-row', null, host);
+      el('label', null, '状态', krow);
+      var kw = el('span', 'toggle-wrap', wj.bihe ? '闭合' : '断开', krow);
+      var ks = el('button', 'switch' + (wj.bihe ? ' on' : ''), null, kw);
+      ks.type = 'button';
+      ks.setAttribute('aria-pressed', wj.bihe ? 'true' : 'false');
+      ks.setAttribute('aria-label', '开关状态');
+      ks.onclick = function () { pushHistory(); wj.bihe = !wj.bihe; wangLuoZang(); render(); scheduleSaveCircuit(); };
+      el('div', 'param-note', '闭合后两脚直通。', host);
     } else if (kd === 'anjian') {
-      var ab = el('button', 'ghost', wj.anxia ? '松开按键' : '按住按键', host);
-      ab.style.marginTop = '10px';
-      ab.onclick = function () { pushHistory(); wj.anxia = !wj.anxia; wangLuoZang(); render(); scheduleSaveCircuit(); };
-      el('div', 'formula', '四脚轻触键：同侧两脚常通，按下后四脚全通。', host);
+      var arow = el('div', 'param-row toggle-row', null, host);
+      el('label', null, '状态', arow);
+      var aw = el('span', 'toggle-wrap', wj.anxia ? '按下' : '弹起', arow);
+      var asw = el('button', 'switch' + (wj.anxia ? ' on' : ''), null, aw);
+      asw.type = 'button';
+      asw.setAttribute('aria-pressed', wj.anxia ? 'true' : 'false');
+      asw.setAttribute('aria-label', '按键状态');
+      asw.onclick = function () { pushHistory(); wj.anxia = !wj.anxia; wangLuoZang(); render(); scheduleSaveCircuit(); };
+      el('div', 'param-note', '同侧两脚常通，按下后四脚全通。', host);
     } else if (kd === 'shumaguan') {
-      var gy = el('div', 'param-row', null, host);
-      el('label', null, '公共极接法', gy);
-      var gb = el('button', 'ghost', wj.gonggong === 'gongyang' ? '共阳（COM 接 +）' : '共阴（COM 接 −）', gy);
-      gb.onclick = function () {
+      var gy = el('div', 'param-row toggle-row', null, host);
+      el('label', null, '公共极', gy);
+      var gw = el('span', 'toggle-wrap', wj.gonggong === 'gongyang' ? '共阳' : '共阴', gy);
+      var gsw = el('button', 'switch' + (wj.gonggong === 'gongyang' ? ' on' : ''), null, gw);
+      gsw.type = 'button';
+      gsw.setAttribute('aria-pressed', wj.gonggong === 'gongyang' ? 'true' : 'false');
+      gsw.setAttribute('aria-label', '公共极接法');
+      gsw.onclick = function () {
         pushHistory();
         wj.gonggong = wj.gonggong === 'gongyang' ? 'gongyin' : 'gongyang';
         wangLuoZang(); render(); scheduleSaveCircuit();
       };
-      el('div', 'formula', '共阴：段脚是阳极，COM 接负极；共阳反过来。每段都要串限流电阻。', host);
+      el('div', 'param-note', '共阴：段脚接阳极，COM 接负极；共阳反之。', host);
     } else if (kd === 'dianchi') {
-      el('div', 'formula', '9V 层叠电池：圆头是正极（＋），方头是负极（−）。', host);
+      el('div', 'param-note', '圆头正极，方头负极。', host);
     } else if (kd === 'dianchi5') {
-      el('div', 'formula', '5 号电池 1.5V：凸头是正极（＋），平底是负极（−）。', host);
+      el('div', 'param-note', '凸头正极，平底负极。', host);
     } else if (kd === 'dianrong' || kd === 'cipian') {
       var capUnit = kd === 'dianrong' ? 1e-6 : 1e-9;
       var capRow = el('div', 'param-row', null, host);
@@ -10525,7 +10552,7 @@ window.addEventListener('message', function (e) {
         capVal.textContent = this.value + (kd === 'dianrong' ? ' μF' : ' nF');
         wangLuoZang(); render(true);
       });
-      el('div', 'formula', '电容隔直通交：MNA 算的是直流稳态，所以这里按开路处理，只影响画布外观与参数。', host);
+      el('div', 'param-note', '直流稳态按开路处理。', host);
     } else if (kd === 'dianluo') {
       var lRow = el('div', 'param-row', null, host);
       var lLab = el('label', null, '电感量', lRow);
@@ -10538,7 +10565,7 @@ window.addEventListener('message', function (e) {
         lVal.textContent = this.value + ' mH';
         wangLuoZang(); render(true);
       });
-      el('div', 'formula', '直流稳态下电感相当于导线，只保留 0.2Ω 直流电阻（DCR）参与 MNA。', host);
+      el('div', 'param-note', '直流稳态按 0.2Ω DCR 处理。', host);
     } else if (kd === 'guangmin') {
       var gRow = el('div', 'param-row', null, host);
       var gLab = el('label', null, '光照强度', gRow);
@@ -10553,7 +10580,7 @@ window.addEventListener('message', function (e) {
         wangLuoZang(); render(true);
       });
       wj.r = Math.round(200 + (100 - (wj.guang == null ? 50 : wj.guang)) * 180);
-      el('div', 'formula', '光敏电阻：光越强阻值越小（这里按 200Ω–18kΩ 线性近似）。', host);
+      el('div', 'param-note', '光越强阻值越小，200Ω–18kΩ。', host);
     } else if (kd === 'remin') {
       var tRow = el('div', 'param-row', null, host);
       var tLab = el('label', null, '温度', tRow);
@@ -10569,7 +10596,7 @@ window.addEventListener('message', function (e) {
         tVal.textContent = this.value + '℃ · ' + C.fmtR(wj.r);
         wangLuoZang(); render(true);
       });
-      el('div', 'formula', 'NTC 热敏电阻：B=3950，25℃ 时 10kΩ，温度越高阻值越小。', host);
+      el('div', 'param-note', 'B=3950，25℃ 10kΩ，越热越小。', host);
     } else if (kd === 'wenyaguan') {
       var zRow = el('div', 'param-row', null, host);
       var zLab = el('label', null, '稳压值 Vz', zRow);
@@ -10582,7 +10609,7 @@ window.addEventListener('message', function (e) {
         zVal.textContent = fmt(wj.vz, 1) + ' V';
         wangLuoZang(); render(true);
       });
-      el('div', 'formula', '稳压管反向击穿后两端钳在 Vz；正向按 0.65V 普通二极管处理。', host);
+      el('div', 'param-note', '反向钳在 Vz，正向 0.65V。', host);
     } else if (kd === 'sanjiguan') {
       var hRow = el('div', 'param-row', null, host);
       var hLab = el('label', null, 'hFE', hRow);
@@ -10595,29 +10622,33 @@ window.addEventListener('message', function (e) {
         hVal.textContent = this.value;
         wangLuoZang(); render(true);
       });
-      el('div', 'formula', 'NPN（TO-92）：B 基极、C 集电极、E 发射极。三极管是受控源，当前 MNA 只解无源网络，暂不参与电压电流计算。', host);
+      el('div', 'param-note', 'NPN · TO-92：B/C/E。受控源，暂不计入求解。', host);
     } else if (kd === 'ganhuangguan') {
-      var ghB = el('button', 'ghost', wj.bihe ? '移开磁铁（断开）' : '靠近磁铁（闭合）', host);
-      ghB.style.marginTop = '10px';
-      ghB.onclick = function () { pushHistory(); wj.bihe = !wj.bihe; wangLuoZang(); render(); scheduleSaveCircuit(); };
-      el('div', 'formula', '干簧管：磁铁靠近时两片簧片吸合，等价于一根导线。', host);
+      var trow = el('div', 'param-row toggle-row', null, host);
+      el('label', null, '磁铁靠近', trow);
+      var tw = el('span', 'toggle-wrap', wj.bihe ? '已靠近' : '已移开', trow);
+      var gsw = el('button', 'switch' + (wj.bihe ? ' on' : ''), null, tw);
+      gsw.type = 'button';
+      gsw.setAttribute('aria-pressed', wj.bihe ? 'true' : 'false');
+      gsw.setAttribute('aria-label', '磁铁靠近');
+      gsw.onclick = function () { pushHistory(); wj.bihe = !wj.bihe; wangLuoZang(); render(); scheduleSaveCircuit(); };
     } else if (kd === 'paizhen') {
-      el('div', 'formula', '2P 排针：两脚内部直通，常用来把面包板上的信号引到杜邦线或逻辑分析仪。', host);
+      el('div', 'param-note', '两脚内部直通。', host);
     } else if (kd === 'erjiguan') {
-      el('div', 'formula', '有方向：银环那一端是阴极（K），反向不导通。', host);
+      el('div', 'param-note', '银环端为阴极，反向不导通。', host);
     } else if (kd === 'fengmingqi') {
-      el('div', 'formula', '有源蜂鸣器：＋ 脚接电源正，− 脚接地，通电即响。', host);
+      el('div', 'param-note', '有源：＋ 接正，− 接地。', host);
     } else if (kd === 'dianji') {
-      el('div', 'formula', '直流电机：正接正转，反接反转。', host);
+      el('div', 'param-note', '正接正转，反接反转。', host);
     }
-    /* 通用操作：删除（和原理图元件的面板保持一致，键盘 Delete 也照样能用） */
+    /* 通用操作：旋转 / 删除，快捷键写进 title */
     var act = el('div', 'comp-actions', null, host);
-    var del = el('button', 'ghost danger', '删除这个元件', act);
-    del.type = 'button';
-    del.title = '快捷键 Delete / Backspace';
-    del.style.gridColumn = '1 / -1';
+    var rotW = el('button', 'ghost', '旋转', act);
+    rotW.type = 'button'; rotW.title = '旋转 90°（R）';
+    rotW.onclick = rotateSelectedWj;
+    var del = el('button', 'ghost danger', '删除', act);
+    del.type = 'button'; del.title = '删除（Delete）';
     del.onclick = deleteSelectedWj;
-    el('div', 'wi-note', '也可以按 Delete / Backspace 删除，R 旋转 90°。', host);
   }
 
   function renderWireParams(w, host) {
@@ -10641,10 +10672,9 @@ window.addEventListener('message', function (e) {
     row('网络', na === nb ? na : na + ' ↔ ' + nb);
     var pts = cktWirePoints(pinPos(a, w.a.pin), pinPos(b, w.b.pin), a, w.a.pin, b, w.b.pin);
     row('路径', Math.round(wireLength(pts)) + ' px · ' + Math.max(1, pts.length - 1) + ' 段');
-    el('div', 'wi-note', '单击其它导线可切换选择；按 Delete 删除这根导线，Alt+单击可直接删除。', info);
     var actions = el('div', 'comp-actions', null, host);
-    var del = el('button', 'ghost danger', '删除这根导线', actions);
-    del.type = 'button';
+    var del = el('button', 'ghost danger', '删除导线', actions);
+    del.type = 'button'; del.title = '删除（Delete）';
     del.style.gridColumn = '1 / -1';
     del.onclick = function () { deleteWire(w); };
   }
@@ -10654,16 +10684,18 @@ window.addEventListener('message', function (e) {
     var head = el('div', '', (ban.lieshu === 63 ? '全尺寸 830 点' : '半尺寸 400 点'), host);
     head.style.cssText = 'font-size: var(--fs-3);color:var(--accent);margin-bottom:10px;font-family:var(--mono)';
     var row = el('div', 'param-row', null, host);
-    el('label', null, '列数', row);
-    el('span', 'pv', ban.lieshu + ' 列', row);
+    var l1 = el('label', null, '列数', row);
+    el('span', 'pv', ban.lieshu + ' 列', l1);
     var row2 = el('div', 'param-row', null, host);
-    el('label', null, '朝向', row2);
-    el('span', 'pv', (ban.rot || 0) + '°', row2);
-    el('div', 'empty-note', '两块板靠近会磁吸拼接；点两个方孔连一根杜邦线。', host);
+    var l2 = el('label', null, '朝向', row2);
+    el('span', 'pv', (ban.rot || 0) + '°', l2);
+    el('div', 'param-note', '两块板靠近会磁吸拼接。', host);
     var act = el('div', 'comp-actions', null, host);
-    var del = el('button', 'ghost danger', '删除这块面包板', act);
-    del.type = 'button';
-    del.style.gridColumn = '1 / -1';
+    var rotB = el('button', 'ghost', '旋转', act);
+    rotB.type = 'button'; rotB.title = '旋转 90°（R）';
+    rotB.onclick = rotateSelectedBan;
+    var del = el('button', 'ghost danger', '删除', act);
+    del.type = 'button'; del.title = '删除（Delete）';
     del.onclick = function () {
       pushHistory();
       breadboards = breadboards.filter(function (x) { return x !== ban; });
@@ -10682,6 +10714,7 @@ window.addEventListener('message', function (e) {
       selectedBan = null;
       wangLuoZang();
       scheduleSaveCircuit();
+      $('ckt-status').textContent = '已删除面包板';
       render();
     };
   }
@@ -10736,18 +10769,29 @@ window.addEventListener('message', function (e) {
       addSlider('电压 V', 'v', 0, 12, 0.5, function (v) { return fmt(v, 1) + ' V'; });
     } else if (c.kind === 'resistor') {
       var row = el('div', 'param-row', null, host);
-      var lab = el('label', null, '阻值（可输入 10k / 4R7）', row);
+      el('label', null, '阻值', row);
       var inp = el('input', null, null, row);
       inp.type = 'text'; inp.value = C.fmtR(c.r).replace(' ', '');
+      inp.title = '可输入 10k、4R7、1M';
       inp.addEventListener('change', function () {
         var v = C.parseValue(this.value);
         if (isFinite(v) && v > 0) {
           if (v !== c.r) { pushHistory(); c.r = v; }
           this.value = C.fmtR(c.r).replace(' ', '');
+          srow.value = c.r;
           render();
         } else this.value = C.fmtR(c.r).replace(' ', '');
       });
-      addSlider('快速调节', 'r', 100, 100000, 100, function (v) { return C.fmtR(v); });
+      var grow = el('div', 'param-row slider-only', null, host);
+      var srow = el('input', null, null, grow);
+      srow.type = 'range'; srow.min = 100; srow.max = 100000; srow.step = 100; srow.value = c.r;
+      srow.setAttribute('aria-label', '阻值');
+      srow.addEventListener('input', function () {
+        beginParamEdit(c);
+        c.r = parseFloat(this.value);
+        inp.value = C.fmtR(c.r).replace(' ', '');
+        render(true);
+      });
     } else if (c.kind === 'led' || c.kind === 'diode') {
       addSlider('正向压降 Vf', 'vf', 0.2, 3.5, 0.1, function (v) { return fmt(v, 1) + ' V'; });
     } else if (c.kind === 'capacitor') {
@@ -10766,19 +10810,24 @@ window.addEventListener('message', function (e) {
         render(true);
       });
     } else if (c.kind === 'switch') {
-      var b = el('button', 'ghost', c.closed ? '按下（闭合）' : '弹起（断开）', host);
-      b.onclick = function () { pushHistory(); c.closed = !c.closed; render(); };
+      var trow = el('div', 'param-row toggle-row', null, host);
+      el('label', null, '状态', trow);
+      var tw = el('span', 'toggle-wrap', c.closed ? '闭合' : '断开', trow);
+      var sw = el('button', 'switch' + (c.closed ? ' on' : ''), null, tw);
+      sw.type = 'button';
+      sw.setAttribute('aria-pressed', c.closed ? 'true' : 'false');
+      sw.setAttribute('aria-label', '开关状态');
+      sw.onclick = function () { pushHistory(); c.closed = !c.closed; render(); };
     }
-    var actions = el('div', 'comp-actions', null, host);
-    var rotBtn = el('button', 'ghost', '旋转 90°', actions);
-    rotBtn.type = 'button'; rotBtn.title = '快捷键 R';
+    var actions = el('div', 'comp-actions three', null, host);
+    var rotBtn = el('button', 'ghost', '旋转', actions);
+    rotBtn.type = 'button'; rotBtn.title = '旋转 90°（R）';
     rotBtn.onclick = rotateSelected;
     var dupBtn = el('button', 'ghost', '复制', actions);
-    dupBtn.type = 'button'; dupBtn.title = '快捷键 Ctrl+D';
+    dupBtn.type = 'button'; dupBtn.title = '复制（Ctrl+D）';
     dupBtn.onclick = duplicateSelected;
-    var del = el('button', 'ghost danger', '删除这个元件', actions);
-    del.type = 'button'; del.title = '快捷键 Delete / Backspace';
-    del.style.gridColumn = '1 / -1';
+    var del = el('button', 'ghost danger', '删除', actions);
+    del.type = 'button'; del.title = '删除（Delete）';
     del.onclick = deleteSelected;
   }
 
@@ -10888,17 +10937,17 @@ window.addEventListener('message', function (e) {
         var i = (src.v - led.vf) / res.r;
         item('电源', C.fmtV(src.v), true);
         item('限流电阻', C.fmtR(res.r));
-        item('LED 电流（恒压降模型）', C.fmtI(i), true);
+        item('LED 电流', C.fmtI(i), true);
         item('LED 压降 Vf', C.fmtV(led.vf));
         item('电阻功耗', fmt(i * i * res.r * 1000, 2) + ' mW');
         if (i > 20e-3) {
-          el('div', 'warn-box danger', '⚠ 电流 ' + C.fmtI(i) + ' 超过 20mA，LED 可能烧毁。把电阻调大。', host);
+          el('div', 'warn-box danger', '⚠ ' + C.fmtI(i) + ' 超过 20 mA 上限', host);
         } else if (i <= 0) {
-          el('div', 'warn-box', '电源电压低于 LED 正向压降，灯不亮。', host);
+          el('div', 'warn-box', '电源电压低于 Vf，灯不亮。', host);
         } else {
-          el('div', 'warn-box ok', '✓ 电流在安全范围。R=(VCC−Vf)/If = (' + fmt(src.v,1) + '−' + fmt(led.vf,1) + ')/' + C.fmtR(res.r) + ' ≈ ' + C.fmtI(i), host);
+          el('div', 'warn-box ok', '✓ ' + C.fmtI(i) + '，在 20 mA 以内', host);
         }
-        el('div', 'formula', '限流电阻：R = (VCC − Vf) / If　·　P = I²R', host);
+        el('div', 'formula', 'R = (VCC − Vf) / If　·　P = I²R', host);
       }
     } else if (currentPreset === 'divider') {
       var r1 = compAt('r1'), r2 = compAt('r2'), vs = compAt('v1');
@@ -10920,9 +10969,9 @@ window.addEventListener('message', function (e) {
         item('电阻 R', C.fmtR(rr.r));
         item('电容 C', fmt(rc.c * 1e6, 0) + ' μF');
         item('时间常数 τ = RC', tau.tauFmt, true);
-        el('div', 'formula', 'RC 充电：τ = RC；t=τ 时充到 63.2%，t=5τ 时近似充满。点下方按钮模拟充电。', host);
-        var kb = el('button', 'ghost', '点我模拟充电', host);
-        kb.style.marginTop = '8px';
+        el('div', 'formula', 'τ = RC；t=τ 时 63.2%，5τ 近似充满', host);
+        var ract = el('div', 'comp-actions one', null, host);
+        var kb = el('button', 'ghost', '模拟充电', ract);
         kb.onclick = function () { simulateRC(rr.r, rc.c); };
       }
     } else if (currentPreset === 'transistor') {
@@ -10939,11 +10988,11 @@ window.addEventListener('message', function (e) {
         item('基极电流 Ib', C.fmtI(ib));
         item('饱和裕量', fmt(margin, 1) + ' ×（需 ≥ 1，建议 2~5）');
         if (margin < 1) {
-          el('div', 'warn-box danger', 'Ib 小于 Ic/β，三极管可能停在放大区、发热。把 Rb 调小。', host);
+          el('div', 'warn-box danger', 'Ib 小于 Ic/β，会停在放大区。', host);
         } else {
-          el('div', 'warn-box', '✓ Ib 足以让三极管饱和，LED 支路按 ' + C.fmtI(ic) + ' 估算。', host);
+          el('div', 'warn-box', '✓ Ib 足够，已饱和。', host);
         }
-        el('div', 'formula', '三极管偏置：Ib=(Vdrive−Vbe)/Rb　Ic≈(VCC−VF−VCEsat)/Rc　Ib>Ic/β', host);
+        el('div', 'formula', 'Ib=(Vdrive−Vbe)/Rb　Ic≈(VCC−VF−VCEsat)/Rc　Ib>Ic/β', host);
       }
     }
 
