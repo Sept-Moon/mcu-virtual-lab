@@ -304,7 +304,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
             aria-label="按所选编码重新读取原文件" title="按状态栏所选编码重新读取原文件">↻</button>
           <span id="vtime">0 ms</span>
           <span id="steps">0 条语句</span>
-          <span id="fs-note" class="editor-fs">（未连接）</span>
+          <span id="fs-note" class="editor-fs">未连接</span>
         </div>
       </div>
 
@@ -332,7 +332,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
           <div class="stack" id="bp-list"></div>
         </div>
         <div id="serial-view" class="serial-view" hidden>
-          <pre id="serial-out" class="serial-out">（串口还没有输出）</pre>
+          <pre id="serial-out" class="serial-out">串口还没有输出</pre>
           <div class="serial-bar">
             <span class="sp"></span>
             <label class="serial-fe" id="serial-fe-wrap"><input id="serial-fe" type="checkbox" /> 错误帧</label>
@@ -378,7 +378,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
         <span class="sp"></span>
       </div>
       <div class="panel-b" id="lesson-scroll">
-        <p id="lesson-arm-note" class="arm-note" hidden>讲义目前只覆盖 8051 系列。STM32 的要点在「开发板」页的板上提示与导出包里的 README 里。</p>
+        <p id="lesson-arm-note" class="arm-note" hidden>讲义只覆盖 8051 系列；STM32 的要点见「开发板」页的板上提示。</p>
         <div id="lesson-chapter" class="chapter"></div>
         <div id="lesson-goal" class="goal"></div>
         <h3>要点</h3>
@@ -420,7 +420,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
           <button id="dev-toggle" class="ghost" type="button">收起</button>
         </div>
         <div class="panel-b dev-body">
-          <p id="board-arm-note" class="arm-note" hidden>这块 STM32 开发板板载 8 位数码管、点阵屏、4×4 键盘、24C02、传感器座与三组 IO 排针，可点的只有 PA0–PA15、PB0–PB15、PC13–PC15、SWD 与电源脚。数码管、矩阵键盘、LCD、DS1302 的驱动模型属于 8051 实验板，切回 8051 芯片才有。</p>
+          <p id="board-arm-note" class="arm-note" hidden>板载 8 位数码管、点阵屏、4×4 键盘、24C02 与传感器座。可交互引脚：PA0–PA15、PB0–PB15、PC13–PC15、SWD、电源。数码管、矩阵键盘、LCD 与 DS1302 的驱动模型只挂在 8051 实验板上。</p>
           <div class="dev-group">
             <div class="dev-group-h">时钟与采集</div>
             <div class="dev-card">
@@ -449,7 +449,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
             <div class="dev-group-h">STC15 / STC12 片内</div>
             <div class="dev-card">
               <div class="dev-head"><b>UART2 串口</b><span id="uart2-out" class="dev-pill is-idle">未发</span></div>
-              <pre id="uart2-log" class="dev-serial">（还没有输出）</pre>
+              <pre id="uart2-log" class="dev-serial">还没有输出</pre>
               <div class="dev-row dev-uart-row">
                 <input id="uart2-tx" class="serial-tx" type="text" placeholder="发到 RxD2（写 S2BUF、置 S2RI）" />
                 <button id="btn-uart2-send" class="ghost dev-action" type="button">发送</button>
@@ -615,7 +615,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <label class="dev-pin"><span>IN1</span><select id="motor-in1"></select></label>
               <label class="dev-pin"><span>IN2</span><select id="motor-in2"></select></label>
               <label class="dev-pin"><span>ENA</span><select id="motor-ena"></select></label>
-              <div class="dev-note">PWM 调速 · IN1/IN2 定向 · ENA 不接 = 两脚驱动</div>
+              <div class="dev-note">PWM 调速 · IN1/IN2 定方向 · ENA 不接时按两线电机驱动</div>
             </div>
             <div class="dev-card">
               <div class="dev-head"><b>AT24C02 掉电保存</b><span id="eeprom-out" class="dev-pill is-idle">空</span></div>
@@ -755,10 +755,10 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     <span class="idx">03</span>
     <h2>虚拟开发板</h2>
     <span class="sp"></span>
-    <button id="btn-bounce" class="ghost" data-legacy-chip title="模拟真实按键 5~20 ms 的接触抖动，用来验证消抖代码">抖动 关</button>
-    <button id="btn-sound" class="ghost" data-legacy-chip>声音 关</button>
-    <button id="btn-lcd" class="ghost" data-legacy-chip title="在 LCD1602 和 LCD12864（ST7920）之间切换；两块屏共用 P0 与 P2.5~P2.7">屏 1602</button>
-    <button id="btn-nrf" class="ghost" data-legacy-chip title="启用 NRF24L01：P1.0 CE、P1.1 CSN、P1.2 SCK、P1.3 MOSI、P1.4 MISO；虚拟对端同信道回环">无线 关</button>
+    <button id="btn-bounce" class="ghost" data-legacy-chip title="模拟真实按键 5~20 ms 的接触抖动，用来验证消抖代码">抖动：关</button>
+    <button id="btn-sound" class="ghost" data-legacy-chip>声音：关</button>
+    <button id="btn-lcd" class="ghost" data-legacy-chip title="在 LCD1602 和 LCD12864（ST7920）之间切换；两块屏共用 P0 与 P2.5~P2.7">屏：1602</button>
+    <button id="btn-nrf" class="ghost" data-legacy-chip title="启用 NRF24L01：P1.0 CE、P1.1 CSN、P1.2 SCK、P1.3 MOSI、P1.4 MISO；虚拟对端同信道回环">无线：关</button>
     <button id="btn-zoom" class="ghost">放大看板</button>
     <button id="ba-run" class="ghost" data-arm-chip type="button" hidden>暂停</button>
     <button id="ba-reset" class="ghost" data-arm-chip type="button" hidden>复位</button>
@@ -1252,7 +1252,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
       <kbd>F10</kbd><span>单步越过</span>
       <kbd>F11</kbd><span>单步进入</span>
       <kbd>Shift + F11</kbd><span>跳出当前函数</span>
-      <kbd>F12</kbd><span>跳转到定义（Ctrl + 点击也行）</span>
+      <kbd>F12</kbd><span>跳转到定义（Ctrl + 点击等效）</span>
       <kbd>Ctrl + F</kbd><span>查找 / 替换</span>
       <kbd>Ctrl + Z / Y</kbd><span>撤销 / 重做</span>
       <kbd>Ctrl + /</kbd><span>整行注释切换</span>

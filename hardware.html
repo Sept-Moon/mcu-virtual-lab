@@ -1388,7 +1388,7 @@ window.addEventListener('message', function (e) {
   </div>
   <div class="head-right">
     <span class="head-note">电阻电容电感 · 二极管三极管 · 电路定理</span>
-    <span class="build-tag" id="build-tag">构建 12-18 23:05</span>
+    <span class="build-tag" id="build-tag">构建 12-18 23:33</span>
   </div>
 </header>
 
@@ -1583,7 +1583,7 @@ window.addEventListener('message', function (e) {
         <div class="pin-periph">
           <div class="pp-card pp-lcd" id="pin-lcd-card">
             <div class="pp-h">
-              <b id="pin-lcd-title">LCD1602</b>
+              <b id="pin-lcd-title">LCD</b>
               <select id="pin-lcd-kind" class="mini-sel lcd-kind" title="同一组排针上装哪块屏：1602 字符屏或 12864 字符屏">
                 <option value="1602">1602</option>
                 <option value="12864">12864</option>
@@ -1609,11 +1609,11 @@ window.addEventListener('message', function (e) {
               <label class="xpt-chk"><input type="checkbox" id="nrf-on"> 装上</label>
               <span class="nrf-sub">TX <b id="nrf-tx">0</b> · RX <b id="nrf-rx">0</b></span>
             </div>
-            <pre id="nrf-log" class="empty">（还没有收发）</pre>
+            <pre id="nrf-log" class="empty">还没有收发</pre>
           </div>
           <div class="pp-card pp-serial">
             <div class="pp-h"><b>串口 UART</b><span class="sp"></span><button id="pin-serial-clear" class="ghost" type="button">清空</button></div>
-            <pre class="pin-term empty" id="pin-serial">（还没有串口输出）</pre>
+            <pre class="pin-term empty" id="pin-serial">还没有串口输出</pre>
           </div>
           <div class="pp-card pp-ds18">
             <div class="pp-h"><b>DS18B20</b><span>P2.4 单总线</span></div>
@@ -7717,7 +7717,7 @@ window.addEventListener('message', function (e) {
       note: '受电端 CC1/CC2 各接 5.1kΩ 下拉；D+/D- 走 90Ω 差分', color: '#78c8ff'
     },
     'CRYSTAL': {
-      name: '晶振 12MHz', cat: '主控', sym: 'crystal', pkg: 'HC49-SMD', pins: 2,
+      name: '晶振 12MHz', cat: '时钟', sym: 'crystal', pkg: 'HC49-SMD', pins: 2,
       pinNames: { 1: 'XTAL1', 2: 'XTAL2' },
       note: '靠近 XTAL 脚，走线短、包地；配 2×22~47pF 负载电容', color: '#f0be64'
     },
@@ -7770,7 +7770,7 @@ window.addEventListener('message', function (e) {
   var TEMPLATES = {
     'core51': {
       name: '项目一 · 51 核心板', layers: 2,
-      note: '最小系统 + USB下载 + 按键LED排针；两层板',
+      note: '最小系统 + USB 下载 + 按键、LED、排针；两层板',
       parts: [
         { id: 'U1', lib: 'MCU-51', x: 120, y: 130 },
         { id: 'Y1', lib: 'CRYSTAL', x: 320, y: 80 },
@@ -7803,7 +7803,7 @@ window.addEventListener('message', function (e) {
     },
     'hub': {
       name: '项目二 · USB 拓展坞', layers: 4,
-      note: '上行USB-C + Hub + 4下行口 + ESD + 供电；四层板',
+      note: '上行 USB-C + Hub + 4 个下行口 + ESD + 供电；四层板',
       parts: [
         { id: 'J1', lib: 'USB-C', x: 60, y: 130 },
         { id: 'U1', lib: 'TVS', x: 140, y: 130 },
@@ -7858,11 +7858,11 @@ window.addEventListener('message', function (e) {
 
   /* 生产文件（生产文件清单） */
   var FAB_FILES = [
-    { ext: '.gbr', name: 'Gerber（各层铜箔/阻焊/丝印/板框）', check: '层齐全、单位正确、板框闭合' },
-    { ext: '.drl', name: '钻孔文件（通孔/过孔坐标与孔径）', check: '孔径与数量匹配' },
-    { ext: '.csv', name: 'BOM（位号/型号/封装/数量）', check: '位号与 PCB 一致' },
+    { ext: '.gbr', name: 'Gerber', check: '层齐全、单位正确、板框闭合' },
+    { ext: '.drl', name: '钻孔文件', check: '孔径与数量匹配' },
+    { ext: '.csv', name: 'BOM', check: '位号与 PCB 一致' },
     { ext: '.cpl', name: '坐标 CPL/Pick&Place', check: '旋转角与封装方向一致' },
-    { ext: '.pdf', name: '装配图（器件位置与极性）', check: '便于手焊/返修' }
+    { ext: '.pdf', name: '装配图', check: '便于手焊与返修' }
   ];
 
   /* 运行 DRC：根据工程状态返回问题列表 */
@@ -7995,7 +7995,7 @@ window.addEventListener('message', function (e) {
     var hint = $('canvas-hint');
     if (hint) {
       if (banQian == null) banQian = hint.innerHTML;
-      hint.innerHTML = '点左侧放一块面包板\n元件拖到孔上自动吸附';
+      hint.innerHTML = '点左侧放一块面包板\n元件放到孔上会吸附';
     }
     var tip = $('lib-tip');
     if (tip) {
@@ -8006,7 +8006,7 @@ window.addEventListener('message', function (e) {
     banYiDao = true;
     $('ckt-status').textContent = breadboards.length
       ? ('面包板模式 · ' + breadboards.length + ' 块板')
-      : '面包板模式：先放一块板';
+      : '面包板模式 · 未放置';
     render();
   }
   function chuBanMoShi() {
@@ -10681,7 +10681,7 @@ window.addEventListener('message', function (e) {
 
   /* 选中面包板时的右栏：板规格 + 删除 */
   function renderBanParams(ban, host) {
-    var head = el('div', '', (ban.lieshu === 63 ? '全尺寸 830 点' : '半尺寸 400 点'), host);
+    var head = el('div', '', (ban.lieshu === 63 ? '全尺寸 830 孔' : '半尺寸 400 孔'), host);
     head.style.cssText = 'font-size: var(--fs-3);color:var(--accent);margin-bottom:10px;font-family:var(--mono)';
     var row = el('div', 'param-row', null, host);
     var l1 = el('label', null, '列数', row);
@@ -11113,7 +11113,7 @@ window.addEventListener('message', function (e) {
         dotSvg += '<circle cx="' + dx + '" cy="' + dy + '" r="1.6" fill="currentColor"/>';
       });
     });
-    [{ lieshu: 63, ming: '全尺寸 830 点' }, { lieshu: 30, ming: '半尺寸 400 点' }].forEach(function (kuan) {
+    [{ lieshu: 63, ming: '全尺寸 830 孔' }, { lieshu: 30, ming: '半尺寸 400 孔' }].forEach(function (kuan) {
       var b = el('button', 'pal-item', null, host);
       b.type = 'button';
       b.innerHTML = '<svg viewBox="-30 -24 60 48">' +
@@ -12801,7 +12801,7 @@ window.addEventListener('message', function (e) {
   /* ================= 参数计算器 ================= */
   var CALCS = [
     {
-      title: 'LED 限流电阻', chapter: '电阻与限流',
+      title: 'LED 限流电阻',
       desc: '已知电源电压、LED 压降和目标电流，算限流电阻与功耗。',
       fields: [
         { k: 'vcc', label: '电源 VCC', unit: 'V', def: 5, step: 0.5 },
@@ -12812,51 +12812,51 @@ window.addEventListener('message', function (e) {
         var r = C.ledResistor(v.vcc, v.vf, v.if);
         return {
           big: r.rFmt,
-          sub: '电阻功率 ' + fmt(r.power * 1000, 2) + ' mW（选额定功率 ≥ ' + fmt(r.power * 2000, 0) + ' mW 的电阻更稳妥）' + (r.warn ? '<br><span class="calc-warn">⚠ ' + r.warn + '</span>' : ''),
+          sub: '电阻功率 ' + fmt(r.power * 1000, 2) + ' mW · 建议额定 ≥ ' + fmt(r.power * 2000, 0) + ' mW' + (r.warn ? '<br><span class="calc-warn">⚠ ' + r.warn + '</span>' : ''),
           formula: 'R = (VCC − Vf) / If = (' + v.vcc + ' − ' + v.vf + ') / ' + (v.if / 1000) + ' A'
         };
       }
     },
     {
-      title: '电阻色环 / 贴片读数', chapter: '电阻读数',
+      title: '电阻色环 / 贴片读数',
       desc: '输入色环颜色或贴片数字，读出阻值。贴片 3 位 ±5%，4 位 ±1%。',
       fields: [
-        { k: 'smd', label: '贴片标注（如 103 / 4701 / 4R7）', unit: '', def: '103', type: 'text' }
+        { k: 'smd', label: '贴片标注', hint: '可输入 103 / 4701 / 4R7', unit: '', def: '103', type: 'text' }
       ],
       calc: function (v) {
         var r = C.parseValue(v.smd);
         var tol = String(v.smd).length === 4 && String(v.smd).indexOf('R') < 0 ? '±1%' : '±5%';
         return {
           big: isFinite(r) ? C.fmtR(r) : '无法识别',
-          sub: isFinite(r) ? '精度约 ' + tol + '　3 位：前2位有效+第3位幂；4 位：前3位有效+第4位幂；R 代替小数点' : '试试 103（10k）、4701（4.7k）、4R7（4.7Ω）',
-          formula: '例：103 = 10 × 10³ = 10kΩ　·　4701 = 470 × 10¹ = 4.7kΩ'
+          sub: isFinite(r) ? '当前 ' + tol + '<br>3 位：前两位有效，末位为倍率<br>4 位：前三位有效，末位为倍率；R 表示小数点' : '可输入 103、4701、4R7 这类标注',
+          formula: '例：103 = 10 × 10³ = 10 kΩ<br>4701 = 470 × 10¹ = 4.7 kΩ'
         };
       }
     },
     {
-      title: '分压电路计算 / 设计', chapter: '分压计算',
-      desc: '两种用法：给定 R1/R2 算 Vout；或给定目标电压反推电阻（电流不超过上限）。',
+      title: '分压电路计算 / 设计',
+      desc: '两种用法：给定 R1/R2 算 Vout；或给定目标电压反推电阻，电流不超过上限。',
       fields: [
         { k: 'vin', label: '输入 Vin', unit: 'V', def: 5, step: 0.5 },
         { k: 'r1', label: 'R1', unit: 'kΩ', def: 10, step: 1 },
         { k: 'r2', label: 'R2', unit: 'kΩ', def: 20, step: 1 },
-        { k: 'target', label: '目标 Vout（反推用）', unit: 'V', def: 3.3, step: 0.1 },
-        { k: 'imax', label: '电流上限（反推用）', unit: 'mA', def: 1, step: 0.1 }
+        { k: 'target', label: '目标 Vout', hint: '反推：给定目标电压，算 R1 / R2', unit: 'V', def: 3.3, step: 0.1 },
+        { k: 'imax', label: '电流上限', hint: '反推：分压支路电流上限', unit: 'mA', def: 1, step: 0.1 }
       ],
       calc: function (v) {
         var d = C.divider(v.vin, v.r1 * 1000, v.r2 * 1000);
         var design = C.dividerDesign(v.vin, v.target, v.imax);
         return {
           big: C.fmtV(d.vout),
-          sub: '当前：I=' + C.fmtI(d.current) + '，R1 压降 ' + C.fmtV(d.vR1) + '，R2 压降 ' + C.fmtV(d.vR2) +
-               '<br>反推 5V→' + v.target + 'V 且 I≤' + v.imax + 'mA：R1≥' + C.fmtR(design.r1) + '，R2=' + C.fmtR(design.r2),
+          sub: '当前 I = ' + C.fmtI(d.current) + ' · R1 压降 ' + C.fmtV(d.vR1) + ' · R2 压降 ' + C.fmtV(d.vR2) +
+               '<br>反推 ' + v.vin + ' V → ' + v.target + ' V，I ≤ ' + v.imax + ' mA：R1 ≥ ' + C.fmtR(design.r1) + '，R2 = ' + C.fmtR(design.r2),
           formula: 'Vout = Vin × R2/(R1+R2)　·　设计：R总 = Vin/Imax，R2 = R总 × Vout/Vin'
         };
       }
     },
     {
-      title: 'RC 时间常数', chapter: 'RC 电路',
-      desc: '算 τ=RC，以及任意时刻电容充到多少。',
+      title: 'RC 时间常数',
+      desc: '算 τ = RC，以及任意时刻电容充到多少。',
       fields: [
         { k: 'r', label: '电阻 R', unit: 'kΩ', def: 10, step: 1 },
         { k: 'c', label: '电容 C', unit: 'μF', def: 100, step: 1 },
@@ -12866,14 +12866,14 @@ window.addEventListener('message', function (e) {
         var x = C.rc(v.r * 1000, v.c * 1e-6, v.t);
         return {
           big: x.tauFmt,
-          sub: 't=' + v.t + 's 时充到 ' + fmt(x.ratio * 100, 1) + '%（' + fmt(x.atTau, 2) + 'τ）　·　1τ=63.2%，5τ≈99.3%',
+          sub: 't = ' + v.t + ' s 时充到 ' + fmt(x.ratio * 100, 1) + '%（' + fmt(x.atTau, 2) + 'τ）<br>1τ = 63.2%，5τ ≈ 99.3%',
           formula: 'τ = R × C = ' + v.r + 'k × ' + v.c + 'μ = ' + C.fmtTime(x.tau) + '　·　V(t) = V0 × (1 − e^(−t/τ))'
         };
       }
     },
     {
-      title: '三极管基极电阻', chapter: '三极管偏置',
-      desc: 'NPN 驱动负载，让三极管进饱和区：Ib > Ic/β，再乘 2~5 倍裕量。',
+      title: '三极管基极电阻',
+      desc: 'NPN 驱动负载，取 Ib > Ic/β 的 2–5 倍作为基极电流。',
       fields: [
         { k: 'vdrive', label: '驱动电压', unit: 'V', def: 5, step: 0.5 },
         { k: 'ic', label: '集电极电流 Ic', unit: 'mA', def: 80, step: 10 },
@@ -12884,14 +12884,14 @@ window.addEventListener('message', function (e) {
         var b = C.baseResistor(v.vdrive, v.ic, v.beta, v.k);
         return {
           big: b.rFmt,
-          sub: '所需 Ib=' + C.fmtI(b.ib) + '（Ic/β×k），电阻功耗 ' + fmt(b.power * 1000, 2) + ' mW',
-          formula: 'Rb = (Vdrive − Vbe) / (Ic/β × k)，Vbe≈0.7V'
+          sub: '所需 Ib = ' + C.fmtI(b.ib) + '（Ic/β × k） · 电阻功耗 ' + fmt(b.power * 1000, 2) + ' mW',
+          formula: 'Rb = (Vdrive − Vbe) / (Ic/β × k)<br>Vbe ≈ 0.7 V'
         };
       }
     },
     {
-      title: '功耗校验', chapter: '功耗',
-      desc: '算电阻实际功耗，判断是否超过额定功率的 50%~70%。',
+      title: '功耗校验',
+      desc: '算电阻实际功耗，判断是否超过额定功率的 50%–70%。',
       fields: [
         { k: 'i', label: '电流 I', unit: 'mA', def: 20, step: 1 },
         { k: 'r', label: '电阻 R', unit: 'Ω', def: 330, step: 10 },
@@ -12901,7 +12901,7 @@ window.addEventListener('message', function (e) {
         var p = C.powerCheck(v.i / 1000, v.r, v.rated);
         return {
           big: fmt(p.power * 1000, 2) + ' mW',
-          sub: '占额定值 ' + fmt(p.ratio * 100, 1) + '%　' + (p.safe ? '✓ 在 70% 安全线以下' : '<span class="calc-warn">⚠ 超过 70%，建议换更大功率电阻</span>'),
+          sub: '占额定值 ' + fmt(p.ratio * 100, 1) + '% · ' + (p.safe ? '✓ 在 70% 安全线以下' : '<span class="calc-warn">⚠ 超过 70%，建议换更大功率电阻</span>'),
           formula: 'P = I²R = (' + (v.i / 1000) + ')² × ' + v.r + ' Ω'
         };
       }
@@ -12916,7 +12916,7 @@ window.addEventListener('message', function (e) {
       el('span', 'idx', '·', h);
       el('h2', null, cc.title, h);
       var body = el('div', 'panel-b', null, card);
-      el('div', 'calc-desc', cc.chapter + '　·　' + cc.desc, body);
+      el('div', 'calc-desc', cc.desc, body);
       var values = {};
       var result = el('div', 'calc-result', null, body);
       function update() {
@@ -12929,6 +12929,7 @@ window.addEventListener('message', function (e) {
         el('label', null, f.label, row);
         var inp = el('input', null, null, row);
         inp.type = f.type || 'number';
+        if (f.hint) { row.title = f.hint; inp.title = f.hint; }
         if (f.type === 'text') inp.value = f.def;
         else { inp.value = f.def; if (f.step) inp.step = f.step; }
         inp.addEventListener('input', function () {
@@ -13521,7 +13522,8 @@ window.addEventListener('message', function (e) {
           if (iss.rule === 'net-unconnected') {
             var m = iss.msg.match(/网络 (\S+) /);
             if (m) {
-              var fix = el('button', 'ghost', '点我补线', item);
+              var fix = el('button', 'ghost', '自动补线', item);
+              fix.title = '把该网络的两个引脚直接连起来';
               fix.style.cssText = 'margin-top:6px;font-size: var(--fs-1);padding: 2px 8px';
               fix.onclick = (function (netName) {
                 return function () {
@@ -13543,8 +13545,8 @@ window.addEventListener('message', function (e) {
     };
     /* 设计检查表 */
     var ck = $('eda-checklist');
-    ['电源入口保护(保险丝/TVS/ESD)','每个芯片电源脚 0.1μF 去耦','晶振靠近XTAL、走线短','TXD/RXD 交叉','网络标签无拼写错误',
-     '板框闭合、留工艺边','线宽≥6mil、电源线≥15mil','丝印不压焊盘、字高≥0.8mm'].forEach(function (t) {
+    ['电源入口保护（保险丝 / TVS / ESD）','每个芯片电源脚 0.1 μF 去耦','晶振靠近 XTAL、走线短','TXD/RXD 交叉','网络标签无拼写错误',
+     '板框闭合、留工艺边','线宽 ≥ 6 mil、电源线 ≥ 15 mil','丝印不压焊盘、字高 ≥ 0.8 mm'].forEach(function (t) {
       var row = el('label', 'ck-item', null, ck);
       var inp = el('input', null, null, row); inp.type='checkbox';
       el('span', null, t, row);
@@ -13554,7 +13556,7 @@ window.addEventListener('message', function (e) {
     E.FAB_FILES.forEach(function (f) {
       var item = el('div', 'fab-item', null, fl);
       el('b', null, f.ext, item);
-      el('span', null, ' ' + f.name + ' · 检查：' + f.check, item);
+      el('span', null, ' ' + f.name + ' · ' + f.check, item);
     });
   })();
 })();
@@ -14594,7 +14596,7 @@ window.addEventListener('message', function (e) {
     var card = $('pin-lcd-card'), sub = $('pin-lcd-sub'), title = $('pin-lcd-title');
     var n64 = lcd64.kind === '12864';
     if (card) card.classList.toggle('lcd64-on', n64);
-    if (title) title.textContent = n64 ? 'LCD12864' : 'LCD1602';
+    if (title) title.textContent = 'LCD';
     if (!n64) return;
     if (sub) sub.textContent = 'ST7920 · 已写 ' + lcd64.writes + ' 次';
     var pre = $('pin-lcd64-text');
@@ -14746,7 +14748,7 @@ window.addEventListener('message', function (e) {
     if (rx) rx.textContent = nrf.rxCount;
     if (log) {
       if (!nrf.log.length) {
-        log.textContent = nrf.on ? '（已装上，等待收发）' : '（还没有收发）';
+        log.textContent = nrf.on ? '已装上，等待收发' : '还没有收发';
         log.classList.add('empty');
       } else {
         log.textContent = nrf.log.join('\n');
@@ -15771,7 +15773,7 @@ window.addEventListener('message', function (e) {
     var card = $('pin-lcd-card'), title = $('pin-lcd-title');
     var n64 = lcd64.kind === '12864';
     if (card) card.classList.toggle('lcd64-on', n64);
-    if (title) title.textContent = n64 ? 'LCD12864' : 'LCD1602';
+    if (title) title.textContent = 'LCD';
     if (n64) { paintLcd64(); return; }
     var r0 = $('pin-lcd-r0'), r1 = $('pin-lcd-r1'), box = $('pin-lcd'), sub = $('pin-lcd-sub');
     if (!r0 || !r1) return;
@@ -15789,7 +15791,7 @@ window.addEventListener('message', function (e) {
     if (!txt) {
       if (lastSerialLen === 0) return;
       lastSerialLen = 0;
-      el.textContent = '（还没有串口输出）';
+      el.textContent = '还没有串口输出';
       el.classList.add('empty');
       return;
     }

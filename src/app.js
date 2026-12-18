@@ -549,7 +549,7 @@
       }
     }
     silk(svg, 424, 586, '4×4 键盘', 6.5);
-    hot(418, 576, 184, 18, '4×4 矩阵键盘：行接 P1.7~P1.4，列接 P1.3~P1.0。把某一列拉低再读行（或把某一行拉低再读列）就是"行列扫描"；键面上印的数字就是 ScanKeypad() 返回的键码。按住任意一个键试试。');
+    hot(418, 576, 184, 18, '4×4 矩阵键盘：行接 P1.7~P1.4，列接 P1.3~P1.0。把某一列拉低再读行（或把某一行拉低再读列）就是"行列扫描"；键面上印的数字就是 ScanKeypad() 返回的键码。');
 
     /* ============ 风扇 / 直流电机（右下角） ============ */
     circ(svg, 505, 642, 42, '#0e1216', '#05080a', 1.2);
@@ -747,7 +747,7 @@
 
   function bindKey(key, pin, g, rect, bx, by, size) {
     keyFaces[key] = rect;
-    var tip = '独立按键 ' + key + '：接 ' + pin + '，按住时这个引脚是低电平，松开变回高电平。用鼠标按住它试试。';
+    var tip = '独立按键 ' + key + '：接 ' + pin + '，按住时这个引脚是低电平，松开变回高电平。';
     var holdId = null;   /* 按下这根键的 pointerId，松开时只认它 */
     function down(e) {
       e.preventDefault();
@@ -1510,8 +1510,8 @@
         var u2raw = vm ? (vm.serial2 || '') : '';
         var u2text = u2raw.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
         var u2log = $('uart2-log');
-        if (u2log && u2log.textContent !== (u2text || '（还没有输出）')) {
-          u2log.textContent = u2text || '（还没有输出）';
+        if (u2log && u2log.textContent !== (u2text || '还没有输出')) {
+          u2log.textContent = u2text || '还没有输出';
           u2log.scrollTop = u2log.scrollHeight;
         }
         var u2out = $('uart2-out');
@@ -7931,7 +7931,7 @@
   /* ---------------- 状态栏 / 工程树开关 ---------------- */
   function setStat(text) {
     var el = $('fs-note');
-    if (el) el.textContent = text ? '（' + text + '）' : '';
+    if (el) el.textContent = text || '';
   }
   function renderStat() {
     var n = dirtyCount();
@@ -8756,13 +8756,13 @@
     var el = $('scope-info');
     if (!el) return;
     var view = scopeSpan === 0 ? '全程 0 → ' + fmtMs(now) : '最近 ' + fmtMs(scopeSpan);
-    el.textContent = view + ' · 电平变化 ' + changes + ' 条 · 引脚线 ' + lanes + ' 条'
-      + (scopeZoom > 0 ? ' · 横向 ' + scopeZoom + 'px/ms（拖下方滚动条看）' : '')
+    el.textContent = view + ' · 电平变化 ' + changes + ' 条 · 通道 ' + lanes
+      + (scopeZoom > 0 ? ' · 横向 ' + scopeZoom + ' px/ms' : '')
       + (hw && hw.traceCompacted ? ' · 密集段已抽稀' : '')
       + (state === 'running' ? ' · 记录中' : ' · 本次运行已结束')
       + (scopeCursorA != null && scopeCursorB != null
           ? ' · 光标 A→B ' + fmtMs(Math.abs(scopeCursorB - scopeCursorA)) : '')
-      + (scopeCursorA != null && scopeCursorB == null ? ' · 已放 A 光标（再点一下放 B）' : '');
+      + (scopeCursorA != null && scopeCursorB == null ? ' · 已放 A 光标，再点放 B' : '');
   }
 
   /* 某一时刻某端口的字节值：在该端口的有序记录里二分找最后一条 <= t */
@@ -10295,7 +10295,7 @@
     var raw = vm ? (vm.serial || '') : '';
     var text = raw.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
     if (el.textContent !== text) {
-      el.textContent = text || '（串口还没有输出）';
+      el.textContent = text || '串口还没有输出';
       el.scrollTop = el.scrollHeight;
     }
     lastSerialLen = raw.length;
@@ -11640,7 +11640,7 @@
   var bounceOn = false;
   if ($('btn-bounce')) $('btn-bounce').onclick = function () {
     bounceOn = !bounceOn;
-    this.textContent = '抖动 ' + (bounceOn ? '开' : '关');
+    this.textContent = '抖动：' + (bounceOn ? '开' : '关');
     if (hw && hw.bounce) hw.bounce.on = bounceOn;
     log(bounceOn
       ? '已开启按键抖动：每次按下/松开后的 5~20 ms 内电平会乱跳（5 V 板子上真实按键就是这样），看看你的消抖代码还管不管用。'
@@ -11651,7 +11651,7 @@
   var soundOn = false, actx = null, osc = null, gain = null, lastFlips = 0;
   $('btn-sound').onclick = function () {
     soundOn = !soundOn;
-    this.textContent = '声音 ' + (soundOn ? '开' : '关');
+    this.textContent = '声音：' + (soundOn ? '开' : '关');
     if (soundOn && !actx) {
       try {
         actx = new (window.AudioContext || window.webkitAudioContext)();
@@ -11662,7 +11662,7 @@
         gain.gain.value = 0;
         osc.connect(gain); gain.connect(actx.destination);
         osc.start();
-      } catch (e) { log('当前浏览器不支持音频输出，只显示蜂鸣器动画。', 'dim'); soundOn = false; this.textContent = '声音 关'; }
+      } catch (e) { log('当前浏览器不支持音频输出，只显示蜂鸣器动画。', 'dim'); soundOn = false; this.textContent = '声音：关'; }
     }
     if (actx && actx.state === 'suspended') actx.resume();
   };
@@ -11676,7 +11676,7 @@
     if (lcd64Group) lcd64Group.setAttribute('visibility', lcdKind === '12864' ? 'visible' : 'hidden');
     if (lcdKindLabel) lcdKindLabel.textContent = lcdKind;
     var btn = $('btn-lcd');
-    if (btn) btn.textContent = '屏 ' + lcdKind;
+    if (btn) btn.textContent = '屏：' + lcdKind;
     if (save !== false) {
       try { localStorage.setItem('c51lab.lcd', lcdKind); } catch (e) {}
     }
@@ -11687,7 +11687,7 @@
     nrfOn = !!on;
     if (hw && hw.setNrf) hw.setNrf(nrfOn);
     var btn = $('btn-nrf');
-    if (btn) btn.textContent = '无线 ' + (nrfOn ? '开' : '关');
+    if (btn) btn.textContent = '无线：' + (nrfOn ? '开' : '关');
     if (save !== false) {
       try { localStorage.setItem('c51lab.nrf', nrfOn ? '1' : '0'); } catch (e) {}
     }

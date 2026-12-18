@@ -5381,7 +5381,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
             aria-label="按所选编码重新读取原文件" title="按状态栏所选编码重新读取原文件">↻</button>
           <span id="vtime">0 ms</span>
           <span id="steps">0 条语句</span>
-          <span id="fs-note" class="editor-fs">（未连接）</span>
+          <span id="fs-note" class="editor-fs">未连接</span>
         </div>
       </div>
 
@@ -5409,7 +5409,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
           <div class="stack" id="bp-list"></div>
         </div>
         <div id="serial-view" class="serial-view" hidden>
-          <pre id="serial-out" class="serial-out">（串口还没有输出）</pre>
+          <pre id="serial-out" class="serial-out">串口还没有输出</pre>
           <div class="serial-bar">
             <span class="sp"></span>
             <label class="serial-fe" id="serial-fe-wrap"><input id="serial-fe" type="checkbox" /> 错误帧</label>
@@ -5455,7 +5455,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
         <span class="sp"></span>
       </div>
       <div class="panel-b" id="lesson-scroll">
-        <p id="lesson-arm-note" class="arm-note" hidden>讲义目前只覆盖 8051 系列。STM32 的要点在「开发板」页的板上提示与导出包里的 README 里。</p>
+        <p id="lesson-arm-note" class="arm-note" hidden>讲义只覆盖 8051 系列；STM32 的要点见「开发板」页的板上提示。</p>
         <div id="lesson-chapter" class="chapter"></div>
         <div id="lesson-goal" class="goal"></div>
         <h3>要点</h3>
@@ -5497,7 +5497,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
           <button id="dev-toggle" class="ghost" type="button">收起</button>
         </div>
         <div class="panel-b dev-body">
-          <p id="board-arm-note" class="arm-note" hidden>这块 STM32 开发板板载 8 位数码管、点阵屏、4×4 键盘、24C02、传感器座与三组 IO 排针，可点的只有 PA0–PA15、PB0–PB15、PC13–PC15、SWD 与电源脚。数码管、矩阵键盘、LCD、DS1302 的驱动模型属于 8051 实验板，切回 8051 芯片才有。</p>
+          <p id="board-arm-note" class="arm-note" hidden>板载 8 位数码管、点阵屏、4×4 键盘、24C02 与传感器座。可交互引脚：PA0–PA15、PB0–PB15、PC13–PC15、SWD、电源。数码管、矩阵键盘、LCD 与 DS1302 的驱动模型只挂在 8051 实验板上。</p>
           <div class="dev-group">
             <div class="dev-group-h">时钟与采集</div>
             <div class="dev-card">
@@ -5526,7 +5526,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
             <div class="dev-group-h">STC15 / STC12 片内</div>
             <div class="dev-card">
               <div class="dev-head"><b>UART2 串口</b><span id="uart2-out" class="dev-pill is-idle">未发</span></div>
-              <pre id="uart2-log" class="dev-serial">（还没有输出）</pre>
+              <pre id="uart2-log" class="dev-serial">还没有输出</pre>
               <div class="dev-row dev-uart-row">
                 <input id="uart2-tx" class="serial-tx" type="text" placeholder="发到 RxD2（写 S2BUF、置 S2RI）" />
                 <button id="btn-uart2-send" class="ghost dev-action" type="button">发送</button>
@@ -5692,7 +5692,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <label class="dev-pin"><span>IN1</span><select id="motor-in1"></select></label>
               <label class="dev-pin"><span>IN2</span><select id="motor-in2"></select></label>
               <label class="dev-pin"><span>ENA</span><select id="motor-ena"></select></label>
-              <div class="dev-note">PWM 调速 · IN1/IN2 定向 · ENA 不接 = 两脚驱动</div>
+              <div class="dev-note">PWM 调速 · IN1/IN2 定方向 · ENA 不接时按两线电机驱动</div>
             </div>
             <div class="dev-card">
               <div class="dev-head"><b>AT24C02 掉电保存</b><span id="eeprom-out" class="dev-pill is-idle">空</span></div>
@@ -5832,10 +5832,10 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     <span class="idx">03</span>
     <h2>虚拟开发板</h2>
     <span class="sp"></span>
-    <button id="btn-bounce" class="ghost" data-legacy-chip title="模拟真实按键 5~20 ms 的接触抖动，用来验证消抖代码">抖动 关</button>
-    <button id="btn-sound" class="ghost" data-legacy-chip>声音 关</button>
-    <button id="btn-lcd" class="ghost" data-legacy-chip title="在 LCD1602 和 LCD12864（ST7920）之间切换；两块屏共用 P0 与 P2.5~P2.7">屏 1602</button>
-    <button id="btn-nrf" class="ghost" data-legacy-chip title="启用 NRF24L01：P1.0 CE、P1.1 CSN、P1.2 SCK、P1.3 MOSI、P1.4 MISO；虚拟对端同信道回环">无线 关</button>
+    <button id="btn-bounce" class="ghost" data-legacy-chip title="模拟真实按键 5~20 ms 的接触抖动，用来验证消抖代码">抖动：关</button>
+    <button id="btn-sound" class="ghost" data-legacy-chip>声音：关</button>
+    <button id="btn-lcd" class="ghost" data-legacy-chip title="在 LCD1602 和 LCD12864（ST7920）之间切换；两块屏共用 P0 与 P2.5~P2.7">屏：1602</button>
+    <button id="btn-nrf" class="ghost" data-legacy-chip title="启用 NRF24L01：P1.0 CE、P1.1 CSN、P1.2 SCK、P1.3 MOSI、P1.4 MISO；虚拟对端同信道回环">无线：关</button>
     <button id="btn-zoom" class="ghost">放大看板</button>
     <button id="ba-run" class="ghost" data-arm-chip type="button" hidden>暂停</button>
     <button id="ba-reset" class="ghost" data-arm-chip type="button" hidden>复位</button>
@@ -6793,7 +6793,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
       <kbd>F10</kbd><span>单步越过</span>
       <kbd>F11</kbd><span>单步进入</span>
       <kbd>Shift + F11</kbd><span>跳出当前函数</span>
-      <kbd>F12</kbd><span>跳转到定义（Ctrl + 点击也行）</span>
+      <kbd>F12</kbd><span>跳转到定义（Ctrl + 点击等效）</span>
       <kbd>Ctrl + F</kbd><span>查找 / 替换</span>
       <kbd>Ctrl + Z / Y</kbd><span>撤销 / 重做</span>
       <kbd>Ctrl + /</kbd><span>整行注释切换</span>
@@ -23130,7 +23130,7 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
       }
     }
     silk(svg, 424, 586, '4×4 键盘', 6.5);
-    hot(418, 576, 184, 18, '4×4 矩阵键盘：行接 P1.7~P1.4，列接 P1.3~P1.0。把某一列拉低再读行（或把某一行拉低再读列）就是"行列扫描"；键面上印的数字就是 ScanKeypad() 返回的键码。按住任意一个键试试。');
+    hot(418, 576, 184, 18, '4×4 矩阵键盘：行接 P1.7~P1.4，列接 P1.3~P1.0。把某一列拉低再读行（或把某一行拉低再读列）就是"行列扫描"；键面上印的数字就是 ScanKeypad() 返回的键码。');
 
     /* ============ 风扇 / 直流电机（右下角） ============ */
     circ(svg, 505, 642, 42, '#0e1216', '#05080a', 1.2);
@@ -23328,7 +23328,7 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
 
   function bindKey(key, pin, g, rect, bx, by, size) {
     keyFaces[key] = rect;
-    var tip = '独立按键 ' + key + '：接 ' + pin + '，按住时这个引脚是低电平，松开变回高电平。用鼠标按住它试试。';
+    var tip = '独立按键 ' + key + '：接 ' + pin + '，按住时这个引脚是低电平，松开变回高电平。';
     var holdId = null;   /* 按下这根键的 pointerId，松开时只认它 */
     function down(e) {
       e.preventDefault();
@@ -24091,8 +24091,8 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
         var u2raw = vm ? (vm.serial2 || '') : '';
         var u2text = u2raw.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
         var u2log = $('uart2-log');
-        if (u2log && u2log.textContent !== (u2text || '（还没有输出）')) {
-          u2log.textContent = u2text || '（还没有输出）';
+        if (u2log && u2log.textContent !== (u2text || '还没有输出')) {
+          u2log.textContent = u2text || '还没有输出';
           u2log.scrollTop = u2log.scrollHeight;
         }
         var u2out = $('uart2-out');
@@ -30512,7 +30512,7 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
   /* ---------------- 状态栏 / 工程树开关 ---------------- */
   function setStat(text) {
     var el = $('fs-note');
-    if (el) el.textContent = text ? '（' + text + '）' : '';
+    if (el) el.textContent = text || '';
   }
   function renderStat() {
     var n = dirtyCount();
@@ -31337,13 +31337,13 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     var el = $('scope-info');
     if (!el) return;
     var view = scopeSpan === 0 ? '全程 0 → ' + fmtMs(now) : '最近 ' + fmtMs(scopeSpan);
-    el.textContent = view + ' · 电平变化 ' + changes + ' 条 · 引脚线 ' + lanes + ' 条'
-      + (scopeZoom > 0 ? ' · 横向 ' + scopeZoom + 'px/ms（拖下方滚动条看）' : '')
+    el.textContent = view + ' · 电平变化 ' + changes + ' 条 · 通道 ' + lanes
+      + (scopeZoom > 0 ? ' · 横向 ' + scopeZoom + ' px/ms' : '')
       + (hw && hw.traceCompacted ? ' · 密集段已抽稀' : '')
       + (state === 'running' ? ' · 记录中' : ' · 本次运行已结束')
       + (scopeCursorA != null && scopeCursorB != null
           ? ' · 光标 A→B ' + fmtMs(Math.abs(scopeCursorB - scopeCursorA)) : '')
-      + (scopeCursorA != null && scopeCursorB == null ? ' · 已放 A 光标（再点一下放 B）' : '');
+      + (scopeCursorA != null && scopeCursorB == null ? ' · 已放 A 光标，再点放 B' : '');
   }
 
   /* 某一时刻某端口的字节值：在该端口的有序记录里二分找最后一条 <= t */
@@ -32876,7 +32876,7 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     var raw = vm ? (vm.serial || '') : '';
     var text = raw.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
     if (el.textContent !== text) {
-      el.textContent = text || '（串口还没有输出）';
+      el.textContent = text || '串口还没有输出';
       el.scrollTop = el.scrollHeight;
     }
     lastSerialLen = raw.length;
@@ -34221,7 +34221,7 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
   var bounceOn = false;
   if ($('btn-bounce')) $('btn-bounce').onclick = function () {
     bounceOn = !bounceOn;
-    this.textContent = '抖动 ' + (bounceOn ? '开' : '关');
+    this.textContent = '抖动：' + (bounceOn ? '开' : '关');
     if (hw && hw.bounce) hw.bounce.on = bounceOn;
     log(bounceOn
       ? '已开启按键抖动：每次按下/松开后的 5~20 ms 内电平会乱跳（5 V 板子上真实按键就是这样），看看你的消抖代码还管不管用。'
@@ -34232,7 +34232,7 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
   var soundOn = false, actx = null, osc = null, gain = null, lastFlips = 0;
   $('btn-sound').onclick = function () {
     soundOn = !soundOn;
-    this.textContent = '声音 ' + (soundOn ? '开' : '关');
+    this.textContent = '声音：' + (soundOn ? '开' : '关');
     if (soundOn && !actx) {
       try {
         actx = new (window.AudioContext || window.webkitAudioContext)();
@@ -34243,7 +34243,7 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
         gain.gain.value = 0;
         osc.connect(gain); gain.connect(actx.destination);
         osc.start();
-      } catch (e) { log('当前浏览器不支持音频输出，只显示蜂鸣器动画。', 'dim'); soundOn = false; this.textContent = '声音 关'; }
+      } catch (e) { log('当前浏览器不支持音频输出，只显示蜂鸣器动画。', 'dim'); soundOn = false; this.textContent = '声音：关'; }
     }
     if (actx && actx.state === 'suspended') actx.resume();
   };
@@ -34257,7 +34257,7 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     if (lcd64Group) lcd64Group.setAttribute('visibility', lcdKind === '12864' ? 'visible' : 'hidden');
     if (lcdKindLabel) lcdKindLabel.textContent = lcdKind;
     var btn = $('btn-lcd');
-    if (btn) btn.textContent = '屏 ' + lcdKind;
+    if (btn) btn.textContent = '屏：' + lcdKind;
     if (save !== false) {
       try { localStorage.setItem('c51lab.lcd', lcdKind); } catch (e) {}
     }
@@ -34268,7 +34268,7 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     nrfOn = !!on;
     if (hw && hw.setNrf) hw.setNrf(nrfOn);
     var btn = $('btn-nrf');
-    if (btn) btn.textContent = '无线 ' + (nrfOn ? '开' : '关');
+    if (btn) btn.textContent = '无线：' + (nrfOn ? '开' : '关');
     if (save !== false) {
       try { localStorage.setItem('c51lab.nrf', nrfOn ? '1' : '0'); } catch (e) {}
     }
