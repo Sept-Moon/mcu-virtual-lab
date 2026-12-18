@@ -161,6 +161,18 @@
 
 改动后 `node test-lessons.js` 全部 193 项通过（讲义没有被换芯片、改例程或丢字段）。
 
+### 截图对照
+
+截图方式：同一份脚本分别跑改文案前的提交 `0c59779` 和当前工作区，同尺寸、同主题；UI 小字用元素级截图，避免裁切误差。
+
+| 场景 | 截图 |
+| --- | --- |
+| 讲义要点（第 1 讲） | ![讲义要点](screenshots/visual-fixes/07-notes-copy.png) |
+| 时序图标题提示（200 ms 态） | ![时序图提示](screenshots/visual-fixes/08-scope-hint-copy.png) |
+| 时序图空态（三行变两行） | ![时序图空态](screenshots/visual-fixes/09-scope-empty-copy.png) |
+| 编译输出 · 空白工程提示 | ![编译输出](screenshots/visual-fixes/10-build-log-copy.png) |
+| 电路实验台 · 连线帮助 | ![连线帮助](screenshots/visual-fixes/11-wiring-help-copy.png) |
+
 ---
 
 ## 六、这次没有改的部分
