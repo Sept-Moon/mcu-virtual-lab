@@ -89,8 +89,8 @@
 ### 9. 电路实验台「✓ 电流在安全范围」被画成警告
 
 - 原来用 `.warn-box`（黄色警示）显示“安全”，第一眼容易误读为告警。
-- 修改：新增 `.readout .warn-box.ok` 通过色样式（[hardware.html L365](file:///workspace/src/hardware.html#L365)、浅色覆盖 [L1047](file:///workspace/src/hardware.html#L1047)），安全结论元素改用 `warn-box ok`（[L5734](file:///workspace/src/hardware.html#L5734)）。
-- 效果：安全结论为绿色，超流仍然是红色 danger，颜色语义和文案一致。
+- 修改：新增 `.readout .warn-box.ok` 通过色样式（[hardware.html L365](file:///workspace/src/hardware.html#L365)），并补浅色专用覆盖（[L367](file:///workspace/src/hardware.html#L367)、iOS 浅色 [L1050](file:///workspace/src/hardware.html#L1050)），安全结论元素改用 `warn-box ok`（[L5737](file:///workspace/src/hardware.html#L5737)）。
+- 效果：安全结论为绿色，超流仍然是红色 danger，颜色语义和文案一致；浅色下结论文字用深绿 `#15803d`，避免 `#34c759` 压在淡绿底上只有 2.2:1。
 
 ---
 
@@ -109,6 +109,19 @@
 | 移动端 appbar 高度（390 宽） | 145px | 131px |
 
 验证方式：无头 Chrome 打开构建产物，在 1440 / 1280 / 1024 / 390 / 360 宽度和深色 / 浅色两套主题下逐页截图；用 DOM 计算样式 + WCAG 公式复算文字对比度；切主题后确认 canvas 立即重绘。除 `file://` 下 `manifest.webmanifest` 的 CORS 提示（改动前就存在）外，控制台没有新增报错。
+
+### 截图对照
+
+截图方式：同一份脚本分别跑改动前的提交 `4530b26` 和当前工作区，同尺寸、同主题、同数据，左右拼接。
+
+| 场景 | 截图 |
+| --- | --- |
+| 浅色 · 开发板页（板载器件卡片） | ![浅色开发板页](screenshots/visual-fixes/01-light-board.png) |
+| 浅色 · 代码编辑器（语法高亮 + 顶部胶囊） | ![浅色代码编辑器](screenshots/visual-fixes/02-light-ide.png) |
+| 浅色 · 时序图（波形 / 通道名 / 刻度） | ![浅色时序图](screenshots/visual-fixes/03-light-scope.png) |
+| 浅色 · 电路实验台「安全范围」提示（3× 放大） | ![电路实验台安全提示](screenshots/visual-fixes/04-circuit-safe-hint.png) |
+| 深色 · 顶部选中态滑块 | ![深色选中态](screenshots/visual-fixes/05-dark-nav-active.png) |
+| 移动端 390×844 · 首屏头部 | ![移动端首屏](screenshots/visual-fixes/06-mobile-header.png) |
 
 ---
 

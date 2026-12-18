@@ -363,6 +363,8 @@ html.ban-mode #btn-reset-ckt { display: none; }
 .readout .warn-box.danger { background: rgba(255,122,107,.1); border-color: rgba(255,122,107,.3); color: var(--danger); }
 /* 安全结论用通过色，别再用警示黄，否则“✓ 在安全范围”第一眼会被读成告警 */
 .readout .warn-box.ok { background: rgba(143,211,176,.1); border-color: rgba(143,211,176,.3); color: var(--ok); }
+/* 浅色下 #34c759 压在淡绿底上只有 2.2:1，结论文字换成能读的深绿 */
+html.light .readout .warn-box.ok { background: rgba(21,128,61,.1); border-color: rgba(21,128,61,.26); color: #15803d; }
 .readout .formula { margin-top: 10px; font-family: var(--mono); font-size: var(--fs-1); color: var(--faint); line-height: 1.7; }
 
 /* ========== 参数计算器 ========== */
@@ -1045,6 +1047,7 @@ html.ios .readout .warn-box {
 }
 html.ios .readout .warn-box.danger { background: rgba(255, 59, 48, .12); color: var(--danger); }
 html.ios .readout .warn-box.ok { background: rgba(52, 199, 89, .12); color: var(--ok); }
+html.ios.light .readout .warn-box.ok { background: rgba(52, 199, 89, .16); color: #137a3d; }
 html.ios .readout .formula { color: var(--faint); font-size: 10px; }
 
 html.ios .calc-grid { gap: 14px; }
@@ -1362,7 +1365,7 @@ window.addEventListener('message', function (e) {
   </div>
   <div class="head-right">
     <span class="head-note">电阻电容电感 · 二极管三极管 · 电路定理</span>
-    <span class="build-tag" id="build-tag">构建 12-18 22:21</span>
+    <span class="build-tag" id="build-tag">构建 12-18 22:27</span>
   </div>
 </header>
 
