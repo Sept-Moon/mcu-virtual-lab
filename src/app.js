@@ -1693,7 +1693,7 @@
       var text = inp ? inp.value : '';
       if (!text) return;
       if (!vm || state !== 'running') {
-        log('程序没在运行——先点「运行」，收到的字节才会进 S2BUF。', 'warn');
+        log('未运行：先点「运行」，字节才会进 S2BUF。', 'warn');
         return;
       }
       var b8el = $('uart2-bit8');
@@ -1725,7 +1725,7 @@
     if (lvdBtn && lvdBtn.addEventListener) {
       lvdBtn.addEventListener('click', function () {
         if (!vm || state !== 'running') {
-          log('程序没在运行——先点「运行」，低电压事件才会置 LVDF 或进中断 6。', 'warn');
+          log('未运行：先点「运行」，低电压事件才会置 LVDF 或进中断 6。', 'warn');
           return;
         }
         if (!vm.setLvd) {
@@ -1880,7 +1880,7 @@
     /* 从机模式：模拟外部主机发一字节，顺带把 MISO 上预装的字节读回来 */
     function sendSpiMaster() {
       if (!vm || state !== 'running') {
-        log('程序没在运行——先点「运行」，从机才会响应主机时钟。', 'warn');
+        log('未运行：先点「运行」，从机才会响应主机时钟。', 'warn');
         return;
       }
       if (!vm.spiSlaveExchange) {
@@ -8257,7 +8257,7 @@
     setBuildSum('就绪', '');
     buildLine(seedId === ARM_CHIP_ID
       ? 'STM32 工程：桌面版点「编译」会用本机 ARM 编译器直接出 hex 并装载；网页版没有编译器，走「导出工程」+「载入固件」。'
-      : '空白工程：写好 main.c 后点「编译」或「运行」。', 'dim');
+      : '空白工程。先写 main.c，再按 F5 运行。', 'dim');
     refreshGutter();
     paintCode();
     setStatus('stopped', '空白工程');
@@ -8726,13 +8726,13 @@
     if (!hint) return;
     var txt;
     if (scopeSpan !== 0) {
-      txt = '最近 ' + fmtMs(scopeSpan) + ' 的局部放大 · 点「全程」看整次运行';
+      txt = '最近 ' + fmtMs(scopeSpan) + '，点「全程」返回';
     } else {
       var tr = (hw && hw.trace) || [];
       var now = vm ? vm.vtime : 0;
       txt = (tr.length && now > 50 && tr.length / now > 0.12)
-        ? '整次运行完整波形 · 密集处点 200 ms 看细节 · 点击图放光标量时间'
-        : '整次运行完整波形 · 点击图放光标量时间 · 可导出 PNG / CSV';
+        ? '波形较密，可切 200 ms'
+        : '点击图表放光标';
     }
     if (hint.textContent !== txt) hint.textContent = txt;
   }
@@ -10338,7 +10338,7 @@
     var text = inp ? inp.value : '';
     if (!text) return;
     if (!vm || state !== 'running') {
-      log('程序没在运行——先点「运行」，收到的字节才会进 SBUF。', 'warn');
+      log('未运行：先点「运行」，字节才会进 SBUF。', 'warn');
       return;
     }
     var feEl = $('serial-fe');
@@ -10698,8 +10698,7 @@
         return d.t === 'func' && (d.name === 'Delay' || d.name === 'DelayMs');
       });
       if (hasUserDelay) {
-        buildLine('note: 你定义了 Delay()；为让仿真跑得动，内置加速版会覆盖它——'
-          + '函数体不执行、打在它内部的断点不会命中，虚拟时间仍按毫秒推进。真板上你的代码正常生效。', 'warn');
+        buildLine('note: 你定义了 Delay()；仿真用内置加速版覆盖它：函数体不执行、断点不命中，虚拟时间仍按毫秒推进；真板上你的代码正常生效。', 'warn');
       }
       var irqFns = (vm.ast && vm.ast.body ? vm.ast.body : []).filter(function (d) {
         return d.t === 'func' && d.interrupt != null && d.interrupt !== '';
@@ -10710,7 +10709,7 @@
         var divNote = can1T
           ? 'T0/T1 复位后按 12T 计数，程序可用 AUXR 切 1T；'
           : '定时器按 1 个机器周期 = 1μs 计数；';
-        buildLine('note: 已按 ' + chip.name + ' 的 ' + clockMHz + 'MHz 模拟中断——' + divNote
+        buildLine('note: 已按 ' + chip.name + ' 的 ' + clockMHz + 'MHz 模拟中断：' + divNote
           + '溢出时自动调用 interrupt '
           + irqFns.map(function (d) { return d.interrupt; }).join(' / ') + ' 函数并自动清 TF 标志；'
           + '外部中断按 K3(P3.2)/K4(P3.3) 电平变化触发；串口写 SBUF 立即发送完成，'
@@ -11009,7 +11008,7 @@
   function markCodeChanged() {
     codeStale = true;
     if (state === 'running') {
-      setStatus('running', '运行中 · 代码已修改（当前仍是旧程序）');
+      setStatus('running', '运行中 · 旧程序');
     } else if (state === 'paused') {
       setStatus('paused', '已暂停 · 代码已修改');
     }
@@ -12471,7 +12470,6 @@
 
   log('已就绪', 'ok');
   log('F5 运行 · F9 断点 · F11 单步 · Ctrl+F 查找', 'dim');
-  log('从空白的 main.c 开始写代码；硬件实验在「开发板」，快捷键看右上角 ?', 'dim');
   requestAnimationFrame(frame);
   if (/autorun/.test(hash)) startRun();
 })();
