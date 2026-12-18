@@ -654,7 +654,7 @@ html.light .nav-sub:hover { color: rgba(0, 0, 0, .88); }
   gap: 8px;
   font-size: var(--fs-1);
   letter-spacing: .14em;
-  color: var(--faint);
+  color: var(--muted);
   white-space: nowrap;
 }
 .speed input { width: 52px; height: 2px; accent-color: var(--accent); cursor: pointer; }
@@ -674,7 +674,7 @@ html.light .nav-sub:hover { color: rgba(0, 0, 0, .88); }
   gap: 8px;
   font-size: var(--fs-1);
   letter-spacing: .14em;
-  color: var(--faint);
+  color: var(--muted);
   white-space: nowrap;
 }
 .chip-btn {
@@ -912,7 +912,7 @@ main {
 }
 .lesson-group-h:hover { color: var(--ink); background: var(--hover); }
 .lesson-group-h .gname { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.lesson-group-h .gcount { flex: none; font: var(--fs-2) var(--mono); letter-spacing: .02em; color: rgba(var(--fg-rgb), var(--a-5)); }
+.lesson-group-h .gcount { flex: none; font: var(--fs-2) var(--mono); letter-spacing: .02em; color: var(--muted); }
 .lesson-group-h .chev {
   width: 10px;
   height: 10px;
@@ -2061,7 +2061,7 @@ html.light .code-hint {
   font-family: var(--mono);
   font-size: var(--fs-3);
   letter-spacing: .04em;
-  color: var(--faint);
+  color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
 }
@@ -2112,7 +2112,7 @@ html.light .code-hint {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: rgba(var(--fg-rgb), var(--a-5));
+  color: rgba(var(--fg-rgb), var(--a-4));
 }
 
 /* 编译输出 */
@@ -2889,8 +2889,10 @@ html.ios .dev-hex { border-radius: var(--r-sm); }
 }
 
 @media (max-width: 760px) {
-  .page-head { padding: 16px 16px 8px; flex-wrap: wrap; gap: 8px; }
-  .appbar { flex-wrap: wrap; gap: 12px; padding: 0 12px 12px; }
+  /* 手机上头部四行是最大的空间开销：收掉纵向留白，给编辑器让出约 20px */
+  .page-head { padding: 10px 16px 6px; flex-wrap: wrap; gap: 8px; }
+  .appbar { flex-wrap: wrap; gap: 8px; padding: 0 12px 10px; }
+  .head-btn { padding: 6px 12px; }
   .appbar .sp { display: none; }
   .capsule { width: auto; justify-content: flex-start; }
   .tabs { flex: 1 1 auto; max-width: none; }
@@ -3058,6 +3060,13 @@ html.light .panel:hover { border-color: rgba(36, 56, 68, .18); }
 html.light .capsule {
   border-color: rgba(36, 56, 68, .12);
   box-shadow: var(--sh-1);
+}
+/* 顶部小胶囊 / 主题开关：浅色底上必须有实底，否则白底白底只剩一圈浮字 */
+html.light .head-btn { background: rgba(36, 56, 68, .07); color: var(--muted); }
+html.light .head-btn:hover { background: rgba(36, 56, 68, .13); color: var(--ink); }
+html.light .theme-sw {
+  --ts-track: rgba(36, 56, 68, .10);
+  --ts-ring: rgba(36, 56, 68, .12);
 }
 html.light ::selection { background: #0b7fd6; color: #fff; }
 html.light .hl-k { color: #c2410c; }
@@ -3264,7 +3273,7 @@ html.ios {
   --inset: #0e1119;
   --ink: #eef3fa;
   --muted: rgba(232, 238, 247, var(--a-3));
-  --faint: rgba(232, 238, 247, var(--a-5));
+  --faint: rgba(232, 238, 247, .46);
   --line: rgba(126, 148, 180, .34);
   --line-soft: rgba(126, 148, 180, .2);
   --panel: #151922;
@@ -3289,7 +3298,8 @@ html.ios {
   --accent-fill: #0a6fd0;
   --control: rgba(118, 118, 128, .24);
   --seg-track: rgba(118, 118, 128, .28);
-  --seg-on: var(--accent);
+  /* 选中滑块用深一档蓝：白字压在 #4da3ff 上只有 2.6:1，压 #0a6fd0 是 5.0:1 */
+  --seg-on: var(--accent-fill);
   --seg-on-ink: var(--accent-ink);
   --glass: rgba(28, 28, 30, .72);
   --glass-heavy: rgba(28, 28, 30, .9);
@@ -3302,12 +3312,14 @@ html.ios.light {
   --fg-rgb: 0, 0, 0;
   --inset: #fff;
   --ink: #000;
-  --muted: rgba(60, 60, 67, .62);
-  --faint: rgba(60, 60, 67, .36);
+  --muted: rgba(60, 60, 67, .76);
+  --faint: rgba(60, 60, 67, .46);
   --line: rgba(60, 60, 67, .24);
   --line-soft: rgba(60, 60, 67, .12);
   --panel: #fff;
   --panel-soft: #f2f2f7;
+  /* 板载器件卡片底色：深色皮肤靠 --surface 抬一层，浅色不覆盖就会变成深卡黑字 */
+  --surface: #eef2f7;
   --hover: rgba(0, 0, 0, .04);
   --white: #fff;
   --accent: #0063d1;
@@ -3609,6 +3621,8 @@ html.ios .circle:disabled { opacity: .4; background: var(--control); color: var(
 html.ios .speed { font: var(--fs-3) var(--sans); letter-spacing: 0; }
 html.ios .speed b { font: 500 var(--fs-3) var(--sans); color: var(--ink); }
 html.ios .speed input { accent-color: var(--accent); }
+/* 「芯片」这枚小标签之前是 9px + faint，实测对比度只有 3:1，放大到正文档 */
+html.ios .chip-pick { font-size: var(--fs-3); letter-spacing: .04em; }
 
 html.ios main { padding: 0 clamp(16px, 2vw, 32px) 16px; }
 html.ios .page.active { gap: 16px; }
@@ -3641,7 +3655,7 @@ html.ios .panel-h h2 {
 html.ios .panel-h .hint {
   font-size: var(--fs-3);
   letter-spacing: 0;
-  color: var(--faint);
+  color: var(--muted);
 }
 html.ios .panel-h .hint::before { display: none; }
 html.ios .panel-b { padding: 16px 16px; }
@@ -3841,7 +3855,7 @@ html.ios #code::selection { background: rgba(0, 122, 255, .22); }
 html.ios .editor-foot {
   padding: 8px 16px;
   border-top: .5px solid var(--line-soft);
-  color: var(--faint);
+  color: var(--muted);
   font: var(--fs-3) var(--sans);
   letter-spacing: 0;
   gap: 16px;
@@ -3857,13 +3871,14 @@ html.ios .hl-c { color: #8e8e93; font-style: normal; }
 html.ios .hl-p { color: #bf5af2; }
 html.ios .hl-r { color: #0a84ff; }
 html.ios .hl-f { color: var(--ink); }
-html.ios.light .hl-k { color: #af52de; }
-html.ios.light .hl-t { color: #007aff; }
-html.ios.light .hl-n { color: #ff9500; }
-html.ios.light .hl-s { color: #34c759; }
-html.ios.light .hl-c { color: #8e8e93; }
+/* 同一套色相压深到能在白底上读：原来的 #ff9500 / #34c759 只有 2.2:1 */
+html.ios.light .hl-k { color: #8b3bc0; }
+html.ios.light .hl-t { color: #0062cc; }
+html.ios.light .hl-n { color: #a35200; }
+html.ios.light .hl-s { color: #177d3a; }
+html.ios.light .hl-c { color: #6f6f76; }
 html.ios.light .hl-p { color: #5856d6; }
-html.ios.light .hl-r { color: #007aff; }
+html.ios.light .hl-r { color: #0062cc; }
 html.ios.light .hl-f { color: #1c1c1e; }
 
 /* ---- 编译输出 / 调试 / 串口 ---- */
@@ -4029,12 +4044,15 @@ html.ios #console { padding: 12px 16px; font-size: var(--fs-3); color: var(--mut
 html.ios #console .ok { color: var(--ok); }
 html.ios #console .err { color: var(--err); }
 html.ios #console .dim { color: var(--faint); }
+/* 浅色底上 #34c759 / .36 灰都太浅，日志读不出来，单独压深一档 */
+html.ios.light #console .ok { color: #137a3d; }
+html.ios.light #console .dim { color: rgba(60, 60, 67, .62); }
 
 /* ---- 时序图 ---- */
 html.ios .scope-foot {
   border-top: .5px solid var(--line-soft);
-  color: var(--faint);
-  font: var(--fs-2) var(--sans);
+  color: var(--muted);
+  font: var(--fs-3) var(--sans);
   letter-spacing: 0;
 }
 html.ios .scope-body {
@@ -4163,7 +4181,9 @@ html.ios.light .dt-win.dt-close:hover { background: #ff3b30; }
 /* 窄屏下把提示卡和窗口留白继续收住 */
 @media (max-width: 760px) {
   html.ios main { padding: 0 12px 12px; }
-  html.ios .appbar { padding: 8px 12px 12px; }
+  /* 手机头部四行是最大的高度开销，收掉纵向留白给编辑器多让一截 */
+  html.ios .page-head { padding: 10px 16px 6px; }
+  html.ios .appbar { padding: 0 12px 10px; gap: 8px; }
   html.ios .desktop-chrome { display: none; }
 }
 

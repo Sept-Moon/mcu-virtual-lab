@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#f2f2f7">
+<meta name="theme-color" content="#0a0c11">
 <meta name="description" content="纯前端、零依赖的 MCU（STC89C52RC / STC15F2K60S2 / STC12C5A60S2 / STC8A8K64S4A12）虚拟实验台：在浏览器里写 C51、跑虚拟开发板、看时序波形，双击 HTML 即可离线使用。">
 <meta name="author" content="Sept-Moon">
 <link rel="canonical" href="https://Sept-Moon.github.io/mcu-virtual-lab/">
@@ -30,6 +30,9 @@ try {
   var savedTheme = localStorage.getItem('c51.theme');
   if (savedTheme === 'light') {
     document.documentElement.classList.add('light');
+    /* 首屏就按主题给状态栏上色，不然浅色用户会看到深色顶栏 */
+    var tcSaved = document.querySelector('meta[name="theme-color"]');
+    if (tcSaved) tcSaved.setAttribute('content', '#f2f2f7');
   }
 } catch (e) {}
 /* 桌面版标记：只在 Electron 里显示软件外壳，网页保持原样。
@@ -39,7 +42,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
   de.classList.add('desktop');
   de.classList.remove('ios');
   var tc = document.querySelector('meta[name="theme-color"]');
-  if (tc) tc.setAttribute('content', de.classList.contains('light') ? '#f2f2f7' : '#0a0b0e');
+  if (tc) tc.setAttribute('content', de.classList.contains('light') ? '#f2f2f7' : '#0a0c11');
 }
 </script></head>
 <body>

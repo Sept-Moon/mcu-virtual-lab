@@ -7651,8 +7651,10 @@
       localStorage.setItem('c51.theme', light ? 'light' : 'dark');
     } catch (e) { /* 忽略 */ }
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', light ? '#f2f2f7' : '#000000');
+    if (meta) meta.setAttribute('content', light ? '#f2f2f7' : '#0a0c11');
     syncThemeSwitch();
+    /* canvas 波形不跟随 CSS，切主题后要重绘一次 */
+    if (typeof drawScope === 'function') drawScope();
     postHw({ type: 'hw:theme', light: light });
     postLab({ type: 'hw:theme', light: light });
   }
@@ -8778,10 +8780,49 @@
   /* 波形区专用：取值可能是 undefined，先兜成 0 再格式化成两位十六进制 */
   function hex2Byte(v) { return '0x' + ('0' + (v & 0xFF).toString(16).toUpperCase()).slice(-2); }
 
+  /* 波形是 canvas 画的，CSS 换主题管不到它：颜色统一从这里取，深浅两套 */
+  function scopeIsLight() {
+    var de = typeof document !== 'undefined' ? document.documentElement : null;
+    return !!(de && de.classList && de.classList.contains && de.classList.contains('light'));
+  }
+  function scopePalette() {
+    if (scopeIsLight()) {
+      return {
+        grid: 'rgba(36,56,68,.08)',
+        lane: 'rgba(30,45,55,.72)',
+        time: 'rgba(30,45,55,.66)',
+        trace: 'rgba(11,114,196,.92)',
+        empty: 'rgba(30,45,55,.66)',
+        hover: 'rgba(36,56,68,.42)',
+        tagBg: 'rgba(255,255,255,.94)',
+        tagInk: 'rgba(20,35,45,.92)',
+        cursorA: 'rgba(31,111,178,.9)',
+        cursorB: 'rgba(176,116,15,.9)',
+        cursorATag: '#1f6fb2',
+        cursorBTag: '#96620f'
+      };
+    }
+    return {
+      grid: 'rgba(255,255,255,.03)',
+      lane: 'rgba(228,234,242,.44)',
+      time: 'rgba(228,234,242,.26)',
+      trace: 'rgba(143,208,255,.92)',
+      empty: 'rgba(228,234,242,.3)',
+      hover: 'rgba(228,234,242,.45)',
+      tagBg: 'rgba(20,22,27,.88)',
+      tagInk: 'rgba(228,234,242,.92)',
+      cursorA: 'rgba(120,200,255,.9)',
+      cursorB: 'rgba(240,190,100,.9)',
+      cursorATag: '#78c8ff',
+      cursorBTag: '#f0be64'
+    };
+  }
+
   /* 悬停竖线与端口读数、A/B 光标与 Δt，全部画在波形之上 */
   function drawScopeOverlay(ctx, W, H) {
     var v = scopeView;
     if (!v) return;
+    var pal = scopePalette();
     function xAt(t) { return v.padL + (t - v.t0) / v.dur * v.plotW; }
     function line(t, color, dash) {
       var x = xAt(t);
@@ -8798,28 +8839,28 @@
       ctx.font = '10px "Cascadia Mono", Consolas, monospace';
       var w = ctx.measureText ? ctx.measureText(text).width : text.length * 6;
       var bx = Math.max(2, Math.min(W - w - 10, x + 5));
-      ctx.fillStyle = 'rgba(20, 22, 27, .88)';
+      ctx.fillStyle = pal.tagBg;
       if (ctx.fillRect) ctx.fillRect(bx - 3, y - 10, w + 8, 15);
       ctx.fillStyle = color;
       ctx.textAlign = 'left';
       ctx.fillText(text, bx, y + 1);
     }
-    if (scopeCursorA != null) line(scopeCursorA, 'rgba(120, 200, 255, .9)', false);
-    if (scopeCursorB != null) line(scopeCursorB, 'rgba(240, 190, 100, .9)', false);
+    if (scopeCursorA != null) line(scopeCursorA, pal.cursorA, false);
+    if (scopeCursorB != null) line(scopeCursorB, pal.cursorB, false);
     if (scopeCursorA != null && scopeCursorB != null) {
       tag((xAt(scopeCursorA) + xAt(scopeCursorB)) / 2, 18,
-        'Δt ' + fmtMs(Math.abs(scopeCursorB - scopeCursorA)), '#f0be64');
+        'Δt ' + fmtMs(Math.abs(scopeCursorB - scopeCursorA)), pal.cursorBTag);
     } else if (scopeCursorA != null) {
-      tag(xAt(scopeCursorA), 18, 'A ' + fmtMs(scopeCursorA), '#78c8ff');
+      tag(xAt(scopeCursorA), 18, 'A ' + fmtMs(scopeCursorA), pal.cursorATag);
     }
     if (scopeHoverT != null) {
-      line(scopeHoverT, 'rgba(228, 234, 242, .45)', true);
+      line(scopeHoverT, pal.hover, true);
       var s = 't ' + fmtMs(scopeHoverT);
       for (var i = 0; i < PIN_PORTS.length; i++) {
         var p = PIN_PORTS[i];
         s += '  ' + p + ' ' + hex2Byte(scopeValueByte(p, scopeHoverT));
       }
-      tag(xAt(scopeHoverT), 34, s, 'rgba(228, 234, 242, .92)');
+      tag(xAt(scopeHoverT), 34, s, pal.tagInk);
     }
     ctx.textAlign = 'left';
   }
@@ -8924,7 +8965,8 @@
       ? padT + Math.max(0, (visH - lanes.length * laneH) / 2)
       : padT - scrollY;
 
-    ctx.strokeStyle = 'rgba(255,255,255,.03)';
+    var pal = scopePalette();
+    ctx.strokeStyle = pal.grid;
     ctx.lineWidth = 1;
     for (var g = 0; g <= 4; g++) {
       var gx = Math.round(padL + visW * g / 4) + 0.5;
@@ -8935,7 +8977,7 @@
       /* DOM 空状态已经给了引导文案时不再重复画在 canvas 上，
          否则深色主题下两行字会叠在一起。 */
       if (!emptyEl || emptyEl.hidden) {
-        ctx.fillStyle = 'rgba(228,234,242,.3)';
+        ctx.fillStyle = pal.empty;
         ctx.font = '11px "Microsoft YaHei", "PingFang SC", sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(now < 20 ? '点「运行」，这里会画出引脚电平的变化' : '这个时间窗口里没有任何引脚变化',
@@ -8957,7 +8999,7 @@
       var ln = lanes[li];
       var hiY = Math.round(top + laneH * 0.3) + 0.5;
       var loY = Math.round(top + laneH * 0.74) + 0.5;
-      ctx.fillStyle = 'rgba(228,234,242,.44)';
+      ctx.fillStyle = pal.lane;
       ctx.fillText(ln.port === 'U1' || ln.port === 'U2'
         ? portLabel(ln.port) : (ln.port + '.' + ln.bit), 2, top + laneH / 2 + 3.5);
 
@@ -8981,13 +9023,13 @@
         lastX = x;
       }
       ctx.lineTo(padL + visW, v ? hiY : loY);
-      /* 波形用冰蓝描边，比纯白更像示波器；线宽略加，缩小时也看得清 */
-      ctx.strokeStyle = 'rgba(143,208,255,.92)';
+      /* 波形统一用冰蓝描边；浅色主题换成深一档蓝，白底上才看得见 */
+      ctx.strokeStyle = pal.trace;
       ctx.lineWidth = 1.7;
       ctx.stroke();
     }
 
-    ctx.fillStyle = 'rgba(228,234,242,.26)';
+    ctx.fillStyle = pal.time;
     ctx.font = '9px "Cascadia Mono", Consolas, monospace';
     ctx.fillText(scopeSpan === 0 && scrollX <= 0 ? '0' : fmtMs(t0v), padL, H - 4);
     var rightT = t0 + Math.min(winDur, (scrollX + visW) / plotScale);
@@ -9471,7 +9513,9 @@
     var el = $('build-sum');
     if (!el) return;
     el.textContent = text;
-    el.style.color = cls === 'err' ? '#ff8f7e' : (cls === 'ok' ? '#4ad79c' : '');
+    var light = document.documentElement.classList.contains('light');
+    el.style.color = cls === 'err' ? (light ? '#b3261e' : '#ff8f7e')
+      : (cls === 'ok' ? (light ? '#137a3d' : '#4ad79c') : '');
   }
 
   /* ---------- SFR 寄存器面板：十六进制值 + 位域，参考 EdSim51 的位域视图 ---------- */

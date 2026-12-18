@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#f2f2f7">
+<meta name="theme-color" content="#0a0c11">
 <meta name="description" content="纯前端、零依赖的 MCU（STC89C52RC / STC15F2K60S2 / STC12C5A60S2 / STC8A8K64S4A12）虚拟实验台：在浏览器里写 C51、跑虚拟开发板、看时序波形，双击 HTML 即可离线使用。">
 <meta name="author" content="Sept-Moon">
 <link rel="canonical" href="https://Sept-Moon.github.io/mcu-virtual-lab/">
@@ -677,7 +677,7 @@ html.light .nav-sub:hover { color: rgba(0, 0, 0, .88); }
   gap: 8px;
   font-size: var(--fs-1);
   letter-spacing: .14em;
-  color: var(--faint);
+  color: var(--muted);
   white-space: nowrap;
 }
 .speed input { width: 52px; height: 2px; accent-color: var(--accent); cursor: pointer; }
@@ -697,7 +697,7 @@ html.light .nav-sub:hover { color: rgba(0, 0, 0, .88); }
   gap: 8px;
   font-size: var(--fs-1);
   letter-spacing: .14em;
-  color: var(--faint);
+  color: var(--muted);
   white-space: nowrap;
 }
 .chip-btn {
@@ -935,7 +935,7 @@ main {
 }
 .lesson-group-h:hover { color: var(--ink); background: var(--hover); }
 .lesson-group-h .gname { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.lesson-group-h .gcount { flex: none; font: var(--fs-2) var(--mono); letter-spacing: .02em; color: rgba(var(--fg-rgb), var(--a-5)); }
+.lesson-group-h .gcount { flex: none; font: var(--fs-2) var(--mono); letter-spacing: .02em; color: var(--muted); }
 .lesson-group-h .chev {
   width: 10px;
   height: 10px;
@@ -2084,7 +2084,7 @@ html.light .code-hint {
   font-family: var(--mono);
   font-size: var(--fs-3);
   letter-spacing: .04em;
-  color: var(--faint);
+  color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
 }
@@ -2135,7 +2135,7 @@ html.light .code-hint {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: rgba(var(--fg-rgb), var(--a-5));
+  color: rgba(var(--fg-rgb), var(--a-4));
 }
 
 /* 编译输出 */
@@ -2912,8 +2912,10 @@ html.ios .dev-hex { border-radius: var(--r-sm); }
 }
 
 @media (max-width: 760px) {
-  .page-head { padding: 16px 16px 8px; flex-wrap: wrap; gap: 8px; }
-  .appbar { flex-wrap: wrap; gap: 12px; padding: 0 12px 12px; }
+  /* 手机上头部四行是最大的空间开销：收掉纵向留白，给编辑器让出约 20px */
+  .page-head { padding: 10px 16px 6px; flex-wrap: wrap; gap: 8px; }
+  .appbar { flex-wrap: wrap; gap: 8px; padding: 0 12px 10px; }
+  .head-btn { padding: 6px 12px; }
   .appbar .sp { display: none; }
   .capsule { width: auto; justify-content: flex-start; }
   .tabs { flex: 1 1 auto; max-width: none; }
@@ -3081,6 +3083,13 @@ html.light .panel:hover { border-color: rgba(36, 56, 68, .18); }
 html.light .capsule {
   border-color: rgba(36, 56, 68, .12);
   box-shadow: var(--sh-1);
+}
+/* 顶部小胶囊 / 主题开关：浅色底上必须有实底，否则白底白底只剩一圈浮字 */
+html.light .head-btn { background: rgba(36, 56, 68, .07); color: var(--muted); }
+html.light .head-btn:hover { background: rgba(36, 56, 68, .13); color: var(--ink); }
+html.light .theme-sw {
+  --ts-track: rgba(36, 56, 68, .10);
+  --ts-ring: rgba(36, 56, 68, .12);
 }
 html.light ::selection { background: #0b7fd6; color: #fff; }
 html.light .hl-k { color: #c2410c; }
@@ -3287,7 +3296,7 @@ html.ios {
   --inset: #0e1119;
   --ink: #eef3fa;
   --muted: rgba(232, 238, 247, var(--a-3));
-  --faint: rgba(232, 238, 247, var(--a-5));
+  --faint: rgba(232, 238, 247, .46);
   --line: rgba(126, 148, 180, .34);
   --line-soft: rgba(126, 148, 180, .2);
   --panel: #151922;
@@ -3312,7 +3321,8 @@ html.ios {
   --accent-fill: #0a6fd0;
   --control: rgba(118, 118, 128, .24);
   --seg-track: rgba(118, 118, 128, .28);
-  --seg-on: var(--accent);
+  /* 选中滑块用深一档蓝：白字压在 #4da3ff 上只有 2.6:1，压 #0a6fd0 是 5.0:1 */
+  --seg-on: var(--accent-fill);
   --seg-on-ink: var(--accent-ink);
   --glass: rgba(28, 28, 30, .72);
   --glass-heavy: rgba(28, 28, 30, .9);
@@ -3325,12 +3335,14 @@ html.ios.light {
   --fg-rgb: 0, 0, 0;
   --inset: #fff;
   --ink: #000;
-  --muted: rgba(60, 60, 67, .62);
-  --faint: rgba(60, 60, 67, .36);
+  --muted: rgba(60, 60, 67, .76);
+  --faint: rgba(60, 60, 67, .46);
   --line: rgba(60, 60, 67, .24);
   --line-soft: rgba(60, 60, 67, .12);
   --panel: #fff;
   --panel-soft: #f2f2f7;
+  /* 板载器件卡片底色：深色皮肤靠 --surface 抬一层，浅色不覆盖就会变成深卡黑字 */
+  --surface: #eef2f7;
   --hover: rgba(0, 0, 0, .04);
   --white: #fff;
   --accent: #0063d1;
@@ -3632,6 +3644,8 @@ html.ios .circle:disabled { opacity: .4; background: var(--control); color: var(
 html.ios .speed { font: var(--fs-3) var(--sans); letter-spacing: 0; }
 html.ios .speed b { font: 500 var(--fs-3) var(--sans); color: var(--ink); }
 html.ios .speed input { accent-color: var(--accent); }
+/* 「芯片」这枚小标签之前是 9px + faint，实测对比度只有 3:1，放大到正文档 */
+html.ios .chip-pick { font-size: var(--fs-3); letter-spacing: .04em; }
 
 html.ios main { padding: 0 clamp(16px, 2vw, 32px) 16px; }
 html.ios .page.active { gap: 16px; }
@@ -3664,7 +3678,7 @@ html.ios .panel-h h2 {
 html.ios .panel-h .hint {
   font-size: var(--fs-3);
   letter-spacing: 0;
-  color: var(--faint);
+  color: var(--muted);
 }
 html.ios .panel-h .hint::before { display: none; }
 html.ios .panel-b { padding: 16px 16px; }
@@ -3864,7 +3878,7 @@ html.ios #code::selection { background: rgba(0, 122, 255, .22); }
 html.ios .editor-foot {
   padding: 8px 16px;
   border-top: .5px solid var(--line-soft);
-  color: var(--faint);
+  color: var(--muted);
   font: var(--fs-3) var(--sans);
   letter-spacing: 0;
   gap: 16px;
@@ -3880,13 +3894,14 @@ html.ios .hl-c { color: #8e8e93; font-style: normal; }
 html.ios .hl-p { color: #bf5af2; }
 html.ios .hl-r { color: #0a84ff; }
 html.ios .hl-f { color: var(--ink); }
-html.ios.light .hl-k { color: #af52de; }
-html.ios.light .hl-t { color: #007aff; }
-html.ios.light .hl-n { color: #ff9500; }
-html.ios.light .hl-s { color: #34c759; }
-html.ios.light .hl-c { color: #8e8e93; }
+/* 同一套色相压深到能在白底上读：原来的 #ff9500 / #34c759 只有 2.2:1 */
+html.ios.light .hl-k { color: #8b3bc0; }
+html.ios.light .hl-t { color: #0062cc; }
+html.ios.light .hl-n { color: #a35200; }
+html.ios.light .hl-s { color: #177d3a; }
+html.ios.light .hl-c { color: #6f6f76; }
 html.ios.light .hl-p { color: #5856d6; }
-html.ios.light .hl-r { color: #007aff; }
+html.ios.light .hl-r { color: #0062cc; }
 html.ios.light .hl-f { color: #1c1c1e; }
 
 /* ---- 编译输出 / 调试 / 串口 ---- */
@@ -4052,12 +4067,15 @@ html.ios #console { padding: 12px 16px; font-size: var(--fs-3); color: var(--mut
 html.ios #console .ok { color: var(--ok); }
 html.ios #console .err { color: var(--err); }
 html.ios #console .dim { color: var(--faint); }
+/* 浅色底上 #34c759 / .36 灰都太浅，日志读不出来，单独压深一档 */
+html.ios.light #console .ok { color: #137a3d; }
+html.ios.light #console .dim { color: rgba(60, 60, 67, .62); }
 
 /* ---- 时序图 ---- */
 html.ios .scope-foot {
   border-top: .5px solid var(--line-soft);
-  color: var(--faint);
-  font: var(--fs-2) var(--sans);
+  color: var(--muted);
+  font: var(--fs-3) var(--sans);
   letter-spacing: 0;
 }
 html.ios .scope-body {
@@ -4186,7 +4204,9 @@ html.ios.light .dt-win.dt-close:hover { background: #ff3b30; }
 /* 窄屏下把提示卡和窗口留白继续收住 */
 @media (max-width: 760px) {
   html.ios main { padding: 0 12px 12px; }
-  html.ios .appbar { padding: 8px 12px 12px; }
+  /* 手机头部四行是最大的高度开销，收掉纵向留白给编辑器多让一截 */
+  html.ios .page-head { padding: 10px 16px 6px; }
+  html.ios .appbar { padding: 0 12px 10px; gap: 8px; }
   html.ios .desktop-chrome { display: none; }
 }
 
@@ -5087,6 +5107,9 @@ try {
   var savedTheme = localStorage.getItem('c51.theme');
   if (savedTheme === 'light') {
     document.documentElement.classList.add('light');
+    /* 首屏就按主题给状态栏上色，不然浅色用户会看到深色顶栏 */
+    var tcSaved = document.querySelector('meta[name="theme-color"]');
+    if (tcSaved) tcSaved.setAttribute('content', '#f2f2f7');
   }
 } catch (e) {}
 /* 桌面版标记：只在 Electron 里显示软件外壳，网页保持原样。
@@ -5096,7 +5119,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
   de.classList.add('desktop');
   de.classList.remove('ios');
   var tc = document.querySelector('meta[name="theme-color"]');
-  if (tc) tc.setAttribute('content', de.classList.contains('light') ? '#f2f2f7' : '#0a0b0e');
+  if (tc) tc.setAttribute('content', de.classList.contains('light') ? '#f2f2f7' : '#0a0c11');
 }
 </script></head>
 <body>
@@ -30210,8 +30233,10 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
       localStorage.setItem('c51.theme', light ? 'light' : 'dark');
     } catch (e) { /* 忽略 */ }
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', light ? '#f2f2f7' : '#000000');
+    if (meta) meta.setAttribute('content', light ? '#f2f2f7' : '#0a0c11');
     syncThemeSwitch();
+    /* canvas 波形不跟随 CSS，切主题后要重绘一次 */
+    if (typeof drawScope === 'function') drawScope();
     postHw({ type: 'hw:theme', light: light });
     postLab({ type: 'hw:theme', light: light });
   }
@@ -31337,10 +31362,49 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
   /* 波形区专用：取值可能是 undefined，先兜成 0 再格式化成两位十六进制 */
   function hex2Byte(v) { return '0x' + ('0' + (v & 0xFF).toString(16).toUpperCase()).slice(-2); }
 
+  /* 波形是 canvas 画的，CSS 换主题管不到它：颜色统一从这里取，深浅两套 */
+  function scopeIsLight() {
+    var de = typeof document !== 'undefined' ? document.documentElement : null;
+    return !!(de && de.classList && de.classList.contains && de.classList.contains('light'));
+  }
+  function scopePalette() {
+    if (scopeIsLight()) {
+      return {
+        grid: 'rgba(36,56,68,.08)',
+        lane: 'rgba(30,45,55,.72)',
+        time: 'rgba(30,45,55,.66)',
+        trace: 'rgba(11,114,196,.92)',
+        empty: 'rgba(30,45,55,.66)',
+        hover: 'rgba(36,56,68,.42)',
+        tagBg: 'rgba(255,255,255,.94)',
+        tagInk: 'rgba(20,35,45,.92)',
+        cursorA: 'rgba(31,111,178,.9)',
+        cursorB: 'rgba(176,116,15,.9)',
+        cursorATag: '#1f6fb2',
+        cursorBTag: '#96620f'
+      };
+    }
+    return {
+      grid: 'rgba(255,255,255,.03)',
+      lane: 'rgba(228,234,242,.44)',
+      time: 'rgba(228,234,242,.26)',
+      trace: 'rgba(143,208,255,.92)',
+      empty: 'rgba(228,234,242,.3)',
+      hover: 'rgba(228,234,242,.45)',
+      tagBg: 'rgba(20,22,27,.88)',
+      tagInk: 'rgba(228,234,242,.92)',
+      cursorA: 'rgba(120,200,255,.9)',
+      cursorB: 'rgba(240,190,100,.9)',
+      cursorATag: '#78c8ff',
+      cursorBTag: '#f0be64'
+    };
+  }
+
   /* 悬停竖线与端口读数、A/B 光标与 Δt，全部画在波形之上 */
   function drawScopeOverlay(ctx, W, H) {
     var v = scopeView;
     if (!v) return;
+    var pal = scopePalette();
     function xAt(t) { return v.padL + (t - v.t0) / v.dur * v.plotW; }
     function line(t, color, dash) {
       var x = xAt(t);
@@ -31357,28 +31421,28 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
       ctx.font = '10px "Cascadia Mono", Consolas, monospace';
       var w = ctx.measureText ? ctx.measureText(text).width : text.length * 6;
       var bx = Math.max(2, Math.min(W - w - 10, x + 5));
-      ctx.fillStyle = 'rgba(20, 22, 27, .88)';
+      ctx.fillStyle = pal.tagBg;
       if (ctx.fillRect) ctx.fillRect(bx - 3, y - 10, w + 8, 15);
       ctx.fillStyle = color;
       ctx.textAlign = 'left';
       ctx.fillText(text, bx, y + 1);
     }
-    if (scopeCursorA != null) line(scopeCursorA, 'rgba(120, 200, 255, .9)', false);
-    if (scopeCursorB != null) line(scopeCursorB, 'rgba(240, 190, 100, .9)', false);
+    if (scopeCursorA != null) line(scopeCursorA, pal.cursorA, false);
+    if (scopeCursorB != null) line(scopeCursorB, pal.cursorB, false);
     if (scopeCursorA != null && scopeCursorB != null) {
       tag((xAt(scopeCursorA) + xAt(scopeCursorB)) / 2, 18,
-        'Δt ' + fmtMs(Math.abs(scopeCursorB - scopeCursorA)), '#f0be64');
+        'Δt ' + fmtMs(Math.abs(scopeCursorB - scopeCursorA)), pal.cursorBTag);
     } else if (scopeCursorA != null) {
-      tag(xAt(scopeCursorA), 18, 'A ' + fmtMs(scopeCursorA), '#78c8ff');
+      tag(xAt(scopeCursorA), 18, 'A ' + fmtMs(scopeCursorA), pal.cursorATag);
     }
     if (scopeHoverT != null) {
-      line(scopeHoverT, 'rgba(228, 234, 242, .45)', true);
+      line(scopeHoverT, pal.hover, true);
       var s = 't ' + fmtMs(scopeHoverT);
       for (var i = 0; i < PIN_PORTS.length; i++) {
         var p = PIN_PORTS[i];
         s += '  ' + p + ' ' + hex2Byte(scopeValueByte(p, scopeHoverT));
       }
-      tag(xAt(scopeHoverT), 34, s, 'rgba(228, 234, 242, .92)');
+      tag(xAt(scopeHoverT), 34, s, pal.tagInk);
     }
     ctx.textAlign = 'left';
   }
@@ -31483,7 +31547,8 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
       ? padT + Math.max(0, (visH - lanes.length * laneH) / 2)
       : padT - scrollY;
 
-    ctx.strokeStyle = 'rgba(255,255,255,.03)';
+    var pal = scopePalette();
+    ctx.strokeStyle = pal.grid;
     ctx.lineWidth = 1;
     for (var g = 0; g <= 4; g++) {
       var gx = Math.round(padL + visW * g / 4) + 0.5;
@@ -31494,7 +31559,7 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
       /* DOM 空状态已经给了引导文案时不再重复画在 canvas 上，
          否则深色主题下两行字会叠在一起。 */
       if (!emptyEl || emptyEl.hidden) {
-        ctx.fillStyle = 'rgba(228,234,242,.3)';
+        ctx.fillStyle = pal.empty;
         ctx.font = '11px "Microsoft YaHei", "PingFang SC", sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(now < 20 ? '点「运行」，这里会画出引脚电平的变化' : '这个时间窗口里没有任何引脚变化',
@@ -31516,7 +31581,7 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
       var ln = lanes[li];
       var hiY = Math.round(top + laneH * 0.3) + 0.5;
       var loY = Math.round(top + laneH * 0.74) + 0.5;
-      ctx.fillStyle = 'rgba(228,234,242,.44)';
+      ctx.fillStyle = pal.lane;
       ctx.fillText(ln.port === 'U1' || ln.port === 'U2'
         ? portLabel(ln.port) : (ln.port + '.' + ln.bit), 2, top + laneH / 2 + 3.5);
 
@@ -31540,13 +31605,13 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
         lastX = x;
       }
       ctx.lineTo(padL + visW, v ? hiY : loY);
-      /* 波形用冰蓝描边，比纯白更像示波器；线宽略加，缩小时也看得清 */
-      ctx.strokeStyle = 'rgba(143,208,255,.92)';
+      /* 波形统一用冰蓝描边；浅色主题换成深一档蓝，白底上才看得见 */
+      ctx.strokeStyle = pal.trace;
       ctx.lineWidth = 1.7;
       ctx.stroke();
     }
 
-    ctx.fillStyle = 'rgba(228,234,242,.26)';
+    ctx.fillStyle = pal.time;
     ctx.font = '9px "Cascadia Mono", Consolas, monospace';
     ctx.fillText(scopeSpan === 0 && scrollX <= 0 ? '0' : fmtMs(t0v), padL, H - 4);
     var rightT = t0 + Math.min(winDur, (scrollX + visW) / plotScale);
@@ -32030,7 +32095,9 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     var el = $('build-sum');
     if (!el) return;
     el.textContent = text;
-    el.style.color = cls === 'err' ? '#ff8f7e' : (cls === 'ok' ? '#4ad79c' : '');
+    var light = document.documentElement.classList.contains('light');
+    el.style.color = cls === 'err' ? (light ? '#b3261e' : '#ff8f7e')
+      : (cls === 'ok' ? (light ? '#137a3d' : '#4ad79c') : '');
   }
 
   /* ---------- SFR 寄存器面板：十六进制值 + 位域，参考 EdSim51 的位域视图 ---------- */
