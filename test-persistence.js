@@ -94,6 +94,7 @@ function boot(options) {
   sandbox.window = sandbox;
   sandbox.self = sandbox;
   sandbox.globalThis = sandbox;
+  sandbox.C51_GEOM = JSON.parse(fs.readFileSync(path.join(__dirname, 'src', 'c51-geom.json'), 'utf-8'));
   const ctx = vmModule.createContext(sandbox);
   for (const f of ['vm.js', 'hw.js', 'encoding.js', 'app.js']) {
     vmModule.runInContext(fs.readFileSync(path.join(__dirname, 'src', f), 'utf-8'), ctx, { filename: f });

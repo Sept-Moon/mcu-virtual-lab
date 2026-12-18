@@ -9513,7 +9513,7 @@
     var el = $('build-sum');
     if (!el) return;
     el.textContent = text;
-    var light = document.documentElement.classList.contains('light');
+    var light = !!(document.documentElement && document.documentElement.classList && document.documentElement.classList.contains('light'));
     el.style.color = cls === 'err' ? (light ? '#b3261e' : '#ff8f7e')
       : (cls === 'ok' ? (light ? '#137a3d' : '#4ad79c') : '');
   }

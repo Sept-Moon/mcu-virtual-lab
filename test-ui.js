@@ -182,7 +182,7 @@ try {
   codeEl.selectionStart = codeEl.value.length;
   codeEl.selectionEnd = codeEl.value.length;
   codeEl.handlers.input[0].call(codeEl);
-  if (!/代码已修改/.test(registry.status.textContent)) {
+  if (!/旧程序/.test(registry.status.textContent)) {
     console.log('FAIL 运行中改代码没有提示旧程序：' + registry.status.textContent); process.exit(1);
   }
   console.log('运行中改代码 → 状态=' + registry.status.textContent + '，按钮=' + registry['btn-run-label'].textContent);
@@ -282,9 +282,9 @@ try {
   /* 开发板：抖动开关 */
   const bounceBtn = registry['btn-bounce'];
   bounceBtn.onclick.call(bounceBtn);
-  expect('抖动按钮切到「开」', bounceBtn.textContent, '抖动 开');
+  expect('抖动按钮切到「开」', bounceBtn.textContent, '抖动：开');
   bounceBtn.onclick.call(bounceBtn);
-  expect('抖动按钮切回「关」', bounceBtn.textContent, '抖动 关');
+  expect('抖动按钮切回「关」', bounceBtn.textContent, '抖动：关');
 
   /* 开发板：键盘映射（此时已停在开发板页） */
   const docKey = (type, k) => {
