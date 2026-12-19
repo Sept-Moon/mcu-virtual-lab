@@ -4493,6 +4493,18 @@
     while (project.groups.some(function (g) { return g.name === name; })) name = base + ' ' + (n++);
     return name;
   }
+  /* 工程树里的分组名用中文显示：默认分组 Source Group [N] 显示成「源组 [N]」，用户自起的名字原样显示。
+     读写存档、导出 Keil 工程仍用原名，互导时不受影响。 */
+  function groupLabel(name) {
+    return String(name == null ? '' : name).replace(/^Source Group(?:\s+(\d+))?$/, function (m, n) {
+      return n ? '源组 ' + n : '源组';
+    });
+  }
+  function nextGroupName() {
+    var n = 1, name;
+    do { name = 'Source Group ' + n++; } while (project.groups.some(function (g) { return g.name === name; }));
+    return name;
+  }
   function dirtyCount() {
     var n = 0;
     for (var i = 0; i < project.files.length; i++) if (project.files[i].dirty) n++;
@@ -5170,14 +5182,14 @@
     ensureGroups(project);
 
     var pOpen = !collapsed.p;
-    var pRow = projRow('dir', 'p', 'Project: ' + (project.name || '工程'), 0, pOpen ? '\u25be' : '\u25b8');
+    var pRow = projRow('dir', 'p', '工程：' + (project.name || '工程'), 0, pOpen ? '\u25be' : '\u25b8');
     pRow.closeBtn.style.display = 'none';
     pRow.addEventListener('click', function () { collapsed.p = !!pOpen; renderTree(); });
     host.appendChild(pRow);
     if (!pOpen) return finish();
 
     var tOpen = !collapsed.t;
-    var tRow = projRow('dir', 't', 'Target 1', 1, tOpen ? '\u25be' : '\u25b8');
+    var tRow = projRow('dir', 't', '目标 1', 1, tOpen ? '\u25be' : '\u25b8');
     tRow.closeBtn.style.display = 'none';
     tRow.addEventListener('click', function () { collapsed.t = !!tOpen; renderTree(); });
     host.appendChild(tRow);
@@ -5186,7 +5198,7 @@
     project.groups.forEach(function (g) {
       var key = 'g:' + g.name;
       var open = !collapsed[key];
-      var row = projRow('dir', key, g.name, 2, open ? '\u25be' : '\u25b8');
+      var row = projRow('dir', key, groupLabel(g.name), 2, open ? '\u25be' : '\u25b8');
       var cnt = document.createElement('span');
       cnt.className = 'cnt';
       cnt.textContent = String(countInGroup(g));
@@ -5217,7 +5229,7 @@
         addToGroup(path, g.name);
         saveProject();
         renderTree();
-        log('已把 ' + path + ' 移到「' + g.name + '」', 'dim');
+        log('已把 ' + path + ' 移到「' + groupLabel(g.name) + '」', 'dim');
       });
       host.appendChild(row);
       if (!open) return;
@@ -5354,7 +5366,7 @@
       project.groups.forEach(function (g) {
         var o = document.createElement('option');
         o.value = g.name;
-        o.textContent = g.name;
+        o.textContent = groupLabel(g.name);
         sel.appendChild(o);
       });
       var cur = groupOf(project.active);
@@ -5891,19 +5903,19 @@
   }
 
   function createGroup() {
-    var name = uniqueGroupName('Source Group');
+    var name = nextGroupName();
     project.groups.push({ name: name, files: [] });
     collapsed['g:' + name] = false;
     saveProject();
     renderTree();
-    log('已新建分组「' + name + '」', 'ok');
+    log('已新建分组「' + groupLabel(name) + '」', 'ok');
   }
 
   function renameGroup(oldName) {
-    askModal('重命名分组', { msg: '只改显示名，不影响文件路径', value: oldName, ok: '改名' })
+    askModal('重命名分组', { msg: '只改显示名，不影响文件路径', value: groupLabel(oldName), ok: '改名' })
       .then(function (v) {
         var name = String(v == null ? '' : v).trim();
-        if (!name || name === oldName) return;
+        if (!name || name === oldName || name === groupLabel(oldName)) return;
         var dup = project.groups.some(function (g) { return g.name === name; });
         if (dup) { log('已经有同名分组：' + name, 'err'); return; }
         project.groups.forEach(function (g) { if (g.name === oldName) g.name = name; });
@@ -5924,8 +5936,8 @@
     var g = project.groups[idx];
     var target = project.groups[idx === 0 ? 1 : 0];
     askModal('删除分组', {
-      msg: '删掉分组「' + name + '」？组里的 ' + g.files.length + ' 个文件会移到「'
-        + target.name + '」，文件本身不会删除。',
+      msg: '删掉分组「' + groupLabel(name) + '」？组里的 ' + g.files.length + ' 个文件会移到「'
+        + groupLabel(target.name) + '」，文件本身不会删除。',
       input: false, ok: '删除'
     }).then(function (yes) {
       if (!yes) return;
@@ -5934,7 +5946,7 @@
       delete collapsed['g:' + name];
       saveProject();
       renderTree();
-      log('已删除分组「' + name + '」', 'dim');
+      log('已删除分组「' + groupLabel(name) + '」', 'dim');
     });
   }
 
@@ -8967,10 +8979,8 @@
     var plotScale = scopeZoom > 0 ? scopeZoom : visW / winDur;
     var t0v = t0 + scrollX / plotScale;      /* 可见窗口左端的时间 */
     var durV = visW / plotScale;             /* 可见窗口的时长 */
-    /* 泳道 0 在画布上的 y：内容没超高时垂直居中（观感同旧版），超高后随滚动上移 */
-    var top0 = contentH <= H
-      ? padT + Math.max(0, (visH - lanes.length * laneH) / 2)
-      : padT - scrollY;
+    /* 泳道 0 固定在绘图区上沿：单通道 / 两通道也从上往下排，留白放在下方，不再浮在画布中间 */
+    var top0 = contentH <= H ? padT : padT - scrollY;
 
     var pal = scopePalette();
     ctx.strokeStyle = pal.grid;
@@ -10153,6 +10163,11 @@
     }
     try { localStorage.setItem('c51.buildCollapsed', on ? '1' : '0'); } catch (e) {}
   }
+  /* 编译出错时自动展开输出区并切到「编译输出」，不用再去找底部那枚「展开」 */
+  function revealBuildOnError() {
+    if (buildCollapsed && buildCollapsed()) setBuildCollapsed(false);
+    setBottomTab('build');
+  }
   /* 手动 Watch：回车或点 ＋ 添加，点 × 移除 */
   (function bindWatchAdd() {
     var input = $('watch-input');
@@ -10626,6 +10641,7 @@
     } catch (e) {
       buildLine('错误：' + (e && e.message ? e.message : e), 'err');
       setBuildSum('1 个错误', 'err');
+      revealBuildOnError();
       return false;
     }
     if (isArmChip(chip)) {
@@ -10640,6 +10656,7 @@
       setStatus('stopped', 'STM32 · 待导出');
       updateButtons();
       syncBoardChipView();
+      revealBuildOnError();
       return false;
     }
     buildLine('Build target \'' + chip.name + '\'（仿真解释器，不是真正的 C51 编译器）', 'dim');
@@ -10649,6 +10666,7 @@
     } catch (e) {
       buildLine('错误：工程读取失败 ' + (e && e.message ? e.message : e), 'err');
       setBuildSum('1 个错误', 'err');
+      revealBuildOnError();
       return false;
     }
     lastUnit = unit;
@@ -10666,6 +10684,7 @@
       buildLine('编译失败：' + unit.errors.length + ' 个错误，详见上方问题列表（点一行可跳转）', 'err');
       setBuildSum(unit.errors.length + ' 个错误', 'err');
       setStatus('error', '编译失败');
+      revealBuildOnError();
       return false;
     }
     buildLine('链接…', 'dim');
@@ -10792,6 +10811,7 @@
       refreshGutter();
       renderDebug();
       updateButtons();
+      revealBuildOnError();
       return false;
     }
   }
@@ -10900,8 +10920,11 @@
   };
   $('btn-clear').onclick = function () { consoleEl.innerHTML = ''; };
   $('btn-build').onclick = function () {
+    var arm = false;
+    try { arm = isArmChip(C51.resolveCore(project.chipId)); } catch (e) {}
     var ok = build();
-    log(ok ? '编译通过，没有语法错误。' : '编译没通过，看左下角「编译输出」里的错误行。', ok ? 'dim' : 'err');
+    if (arm) log('STM32 工程不在网页里编译：点「导出工程」拿到 MDK-ARM 包，在本地编出 .hex 后回开发板页「载入固件」。', 'dim');
+    else log(ok ? '编译通过，没有语法错误。' : '编译没通过，看左下角「编译输出」里的错误行。', ok ? 'dim' : 'err');
     updateButtons();
   };
   $('btn-format').onclick = function () {

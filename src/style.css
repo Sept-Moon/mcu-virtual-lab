@@ -1954,6 +1954,8 @@ html.light .src-menu .sep { background: rgba(20, 30, 40, .1); }
   font: var(--fs-5)/1.9 var(--sans);
 }
 .editor-empty[hidden] { display: none !important; }
+/* 提示里的菜单路径别被换行拆开，如「IDE ▾ › 讲义」 */
+.editor-empty .nw { white-space: nowrap; }
 html.light .code-hint {
   background: rgba(255, 255, 255, var(--a-1));
   color: rgba(20, 42, 51, .78);
@@ -2852,7 +2854,8 @@ html.ios .dev-hex { border-radius: var(--r-sm); }
   .build-panel { height: 176px; }
   .slot { flex: none; }
   .slot > .panel { height: auto; }
-  .board-stage { height: min(58vh, 520px); flex: none; }
+  /* 1024 宽下板子受高度限制只有 400px 左右，丝印缩到 3px；把舞台加高，板宽回到 ~490px */
+  .board-stage { height: min(70vh, 600px); flex: none; }
   #board svg { height: 100%; width: 100%; }
   /* 窄屏也保留「当前来源」控件：工程 / 文件夹徽标都得看得见 */
   .tabs { flex: 1 1 auto; min-width: 110px; max-width: none; }
@@ -3290,7 +3293,8 @@ html.ios {
   --inset: #0e1119;
   --ink: #eef3fa;
   --muted: rgba(232, 238, 247, var(--a-3));
-  --faint: rgba(232, 238, 247, .46);
+  /* 次要文字对比度：.46 在深色面板上只有 4.0:1，抬到 .56 约 5.4:1，仍低于主文 muted（6.9:1） */
+  --faint: rgba(232, 238, 247, .56);
   --line: rgba(126, 148, 180, .34);
   --line-soft: rgba(126, 148, 180, .2);
   --panel: #151922;
@@ -3329,8 +3333,9 @@ html.ios.light {
   --fg-rgb: 0, 0, 0;
   --inset: #fff;
   --ink: #000;
-  --muted: rgba(60, 60, 67, .76);
-  --faint: rgba(60, 60, 67, .46);
+  --muted: rgba(60, 60, 67, .80);
+  /* 浅色白底上 .46 只有 2.45:1；调到 .72 约 4.7:1，达到 AA，同时比 muted 浅一档 */
+  --faint: rgba(60, 60, 67, .72);
   --line: rgba(60, 60, 67, .24);
   --line-soft: rgba(60, 60, 67, .12);
   --panel: #fff;
@@ -3634,7 +3639,7 @@ html.ios .circle {
   color: var(--accent);
 }
 html.ios .circle:hover { background: var(--accent-soft); color: var(--accent); transform: none; }
-html.ios .circle:disabled { opacity: .4; background: var(--control); color: var(--faint); }
+html.ios .circle:disabled { opacity: .55; background: var(--control); color: var(--muted); }
 html.ios .speed { font: var(--fs-3) var(--sans); letter-spacing: 0; }
 html.ios .speed b { font: 500 var(--fs-3) var(--sans); color: var(--ink); }
 html.ios .speed input { accent-color: var(--accent); }
@@ -4672,7 +4677,8 @@ html.ios .transport {
 html.ios .transport .circle { color: var(--muted); background: transparent; border: 0; }
 html.ios .transport .circle:hover { background: var(--accent-soft); color: var(--accent); }
 html.ios .transport .circle:active { background: var(--accent-soft); color: var(--accent); transform: none; }
-html.ios .transport .circle:disabled { background: transparent; color: var(--faint); }
+/* 禁用态要看出“不可用”，但图标和「暂停 / 进入 / 越过」标签仍得看得清 */
+html.ios .transport .circle:disabled { background: transparent; color: var(--muted); opacity: .5; }
 
 /* 切芯复制迁移预检：只列差异，不生成工程 */
 .dlg-chip-diff { width: min(480px, 92vw); }
@@ -5072,6 +5078,10 @@ button.ba-pad-cell { cursor: pointer; }
 body.arm-chip #board-arm-note,
 body.arm-chip #lesson-arm-note { display: block; }
 body.arm-chip .dev-body .dev-group { display: none; }
+/* 端口监视 P0–P3 / SFR 寄存器 TMOD、TCON / 8051 变量监视在 ARM 工程下没有意义，直接收起 */
+body.arm-chip .ports-panel,
+body.arm-chip .sfr-panel,
+body.arm-chip .watch-panel { display: none; }
 body.arm-chip #lesson-list .lesson-item { opacity: .5; }
 /* 电路实验台是整屏 iframe，降级说明并到工具条这一行里，不再浮在画面上压住工具按钮 */
 #page-circuit { position: relative; }
@@ -5096,4 +5106,23 @@ body.arm-chip #circuit-arm-note { display: block; }
   .ba-pad-cell.t span { top: 128%; }
   .ba-pad-cell.b span { bottom: 128%; }
   .ba-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ================= 移动端触控尺寸 =================
+   放在所有皮肤规则之后：equal-specificity 的桌面按钮高度不会再把它盖回去。
+   主按钮 38px、单步 34×36，366px 一行仍放得下；页头按钮抬到 32px。 */
+@media (max-width: 760px) {
+  html.ios .controls { gap: 6px; }
+  html.ios .play,
+  html.ios .savebtn { height: 38px; padding: 0 12px; }
+  html.ios .transport { height: 38px; }
+  html.ios .transport .circle { width: 34px; height: 36px; }
+  html.ios .page-head .head-btn {
+    min-height: 32px; padding: 0 12px;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  html.ios .page-head .theme-sw { width: 50px; height: 28px; }
+  html.ios .page-head .theme-sw .ts-knob { width: 22px; height: 22px; }
+  html.ios .page-head .theme-sw[aria-pressed="true"] .ts-knob { transform: translateX(22px); }
+  html.ios .page-head .theme-sw .ts-moon { left: 30px; }
 }

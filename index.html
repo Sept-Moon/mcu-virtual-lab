@@ -1977,6 +1977,8 @@ html.light .src-menu .sep { background: rgba(20, 30, 40, .1); }
   font: var(--fs-5)/1.9 var(--sans);
 }
 .editor-empty[hidden] { display: none !important; }
+/* 提示里的菜单路径别被换行拆开，如「IDE ▾ › 讲义」 */
+.editor-empty .nw { white-space: nowrap; }
 html.light .code-hint {
   background: rgba(255, 255, 255, var(--a-1));
   color: rgba(20, 42, 51, .78);
@@ -2875,7 +2877,8 @@ html.ios .dev-hex { border-radius: var(--r-sm); }
   .build-panel { height: 176px; }
   .slot { flex: none; }
   .slot > .panel { height: auto; }
-  .board-stage { height: min(58vh, 520px); flex: none; }
+  /* 1024 宽下板子受高度限制只有 400px 左右，丝印缩到 3px；把舞台加高，板宽回到 ~490px */
+  .board-stage { height: min(70vh, 600px); flex: none; }
   #board svg { height: 100%; width: 100%; }
   /* 窄屏也保留「当前来源」控件：工程 / 文件夹徽标都得看得见 */
   .tabs { flex: 1 1 auto; min-width: 110px; max-width: none; }
@@ -3313,7 +3316,8 @@ html.ios {
   --inset: #0e1119;
   --ink: #eef3fa;
   --muted: rgba(232, 238, 247, var(--a-3));
-  --faint: rgba(232, 238, 247, .46);
+  /* 次要文字对比度：.46 在深色面板上只有 4.0:1，抬到 .56 约 5.4:1，仍低于主文 muted（6.9:1） */
+  --faint: rgba(232, 238, 247, .56);
   --line: rgba(126, 148, 180, .34);
   --line-soft: rgba(126, 148, 180, .2);
   --panel: #151922;
@@ -3352,8 +3356,9 @@ html.ios.light {
   --fg-rgb: 0, 0, 0;
   --inset: #fff;
   --ink: #000;
-  --muted: rgba(60, 60, 67, .76);
-  --faint: rgba(60, 60, 67, .46);
+  --muted: rgba(60, 60, 67, .80);
+  /* 浅色白底上 .46 只有 2.45:1；调到 .72 约 4.7:1，达到 AA，同时比 muted 浅一档 */
+  --faint: rgba(60, 60, 67, .72);
   --line: rgba(60, 60, 67, .24);
   --line-soft: rgba(60, 60, 67, .12);
   --panel: #fff;
@@ -3657,7 +3662,7 @@ html.ios .circle {
   color: var(--accent);
 }
 html.ios .circle:hover { background: var(--accent-soft); color: var(--accent); transform: none; }
-html.ios .circle:disabled { opacity: .4; background: var(--control); color: var(--faint); }
+html.ios .circle:disabled { opacity: .55; background: var(--control); color: var(--muted); }
 html.ios .speed { font: var(--fs-3) var(--sans); letter-spacing: 0; }
 html.ios .speed b { font: 500 var(--fs-3) var(--sans); color: var(--ink); }
 html.ios .speed input { accent-color: var(--accent); }
@@ -4695,7 +4700,8 @@ html.ios .transport {
 html.ios .transport .circle { color: var(--muted); background: transparent; border: 0; }
 html.ios .transport .circle:hover { background: var(--accent-soft); color: var(--accent); }
 html.ios .transport .circle:active { background: var(--accent-soft); color: var(--accent); transform: none; }
-html.ios .transport .circle:disabled { background: transparent; color: var(--faint); }
+/* 禁用态要看出“不可用”，但图标和「暂停 / 进入 / 越过」标签仍得看得清 */
+html.ios .transport .circle:disabled { background: transparent; color: var(--muted); opacity: .5; }
 
 /* 切芯复制迁移预检：只列差异，不生成工程 */
 .dlg-chip-diff { width: min(480px, 92vw); }
@@ -5095,6 +5101,10 @@ button.ba-pad-cell { cursor: pointer; }
 body.arm-chip #board-arm-note,
 body.arm-chip #lesson-arm-note { display: block; }
 body.arm-chip .dev-body .dev-group { display: none; }
+/* 端口监视 P0–P3 / SFR 寄存器 TMOD、TCON / 8051 变量监视在 ARM 工程下没有意义，直接收起 */
+body.arm-chip .ports-panel,
+body.arm-chip .sfr-panel,
+body.arm-chip .watch-panel { display: none; }
 body.arm-chip #lesson-list .lesson-item { opacity: .5; }
 /* 电路实验台是整屏 iframe，降级说明并到工具条这一行里，不再浮在画面上压住工具按钮 */
 #page-circuit { position: relative; }
@@ -5119,6 +5129,25 @@ body.arm-chip #circuit-arm-note { display: block; }
   .ba-pad-cell.t span { top: 128%; }
   .ba-pad-cell.b span { bottom: 128%; }
   .ba-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ================= 移动端触控尺寸 =================
+   放在所有皮肤规则之后：equal-specificity 的桌面按钮高度不会再把它盖回去。
+   主按钮 38px、单步 34×36，366px 一行仍放得下；页头按钮抬到 32px。 */
+@media (max-width: 760px) {
+  html.ios .controls { gap: 6px; }
+  html.ios .play,
+  html.ios .savebtn { height: 38px; padding: 0 12px; }
+  html.ios .transport { height: 38px; }
+  html.ios .transport .circle { width: 34px; height: 36px; }
+  html.ios .page-head .head-btn {
+    min-height: 32px; padding: 0 12px;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  html.ios .page-head .theme-sw { width: 50px; height: 28px; }
+  html.ios .page-head .theme-sw .ts-knob { width: 22px; height: 22px; }
+  html.ios .page-head .theme-sw[aria-pressed="true"] .ts-knob { transform: translateX(22px); }
+  html.ios .page-head .theme-sw .ts-moon { left: 30px; }
 }
 
 </style>
@@ -5341,7 +5370,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
             <div class="proj-acts">
               <button id="btn-new-file" type="button" title="新建 .c / .h / .txt 文件">＋文件</button>
               <button id="btn-new-folder" type="button" title="新建文件夹（可以写 a/b 这样的多级路径）">＋文件夹</button>
-              <button id="btn-new-group" type="button" title="新建分组（Source Group）">＋分组</button>
+              <button id="btn-new-group" type="button" title="新建一个源码分组">＋分组</button>
               <button id="btn-import" type="button" title="从电脑选择 .c / .h 文件，也可以直接把文件拖进来">导入</button>
             </div>
 
@@ -5364,8 +5393,8 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <div class="marks" id="marks" aria-hidden="true"></div>
               <pre id="hl" aria-hidden="true"></pre>
               <textarea id="code" spellcheck="false" aria-label="C51 代码编辑器"></textarea>
-              <div class="editor-empty" id="editor-empty" hidden aria-hidden="true">空白工程
-直接写 C 代码，按 F5 运行；或从上方「IDE ▾ › 讲义」载入一讲例程</div>
+              <div class="editor-empty" id="editor-empty" hidden aria-hidden="true"><span>空白工程
+直接写 C 代码，按 F5 运行；或从上方<span class="nw">「IDE ▾ › 讲义」</span>载入一讲例程</span></div>
               <div class="code-hint" id="code-hint" hidden aria-hidden="true">↔ 横向滑动</div>
               <div id="ac" class="ac" hidden role="listbox" aria-label="代码补全"></div>
             </div>
@@ -27099,6 +27128,18 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     while (project.groups.some(function (g) { return g.name === name; })) name = base + ' ' + (n++);
     return name;
   }
+  /* 工程树里的分组名用中文显示：默认分组 Source Group [N] 显示成「源组 [N]」，用户自起的名字原样显示。
+     读写存档、导出 Keil 工程仍用原名，互导时不受影响。 */
+  function groupLabel(name) {
+    return String(name == null ? '' : name).replace(/^Source Group(?:\s+(\d+))?$/, function (m, n) {
+      return n ? '源组 ' + n : '源组';
+    });
+  }
+  function nextGroupName() {
+    var n = 1, name;
+    do { name = 'Source Group ' + n++; } while (project.groups.some(function (g) { return g.name === name; }));
+    return name;
+  }
   function dirtyCount() {
     var n = 0;
     for (var i = 0; i < project.files.length; i++) if (project.files[i].dirty) n++;
@@ -27776,14 +27817,14 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     ensureGroups(project);
 
     var pOpen = !collapsed.p;
-    var pRow = projRow('dir', 'p', 'Project: ' + (project.name || '工程'), 0, pOpen ? '\u25be' : '\u25b8');
+    var pRow = projRow('dir', 'p', '工程：' + (project.name || '工程'), 0, pOpen ? '\u25be' : '\u25b8');
     pRow.closeBtn.style.display = 'none';
     pRow.addEventListener('click', function () { collapsed.p = !!pOpen; renderTree(); });
     host.appendChild(pRow);
     if (!pOpen) return finish();
 
     var tOpen = !collapsed.t;
-    var tRow = projRow('dir', 't', 'Target 1', 1, tOpen ? '\u25be' : '\u25b8');
+    var tRow = projRow('dir', 't', '目标 1', 1, tOpen ? '\u25be' : '\u25b8');
     tRow.closeBtn.style.display = 'none';
     tRow.addEventListener('click', function () { collapsed.t = !!tOpen; renderTree(); });
     host.appendChild(tRow);
@@ -27792,7 +27833,7 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     project.groups.forEach(function (g) {
       var key = 'g:' + g.name;
       var open = !collapsed[key];
-      var row = projRow('dir', key, g.name, 2, open ? '\u25be' : '\u25b8');
+      var row = projRow('dir', key, groupLabel(g.name), 2, open ? '\u25be' : '\u25b8');
       var cnt = document.createElement('span');
       cnt.className = 'cnt';
       cnt.textContent = String(countInGroup(g));
@@ -27823,7 +27864,7 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
         addToGroup(path, g.name);
         saveProject();
         renderTree();
-        log('已把 ' + path + ' 移到「' + g.name + '」', 'dim');
+        log('已把 ' + path + ' 移到「' + groupLabel(g.name) + '」', 'dim');
       });
       host.appendChild(row);
       if (!open) return;
@@ -27960,7 +28001,7 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
       project.groups.forEach(function (g) {
         var o = document.createElement('option');
         o.value = g.name;
-        o.textContent = g.name;
+        o.textContent = groupLabel(g.name);
         sel.appendChild(o);
       });
       var cur = groupOf(project.active);
@@ -28497,19 +28538,19 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
   }
 
   function createGroup() {
-    var name = uniqueGroupName('Source Group');
+    var name = nextGroupName();
     project.groups.push({ name: name, files: [] });
     collapsed['g:' + name] = false;
     saveProject();
     renderTree();
-    log('已新建分组「' + name + '」', 'ok');
+    log('已新建分组「' + groupLabel(name) + '」', 'ok');
   }
 
   function renameGroup(oldName) {
-    askModal('重命名分组', { msg: '只改显示名，不影响文件路径', value: oldName, ok: '改名' })
+    askModal('重命名分组', { msg: '只改显示名，不影响文件路径', value: groupLabel(oldName), ok: '改名' })
       .then(function (v) {
         var name = String(v == null ? '' : v).trim();
-        if (!name || name === oldName) return;
+        if (!name || name === oldName || name === groupLabel(oldName)) return;
         var dup = project.groups.some(function (g) { return g.name === name; });
         if (dup) { log('已经有同名分组：' + name, 'err'); return; }
         project.groups.forEach(function (g) { if (g.name === oldName) g.name = name; });
@@ -28530,8 +28571,8 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     var g = project.groups[idx];
     var target = project.groups[idx === 0 ? 1 : 0];
     askModal('删除分组', {
-      msg: '删掉分组「' + name + '」？组里的 ' + g.files.length + ' 个文件会移到「'
-        + target.name + '」，文件本身不会删除。',
+      msg: '删掉分组「' + groupLabel(name) + '」？组里的 ' + g.files.length + ' 个文件会移到「'
+        + groupLabel(target.name) + '」，文件本身不会删除。',
       input: false, ok: '删除'
     }).then(function (yes) {
       if (!yes) return;
@@ -28540,7 +28581,7 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
       delete collapsed['g:' + name];
       saveProject();
       renderTree();
-      log('已删除分组「' + name + '」', 'dim');
+      log('已删除分组「' + groupLabel(name) + '」', 'dim');
     });
   }
 
@@ -31573,10 +31614,8 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     var plotScale = scopeZoom > 0 ? scopeZoom : visW / winDur;
     var t0v = t0 + scrollX / plotScale;      /* 可见窗口左端的时间 */
     var durV = visW / plotScale;             /* 可见窗口的时长 */
-    /* 泳道 0 在画布上的 y：内容没超高时垂直居中（观感同旧版），超高后随滚动上移 */
-    var top0 = contentH <= H
-      ? padT + Math.max(0, (visH - lanes.length * laneH) / 2)
-      : padT - scrollY;
+    /* 泳道 0 固定在绘图区上沿：单通道 / 两通道也从上往下排，留白放在下方，不再浮在画布中间 */
+    var top0 = contentH <= H ? padT : padT - scrollY;
 
     var pal = scopePalette();
     ctx.strokeStyle = pal.grid;
@@ -32759,6 +32798,11 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     }
     try { localStorage.setItem('c51.buildCollapsed', on ? '1' : '0'); } catch (e) {}
   }
+  /* 编译出错时自动展开输出区并切到「编译输出」，不用再去找底部那枚「展开」 */
+  function revealBuildOnError() {
+    if (buildCollapsed && buildCollapsed()) setBuildCollapsed(false);
+    setBottomTab('build');
+  }
   /* 手动 Watch：回车或点 ＋ 添加，点 × 移除 */
   (function bindWatchAdd() {
     var input = $('watch-input');
@@ -33232,6 +33276,7 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     } catch (e) {
       buildLine('错误：' + (e && e.message ? e.message : e), 'err');
       setBuildSum('1 个错误', 'err');
+      revealBuildOnError();
       return false;
     }
     if (isArmChip(chip)) {
@@ -33246,6 +33291,7 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
       setStatus('stopped', 'STM32 · 待导出');
       updateButtons();
       syncBoardChipView();
+      revealBuildOnError();
       return false;
     }
     buildLine('Build target \'' + chip.name + '\'（仿真解释器，不是真正的 C51 编译器）', 'dim');
@@ -33255,6 +33301,7 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     } catch (e) {
       buildLine('错误：工程读取失败 ' + (e && e.message ? e.message : e), 'err');
       setBuildSum('1 个错误', 'err');
+      revealBuildOnError();
       return false;
     }
     lastUnit = unit;
@@ -33272,6 +33319,7 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
       buildLine('编译失败：' + unit.errors.length + ' 个错误，详见上方问题列表（点一行可跳转）', 'err');
       setBuildSum(unit.errors.length + ' 个错误', 'err');
       setStatus('error', '编译失败');
+      revealBuildOnError();
       return false;
     }
     buildLine('链接…', 'dim');
@@ -33398,6 +33446,7 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
       refreshGutter();
       renderDebug();
       updateButtons();
+      revealBuildOnError();
       return false;
     }
   }
@@ -33506,8 +33555,11 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
   };
   $('btn-clear').onclick = function () { consoleEl.innerHTML = ''; };
   $('btn-build').onclick = function () {
+    var arm = false;
+    try { arm = isArmChip(C51.resolveCore(project.chipId)); } catch (e) {}
     var ok = build();
-    log(ok ? '编译通过，没有语法错误。' : '编译没通过，看左下角「编译输出」里的错误行。', ok ? 'dim' : 'err');
+    if (arm) log('STM32 工程不在网页里编译：点「导出工程」拿到 MDK-ARM 包，在本地编出 .hex 后回开发板页「载入固件」。', 'dim');
+    else log(ok ? '编译通过，没有语法错误。' : '编译没通过，看左下角「编译输出」里的错误行。', ok ? 'dim' : 'err');
     updateButtons();
   };
   $('btn-format').onclick = function () {

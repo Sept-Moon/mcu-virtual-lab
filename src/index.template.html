@@ -242,7 +242,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
             <div class="proj-acts">
               <button id="btn-new-file" type="button" title="新建 .c / .h / .txt 文件">＋文件</button>
               <button id="btn-new-folder" type="button" title="新建文件夹（可以写 a/b 这样的多级路径）">＋文件夹</button>
-              <button id="btn-new-group" type="button" title="新建分组（Source Group）">＋分组</button>
+              <button id="btn-new-group" type="button" title="新建一个源码分组">＋分组</button>
               <button id="btn-import" type="button" title="从电脑选择 .c / .h 文件，也可以直接把文件拖进来">导入</button>
             </div>
 
@@ -265,8 +265,8 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <div class="marks" id="marks" aria-hidden="true"></div>
               <pre id="hl" aria-hidden="true"></pre>
               <textarea id="code" spellcheck="false" aria-label="C51 代码编辑器"></textarea>
-              <div class="editor-empty" id="editor-empty" hidden aria-hidden="true">空白工程
-直接写 C 代码，按 F5 运行；或从上方「IDE ▾ › 讲义」载入一讲例程</div>
+              <div class="editor-empty" id="editor-empty" hidden aria-hidden="true"><span>空白工程
+直接写 C 代码，按 F5 运行；或从上方<span class="nw">「IDE ▾ › 讲义」</span>载入一讲例程</span></div>
               <div class="code-hint" id="code-hint" hidden aria-hidden="true">↔ 横向滑动</div>
               <div id="ac" class="ac" hidden role="listbox" aria-label="代码补全"></div>
             </div>

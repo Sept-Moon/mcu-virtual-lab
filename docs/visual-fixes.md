@@ -1,8 +1,8 @@
 # 视觉问题修复记录
 
-- 日期：2026-12-18（2026-12-19 增补画板模拟专项、第二轮全站复查）
+- 日期：2026-12-18（2026-12-19 增补画板模拟专项、第二轮全站复查、第三轮深入复查）
 - 范围：`index.html` / `hardware.html` 及其源文件
-- 状态：第一至第六节已随 2.3.26 推送（最新提交 `8ed9210`）；第七、八节（画板模拟专项、第二轮全站复查）仅本地修改，未提交、未推送
+- 状态：第一至第六节已随 2.3.26 推送（最新提交 `8ed9210`）；第七、八节（画板模拟专项、第二轮全站复查）已在本地提交 `ea9ed1a` / `fe0bb70`；第九节（第三轮深入复查）为本地未提交改动；均未推送到远程
 - 构建：改的是 `src/`，已用 `python3 build.py` 重新生成根目录的 `index.html`、`hardware.html`
 
 改动文件：
@@ -335,24 +335,75 @@
 
 ---
 
-## 九、这次没有改的部分
+## 九、第三轮深入复查
+
+这一轮接着上一轮遗留项和新的逐页复查，重点处理：STM32 右栏错配、编译报错自动展开、时序图单通道对齐、次要文字对比度、手机端触控与画板模拟首屏、工程树命名。
+
+### 交互与信息结构
+
+| 位置 | 改前 | 改后 |
+| --- | --- | --- |
+| STM32 工程 · 右栏 | 开发板页右栏仍是 8051 的「端口监视 P0–P3」「寄存器 TMOD / TCON / IE」「变量监视」 | `body.arm-chip` 下隐藏这三个面板，只保留「板载器件」的 STM32 说明与「控制台」（[style.css L5081-L5085](file:///workspace/src/style.css#L5081-L5085)） |
+| STM32 工程 · 控制台 | 点「编译」提示「编译没通过，看左下角编译输出里的错误行」；点「运行」只变状态、不解释为什么没跑 | `build()` 的 ARM 分支自动展开「编译输出」说明网页不编译；「编译」按钮改为输出正确指引，不再误报失败（[app.js L10650-L10661](file:///workspace/src/app.js#L10650-L10661)、[L10922-L10929](file:///workspace/src/app.js#L10922-L10929)） |
+| 编译失败 · 输出区 | 报错后底栏只显示「1 个错误」，问题列表默认折叠，要点「展开」才看得到报错行与「建议」 | 新增 `revealBuildOnError()`：编译失败自动展开「编译输出」并切到问题列表（[app.js L10167-L10171](file:///workspace/src/app.js#L10167-L10171)、[L10644](file:///workspace/src/app.js#L10644)、[L10659](file:///workspace/src/app.js#L10659)、[L10669](file:///workspace/src/app.js#L10669)、[L10687](file:///workspace/src/app.js#L10687)、[L10814](file:///workspace/src/app.js#L10814)） |
+| 时序图 · 单通道 | 一条泳道垂直居中悬在画布中间，上下大片留白 | 泳道统一从绘图区上沿排起，留白放到下方（[app.js L8982-L8983](file:///workspace/src/app.js#L8982-L8983)） |
+| 工程树 | `Project: 未命名工程` / `Target 1` / `Source Group 1` 中英混排 | 显示为「工程：未命名工程 / 目标 1 / 源组 1」，新建分组编号递增；数据与 Keil 导出仍保持原名（[app.js L4496-L4507](file:///workspace/src/app.js#L4496-L4507)、[L5185-L5201](file:///workspace/src/app.js#L5185-L5201)、[L5905-L5950](file:///workspace/src/app.js#L5905-L5950)、[test-ui.js L456-L474](file:///workspace/test-ui.js#L456-L474)） |
+
+### 可读性
+
+| 位置 | 改前 | 改后 |
+| --- | --- | --- |
+| 次要文字 `--faint` | 浅色白底 .46（2.45:1）、深色面板 .46（约 4.0:1）；硬件页浅色 .58（3.3:1） | 主应用浅色 .72（约 4.7:1，达到 AA）、深色 .56（约 5.4:1），`--muted` 浅色同步 .80；硬件页浅色 .72（[style.css L3296-L3297](file:///workspace/src/style.css#L3296-L3297)、[L3337-L3338](file:///workspace/src/style.css#L3337-L3338)、[hardware.html L1317-L1319](file:///workspace/src/hardware.html#L1317-L1319)） |
+
+### 移动端
+
+| 位置 | 改前 | 改后 |
+| --- | --- | --- |
+| 写代码 · 顶部控件 | 主按钮 34px、单步 32×32、页头按钮 25px、切换开关 46×24；禁用单步图标几乎看不清 | 主按钮 38px、单步 34×36、页头按钮 32px、开关 50×28；禁用态改用 `--muted` + 0.5 不透明度；390 宽仍保持一行（[style.css L5111-L5127](file:///workspace/src/style.css#L5111-L5127)、[L3653](file:///workspace/src/style.css#L3653)、[L4692](file:///workspace/src/style.css#L4692)） |
+| 写代码 · 空白工程提示 | 菜单路径「IDE ▾ › 讲义」折行时被拆开；窄屏下文本被 flex 拆成三列 | 提示内容套一层 span，路径加 `nowrap`（[index.template.html L268-L269](file:///workspace/src/index.template.html#L268-L269)、[style.css L1956-L1958](file:///workspace/src/style.css#L1956-L1958)） |
+| 画板模拟 · 首屏 | 先看到 916px 高的工程/元件库，画布在 1057px 之外、仅 150px 高；提示写「选左侧模板」；切页还带着上一页滚动位置 | 画布置顶并给 400px 最小高度；提示改「选一个工程模板开始」；选模板/放元件后自动滚回画布；切页回到顶部；窄屏页签缩为「PCB」、底栏状态不再折行（[hardware.html L559-L567](file:///workspace/src/hardware.html#L559-L567)、[L1757-L1765](file:///workspace/src/hardware.html#L1757-L1765)、[L2862](file:///workspace/src/hardware.html#L2862)、[L7912-L7946](file:///workspace/src/hardware.html#L7912-L7946)、[L8411](file:///workspace/src/hardware.html#L8411)） |
+| 电路实验台 / 面包板 | 选示例电路或放第一块面包板后画布还在下面，要自己往下找 | 窄屏下选示例、放面包板后平滑滚到画布；首屏默认加载不再触发滚动（[hardware.html L3931-L3956](file:///workspace/src/hardware.html#L3931-L3956)、[L6051](file:///workspace/src/hardware.html#L6051)） |
+
+### 截图对照
+
+| 场景 | 截图 |
+| --- | --- |
+| STM32 右栏与编译指引 | ![STM32 右栏](screenshots/visual-fixes/29-stm32-side.png) |
+| 编译失败自动展开输出 | ![编译失败输出](screenshots/visual-fixes/30-build-errors.png) |
+| 工程树命名 | ![工程树命名](screenshots/visual-fixes/31-tree-labels.png) |
+| 手机端顶部控件 | ![手机端顶部控件](screenshots/visual-fixes/32-mobile-toolbar.png) |
+| 手机端画板模拟首屏 | ![手机端画板模拟](screenshots/visual-fixes/33-mobile-eda.png) |
+| 1024 宽开发板尺寸 | ![开发板 1024](screenshots/visual-fixes/34-board-1024.png) |
+
+复查方式：浅色 + 深色主题；1440×900、1024×768（主应用）与 1392×742、1024×700（硬件嵌入）、390×844（手机）；覆盖空白工程、编译失败/成功、STM32 工程、讲义运行判定、开发板、时序图单通道、电路实验台、面包板、引脚板、画板模拟、参数计算器。回归：`node tools/check-wording.js` 通过，`node test.js` 142 通过 / 0 失败，`node test-lessons.js` 193 项通过，`node test-ui.js` 通过，其余 11 个回归脚本全部通过；各页冒烟无脚本报错。
+
+---
+
+## 十、这次没有改的部分
 
 这些属于设计取舍或改动面较大，先留着，需要的话再单独做：
 
-1. **移动端顶部仍是四行**，5 个单步按钮还是 32×32（低于 44px 触控建议），暂停/复位禁用态仍偏淡。
-2. **开发板丝印在 1024 宽仍偏小**：SVG viewBox 760×680、字号 4.8–6.2，实际渲染约 3.5px，需要按容器宽度隐藏次要丝印。
-3. **时序图单通道时泳道仍浮在画布中间**，上下留白偏多。
-4. **电路实验台的画布在浅色主题下仍是深色底板**（面板已跟随浅色），属于“仪器画布保持深色”的取舍，没有动。
-5. **空工程首次点「运行」的报错体验**：错误详情默认折叠，需要手动展开编译输出看建议；这一轮补了编辑器空态引导、并把构建日志中文化，折叠行为没有动。
-6. 深色 `--faint`（4.13:1）和浅色 `--faint`（2.45:1）仍低于 WCAG AA 4.5:1，只用作装饰性提示；若要求全站 AA，需要统一再调一档。
-7. **STM32 模式右栏仍是 8051 面板**：端口监视显示 P0–P3、寄存器提示 TMOD / TCON / IE，对 ARM 核没有意义。隐藏还是补一套 PA / PB / PC 监视，需要先定方向。
-8. **工程树保留 Keil 命名**：`Project` / `Target 1` / `Source Group 1` 没汉化，和 Keil 工程互导时更好对应；如果要全中文，可改成「工程 / 目标 1 / 源组 1」。
+1. **移动端顶部仍是四行**：触控尺寸已抬到 34×38 / 32px，但单步按钮仍低于 44px 建议；要减少行数需要重排顶栏结构。
+2. **开发板丝印在窄屏仍偏小**：1024 宽已把舞台从 58vh 加到 70vh（板宽约 478px、最小丝印约 4px），更小屏仍靠「全屏看板」放大。
+3. **电路实验台的画布在浅色主题下仍是深色底板**（面板已跟随浅色），属于“仪器画布保持深色”的取舍，没有动。
+4. **STM32 在网页里仍不参与编译**：按设计走「导出工程」+「载入固件」，右栏现在是隐藏 8051 面板而不是补一套 PA / PB / PC 监视。
+5. **工程树的数据与导出仍用 Keil 命名**：界面显示已中文化，导出 `.uvproj` / `Source Group 1` 保持原样以便与 Keil 互导。
+6. **移动端自由放置基础元件 / 实物元件不自动滚回画布**（连续放多个时避免来回跳动）；示例电路、面包板、画板模拟的模板与元件库会滚回画布。
 
-## 十、回滚
+## 十一、回滚
 
-前几轮视觉与文案改动已随 2.3.26 推送到远程（最新提交 `8ed9210`）；本地这两轮（画板模拟专项 + 第二轮全站复查）尚未提交。只想撤销本地全部未提交改动时执行：
+第一至第六节已随 2.3.26 推送到远程（最新提交 `8ed9210`）；本地 `ea9ed1a`、`fe0bb70` 保存了画板模拟专项与第二轮全站复查，第三轮深入复查仍在工作区未提交，三轮都没有推送。
+
+只撤销第三轮未提交改动时执行：
 
 ```bash
-git checkout -- src/hardware.html src/app.js src/diagnostics.js src/style.css src/index.template.html index.html hardware.html
+git checkout -- src/hardware.html src/app.js src/style.css src/index.template.html test-ui.js index.html hardware.html
+python3 build.py
+```
+
+把三轮本地改动全部退回到 `8ed9210` 时执行：
+
+```bash
+git reset --hard 8ed9210
 python3 build.py
 ```

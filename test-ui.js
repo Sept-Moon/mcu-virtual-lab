@@ -453,16 +453,16 @@ try {
   console.log('编辑器按键断言：' + pass + ' 通过 / ' + fail + ' 失败');
   if (fail) process.exit(1);
 
-  /* 工程树：Project → Target → Source Group → 文件 */
+  /* 工程树：工程 → 目标 → 源组 → 文件（数据里仍是 Keil 的 Project / Target / Source Group，界面显示中文） */
   const rows = () => registry['proj-tree'].children.map(r => {
     const nm = r.children.filter(c => c.className === 'nm')[0];
     return nm ? nm.textContent : '';
   });
   let labels = rows();
   console.log('工程树 = ' + labels.join(' / '));
-  expect('工程树第一层是 Project', /^Project:/.test(labels[0] || ''), true);
-  expect('工程树有 Target 1', labels.indexOf('Target 1') >= 0, true);
-  expect('工程树有 Source Group 1', labels.indexOf('Source Group 1') >= 0, true);
+  expect('工程树第一层是工程', /^工程：/.test(labels[0] || ''), true);
+  expect('工程树有目标 1', labels.indexOf('目标 1') >= 0, true);
+  expect('工程树有源组 1', labels.indexOf('源组 1') >= 0, true);
   expect('编译无问题时问题列表隐藏', registry['build-problems'].hidden, true);
   expect('存工程按钮已挂事件', typeof registry['btn-save-proj'].onclick, 'function');
   expect('开工程按钮已挂事件', typeof registry['btn-load-proj'].onclick, 'function');
@@ -471,7 +471,7 @@ try {
   registry['btn-new-group'].onclick();
   labels = rows();
   expect('新建分组后出现第二组',
-    labels.filter(x => /^Source Group/.test(x)).length, 2);
+    labels.filter(x => /^源组/.test(x)).length, 2);
 
   /* 新建文件对话框 */
   registry['btn-new-file'].onclick();

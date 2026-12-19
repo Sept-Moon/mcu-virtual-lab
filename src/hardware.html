@@ -556,7 +556,15 @@ html.light .readout .warn-box.ok { background: rgba(21,128,61,.1); border-color:
   /* 窄栏放不下两列元件名：改单列，名称和封装各占一行，不再折成三行 */
   .eda-lib { grid-template-columns: 1fr; }
 }
-@media (max-width: 900px) { .eda-layout { grid-template-columns: 1fr; } }
+@media (max-width: 900px) {
+  .eda-layout { grid-template-columns: 1fr; }
+  /* 手机上画布优先：工程/元件库和 DRC 放到画布下面，画布给足高度，不用先滚过整列元件库 */
+  .eda-layout .eda-canvas { order: -1; min-height: 400px; }
+  .eda-canvas .panel-h { flex-wrap: wrap; row-gap: 6px; }
+  .eda-canvas .canvas-foot { flex-wrap: wrap; row-gap: 2px; }
+  #eda-status, #eda-layer-info { white-space: nowrap; }
+}
+@media (max-width: 600px) { .eda-tab-more { display: none; } }
 
 /* 通用：选中态按钮 */
 .ghost.on { background: rgba(120,200,255,.16); border-color: rgba(120,200,255,.4); color: var(--accent); }
@@ -1307,7 +1315,8 @@ html.ios {
 
 html.ios.light {
   --muted: rgba(60, 60, 67, .78);
-  --faint: rgba(60, 60, 67, .58);
+  /* 浅色白底上 .58 只有 3.3:1，抬到 .72 约 4.7:1（AA） */
+  --faint: rgba(60, 60, 67, .72);
 }
 
 html.ios body {
@@ -1745,7 +1754,7 @@ window.addEventListener('message', function (e) {
         <div class="panel-h">
           <div class="seg eda-tabs" id="eda-tabs" role="group" aria-label="视图切换">
             <button type="button" data-view="sch" class="on">原理图</button>
-            <button type="button" data-view="pcb">PCB 布局布线</button>
+            <button type="button" data-view="pcb">PCB<span class="eda-tab-more"> 布局布线</span></button>
           </div>
           <span class="sp"></span>
           <button id="btn-add-net" class="eda-btn" type="button">加网络标签</button>
@@ -1753,7 +1762,7 @@ window.addEventListener('message', function (e) {
         </div>
         <div class="eda-stage" id="eda-stage">
           <svg id="eda-svg" xmlns="http://www.w3.org/2000/svg" aria-label="原理图与PCB画布"></svg>
-          <div class="eda-hint" id="eda-hint">选左侧模板开始</div>
+          <div class="eda-hint" id="eda-hint">选一个工程模板开始</div>
         </div>
         <div class="canvas-foot">
           <span id="eda-status">就绪</span>
@@ -2847,7 +2856,10 @@ window.addEventListener('message', function (e) {
     hoverPill.style.width = target.offsetWidth + 'px';
   }
   function setPage(name) {
+    var qianYe = curPage;
     curPage = name;
+    /* 手机上 body 是整页滚动：切页回到顶部，别把上一页的滚动位置带到新页（比如落在元件库中间） */
+    if (qianYe && qianYe !== name) { try { window.scrollTo(0, 0); } catch (e) {} }
     /* 「面包板」与「电路实验台」共用同一张无限画布：切页只换左栏与提示，不动画布内容 */
     var pageId = (name === 'ban') ? 'page-lab' : 'page-' + name;
     var pages = document.querySelectorAll('.page');
@@ -3915,7 +3927,16 @@ window.addEventListener('message', function (e) {
     }
   };
 
-  function loadPreset(id) {
+  /* 手机单列下画布在元件库下方：选示例或放面包板后滚到画布，不用自己找 */
+  function showCanvasOnPhone() {
+    try {
+      if (!window.matchMedia || !window.matchMedia('(max-width: 900px)').matches) return;
+      var cv = document.querySelector('.lab-layout .canvas-panel');
+      if (cv && cv.scrollIntoView) cv.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    } catch (e) {}
+  }
+
+  function loadPreset(id, fromClick) {
     if (components.length || wires.length) pushHistory();
     currentPreset = id;
     var p = PRESETS[id];
@@ -3932,6 +3953,7 @@ window.addEventListener('message', function (e) {
     syncPresetButtons();
     render();
     fitView(1.6);
+    if (fromClick) showCanvasOnPhone();
   }
 
   /* ================= 画布持久化（刷新后保留搭好的电路） ================= */
@@ -5989,7 +6011,7 @@ window.addEventListener('message', function (e) {
       b.type = 'button'; b.setAttribute('data-preset', id);
       el('b', null, PRESETS[id].title, b);
       el('span', null, PRESETS[id].desc, b);
-      b.addEventListener('click', function () { loadPreset(id); });
+      b.addEventListener('click', function () { loadPreset(id, true); });
     });
   })();
 
@@ -6026,6 +6048,7 @@ window.addEventListener('message', function (e) {
         /* 第一块板放下去时按实际尺寸收进视野：830 点整板很宽，
            沿用上一页的 160% 缩放会把两头都裁掉，只剩中间几列。 */
         if (breadboards.length === 1) setTimeout(function () { fitView(1.6); }, 30);
+        showCanvasOnPhone();
       });
     });
   })();
@@ -7885,6 +7908,15 @@ window.addEventListener('message', function (e) {
   var selected = null;
   var uid = 100;
 
+  /* 手机单列时画布在工程栏上面：选完模板 / 放完元件自动滚回画布，看到结果 */
+  function showCanvasOnPhone() {
+    try {
+      if (!window.matchMedia || !window.matchMedia('(max-width: 900px)').matches) return;
+      var cv = document.querySelector('.eda-canvas');
+      if (cv && cv.scrollIntoView) cv.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    } catch (e) {}
+  }
+
   /* ---------- 载入工程 ---------- */
   function loadProject(key) {
     var t = E.TEMPLATES[key];
@@ -7906,10 +7938,12 @@ window.addEventListener('message', function (e) {
     var hint = $('eda-hint');
     if (hint) hint.hidden = true;
     $('eda-layer-info').textContent = t.layers === 2 ? '两层板 Top/Bottom' : '四层板 信号-地-电源-信号';
-    $('eda-status').textContent = t.name + ' · ' + t.parts.length + ' 个元件 · ' + t.nets.length + ' 个网络';
+    $('eda-status').textContent = t.name.replace(/^项目[一二三四五六七八九十]+\s*·\s*/, '')
+      + ' · ' + t.parts.length + ' 个元件 · ' + t.nets.length + ' 个网络';
     var btns = document.querySelectorAll('#eda-projects .preset');
     for (var i = 0; i < btns.length; i++) btns[i].classList.toggle('on', btns[i].getAttribute('data-proj') === key);
     render();
+    showCanvasOnPhone();
   }
 
   /* ---------- 渲染 ---------- */
@@ -8374,6 +8408,7 @@ window.addEventListener('message', function (e) {
         project.parts.push({ id: id, lib: key, x: 60 + Math.random()*320, y: 60 + Math.random()*220 });
         selected = id; render();
         $('eda-status').textContent = '已放置 ' + d.name + ' · ' + id;
+        showCanvasOnPhone();
       });
     });
     var tabs = document.querySelectorAll('#eda-tabs button');
