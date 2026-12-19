@@ -57,6 +57,10 @@ jobs:
     name: 真实浏览器验收（Windows）
     runs-on: windows-latest
     timeout-minutes: 20
+    env:
+      # Windows runner 默认控制台是 cp1252，build.py 打印中文会 UnicodeEncodeError
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
     steps:
       - name: 检出代码
         uses: actions/checkout@v4
