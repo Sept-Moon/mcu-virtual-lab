@@ -46,3 +46,13 @@
 - `.nav-caret` 加 `min-width:24px`、`padding:8px 6px`（触控目标 ≥24×24）；
 - 深色主题 `.p-row.on` 文字提亮到 `#62b3ff`（4.43 → ≥4.5）；hardware `.danger` `#ff453a` → `#ff5d54`。
 - `tools/check-a11y.js` 等待 500ms → 2000ms（避开入场动效瞬时低对比度）；现在 `node tools/check-a11y.js --strict` 零违规通过。
+
+
+### ④ CodeMirror 6 接入（同日，完成）
+
+- 新增 `src/vendor/codemirror-entry.js`（高亮/语言/扩展入口）、`src/vendor/codemirror.bundle.js`（esbuild 打包，375.7 KB，内联后 index.html 1864.7 KB）；`npm run build:cm` 可重新打包。
+- `build.py` 增加 `CODEMIRROR` 占位符；模板 `.code-box` 内增加 `<div id="cm-host"></div>`。
+- `src/app.js`：`initCodeMirror()` 创建 EditorView（cpp + syntaxHighlighting(自定义 .hl-* 配色) + drawSelection + tabSize 4 + 可编辑 Compartment），并把 CM 的 contentDOM 设成 `id="code"`，用 `Object.defineProperties` 挂上 value / selectionStart / selectionEnd / scrollTop / scrollLeft / readOnly / clientHeight / clientWidth / scrollWidth 与 textarea 同名属性；旧的自研高亮层 `#hl` 与旧 textarea 在 CM 模式下从 DOM 移除；外部 `codeEl.value = x` 的 19 处赋值改为静默的 `setCodeValue(x)`，用户键入走 updateListener → `onEditorInput()`（测试脚本合成的 input 事件仍走旧监听）；滚动事件挂到 `view.scrollDOM` 同步行号栏/标记层。
+- `src/style.css` 末尾新增 `#cm-host` 样式块：覆盖旧 `#code` 选择器的透明字/绝对定位，保持字号、行高 23px（窄屏 27px）、padding 12px 与旧编辑器一致。
+- 未改动：自动补全（cursor 坐标改用 `view.coordsAtPos`）、查找替换、撤销栈、行号/断点/错误行/当前行标记层、自动缩进/括号配对按键逻辑全部原样工作；CM 不引入 keymap 与内置 history，快捷键仍走原有实现。
+- 回归：build / lint / npm test / test:desktop(23) / check-c51-board(23) / check-armboard-ui(35) / check-a11y --strict / check-softkeys-ui(12) / check-slots-ui(28) / check-lvd-ui(12) 全绿。

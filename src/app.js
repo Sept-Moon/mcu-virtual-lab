@@ -26,7 +26,118 @@
     };
   }
 
-  var codeEl = $('code'), gutter = $('gutter'), consoleEl = $('console');
+  var gutter = $('gutter'), consoleEl = $('console');
+  /* ---------------- 编辑器内核：CodeMirror 6 ----------------
+     textarea 换成 CM6 的 contenteditable；给它的 contentDOM 挂了和 textarea 同名的
+     属性（value / selectionStart / selectionEnd / scrollTop / readOnly ...），
+     旧的自动补全、查找替换、撤销栈、自动缩进按键逻辑可以不改地继续跑。
+     CM6 没加载（极简 DOM 桩）时退回原 textarea。 */
+  var cmView = null, cmReadOnlyComp = null, cmSilentSet = false, cmReadOnly = false;
+  function setCodeValue(v) {
+    if (!cmView) { if (codeEl) codeEl.value = v; return; }
+    var s = String(v == null ? '' : v);
+    if (s === cmView.state.doc.toString()) return;
+    cmSilentSet = true;
+    try { cmView.dispatch({ changes: { from: 0, to: cmView.state.doc.length, insert: s } }); }
+    finally { cmSilentSet = false; }
+  }
+  function initCodeMirror() {
+    var host = $('cm-host'), ta = $('code'), CM = window.CM;
+    if (!host || !CM || !CM.EditorView || !host.appendChild) return null;
+    try {
+      cmReadOnlyComp = new CM.Compartment();
+      var view = new CM.EditorView({
+        parent: host,
+        state: CM.EditorState.create({
+          doc: ta && ta.value ? ta.value : '',
+          extensions: [
+            CM.cpp(),
+            CM.syntaxHighlighting(CM.c51Highlight),
+            CM.drawSelection(),
+            CM.EditorState.tabSize.of(4),
+            cmReadOnlyComp.of([]),
+            CM.EditorView.updateListener.of(function (u) {
+              if (u.docChanged) {
+                if (!cmSilentSet && typeof onEditorInput === 'function') {
+                  try { onEditorInput(); } catch (err) { /* 启动早期缺上下文时忽略 */ }
+                }
+              } else if (u.selectionSet && typeof updateCursor === 'function') {
+                try { updateCursor(); } catch (err2) {}
+              }
+            })
+          ]
+        })
+      });
+      cmView = view;
+      var c = view.contentDOM, sd = view.scrollDOM;
+      c.id = 'code';
+      c.setAttribute('aria-label', 'C51 代码编辑器');
+      c.setAttribute('spellcheck', 'false');
+      function curSel() {
+        var r = view.state.selection.main;
+        return { from: Math.min(r.from, r.to), to: Math.max(r.from, r.to) };
+      }
+      function clampPos(p) { var n = view.state.doc.length; p = p | 0; return p < 0 ? 0 : (p > n ? n : p); }
+      function setSel(from, to) {
+        from = clampPos(from); to = clampPos(to);
+        if (from > to) { var tmp = from; from = to; to = tmp; }
+        view.dispatch({ selection: { anchor: from, head: to } });
+      }
+      try {
+        Object.defineProperties(c, {
+          value: {
+            configurable: true,
+            get: function () { return view.state.doc.toString(); },
+            set: function (v) { setCodeValue(v); }
+          },
+          selectionStart: {
+            configurable: true,
+            get: function () { return curSel().from; },
+            set: function (p) { setSel(p, Math.max(curSel().to, p)); }
+          },
+          selectionEnd: {
+            configurable: true,
+            get: function () { return curSel().to; },
+            set: function (p) { setSel(Math.min(curSel().from, p), p); }
+          },
+          scrollTop: {
+            configurable: true,
+            get: function () { return sd.scrollTop; },
+            set: function (v) { sd.scrollTop = v; }
+          },
+          scrollLeft: {
+            configurable: true,
+            get: function () { return sd.scrollLeft; },
+            set: function (v) { sd.scrollLeft = v; }
+          },
+          clientHeight: { configurable: true, get: function () { return sd.clientHeight; } },
+          clientWidth: { configurable: true, get: function () { return sd.clientWidth; } },
+          scrollWidth: { configurable: true, get: function () { return sd.scrollWidth; } },
+          readOnly: {
+            configurable: true,
+            get: function () { return cmReadOnly; },
+            set: function (bool) {
+              cmReadOnly = !!bool;
+              try { view.dispatch({ effects: cmReadOnlyComp.reconfigure(CM.EditorView.editable.of(!cmReadOnly)) }); }
+              catch (err3) {}
+            }
+          }
+        });
+      } catch (err4) { /* 个别环境不允许改 DOM 原生属性时，至少编辑本身还能用 */ }
+      /* 旧 textarea 与旧高亮层不再需要（在 CM 模式下它们还会抢 #code 的样式） */
+      if (ta && ta.parentNode) ta.parentNode.removeChild(ta);
+      var oldHl = $('hl');
+      if (oldHl && oldHl.parentNode) oldHl.parentNode.removeChild(oldHl);
+      /* CM6 滚动的是 scrollDOM，不是 contentDOM；把旧滚动回调挂到这里 */
+      sd.addEventListener('scroll', function () {
+        if (gutter) gutter.scrollTop = sd.scrollTop;
+        if (typeof syncCodeScroll === 'function') syncCodeScroll();
+        if (typeof acClose === 'function') acClose();
+      });
+      return c;
+    } catch (err5) { cmView = null; return null; }
+  }
+  var codeEl = initCodeMirror() || $('code');
   var vm = null, hw = null, state = 'stopped', speed = 1;
   /* 代码在上次 build 之后又改过：旧 VM 不会自动重编译，继续跑的是旧程序 */
   var codeStale = false;
@@ -2476,7 +2587,7 @@
     openBlankProject(true, ls.chipId);
     var f = fileOf('main.c');
     if (f) { f.content = ls.code; f.dirty = false; }
-    codeEl.value = ls.code;
+    setCodeValue(ls.code);
     histReset('main.c', ls.code);
     refreshGutter();
     paintCode();
@@ -4956,7 +5067,7 @@
       delete f.rawText;
       delete f._rawText;
       if (project.active === f.path) {
-        codeEl.value = f.content;
+        setCodeValue(f.content);
         delete histMap[f.path];
         histReset(f.path, f.content);
         refreshGutter();
@@ -5018,7 +5129,7 @@
     if (prev) prev.content = codeEl.value;
     if (project.open.indexOf(path) < 0) project.open.push(path);
     project.active = path;
-    codeEl.value = f.content;
+    setCodeValue(f.content);
     if (!histMap[path]) histReset(path, f.content);
     codeEl.scrollTop = 0;
     errLine = 0;
@@ -5044,7 +5155,7 @@
       var next = project.open[i] || project.open[i - 1] || '';
       project.active = '';
       if (next) { openFile(next); return; }
-      codeEl.value = '';
+      setCodeValue('');
       refreshGutter();
       paintCode();
     }
@@ -5576,7 +5687,7 @@
       project.open = keep.length ? keep : (out.files[0] ? [out.files[0].path] : []);
       project.active = keep.indexOf(project.active) >= 0 ? project.active : (project.open[0] || '');
       collapsed = {};
-      codeEl.value = fileOf(project.active) ? fileOf(project.active).content : '';
+      setCodeValue(fileOf(project.active) ? fileOf(project.active).content : '');
       histMap = {};
       histReset(project.active, codeEl.value);
       loadBp();
@@ -5958,7 +6069,7 @@
       else {
         var nx = project.open[0];
         if (nx) openFile(nx);
-        else { codeEl.value = ''; refreshGutter(); paintCode(); }
+        else { setCodeValue(''); refreshGutter(); paintCode(); }
       }
     }
     renderTabs();
@@ -6016,7 +6127,7 @@
           var nx = project.open[0] || (project.files[0] && project.files[0].path);
           project.active = '';
           if (nx) openFile(nx);
-          else { codeEl.value = ''; refreshGutter(); paintCode(); }
+          else { setCodeValue(''); refreshGutter(); paintCode(); }
         }
         renderTabs();
         renderTree();
@@ -6881,7 +6992,7 @@
     if (!project.open.length) project.open = [project.files[0].path];
     project.active = fileOf(data.active) ? data.active : project.open[0];
     histMap = {};
-    codeEl.value = fileOf(project.active).content;
+    setCodeValue(fileOf(project.active).content);
     histReset(project.active, codeEl.value);
     loadBp();
     renderTabs();
@@ -8252,7 +8363,7 @@
       folders: [], open: ['main.c'], active: 'main.c', fs: false
     };
     ensureGroups(project);
-    codeEl.value = seed;
+    setCodeValue(seed);
     codeEl.scrollTop = 0;
     histMap = {};
     histReset('main.c', seed);
@@ -8427,7 +8538,7 @@
     project.name = 'I2C 示例：AT24C02 读写';
     var f = fileOf('main.c');
     if (f) { f.content = I2C_DEMO_CODE; f.dirty = false; }
-    codeEl.value = I2C_DEMO_CODE;
+    setCodeValue(I2C_DEMO_CODE);
     histReset('main.c', I2C_DEMO_CODE);
     refreshGutter();
     paintCode();
@@ -8537,7 +8648,7 @@
     project.name = 'PWM 示例：8 通道增强型 PWM';
     var f = fileOf('main.c');
     if (f) { f.content = EPWM_DEMO_CODE; f.dirty = false; }
-    codeEl.value = EPWM_DEMO_CODE;
+    setCodeValue(EPWM_DEMO_CODE);
     histReset('main.c', EPWM_DEMO_CODE);
     refreshGutter();
     paintCode();
@@ -8672,7 +8783,7 @@
     project.name = 'PWM 示例：PWM 触发 ADC 采样';
     var f = fileOf('main.c');
     if (f) { f.content = EPWM_ADC_DEMO_CODE; f.dirty = false; }
-    codeEl.value = EPWM_ADC_DEMO_CODE;
+    setCodeValue(EPWM_ADC_DEMO_CODE);
     histReset('main.c', EPWM_ADC_DEMO_CODE);
     refreshGutter();
     paintCode();
@@ -9517,7 +9628,7 @@
   /* 窄屏下代码不自动换行，右侧渐隐 + 小标签提示还能横向滑；
      滑到最右端就收起，避免挡住最后几个字。 */
   function updateCodeHint() {
-    var box = codeEl && codeEl.parentNode;
+    var box = (document.querySelector ? document.querySelector('.code-box') : null) || (codeEl && codeEl.parentNode);
     if (!box || !box.classList) return;
     var max = codeEl.scrollWidth - codeEl.clientWidth;
     var show = max > 2 && codeEl.scrollLeft < max - 1;
@@ -9863,7 +9974,7 @@
   }
   function applyHist(v) {
     acClose();
-    codeEl.value = v;
+    setCodeValue(v);
     var f = fileOf(project.active);
     if (f) f.content = v;
     refreshGutter();
@@ -9969,7 +10080,7 @@
     var val = codeEl.value;
     if (val.substr(m, findState.q.length) !== findState.q) { collectMatches(); return; }
     histRecord();
-    codeEl.value = val.slice(0, m) + (replaceInput ? replaceInput.value : '') + val.slice(m + findState.q.length);
+    setCodeValue(val.slice(0, m) + (replaceInput ? replaceInput.value : '') + val.slice(m + findState.q.length));
     applyHist(codeEl.value);
     collectMatches();
     findGo(1);
@@ -9979,7 +10090,7 @@
     if (!findState.matches.length) { log('没有可替换的内容。', 'dim'); return; }
     histRecord();
     var n = findState.matches.length;
-    codeEl.value = codeEl.value.split(findState.q).join(replaceInput ? replaceInput.value : '');
+    setCodeValue(codeEl.value.split(findState.q).join(replaceInput ? replaceInput.value : ''));
     applyHist(codeEl.value);
     collectMatches();
     log('已替换 ' + n + ' 处。', 'ok');
@@ -11093,7 +11204,7 @@
     updateButtons();
   };
   $('btn-format').onclick = function () {
-    codeEl.value = codeEl.value.replace(/\t/g, '    ').replace(/[ \t]+$/gm, '');
+    setCodeValue(codeEl.value.replace(/\t/g, '    ').replace(/[ \t]+$/gm, ''));
     refreshGutter();
     saveCode();
     log('已把缩进统一成 4 个空格、并清掉行尾空白。', 'dim');
@@ -11212,7 +11323,7 @@
     updateButtons();
   }
 
-  codeEl.addEventListener('input', function () {
+  function onEditorInput() {
     var f = fileOf(project.active);
     if (f) f.content = codeEl.value;
     histRecord();
@@ -11222,6 +11333,10 @@
     /* 暂停时改代码会把当前行标记一起重建掉，补回来（运行中下一帧也会自己补） */
     if (state === 'running' || state === 'paused') markLine(vmLocalLine());
     acShow();
+  }
+  codeEl.addEventListener('input', function (e) {
+    /* CM6 下真正的键入走 updateListener；这里只接测试脚本合成的 input 事件，或旧 textarea 兜底 */
+    if (!cmView || (e && e.isTrusted === false)) onEditorInput();
   });
   codeEl.addEventListener('scroll', function () {
     gutter.scrollTop = codeEl.scrollTop;
@@ -11346,6 +11461,14 @@
   }
 
   function acCaretPos() {
+    if (cmView && cmView.coordsAtPos) {
+      var cbox = document.querySelector ? document.querySelector('.code-box') : null;
+      if (cbox && cbox.getBoundingClientRect) {
+        var cr = cbox.getBoundingClientRect();
+        var cc = cmView.coordsAtPos(cmView.state.selection.main.head);
+        if (cc) return { left: cc.left - cr.left, top: cc.bottom - cr.top };
+      }
+    }
     var ta = codeEl;
     if (!acMirror) {
       acMirror = document.createElement('div');
@@ -11494,7 +11617,7 @@
 
   function applyEdit(v, s, e) {
     acClose();
-    codeEl.value = v;
+    setCodeValue(v);
     codeEl.selectionStart = s;
     codeEl.selectionEnd = (e == null ? s : e);
     var f = fileOf(project.active);
@@ -12199,7 +12322,7 @@
         ensureGroups(project);
         if (!project.open.length) project.open = [project.files[0].path];
         if (!fileOf(project.active)) project.active = project.files[0].path;
-        codeEl.value = fileOf(project.active).content;
+        setCodeValue(fileOf(project.active).content);
         renderTabs();
         renderTree();
         refreshGutter();
@@ -12217,7 +12340,7 @@
       var f0 = fileOf('main.c') || project.files[0];
       f0.content = b64dec(cm[1]);
       project.active = f0.path;
-      codeEl.value = f0.content;
+      setCodeValue(f0.content);
       refreshGutter();
       paintCode();
       build();

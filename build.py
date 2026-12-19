@@ -48,6 +48,7 @@ for key, fn in [('STYLE', 'style.css'), ('VM', 'vm.js'), ('HW', 'hw.js'),
                 ('UPLOTCSS', 'vendor/uplot.min.css'),
                 ('UPLOT', 'vendor/uplot.iife.min.js'),
                 ('ANIME', 'vendor/anime.min.js'),
+                ('CODEMIRROR', 'vendor/codemirror.bundle.js'),
                 ('APP', 'app.js')]:
     tpl = tpl.replace('/*__%s__*/' % key, (src / fn).read_text(encoding='utf-8'))
 
