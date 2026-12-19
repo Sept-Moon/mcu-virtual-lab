@@ -1,5 +1,30 @@
 # 更新记录
 
+## 2.3.27 — 2026-12-19（编辑器内核升级与前端七方向优化）
+
+这一版只动前端与编辑器，不改 8051 / STM32 仿真内核、芯片模型和讲义内容。
+
+### 编辑器
+
+- 编辑器内核换成 CodeMirror 6：C/C++ 语法树高亮（沿用原 `.hl-*` 配色）、自绘选区、tab 宽 4。`value / selectionStart / selectionEnd / scrollTop / readOnly` 等接口与原 textarea 保持一致，自动补全、查找替换、撤销栈、行号栏、断点、错误行/当前行标记、回车缩进与括号配对按键全部沿用；未引入 CM 自带 keymap 与历史栈。
+- 内联 `src/vendor/codemirror.bundle.js`（375.7 KB，`npm run build:cm` 可重打包）。
+
+### 时序图
+
+- 新增「总览」弹窗：uPlot 1.6.32 内联（51 KB），把整次运行的 P1.x 阶梯波形画成一张可缩放的总览图。
+- 时序图支持 Ctrl/⌘ + 滚轮以指针为锚点缩放（0.8× / 1.25×，缩到「适应」自动复位）。
+
+### 细节与质量
+
+- 内联 open-props 的 easings 与 shadows 子集，`--ease` 改为 `--ease-3`；toast 入场改用 anime.js 3.2.2（translateY + opacity，减少动态效果时跳过）。
+- 新增 `tools/check-a11y.js`（`npm run test:a11y`，axe-core 4.14.1，默认报告、`--strict` 失败），并清掉首轮 6 条 serious/critical：tab 按钮补 `role="tab"` / `aria-selected`、芯片按钮 aria-label 含可见名、开发板 svg 补 `aria-label`、`.nav-caret` 触控目标 ≥24px、两处对比度提亮。
+- 参考笔记 `docs/references-avr8js.md`；方案与工作量 `docs/7-directions-integration.md`。
+
+### 验收
+
+- `python build.py` 重建页面（index.html 1864.7 KB）；`npm run lint`、`npm test`、`npm run test:desktop`（23）、`check-c51-board`（23）、`check-armboard-ui`（35）、`check-a11y --strict`、`check-softkeys-ui`（12）、`check-slots-ui`（28）、`check-lvd-ui`（12）全绿。
+- `sw.js` 缓存版本 `c51lab-v77`。
+
 ## 2.3.26 — 2026-12-18（全站文案与元件参数栏复查）
 
 这一版不动仿真内核、芯片模型和讲义例程，只收 UI 文案与右侧编辑栏。
