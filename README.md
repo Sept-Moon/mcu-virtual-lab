@@ -392,7 +392,10 @@ npm run test:uart2-parity-ui    # 只跑第 22 讲：代码块、复制、DU/EU 
 
 桌面壳另有 `test-desktop.js`：真实 Electron 窗口里验证菜单入口、五个根菜单、文件子菜单返回、`Esc` 焦点恢复、点击外部关闭、960 宽无横向溢出、「视图 → 开发板」切页，以及引脚板 STC15 的 IE2/T2 实际运行与丝印同步，共 21 项。
 
-CI 在每次 push / PR 时跑：构建 → 校验产物无残留占位符 → lint → 十套回归（见 `.github/workflows/ci.yml`）。
+CI 在每次 push / PR 时跑两条 job（见 `.github/workflows/ci.yml`）：
+
+- `test`（ubuntu）：构建 → 校验产物无残留占位符 → lint → 文案断言 → Node 回归（`npm test`）。
+- `browser`（windows）：真实浏览器验收 —— C51 开发板 `check-c51-board.js`、STM32 开发板 `check-armboard-ui.js`、手机软键盘 `check-softkeys-ui.js`、无障碍审计 `check-a11y.js --strict`。
 
 想在真实浏览器里验证：`npm install && npm run verify`（会下载一次 Chrome）。
 

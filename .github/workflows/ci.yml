@@ -52,3 +52,41 @@ jobs:
 
       - name: 回归测试
         run: npm test
+
+  browser:
+    name: 真实浏览器验收（Windows）
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 准备 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 准备 Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      # 不跳过安装脚本：让 puppeteer 下载自带 Chrome
+      - name: 安装开发依赖（含 Chrome）
+        run: npm ci
+
+      - name: 构建单文件页面
+        run: python build.py
+
+      - name: C51 开发板浏览器验收
+        run: node tools/check-c51-board.js
+
+      - name: STM32 / ARM 开发板浏览器验收
+        run: node tools/check-armboard-ui.js
+
+      - name: 手机软键盘工具条验收
+        run: node tools/check-softkeys-ui.js
+
+      - name: 无障碍审计（axe-core，严格模式）
+        run: node tools/check-a11y.js --strict

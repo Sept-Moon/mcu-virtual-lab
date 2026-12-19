@@ -262,7 +262,7 @@ npm run test:ui   # real-browser UI acceptance suites (needs local Chrome / pupp
 npm run test:a11y # axe-core WCAG 2.0/2.1/2.2 A/AA audit of index.html & hardware.html
 ```
 
-CI runs on every push / PR: build → verify no leftover placeholders → lint → Node regression suites. See `.github/workflows/ci.yml` for the exact list. The full per-suite breakdown is in the [Chinese README](./README.md#测试).
+CI runs two jobs on every push / PR (see `.github/workflows/ci.yml`): `test` on ubuntu (build → placeholder check → lint → wording check → Node regression suites) and `browser` on windows (real-browser acceptance: C51 board `check-c51-board.js`, STM32 board `check-armboard-ui.js`, mobile soft keys `check-softkeys-ui.js`, strict axe-core accessibility audit `check-a11y.js --strict`). The full per-suite breakdown is in the [Chinese README](./README.md#测试).
 
 ## FAQ
 
