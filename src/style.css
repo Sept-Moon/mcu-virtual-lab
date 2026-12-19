@@ -31,7 +31,7 @@
   --ok: #3ecf92;
   --warn: #e8bb4e;
   --err: #f28070;
-  --ease: cubic-bezier(.22, 1, .36, 1);
+  --ease: var(--ease-3, cubic-bezier(.25, 0, .3, 1)); /* 采用 open-props 的 ease-3 曲线 */
   /* 半透明白字只给 5 档，避免同一层文字出现十几种“差不多”的灰 */
   --a-1: .88;
   --a-2: .76;
@@ -3288,7 +3288,7 @@ html.ios {
   --ok: #30d158;
   --warn: #ffd60a;
   --err: #ff453a;
-  --ease: cubic-bezier(.25, .1, .25, 1);
+  --ease: var(--ease-3, cubic-bezier(.25, 0, .3, 1)); /* 采用 open-props 的 ease-3 曲线 */
   --mono: Consolas, "SF Mono", monospace;
   --sans: "Microsoft YaHei", "PingFang SC", "Segoe UI", system-ui, sans-serif;
   --r-md: 8px;
@@ -5075,3 +5075,14 @@ body.arm-chip #circuit-arm-note { display: block; }
   .ba-pad-cell.b span { bottom: 128%; }
   .ba-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+
+/* ---------------- 波形总览弹窗（uPlot 渲染） ---------------- */
+.dlg.up-dlg { width: min(1080px, calc(100vw - 24px)); max-width: 1080px; padding: 16px 16px 12px; }
+html.ios .dlg.up-dlg { width: min(1080px, calc(100vw - 24px)); max-width: 1080px; }
+.up-host { width: 100%; overflow: hidden; }
+.up-host .uplot { margin: 0 auto; }
+.up-host .u-legend { font: 11px/1.5 "Cascadia Mono", Consolas, monospace; color: var(--muted); }
+.up-host .u-legend th { color: var(--muted); padding: 0 6px 0 0; }
+.up-host .u-legend .u-value { color: var(--ink); }
+.dlg.up-dlg .dlg-f { margin-top: 10px; }

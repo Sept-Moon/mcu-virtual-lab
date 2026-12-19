@@ -21,6 +21,8 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>MCU 虚拟实验台</title>
 <style>
+/*__OPENPROPS__*/
+/*__UPLOTCSS__*/
 /*__STYLE__*/
 </style>
 <link rel="manifest" href="manifest.webmanifest">
@@ -740,6 +742,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
         <span id="scope-info">——</span>
         <span class="sp"></span>
         <span class="scope-btns">
+          <button id="btn-scope-overview" class="ghost" type="button" title="把整次运行的引脚波形画成一张可缩放的总览图">总览</button>
           <button id="btn-scope-png" class="ghost" type="button" title="把当前波形存成图片">导出 PNG</button>
           <button id="btn-scope-csv" class="ghost" type="button" title="把本次运行的全部电平变化存成表格">导出 CSV</button>
         </span>
@@ -1268,6 +1271,12 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
   </div>
 </div>
 
+<script>
+/*__UPLOT__*/
+</script>
+<script>
+/*__ANIME__*/
+</script>
 <script>
 /*__VM__*/
 </script>

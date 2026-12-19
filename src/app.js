@@ -54,6 +54,15 @@
     while (consoleEl.childNodes.length > 200) consoleEl.removeChild(consoleEl.firstChild);
   }
 
+  /* Toast 入场：anime.js 做 translateY + opacity；系统开了「减少动态效果」就跳过 */
+  function animateToastIn() {
+    if (!toastEl || !window.anime) return;
+    try {
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      window.anime({ targets: toastEl, translateY: [10, 0], opacity: [0, 1], duration: 240, easing: 'easeOutQuad' });
+    } catch (e) {}
+  }
+
   /* 轻量操作反馈：保存工程后浮一条 2.5s 的 iOS 提示，不打断当前操作 */
   var toastEl = $('ios-toast'), toastText = $('ios-toast-text'), toastTimer = 0;
   function showToast(msg) {
@@ -62,7 +71,7 @@
     toastEl.hidden = false;
     toastEl.classList.remove('on');
     if (window.requestAnimationFrame) {
-      window.requestAnimationFrame(function () { toastEl.classList.add('on'); });
+      window.requestAnimationFrame(function () { toastEl.classList.add('on'); animateToastIn(); });
     } else {
       toastEl.classList.add('on');
     }
@@ -9079,6 +9088,191 @@
       if (scopeScroll && scopeZoom === 0) scopeScroll.scrollLeft = 0;
       drawScope();
     });
+  })();
+
+  /* 触控板捏合 / Ctrl(⌘)+滚轮：以指针所在时间为锚点缩放（借 Vaporview 的缩放交互）。
+     普通滚轮不拦截，继续走原来的滚动。 */
+  (function () {
+    if (!scopeScroll || !scopeScroll.addEventListener) return;
+    scopeScroll.addEventListener('wheel', function (e) {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      if (curPage !== 'scope' || !scopeView) return;
+      if (e.preventDefault) e.preventDefault();
+      var c = scopeCanvas;
+      var r = c.getBoundingClientRect ? c.getBoundingClientRect() : { left: 0 };
+      var mx = (e.clientX || 0) - (r.left || 0);
+      var v = scopeView;
+      if (mx < v.padL || mx > v.padL + v.plotW) return;
+      var oldS = v.plotW / v.dur;
+      var newS = oldS * (e.deltaY < 0 ? 1.25 : 0.8);
+      var t0b = scopeSpan === 0 ? 0 : Math.max(0, v.now - scopeSpan);
+      var fitS = v.plotW / Math.max(1, v.now - t0b);
+      var segEl = $('scope-zoom');
+      if (newS <= fitS * 1.02) {
+        scopeZoom = 0;
+        if (scopeScroll) scopeScroll.scrollLeft = 0;
+      } else {
+        if (newS > 4000) newS = 4000;
+        scopeZoom = Math.round(newS * 100) / 100;
+        var sxOld = scopeScroll ? scopeScroll.scrollLeft : 0;
+        var ratio = newS / oldS;
+        var target = sxOld * ratio + (mx - v.padL) * (ratio - 1);
+        drawScope();
+        if (scopeScroll) scopeScroll.scrollLeft = Math.max(0, Math.round(target));
+        if (segEl) {
+          var btns = segEl.children || [];
+          for (var i = 0; i < btns.length; i++) {
+            if (btns[i].classList && btns[i].dataset && btns[i].dataset.zoom != null) {
+              btns[i].classList.toggle('on', parseFloat(btns[i].dataset.zoom) === scopeZoom);
+            }
+          }
+        }
+        return;
+      }
+      if (segEl) {
+        var b2 = segEl.children || [];
+        for (var k = 0; k < b2.length; k++) {
+          if (b2[k].classList && b2[k].dataset && b2[k].dataset.zoom != null) {
+            b2[k].classList.toggle('on', parseFloat(b2[k].dataset.zoom) === 0);
+          }
+        }
+      }
+      drawScope();
+    }, { passive: false });
+  })();
+
+  /* ---------------- 波形总览（uPlot 渲染） ----------------
+     把整次运行的电平变化铺成一张阶梯波总览图：可拖拽/滚轮缩放、图例实时读值。
+     原 canvas 时序图保持不动，总览是只读的弹窗。 */
+  var scopeUpChart = null;
+  function scopeUplotData() {
+    var tr = (hw && hw.trace) || [];
+    if (!tr.length) return null;
+    var cnt = {}, st = {};
+    PORT_ORDER.forEach(function (p) {
+      var n = scopePortBits(p);
+      st[p] = n === 8 ? 255 : 1;
+      cnt[p] = [];
+      for (var b = 0; b < n; b++) cnt[p][b] = 0;
+    });
+    for (var i = 0; i < tr.length; i++) {
+      var e = tr[i];
+      if (!st.hasOwnProperty(e.port)) continue;
+      var d = st[e.port] ^ e.v;
+      if (d) for (var bb = 0; bb < scopePortBits(e.port); bb++) if ((d >> bb) & 1) cnt[e.port][bb]++;
+      st[e.port] = e.v;
+    }
+    var pool = {}, lanes = [];
+    PORT_ORDER.forEach(function (p) {
+      pool[p] = [];
+      for (var b = scopePortBits(p) - 1; b >= 0; b--) if (cnt[p][b] > 0) pool[p].push(b);
+    });
+    var added = true, guard = 0;
+    while (added && guard++ < 256) {
+      added = false;
+      for (var pi = 0; pi < PORT_ORDER.length; pi++) {
+        var pp = PORT_ORDER[pi];
+        if (pool[pp].length) { lanes.push({ port: pp, bit: pool[pp].shift() }); added = true; }
+      }
+    }
+    lanes.sort(function (x, y) { return x.port === y.port ? x.bit - y.bit : (x.port < y.port ? -1 : 1); });
+    if (!lanes.length) return null;
+    var xs = [0];
+    for (i = 0; i < tr.length; i++) if (tr[i].t > xs[xs.length - 1]) xs.push(tr[i].t);
+    var vtime = vm ? vm.vtime : 0;
+    var lastT = Math.max(vtime, xs[xs.length - 1]);
+    if (lastT > xs[xs.length - 1]) xs.push(lastT);
+    var nL = lanes.length;
+    var cols = [];
+    for (var l = 0; l < nL; l++) cols.push(new Array(xs.length));
+    var cur = {};
+    PORT_ORDER.forEach(function (p) { cur[p] = scopePortBits(p) === 8 ? 255 : 1; });
+    var ei = 0;
+    for (var xi = 0; xi < xs.length; xi++) {
+      while (ei < tr.length && tr[ei].t <= xs[xi]) { cur[tr[ei].port] = tr[ei].v; ei++; }
+      for (l = 0; l < nL; l++) cols[l][xi] = (cur[lanes[l].port] >> lanes[l].bit) & 1;
+    }
+    var data = [xs];
+    for (l = 0; l < nL; l++) {
+      var off = l * 1.25;
+      var arr = new Array(xs.length);
+      for (xi = 0; xi < xs.length; xi++) arr[xi] = off + cols[l][xi];
+      data.push(arr);
+    }
+    return { data: data, lanes: lanes };
+  }
+
+  function closeScopeOverview() {
+    if (scopeUpChart) { try { scopeUpChart.destroy(); } catch (e) {} scopeUpChart = null; }
+    var m = document.getElementById('scope-up-mask');
+    if (m && m.parentNode) m.parentNode.removeChild(m);
+  }
+
+  function openScopeOverview() {
+    if (!window.uPlot) { showToast('总览组件不可用'); return; }
+    var pack = scopeUplotData();
+    if (!pack) { showToast('还没有可画的波形：先运行一次'); return; }
+    closeScopeOverview();
+    var mask = document.createElement('div');
+    mask.className = 'dlg-mask';
+    mask.id = 'scope-up-mask';
+    mask.setAttribute('aria-hidden', 'false');
+    mask.innerHTML = '<div class="dlg up-dlg" role="dialog" aria-modal="true" aria-labelledby="scope-up-title">'
+      + '<h3 id="scope-up-title">波形总览</h3>'
+      + '<div class="up-host" id="scope-up-host"></div>'
+      + '<div class="dlg-f"><button id="scope-up-close" class="ghost" type="button">关闭</button></div>'
+      + '</div>';
+    document.body.appendChild(mask);
+    mask.classList.add('on');
+    var host = mask.querySelector('#scope-up-host');
+    var W = Math.min(1040, Math.max(300, window.innerWidth - 96));
+    var H = Math.min(460, Math.max(200, window.innerHeight - 260));
+    var light = scopeIsLight();
+    var col = light ? '#1f6fb2' : '#8fd0ff';
+    var axisCol = light ? '#4b5b6a' : '#93a4b8';
+    var gridCol = light ? 'rgba(36,56,68,.08)' : 'rgba(255,255,255,.06)';
+    var nL = pack.lanes.length;
+    var opts = {
+      width: W, height: H,
+      legend: { show: true },
+      scales: { x: { time: false }, y: { range: [-0.3, (nL - 1) * 1.25 + 1.55] } },
+      axes: [
+        { stroke: axisCol, font: '11px sans-serif', label: 't / ms', labelSize: 22,
+          labelFont: '11px sans-serif', grid: { stroke: gridCol, width: 1 } },
+        { show: false }
+      ],
+      series: [{ label: 't / ms' }],
+      cursor: { drag: { x: true, y: false } }
+    };
+    for (var i = 0; i < nL; i++) {
+      (function (idx) {
+        var ln = pack.lanes[idx];
+        var name = (ln.port === 'U1' || ln.port === 'U2') ? portLabel(ln.port) : (ln.port + '.' + ln.bit);
+        opts.series.push({
+          label: name, stroke: col, width: 1.5, fill: 'rgba(0,0,0,0)',
+          paths: window.uPlot.paths.stepped({ align: 1, extend: true }),
+          value: function (u, v) { return v == null ? '--' : String(Math.round(v - idx * 1.25)); }
+        });
+      })(i);
+    }
+    try {
+      scopeUpChart = new window.uPlot(opts, pack.data, host); 
+    } catch (e) {
+      showToast('总览绘制失败');
+      closeScopeOverview();
+      return;
+    }
+    mask.addEventListener('click', function (e) { if (e.target === mask) closeScopeOverview(); });
+    mask.addEventListener('keydown', function (e) { if (e && e.key === 'Escape') closeScopeOverview(); });
+    var cb = mask.querySelector('#scope-up-close');
+    if (cb) cb.addEventListener('click', closeScopeOverview);
+    var cb2 = mask.querySelector('#scope-up-close');
+    if (cb2 && cb2.focus) cb2.focus();
+  }
+
+  (function () {
+    var b = $('btn-scope-overview');
+    if (b && b.addEventListener) b.addEventListener('click', openScopeOverview);
   })();
 
   /* 滚动条拖动：只重画可见窗口 */

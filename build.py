@@ -43,7 +43,12 @@ for key, fn in [('STYLE', 'style.css'), ('VM', 'vm.js'), ('HW', 'hw.js'),
                 ('ARMB', 'arm-board.js'),
                 ('DIAG', 'diagnostics.js'), ('ENCODING', 'encoding.js'),
                 ('LESSONS', 'lessons.js'), ('DESKTOP_MENU', 'desktop-menu.js'),
-                ('TOOLCHAIN', 'toolchain-export.js'), ('APP', 'app.js')]:
+                ('TOOLCHAIN', 'toolchain-export.js'),
+                ('OPENPROPS', 'vendor/open-props-easings.css'),
+                ('UPLOTCSS', 'vendor/uplot.min.css'),
+                ('UPLOT', 'vendor/uplot.iife.min.js'),
+                ('ANIME', 'vendor/anime.min.js'),
+                ('APP', 'app.js')]:
     tpl = tpl.replace('/*__%s__*/' % key, (src / fn).read_text(encoding='utf-8'))
 
 out = base / 'index.html'   # GitHub Pages 入口文件名
