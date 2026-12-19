@@ -55,6 +55,7 @@
     "dist:win": "electron-builder --win --x64 --publish never",
     "arm:slim": "node tools/make-arm-slim.js",
     "shots": "node tools/shots.js",
+    "shots:demo": "node tools/demo-gif.js",
     "shots:desktop": "node tools/shots-desktop.js",
     "release:local": "npm run build && npm run lint && npm test && npm run test:desktop && npm run arm:slim && npm run dist:win",
     "verify": "node tools/verify.js",
@@ -123,6 +124,8 @@
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
     "eslint": "^8.57.1",
+    "gifenc": "^1.0.3",
+    "jpeg-js": "^0.4.4",
     "open-props": "^1.7.23",
     "puppeteer": "^25.18.1",
     "uplot": "^1.6.32"

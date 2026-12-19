@@ -49,7 +49,7 @@ Pure-frontend core · zero runtime dependencies · works offline · optional Win
 
 </div>
 
-![Development board](docs/screenshots/board.png)
+![Demo: write code → run → flowing LEDs → timing view](docs/screenshots/demo.gif)
 
 ## What is this
 
@@ -76,6 +76,10 @@ It does not try to replace a commercial IDE plus a real board. The goal is to **
 
 ## Screenshots
 
+| Development board: 8 LEDs, 7-seg, matrix, keypad on one page |
+| --- |
+| ![Development board](docs/screenshots/board.png) |
+
 | Code: editor + project tree + build output | Timing: pin waveforms & cursors |
 | --- | --- |
 | ![Code](docs/screenshots/code.png) | ![Timing](docs/screenshots/scope.png) |
@@ -92,7 +96,7 @@ Also usable on phones (the board view adapts to portrait):
 
 <img src="docs/screenshots/mobile.png" alt="Mobile" width="320">
 
-> All screenshots above are rendered by `npm run shots` in a real browser, so they always match the UI. The four desktop shots are captured from a 1440×900 Electron window (`npm run shots:desktop`).
+> The demo GIF at the top is recorded by `npm run shots:demo`. All screenshots above are rendered by `npm run shots` in a real browser, so they always match the UI. The four desktop shots are captured from a 1440×900 Electron window (`npm run shots:desktop`).
 
 The desktop app shares the same page core but has a native-style shell: a custom single-row title bar, a 「Menu」 dropdown folded into it, and window controls. It uses the same dark "midnight console" skin as the website (`#0a0b0e` background, `#14161c` cards, hairline borders, soft blue accent) and is dark-only. Segmented controls use square slider thumbs (4px radius). IDE density, project tree and shortcuts are kept intact.
 
