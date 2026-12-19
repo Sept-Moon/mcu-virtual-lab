@@ -2965,6 +2965,7 @@ html.ios .dev-hex { border-radius: var(--r-sm); }
 
 /* ===== 只读分享提示条 ===== */
 .ro-bar {
+  flex: none;
   display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
   padding: 8px 16px; margin: 0 0 8px;
   background: var(--accent-dim); border: 1px solid var(--line2); border-radius: var(--r-sm);

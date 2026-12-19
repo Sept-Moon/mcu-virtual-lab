@@ -32,7 +32,7 @@
      属性（value / selectionStart / selectionEnd / scrollTop / readOnly ...），
      旧的自动补全、查找替换、撤销栈、自动缩进按键逻辑可以不改地继续跑。
      CM6 没加载（极简 DOM 桩）时退回原 textarea。 */
-  var cmView = null, cmReadOnlyComp = null, cmSilentSet = false, cmReadOnly = false;
+  var cmView = null, cmReadOnlyComp = null, cmSilentSet = false, cmReadOnly = false, cmComposePending = false;
   function setCodeValue(v) {
     if (!cmView) { if (codeEl) codeEl.value = v; return; }
     var s = String(v == null ? '' : v);
@@ -58,6 +58,13 @@
             cmReadOnlyComp.of([]),
             CM.EditorView.updateListener.of(function (u) {
               if (u.docChanged) {
+                var lastTr = u.transactions[u.transactions.length - 1];
+                /* 中文输入法组合中：中间拼音草稿不进历史、不触发重活，等 compositionend 统一收尾 */
+                if (view.composing || (lastTr && lastTr.isUserEvent('input.type.compose'))) {
+                  cmComposePending = true;
+                  return;
+                }
+                cmComposePending = false;
                 if (!cmSilentSet && typeof onEditorInput === 'function') {
                   try { onEditorInput(); } catch (err) { /* 启动早期缺上下文时忽略 */ }
                 }
@@ -128,6 +135,14 @@
       if (ta && ta.parentNode) ta.parentNode.removeChild(ta);
       var oldHl = $('hl');
       if (oldHl && oldHl.parentNode) oldHl.parentNode.removeChild(oldHl);
+      /* 输入法组合结束：补一次完整收尾（存档 / 行号 / 撤销记账） */
+      c.addEventListener('compositionend', function () {
+        setTimeout(function () {
+          if (!cmComposePending) return;
+          cmComposePending = false;
+          try { if (typeof onEditorInput === 'function') onEditorInput(); } catch (errC) {}
+        }, 0);
+      });
       /* CM6 滚动的是 scrollDOM，不是 contentDOM；把旧滚动回调挂到这里 */
       sd.addEventListener('scroll', function () {
         if (gutter) gutter.scrollTop = sd.scrollTop;
@@ -9984,6 +9999,7 @@
     markCodeChanged();
   }
   function histUndo() {
+    if (codeEl.readOnly) return;
     var st = histSt();
     if (!st || !st.undo.length) return;
     var e = st.undo.pop();
@@ -9994,6 +10010,7 @@
     log('撤销', 'dim');
   }
   function histRedo() {
+    if (codeEl.readOnly) return;
     var st = histSt();
     if (!st || !st.redo.length) return;
     var e = st.redo.pop();
@@ -10074,6 +10091,7 @@
     selectAt(i);
   }
   function replaceOne() {
+    if (codeEl.readOnly) return;
     if (!findState.matches.length) collectMatches();
     if (!findState.matches.length) return;
     var m = findState.matches[findState.at >= 0 ? findState.at : 0];
@@ -10086,6 +10104,7 @@
     findGo(1);
   }
   function replaceAll() {
+    if (codeEl.readOnly) return;
     if (!findState.matches.length) collectMatches();
     if (!findState.matches.length) { log('没有可替换的内容。', 'dim'); return; }
     histRecord();
@@ -11616,6 +11635,7 @@
   }
 
   function applyEdit(v, s, e) {
+    if (codeEl.readOnly) return;   /* 只读分享：软键盘/智能按键等所有程序化编辑一律不生效 */
     acClose();
     setCodeValue(v);
     codeEl.selectionStart = s;
@@ -12377,8 +12397,9 @@
     };
     roBar.appendChild(roText);
     roBar.appendChild(roFork);
-    var roWrap = document.querySelector('.editor-wrap');
-    if (roWrap && roWrap.parentNode) roWrap.parentNode.insertBefore(roBar, roWrap);
+    /* 插到左列（.pane-col）顶部：插进 .editor-body 会当成横排 flex 子项，把编辑区挤成 0 宽 */
+    var roHost = document.querySelector('.pane-col') || (document.querySelector('.editor-wrap') || { parentNode: null }).parentNode;
+    if (roHost) roHost.insertBefore(roBar, roHost.firstChild);
     log('当前是只读分享模式：运行和调试都能用，编辑请先复制为自己的工程。', 'dim');
   }
 
