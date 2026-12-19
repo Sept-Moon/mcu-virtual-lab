@@ -2385,6 +2385,46 @@ body.zoomed .appbar { display: none; }
 .side > .panel { flex: 0 0 auto; }      /* 侧栏整体滚动，别把端口面板压成 2px */
 .ports-panel { min-height: 150px; }
 .console-panel { min-height: 150px; }
+
+/* ---------------- STM32 GPIO 监视 ---------------- */
+.arm-gpio-panel { flex: 0 0 auto; }
+.ba-gpio { display: flex; flex-direction: column; gap: 10px; padding: 10px 16px 12px; font-variant-numeric: tabular-nums; }
+.ba-port { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ba-port-h { display: flex; align-items: center; gap: 6px; min-width: 0; font-family: var(--mono); font-size: var(--fs-2); }
+.ba-port-h b { font: 600 var(--fs-3) var(--sans); color: var(--ink); letter-spacing: .02em; }
+.ba-port-h .sp { flex: 1; }
+.ba-port-clk { flex: none; padding: 1px 6px; border-radius: var(--r-xs); background: var(--control, rgba(118, 118, 128, .12)); color: var(--faint); font: var(--fs-1) var(--sans); white-space: nowrap; }
+.ba-port-clk.on { background: var(--accent-soft); color: var(--accent); }
+.ba-port-idr { color: var(--faint); font: var(--fs-2) var(--mono); white-space: nowrap; }
+.ba-bits { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 2px; }
+.ba-bit-col { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; }
+.ba-bit-i { font: normal var(--fs-1) var(--mono); color: var(--faint); line-height: 1; transform: scale(.86); }
+.ba-bit {
+  appearance: none; width: 100%; height: 20px; padding: 0;
+  border: 1px solid var(--line); border-radius: var(--r-xs);
+  background: transparent; color: var(--faint);
+  font: 600 var(--fs-2) var(--mono); line-height: 1; text-align: center; cursor: pointer;
+  transition: background .14s linear, color .14s linear, border-color .14s linear;
+}
+.ba-bit:hover { border-color: var(--accent); }
+.ba-bit.one { background: var(--white); border-color: var(--white); color: var(--bg); font-weight: 600; }
+.ba-bit.off { background: transparent; border-color: var(--line-soft); color: var(--faint); }
+.ba-bit.sel { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ba-bit.na { border-color: transparent; color: var(--faint); cursor: default; pointer-events: none; }
+.ba-regs { display: flex; flex-direction: column; gap: 6px; margin-top: 2px; padding-top: 8px; border-top: 1px solid var(--line-soft); font-family: var(--mono); font-size: var(--fs-2); }
+.ba-reg-rcc { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; color: var(--muted); }
+.ba-reg-rcc b { color: var(--accent); font-weight: 600; }
+.ba-clk-tags { display: inline-flex; gap: 4px; margin-left: auto; }
+.ba-clk-tags i { font: normal var(--fs-1) var(--mono); padding: 1px 5px; border-radius: var(--r-xs); background: var(--control, rgba(118, 118, 128, .12)); color: var(--faint); }
+.ba-clk-tags i.on { background: var(--accent-soft); color: var(--accent); }
+.ba-reg-ports { display: flex; flex-direction: column; gap: 5px; }
+.ba-reg-port { display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 6px; align-items: start; }
+.ba-reg-port-name { font: 600 var(--fs-2) var(--sans); color: var(--muted); padding-top: 1px; }
+.ba-reg-items { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; }
+.ba-reg-items span { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; color: var(--faint); font-size: var(--fs-1); white-space: nowrap; }
+.ba-reg-items b { color: var(--muted); font-weight: 500; font-family: var(--mono); font-size: var(--fs-1); }
+.ba-gpio-detail { padding: 7px 9px; border-radius: var(--r-sm); background: rgba(var(--fg-rgb), var(--fill, .05)); color: var(--muted); font-size: var(--fs-2); line-height: 1.65; }
+.ba-gpio-legend { color: var(--faint); font-size: var(--fs-1); }
 .dev-panel { flex: none; font-family: var(--sans); font-kerning: normal; text-rendering: optimizeLegibility; }
 .dev-panel.collapsed .dev-body { display: none; }
 .dev-body { display: flex; flex-direction: column; gap: 16px; padding: 12px 12px 16px; }
@@ -4012,6 +4052,28 @@ html.ios .bit:hover { border-color: var(--accent); }
 html.ios .hexval { color: var(--faint); font: var(--fs-2) var(--mono); }
 html.ios .ports-legend { color: var(--faint); font-size: var(--fs-3); letter-spacing: 0; }
 
+html.ios .ba-gpio { gap: 10px; padding: 12px 16px 12px; }
+html.ios .ba-port-h b { font-size: 13px; }
+html.ios .ba-port-clk { font-size: 10px; padding: 2px 7px; border-radius: var(--r-sm); }
+html.ios .ba-port-idr { font-size: 11px; }
+html.ios .ba-bits { gap: 2px; }
+html.ios .ba-bit-i { font-size: 9px; color: var(--faint); transform: none; }
+html.ios .ba-bit {
+  height: 22px; border: .5px solid transparent; border-radius: var(--r-sm);
+  background: var(--control); color: var(--muted); font-size: 11px;
+}
+html.ios .ba-bit.one { background: var(--accent-fill); border-color: var(--accent); color: #fff; box-shadow: none; }
+html.ios .ba-bit.off { background: transparent; border-color: var(--line-soft); color: var(--faint); }
+html.ios .ba-bit.sel { outline: 2px solid var(--accent); outline-offset: 1px; }
+html.ios .ba-bit.na { background: transparent; border-color: transparent; color: var(--faint); }
+html.ios .ba-regs { border-top: .5px solid var(--line-soft); font-size: 11px; }
+html.ios .ba-reg-port-name { font-size: 11.5px; }
+html.ios .ba-reg-items span { font-size: 10.5px; }
+html.ios .ba-reg-items b { font-size: 10.5px; }
+html.ios .ba-clk-tags i { font-size: 10px; border-radius: var(--r-sm); }
+html.ios .ba-gpio-detail { font-size: 11.5px; border-radius: var(--r-sm); background: var(--panel-soft); }
+html.ios .ba-gpio-legend { font-size: 10.5px; }
+
 html.ios .sfr-row { grid-template-columns: 46px 34px 1fr; gap: 8px; }
 html.ios .sfr-name { color: var(--muted); font-size: var(--fs-2); }
 html.ios .sfr-hex { color: var(--accent); font-size: var(--fs-2); }
@@ -5050,6 +5112,12 @@ button.ba-pad-cell { cursor: pointer; }
 body.arm-chip #board-arm-note,
 body.arm-chip #lesson-arm-note { display: block; }
 body.arm-chip .dev-body .dev-group { display: none; }
+/* STM32 工程：8051 的端口 / SFR / 变量面板没有意义，换成 ARM 的 GPIO 监视 */
+.arm-gpio-panel { display: none; }
+body.arm-chip .arm-gpio-panel { display: flex; }
+body.arm-chip .ports-panel,
+body.arm-chip .sfr-panel,
+body.arm-chip .watch-panel { display: none; }
 body.arm-chip #lesson-list .lesson-item { opacity: .5; }
 /* 电路实验台是整屏 iframe，降级说明并到工具条这一行里，不再浮在画面上压住工具按钮 */
 #page-circuit { position: relative; }

@@ -72,9 +72,12 @@ async function overlays(page) {
     dlgArm: !!document.getElementById('dlg-arm'),
     previewBox: !!document.getElementById('chip-preview'),
     previewLink: !!document.getElementById('chip-preview-link'),
+    gpioHidden: getComputedStyle(document.getElementById('ba-gpio-panel')).display === 'none',
+    portsShown: getComputedStyle(document.querySelector('.ports-panel')).display !== 'none',
     menuText: document.getElementById('chip-menu').textContent
   }));
   ok(s.legacy && !s.arm, '初始显示 8051 板，STM32 板隐藏', JSON.stringify(s));
+  ok(s.gpioHidden && s.portsShown, '初始 8051 模式显示端口监视，隐藏 STM32 GPIO 监视', JSON.stringify(s).slice(0, 120));
   ok(s.menuItems === 5, '切芯菜单 5 项，全是正式芯片', String(s.menuItems));
   ok(!s.playEntry && !/试玩/.test(s.menuText), '菜单里没有「试玩 STM32 板」入口', s.menuText.slice(0, 80));
   ok(!s.dlgArm && !s.previewBox && !s.previewLink, '「M3 预览」面板与只读试用盒都不在页面里');
@@ -97,6 +100,12 @@ async function overlays(page) {
     exp: !document.getElementById('ba-export').hidden,
     note: getComputedStyle(document.getElementById('board-arm-note')).display !== 'none',
     devGroup: getComputedStyle(document.querySelector('.dev-body .dev-group')).display,
+    gpioPanel: getComputedStyle(document.getElementById('ba-gpio-panel')).display !== 'none',
+    portsHidden: getComputedStyle(document.querySelector('.ports-panel')).display === 'none',
+    sfrHidden: getComputedStyle(document.querySelector('.sfr-panel')).display === 'none',
+    watchHidden: getComputedStyle(document.querySelector('.watch-panel')).display === 'none',
+    gpioBits: document.querySelectorAll('#ba-gpio-panel .ba-bit[data-pin]').length,
+    gpioNa: document.querySelectorAll('#ba-gpio-panel .ba-bit.na').length,
     label: document.getElementById('chip-btn-label').textContent,
     h2: document.querySelector('#board-card .panel-h h2').textContent,
     code: document.getElementById('code').value.slice(0, 80),
@@ -108,6 +117,12 @@ async function overlays(page) {
     JSON.stringify({ pins: s.pins, gpio: s.gpio, fixed: s.fixed }));
   ok(s.bounce && s.run && s.load && s.exp, '标题栏动作换成 STM32 的四个', JSON.stringify(s).slice(0, 120));
   ok(s.note && s.devGroup === 'none', '侧栏器件换成 STM32 说明', JSON.stringify({ note: s.note, devGroup: s.devGroup }));
+  ok(s.gpioPanel && s.portsHidden && s.sfrHidden && s.watchHidden,
+    'STM32 侧栏显示 GPIO 监视，收掉 8051 的端口 / 寄存器 / 变量面板',
+    JSON.stringify({ gpio: s.gpioPanel, ports: s.portsHidden, sfr: s.sfrHidden, watch: s.watchHidden }));
+  ok(s.gpioBits === 35 && s.gpioNa === 13,
+    'GPIO 监视 35 个可点引脚（PA0–15 / PB0–15 / PC13–15），PC0–12 标为未引出',
+    JSON.stringify({ bits: s.gpioBits, na: s.gpioNa }));
   ok(s.label === 'STM32F103C8T6', '芯片按钮显示 STM32F103C8T6', s.label);
   ok(/STM32F103C8T6/.test(s.code), '新建工程带 STM32 骨架 main.c', s.code);
   ok(/STM32/.test(s.h2), '卡片标题标明 STM32', s.h2);
@@ -235,6 +250,38 @@ async function overlays(page) {
     clk: document.getElementById('ba-clk').textContent
   }));
   ok(/[1-9]/.test(st.cycles) && /MHz/.test(st.clk), '六格读数在走', JSON.stringify(st));
+
+  /* 3a. GPIO 监视：PC13 电平跟着板上 LED（低电平点亮）、GPIOC 时钟与寄存器读数在走 */
+  const mon = await page.evaluate(() => {
+    const ledOn = document.getElementById('ba-led').classList.contains('on');
+    const bit = document.querySelector('#ba-bits-C [data-pin="C13"]');
+    return {
+      ledOn: ledOn,
+      one: bit.classList.contains('one'),
+      txt: bit.textContent,
+      clkC: document.getElementById('ba-gpio-clk-C').textContent,
+      apb2: document.getElementById('ba-reg-apb2').textContent,
+      crh: document.getElementById('ba-reg-C-crh').textContent,
+      summary: document.getElementById('ba-gpio-summary').textContent
+    };
+  });
+  ok(mon.one === !mon.ledOn && mon.txt === (mon.one ? '1' : '0'),
+    'GPIO 监视的 PC13 与板上 LED 同步（低电平点亮）', JSON.stringify(mon));
+  ok(/时钟开/.test(mon.clkC) && /^0x[0-9A-F]{8}$/.test(mon.apb2) && mon.apb2 !== '0x00000000',
+    'GPIOC 时钟与 RCC_APB2ENR 读数在走', JSON.stringify(mon));
+  ok(/^0x[0-9A-F]{8}$/.test(mon.crh) && /时钟开/.test(mon.summary),
+    'GPIO 寄存器与时钟摘要已填充', JSON.stringify(mon));
+
+  /* 3b. 点 GPIO 监视里的 PC13：详情显示推挽输出，板面与位格联动选中 */
+  await page.evaluate(() => document.querySelector('#ba-bits-C [data-pin="C13"]').click());
+  await sleep(200);
+  const pick = await page.evaluate(() => ({
+    detail: document.getElementById('ba-gpio-detail').textContent,
+    boardSel: document.querySelector('#ba-pins [data-pin="C13"]').classList.contains('sel'),
+    bitSel: document.querySelector('#ba-bits-C [data-pin="C13"]').classList.contains('sel')
+  }));
+  ok(/PC13/.test(pick.detail) && /推挽输出/.test(pick.detail) && pick.boardSel && pick.bitSel,
+    '点 GPIO 监视的 PC13：详情显示推挽输出，板面与位格同时高亮', JSON.stringify(pick));
 
   /* 4. PWM 示例 + 选中 PA1 */
   await page.evaluate(() => document.querySelector('[data-ba-demo="pwm"]').click());

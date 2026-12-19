@@ -2408,6 +2408,46 @@ body.zoomed .appbar { display: none; }
 .side > .panel { flex: 0 0 auto; }      /* 侧栏整体滚动，别把端口面板压成 2px */
 .ports-panel { min-height: 150px; }
 .console-panel { min-height: 150px; }
+
+/* ---------------- STM32 GPIO 监视 ---------------- */
+.arm-gpio-panel { flex: 0 0 auto; }
+.ba-gpio { display: flex; flex-direction: column; gap: 10px; padding: 10px 16px 12px; font-variant-numeric: tabular-nums; }
+.ba-port { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ba-port-h { display: flex; align-items: center; gap: 6px; min-width: 0; font-family: var(--mono); font-size: var(--fs-2); }
+.ba-port-h b { font: 600 var(--fs-3) var(--sans); color: var(--ink); letter-spacing: .02em; }
+.ba-port-h .sp { flex: 1; }
+.ba-port-clk { flex: none; padding: 1px 6px; border-radius: var(--r-xs); background: var(--control, rgba(118, 118, 128, .12)); color: var(--faint); font: var(--fs-1) var(--sans); white-space: nowrap; }
+.ba-port-clk.on { background: var(--accent-soft); color: var(--accent); }
+.ba-port-idr { color: var(--faint); font: var(--fs-2) var(--mono); white-space: nowrap; }
+.ba-bits { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 2px; }
+.ba-bit-col { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; }
+.ba-bit-i { font: normal var(--fs-1) var(--mono); color: var(--faint); line-height: 1; transform: scale(.86); }
+.ba-bit {
+  appearance: none; width: 100%; height: 20px; padding: 0;
+  border: 1px solid var(--line); border-radius: var(--r-xs);
+  background: transparent; color: var(--faint);
+  font: 600 var(--fs-2) var(--mono); line-height: 1; text-align: center; cursor: pointer;
+  transition: background .14s linear, color .14s linear, border-color .14s linear;
+}
+.ba-bit:hover { border-color: var(--accent); }
+.ba-bit.one { background: var(--white); border-color: var(--white); color: var(--bg); font-weight: 600; }
+.ba-bit.off { background: transparent; border-color: var(--line-soft); color: var(--faint); }
+.ba-bit.sel { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ba-bit.na { border-color: transparent; color: var(--faint); cursor: default; pointer-events: none; }
+.ba-regs { display: flex; flex-direction: column; gap: 6px; margin-top: 2px; padding-top: 8px; border-top: 1px solid var(--line-soft); font-family: var(--mono); font-size: var(--fs-2); }
+.ba-reg-rcc { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; color: var(--muted); }
+.ba-reg-rcc b { color: var(--accent); font-weight: 600; }
+.ba-clk-tags { display: inline-flex; gap: 4px; margin-left: auto; }
+.ba-clk-tags i { font: normal var(--fs-1) var(--mono); padding: 1px 5px; border-radius: var(--r-xs); background: var(--control, rgba(118, 118, 128, .12)); color: var(--faint); }
+.ba-clk-tags i.on { background: var(--accent-soft); color: var(--accent); }
+.ba-reg-ports { display: flex; flex-direction: column; gap: 5px; }
+.ba-reg-port { display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 6px; align-items: start; }
+.ba-reg-port-name { font: 600 var(--fs-2) var(--sans); color: var(--muted); padding-top: 1px; }
+.ba-reg-items { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; }
+.ba-reg-items span { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; color: var(--faint); font-size: var(--fs-1); white-space: nowrap; }
+.ba-reg-items b { color: var(--muted); font-weight: 500; font-family: var(--mono); font-size: var(--fs-1); }
+.ba-gpio-detail { padding: 7px 9px; border-radius: var(--r-sm); background: rgba(var(--fg-rgb), var(--fill, .05)); color: var(--muted); font-size: var(--fs-2); line-height: 1.65; }
+.ba-gpio-legend { color: var(--faint); font-size: var(--fs-1); }
 .dev-panel { flex: none; font-family: var(--sans); font-kerning: normal; text-rendering: optimizeLegibility; }
 .dev-panel.collapsed .dev-body { display: none; }
 .dev-body { display: flex; flex-direction: column; gap: 16px; padding: 12px 12px 16px; }
@@ -4035,6 +4075,28 @@ html.ios .bit:hover { border-color: var(--accent); }
 html.ios .hexval { color: var(--faint); font: var(--fs-2) var(--mono); }
 html.ios .ports-legend { color: var(--faint); font-size: var(--fs-3); letter-spacing: 0; }
 
+html.ios .ba-gpio { gap: 10px; padding: 12px 16px 12px; }
+html.ios .ba-port-h b { font-size: 13px; }
+html.ios .ba-port-clk { font-size: 10px; padding: 2px 7px; border-radius: var(--r-sm); }
+html.ios .ba-port-idr { font-size: 11px; }
+html.ios .ba-bits { gap: 2px; }
+html.ios .ba-bit-i { font-size: 9px; color: var(--faint); transform: none; }
+html.ios .ba-bit {
+  height: 22px; border: .5px solid transparent; border-radius: var(--r-sm);
+  background: var(--control); color: var(--muted); font-size: 11px;
+}
+html.ios .ba-bit.one { background: var(--accent-fill); border-color: var(--accent); color: #fff; box-shadow: none; }
+html.ios .ba-bit.off { background: transparent; border-color: var(--line-soft); color: var(--faint); }
+html.ios .ba-bit.sel { outline: 2px solid var(--accent); outline-offset: 1px; }
+html.ios .ba-bit.na { background: transparent; border-color: transparent; color: var(--faint); }
+html.ios .ba-regs { border-top: .5px solid var(--line-soft); font-size: 11px; }
+html.ios .ba-reg-port-name { font-size: 11.5px; }
+html.ios .ba-reg-items span { font-size: 10.5px; }
+html.ios .ba-reg-items b { font-size: 10.5px; }
+html.ios .ba-clk-tags i { font-size: 10px; border-radius: var(--r-sm); }
+html.ios .ba-gpio-detail { font-size: 11.5px; border-radius: var(--r-sm); background: var(--panel-soft); }
+html.ios .ba-gpio-legend { font-size: 10.5px; }
+
 html.ios .sfr-row { grid-template-columns: 46px 34px 1fr; gap: 8px; }
 html.ios .sfr-name { color: var(--muted); font-size: var(--fs-2); }
 html.ios .sfr-hex { color: var(--accent); font-size: var(--fs-2); }
@@ -5073,6 +5135,12 @@ button.ba-pad-cell { cursor: pointer; }
 body.arm-chip #board-arm-note,
 body.arm-chip #lesson-arm-note { display: block; }
 body.arm-chip .dev-body .dev-group { display: none; }
+/* STM32 工程：8051 的端口 / SFR / 变量面板没有意义，换成 ARM 的 GPIO 监视 */
+.arm-gpio-panel { display: none; }
+body.arm-chip .arm-gpio-panel { display: flex; }
+body.arm-chip .ports-panel,
+body.arm-chip .sfr-panel,
+body.arm-chip .watch-panel { display: none; }
 body.arm-chip #lesson-list .lesson-item { opacity: .5; }
 /* 电路实验台是整屏 iframe，降级说明并到工具条这一行里，不再浮在画面上压住工具按钮 */
 #page-circuit { position: relative; }
@@ -5727,6 +5795,51 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <div class="dev-meta"><span>P3.2</span><span>NEC</span><span>轮询 / 定时器</span></div>
             </div>
           </div>
+        </div>
+      </div>
+      <!-- STM32 专用：GPIO 监视。8051 的端口 / 寄存器 / 变量面板在 ARM 工程下由 CSS 收起 -->
+      <div class="panel arm-gpio-panel" id="ba-gpio-panel">
+        <div class="panel-h">
+          <span class="idx">04</span><h2>GPIO 监视</h2><span class="sp"></span>
+          <span class="hint" id="ba-gpio-summary">未载入固件</span>
+        </div>
+        <div class="ba-gpio" id="ba-gpio">
+          <div class="ba-port" data-port="A">
+            <div class="ba-port-h">
+              <b>GPIOA</b>
+              <span class="ba-port-clk" id="ba-gpio-clk-A">时钟未使能</span>
+              <span class="sp"></span>
+              <span class="ba-port-idr" id="ba-gpio-idr-A">IDR 0x0000</span>
+            </div>
+            <div class="ba-bits" id="ba-bits-A" role="group" aria-label="GPIOA 引脚电平"></div>
+          </div>
+          <div class="ba-port" data-port="B">
+            <div class="ba-port-h">
+              <b>GPIOB</b>
+              <span class="ba-port-clk" id="ba-gpio-clk-B">时钟未使能</span>
+              <span class="sp"></span>
+              <span class="ba-port-idr" id="ba-gpio-idr-B">IDR 0x0000</span>
+            </div>
+            <div class="ba-bits" id="ba-bits-B" role="group" aria-label="GPIOB 引脚电平"></div>
+          </div>
+          <div class="ba-port" data-port="C">
+            <div class="ba-port-h">
+              <b>GPIOC</b>
+              <span class="ba-port-clk" id="ba-gpio-clk-C">时钟未使能</span>
+              <span class="sp"></span>
+              <span class="ba-port-idr" id="ba-gpio-idr-C">IDR 0x0000</span>
+            </div>
+            <div class="ba-bits" id="ba-bits-C" role="group" aria-label="GPIOC 引脚电平"></div>
+          </div>
+          <div class="ba-regs">
+            <div class="ba-reg-rcc">
+              <span>RCC_APB2ENR</span><b id="ba-reg-apb2">0x00000000</b>
+              <span class="ba-clk-tags" id="ba-clk-tags" aria-label="GPIO 端口时钟"><i data-clk="A">IOPA</i><i data-clk="B">IOPB</i><i data-clk="C">IOPC</i></span>
+            </div>
+            <div class="ba-reg-ports" id="ba-reg-ports"></div>
+          </div>
+          <div class="ba-gpio-detail" id="ba-gpio-detail">点上方引脚看配置与电平，点引脚会联动板面高亮。</div>
+          <div class="ba-gpio-legend">● 高　○ 低　灰 = 时钟未使能</div>
         </div>
       </div>
       <div class="panel ports-panel">
@@ -16690,6 +16803,12 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
   var selected = '';
   var hooks = { onPick: null };
 
+  /* STM32 GPIO 监视：PA0~15 / PB0~15 / PC13~15 共 35 脚，外加 CRL/CRH/ODR/IDR 与 RCC 只读读数 */
+  var GPIO_MON_PORTS = ['A', 'B', 'C'];
+  var gpioBits = { A: [], B: [], C: [] };
+  var gpioMonBuilt = false;
+  var gpioMonCache = {};
+
   function $(id) { return typeof document === 'undefined' ? null : document.getElementById(id); }
   function nameOf(port, pin) { return 'P' + port + pin; }
 
@@ -16772,6 +16891,7 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
           selected = k;
           if (hooks.onPick) hooks.onPick(k);
           renderPins();
+          renderGpioMonitor(currentVm);
         });
       })(key);
       cells.push(el);
@@ -16857,6 +16977,7 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
 
   function build(hostEl, options) {
     hooks = options || hooks;
+    buildGpioMonitor();
     var pins = $('ba-pins');
     if (!pins || pins.childElementCount) return;
     cells = [];
@@ -16919,7 +17040,7 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
     return list.join(' / ');
   }
 
-  function setSelected(key) { selected = key || ''; }
+  function setSelected(key) { selected = key || ''; renderGpioMonitor(currentVm); }
 
   function renderPins() {
     var vm = currentVm;
@@ -16958,15 +17079,10 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
     pinDetail(vm);
   }
 
-  function pinDetail(vm) {
-    var box = $('ba-detail');
-    if (!box) return;
-    if (!selected) {
-      box.textContent = '点引脚看配置与电平。';
-      return;
-    }
-    var port = selected.charAt(0);
-    var pin = Number(selected.slice(1));
+  /* 引脚说明：板面详情条、GPIO 监视的提示与详情共用同一份口径 */
+  function pinText(vm, key) {
+    var port = key.charAt(0);
+    var pin = Number(key.slice(1));
     var text = nameOf(port, pin) + ' · ' + modeText(vm, port, pin);
     if (vm.gpioClockOn(port)) {
       var md = vm.pinMode(port, pin);
@@ -16996,7 +17112,205 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
     }
     var role = spiRoleOf(vm, port, pin);
     if (role) text += ' · ' + role;
-    box.textContent = text;
+    return text;
+  }
+
+  function pinDetail(vm) {
+    var box = $('ba-detail');
+    if (!box) return;
+    if (!selected || !isGpio(selected)) {
+      box.textContent = '点引脚看配置与电平。';
+      return;
+    }
+    box.textContent = pinText(vm, selected);
+  }
+
+  function hexHex(v, digits) {
+    var s = (v >>> 0).toString(16).toUpperCase();
+    while (s.length < digits) s = '0' + s;
+    return '0x' + s.slice(-digits);
+  }
+
+  /* 构建 GPIO 监视的 3×16 位格与寄存器小块（只建一次，之后每帧只改状态） */
+  function buildGpioMonitor() {
+    if (gpioMonBuilt || !$('ba-gpio')) return;
+    var bonded = {};
+    var i;
+    for (i = 0; i < PINS.length; i++) bonded[PINS[i].port + PINS[i].pin] = true;
+    for (var pi = 0; pi < GPIO_MON_PORTS.length; pi++) {
+      var port = GPIO_MON_PORTS[pi];
+      var host = $('ba-bits-' + port);
+      if (!host) continue;
+      host.innerHTML = '';
+      gpioBits[port] = [];
+      for (var bit = 15; bit >= 0; bit--) {
+        var key = port + bit;
+        var col = document.createElement('div');
+        col.className = 'ba-bit-col';
+        var idx = document.createElement('i');
+        idx.className = 'ba-bit-i';
+        idx.setAttribute('aria-hidden', 'true');
+        idx.textContent = String(bit);
+        col.appendChild(idx);
+        var el;
+        if (bonded[key]) {
+          el = document.createElement('button');
+          el.type = 'button';
+          el.className = 'ba-bit';
+          el.setAttribute('data-pin', key);
+          el.textContent = '0';
+          el.title = labelOf(key);
+          el.setAttribute('aria-label', labelOf(key));
+          (function (k, node) {
+            function refreshTip() {
+              var vm = currentVm;
+              if (!vm) return;
+              var t = pinText(vm, k);
+              node.title = t;
+              node.setAttribute('aria-label', t);
+            }
+            node.addEventListener('mouseenter', refreshTip);
+            node.addEventListener('focus', refreshTip);
+            node.addEventListener('click', function () {
+              selected = k;
+              if (hooks.onPick) hooks.onPick(k);
+              renderPins();
+              renderGpioMonitor(currentVm);
+            });
+          })(key, el);
+          gpioBits[port].push({ key: key, bit: bit, el: el });
+        } else {
+          el = document.createElement('span');
+          el.className = 'ba-bit na';
+          el.textContent = '·';
+          el.title = 'PC' + bit + ' 没有引出到排针';
+        }
+        col.appendChild(el);
+        host.appendChild(col);
+      }
+    }
+    var regHost = $('ba-reg-ports');
+    if (regHost && !regHost.childElementCount) {
+      GPIO_MON_PORTS.forEach(function (p) {
+        var row = document.createElement('div');
+        row.className = 'ba-reg-port';
+        var name = document.createElement('b');
+        name.className = 'ba-reg-port-name';
+        name.textContent = 'GPIO' + p;
+        var items = document.createElement('div');
+        items.className = 'ba-reg-items';
+        ['CRL', 'CRH', 'ODR', 'IDR'].forEach(function (rn) {
+          var sp = document.createElement('span');
+          sp.textContent = rn;
+          var b = document.createElement('b');
+          b.id = 'ba-reg-' + p + '-' + rn.toLowerCase();
+          b.textContent = (rn === 'ODR' || rn === 'IDR') ? '0x0000' : '0x00000000';
+          sp.appendChild(b);
+          items.appendChild(sp);
+        });
+        row.appendChild(name);
+        row.appendChild(items);
+        regHost.appendChild(row);
+      });
+    }
+    gpioMonBuilt = true;
+  }
+
+  /* 每帧刷新 GPIO 监视：IDR 电平、时钟状态、CRL/CRH/ODR/IDR 与 RCC_APB2ENR */
+  function renderGpioMonitor(vm) {
+    if (!gpioMonBuilt) buildGpioMonitor();
+    if (!gpioMonBuilt) return;
+    var detail = $('ba-gpio-detail');
+    var summary = $('ba-gpio-summary');
+    var t;
+    if (!vm) {
+      gpioMonCache = {};
+      if (summary) summary.textContent = '未载入固件';
+      setText('ba-reg-apb2', '0x00000000');
+      for (t = 0; t < GPIO_MON_PORTS.length; t++) {
+        var p0 = GPIO_MON_PORTS[t];
+        var clk0 = $('ba-gpio-clk-' + p0);
+        if (clk0) { clk0.textContent = '时钟未使能'; clk0.classList.remove('on'); }
+        setText('ba-gpio-idr-' + p0, 'IDR 0x0000');
+        setText('ba-reg-' + p0 + '-crl', '0x00000000');
+        setText('ba-reg-' + p0 + '-crh', '0x00000000');
+        setText('ba-reg-' + p0 + '-odr', '0x0000');
+        setText('ba-reg-' + p0 + '-idr', '0x0000');
+        var list0 = gpioBits[p0];
+        for (var j0 = 0; j0 < list0.length; j0++) {
+          var c0 = list0[j0];
+          c0.el._one = false; c0.el._off = true; c0.el._sel = false; c0.el._v = '0';
+          c0.el.classList.remove('one', 'sel');
+          c0.el.classList.add('off');
+          c0.el.textContent = '0';
+        }
+      }
+      var tags0 = document.querySelectorAll('#ba-clk-tags i');
+      for (var k0 = 0; k0 < tags0.length; k0++) tags0[k0].classList.remove('on');
+      if (detail) {
+        detail._text = '运行后显示 PA / PB / PC 电平与配置。';
+        detail.textContent = detail._text;
+      }
+      return;
+    }
+    var apb2 = vm.rcc && typeof vm.rcc.apb2enr === 'number' ? (vm.rcc.apb2enr >>> 0) : 0;
+    if (gpioMonCache.apb2 !== apb2) {
+      gpioMonCache.apb2 = apb2;
+      setText('ba-reg-apb2', hexHex(apb2, 8));
+    }
+    var enabledNames = [];
+    for (var pi = 0; pi < GPIO_MON_PORTS.length; pi++) {
+      var port = GPIO_MON_PORTS[pi];
+      var clk = vm.gpioClockOn(port);
+      if (clk) enabledNames.push('IOP' + port);
+      var idr = vm.readGpio(port, 0x08) >>> 0;
+      var crl = vm.readGpio(port, 0x00) >>> 0;
+      var crh = vm.readGpio(port, 0x04) >>> 0;
+      var odr = vm.readGpio(port, 0x0C) >>> 0;
+      var c = gpioMonCache[port] || (gpioMonCache[port] = {});
+      if (c.clk !== clk) {
+        c.clk = clk;
+        var clkEl = $('ba-gpio-clk-' + port);
+        if (clkEl) {
+          clkEl.textContent = clk ? '时钟开' : '时钟未使能';
+          clkEl.classList.toggle('on', clk);
+        }
+        var tagEl = document.querySelector('#ba-clk-tags i[data-clk="' + port + '"]');
+        if (tagEl) tagEl.classList.toggle('on', clk);
+      }
+      if (c.idr !== idr) {
+        c.idr = idr;
+        setText('ba-gpio-idr-' + port, 'IDR ' + hexHex(idr, 4));
+      }
+      if (c.crl !== crl) { c.crl = crl; setText('ba-reg-' + port + '-crl', hexHex(crl, 8)); }
+      if (c.crh !== crh) { c.crh = crh; setText('ba-reg-' + port + '-crh', hexHex(crh, 8)); }
+      if (c.odr !== odr) { c.odr = odr; setText('ba-reg-' + port + '-odr', hexHex(odr, 4)); }
+      if (c.idrReg !== idr) { c.idrReg = idr; setText('ba-reg-' + port + '-idr', hexHex(idr, 4)); }
+      var list = gpioBits[port];
+      for (var j = 0; j < list.length; j++) {
+        var cell = list[j];
+        var el = cell.el;
+        var val = (idr >>> cell.bit) & 1;
+        var one = clk && !!val;
+        if (el._one !== one) { el._one = one; el.classList.toggle('one', one); }
+        if (el._off !== !clk) { el._off = !clk; el.classList.toggle('off', !clk); }
+        var sel = selected === cell.key;
+        if (el._sel !== sel) { el._sel = sel; el.classList.toggle('sel', sel); }
+        var txt = clk ? String(val) : '0';
+        if (el._v !== txt) { el._v = txt; el.textContent = txt; }
+      }
+    }
+    var sum = enabledNames.length === 0 ? '端口时钟未开'
+      : (enabledNames.length === GPIO_MON_PORTS.length ? '3 个端口时钟开' : enabledNames.join(' / ') + ' 时钟开');
+    if (summary && gpioMonCache.summary !== sum) {
+      gpioMonCache.summary = sum;
+      summary.textContent = sum;
+    }
+    if (detail) {
+      var want = (selected && isGpio(selected)) ? pinText(vm, selected)
+        : '点上方引脚看配置与电平，点引脚会联动板面高亮。';
+      if (detail._text !== want) { detail._text = want; detail.textContent = want; }
+    }
   }
 
   var currentVm = null;
@@ -17030,6 +17344,7 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
       var empty = $('ba-detail');
       if (empty) empty.textContent = '点引脚看配置与电平。';
       paintKeys(null);
+      renderGpioMonitor(null);
       return;
     }
 
@@ -17055,6 +17370,7 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
     setText('ba-baud', baud ? Math.round(baud) + ' · 8N1' : '—');
 
     renderPins();
+    renderGpioMonitor(vm);
     logTail(vm, st.hint);
   }
 

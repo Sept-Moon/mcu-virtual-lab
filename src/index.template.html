@@ -652,6 +652,51 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
           </div>
         </div>
       </div>
+      <!-- STM32 专用：GPIO 监视。8051 的端口 / 寄存器 / 变量面板在 ARM 工程下由 CSS 收起 -->
+      <div class="panel arm-gpio-panel" id="ba-gpio-panel">
+        <div class="panel-h">
+          <span class="idx">04</span><h2>GPIO 监视</h2><span class="sp"></span>
+          <span class="hint" id="ba-gpio-summary">未载入固件</span>
+        </div>
+        <div class="ba-gpio" id="ba-gpio">
+          <div class="ba-port" data-port="A">
+            <div class="ba-port-h">
+              <b>GPIOA</b>
+              <span class="ba-port-clk" id="ba-gpio-clk-A">时钟未使能</span>
+              <span class="sp"></span>
+              <span class="ba-port-idr" id="ba-gpio-idr-A">IDR 0x0000</span>
+            </div>
+            <div class="ba-bits" id="ba-bits-A" role="group" aria-label="GPIOA 引脚电平"></div>
+          </div>
+          <div class="ba-port" data-port="B">
+            <div class="ba-port-h">
+              <b>GPIOB</b>
+              <span class="ba-port-clk" id="ba-gpio-clk-B">时钟未使能</span>
+              <span class="sp"></span>
+              <span class="ba-port-idr" id="ba-gpio-idr-B">IDR 0x0000</span>
+            </div>
+            <div class="ba-bits" id="ba-bits-B" role="group" aria-label="GPIOB 引脚电平"></div>
+          </div>
+          <div class="ba-port" data-port="C">
+            <div class="ba-port-h">
+              <b>GPIOC</b>
+              <span class="ba-port-clk" id="ba-gpio-clk-C">时钟未使能</span>
+              <span class="sp"></span>
+              <span class="ba-port-idr" id="ba-gpio-idr-C">IDR 0x0000</span>
+            </div>
+            <div class="ba-bits" id="ba-bits-C" role="group" aria-label="GPIOC 引脚电平"></div>
+          </div>
+          <div class="ba-regs">
+            <div class="ba-reg-rcc">
+              <span>RCC_APB2ENR</span><b id="ba-reg-apb2">0x00000000</b>
+              <span class="ba-clk-tags" id="ba-clk-tags" aria-label="GPIO 端口时钟"><i data-clk="A">IOPA</i><i data-clk="B">IOPB</i><i data-clk="C">IOPC</i></span>
+            </div>
+            <div class="ba-reg-ports" id="ba-reg-ports"></div>
+          </div>
+          <div class="ba-gpio-detail" id="ba-gpio-detail">点上方引脚看配置与电平，点引脚会联动板面高亮。</div>
+          <div class="ba-gpio-legend">● 高　○ 低　灰 = 时钟未使能</div>
+        </div>
+      </div>
       <div class="panel ports-panel">
         <div class="panel-h">
           <span class="idx">04</span><h2>端口监视</h2><span class="sp"></span>
