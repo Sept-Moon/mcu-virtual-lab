@@ -37,3 +37,12 @@
 - ⑦ axe-core：`tools/check-a11y.js`（npm run test:a11y）。首轮：index 5 条 + hardware 1 条 serious/critical 待办（target-size×2、aria-required-children、color-contrast×N、label-content-name-mismatch、svg-img-alt）；默认只报告，`--strict` 才退出 1。
 - ④ CodeMirror 6：本轮未做，需单开（6–10 h / 高风险）。
 - 新增 devDependencies：uplot 1.6.32、animejs 3.2.2、axe-core 4.14.1、open-props 1.7.23、codemirror 6.0.2、@codemirror/{state,view,commands,search,lang-cpp}、esbuild 0.28.2。
+
+### 无障碍修复（同日）
+
+- `#tabs` 的 tab 按钮补 `role="tab"` + `aria-selected`（`renderTabs`）。
+- `#chip-btn` 的 `aria-label` 改为含可见芯片名（模板初值 + `syncChipPicker` 同步）。
+- `buildBoard()` 的 svg `role="img"` 补 `aria-label="开发板"`。
+- `.nav-caret` 加 `min-width:24px`、`padding:8px 6px`（触控目标 ≥24×24）；
+- 深色主题 `.p-row.on` 文字提亮到 `#62b3ff`（4.43 → ≥4.5）；hardware `.danger` `#ff453a` → `#ff5d54`。
+- `tools/check-a11y.js` 等待 500ms → 2000ms（避开入场动效瞬时低对比度）；现在 `node tools/check-a11y.js --strict` 零违规通过。

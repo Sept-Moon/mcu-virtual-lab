@@ -514,7 +514,8 @@ html.light .nav-item.on { color: #ffffff; }
   appearance: none;
   border: 0;
   background: none;
-  padding: 8px 8px 8px 2px;
+  min-width: 24px;
+  padding: 8px 6px;
   color: rgba(var(--fg-rgb), var(--a-4));
   font-size: var(--fs-2);
   line-height: 1;
@@ -5112,6 +5113,10 @@ html.ios .dlg.up-dlg { width: min(1080px, calc(100vw - 24px)); max-width: 1080px
 .up-host .u-legend .u-value { color: var(--ink); }
 .dlg.up-dlg .dlg-f { margin-top: 10px; }
 
+
+/* a11y：选中文件行在 accent-soft 底上对比度 4.43，提亮一档到 4.5+ */
+html:not(.light) .p-row.on { color: #62b3ff; }
+
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <script>
@@ -5259,7 +5264,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     </label>
     <div class="chip-pick" id="chip-pick" title="当前工程绑定的芯片；切换会新建工程，不会原地改旧工程">
       <span>芯片</span>
-      <button class="chip-btn" id="chip-btn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="chip-menu" aria-label="当前工程芯片">
+      <button class="chip-btn" id="chip-btn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="chip-menu" aria-label="当前工程芯片：STC89C52RC">
         <b id="chip-btn-label">STC89C52RC</b>
         <i class="chip-caret" aria-hidden="true"></i>
       </button>
@@ -22916,7 +22921,7 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     var G = (typeof window !== 'undefined' && window.C51_GEOM) || null;
     if (!G) throw new Error('C51_GEOM 未加载：请用 npm run build 重新构建页面');
     host.innerHTML = '';
-    var svg = svgEl('svg', { viewBox: '0 0 656 722', role: 'img' }, host);
+    var svg = svgEl('svg', { viewBox: '0 0 656 722', role: 'img', 'aria-label': '开发板' }, host);
 
     var defs = svgEl('defs', {}, svg);
     var pcb = svgEl('linearGradient', { id: 'pcbG', x1: '0', y1: '0', x2: '.7', y2: '1' }, defs);
@@ -27401,6 +27406,8 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
       var b = document.createElement('button');
       b.type = 'button';
       b.className = 'tab' + (path === project.active ? ' on' : '');
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', path === project.active ? 'true' : 'false');
       var d = document.createElement('i');
       d.className = 'dot';
       var t = document.createElement('span');
@@ -29829,6 +29836,7 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     try { core = C51.resolveCore(sel.value); } catch (e) { core = currentChip(); }
     if (label) label.textContent = core.name;
     if (btn) btn.setAttribute('title', '当前工程芯片：' + core.name + '；切换会新建工程，不会原地改旧工程');
+    if (btn) btn.setAttribute('aria-label', '当前工程芯片：' + core.name);
     renderChipMenu((C51.coreList || []).slice(), core.id);
   }
   function renderChipSelect() {

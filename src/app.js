@@ -306,7 +306,7 @@
     var G = (typeof window !== 'undefined' && window.C51_GEOM) || null;
     if (!G) throw new Error('C51_GEOM 未加载：请用 npm run build 重新构建页面');
     host.innerHTML = '';
-    var svg = svgEl('svg', { viewBox: '0 0 656 722', role: 'img' }, host);
+    var svg = svgEl('svg', { viewBox: '0 0 656 722', role: 'img', 'aria-label': '开发板' }, host);
 
     var defs = svgEl('defs', {}, svg);
     var pcb = svgEl('linearGradient', { id: 'pcbG', x1: '0', y1: '0', x2: '.7', y2: '1' }, defs);
@@ -4791,6 +4791,8 @@
       var b = document.createElement('button');
       b.type = 'button';
       b.className = 'tab' + (path === project.active ? ' on' : '');
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', path === project.active ? 'true' : 'false');
       var d = document.createElement('i');
       d.className = 'dot';
       var t = document.createElement('span');
@@ -7219,6 +7221,7 @@
     try { core = C51.resolveCore(sel.value); } catch (e) { core = currentChip(); }
     if (label) label.textContent = core.name;
     if (btn) btn.setAttribute('title', '当前工程芯片：' + core.name + '；切换会新建工程，不会原地改旧工程');
+    if (btn) btn.setAttribute('aria-label', '当前工程芯片：' + core.name);
     renderChipMenu((C51.coreList || []).slice(), core.id);
   }
   function renderChipSelect() {

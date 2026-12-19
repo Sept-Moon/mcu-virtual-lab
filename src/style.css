@@ -489,7 +489,8 @@ html.light .nav-item.on { color: #ffffff; }
   appearance: none;
   border: 0;
   background: none;
-  padding: 8px 8px 8px 2px;
+  min-width: 24px;
+  padding: 8px 6px;
   color: rgba(var(--fg-rgb), var(--a-4));
   font-size: var(--fs-2);
   line-height: 1;
@@ -5086,3 +5087,7 @@ html.ios .dlg.up-dlg { width: min(1080px, calc(100vw - 24px)); max-width: 1080px
 .up-host .u-legend th { color: var(--muted); padding: 0 6px 0 0; }
 .up-host .u-legend .u-value { color: var(--ink); }
 .dlg.up-dlg .dlg-f { margin-top: 10px; }
+
+
+/* a11y：选中文件行在 accent-soft 底上对比度 4.43，提亮一档到 4.5+ */
+html:not(.light) .p-row.on { color: #62b3ff; }

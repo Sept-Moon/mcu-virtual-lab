@@ -18,7 +18,7 @@ async function audit(browser, file, label) {
   const page = await browser.newPage();
   await page.setViewport({ width: 1440, height: 900 });
   await page.goto(pathToFileURL(path.join(ROOT, file)).href, { waitUntil: 'load' });
-  await sleep(500);
+  await sleep(2000); // 避开页面入场动画/过渡的瞬时低对比度
   await page.addScriptTag({ path: AXE });
   const res = await page.evaluate(async tags => {
     const r = await window.axe.run(document, {
