@@ -1,0 +1,344 @@
+<div align="center">
+
+<img src="./docs/images/banner.svg" alt="McuLab" width="100%" />
+
+<p>
+  <a href="https://github.com/Sept-Moon/mcu-virtual-lab/actions/workflows/ci.yml">
+    <img src="https://github.com/Sept-Moon/mcu-virtual-lab/actions/workflows/ci.yml/badge.svg" alt="CI" />
+  </a>
+  &nbsp;|&nbsp;
+  <a href="https://github.com/Sept-Moon/mcu-virtual-lab">
+    <img src="https://img.shields.io/badge/GitHub-181717?style=flat-square&logo=github&logoColor=white" alt="GitHub" />
+  </a>
+</p>
+
+<p align="center">
+  <img src="./icon.svg" alt="McuLab Logo" width="96" height="96" />
+</p>
+
+<h1 align="center">MCU Lab | 8051 &amp; STM32 virtual dev boards and IDE in your browser</h1>
+
+<p align="center">
+  <a href="https://github.com/Sept-Moon/mcu-virtual-lab/stargazers">
+    <img src="https://img.shields.io/github/stars/Sept-Moon/mcu-virtual-lab?style=for-the-badge&logo=github" alt="Stars Badge" />
+  </a>
+  <a href="./LICENSE">
+    <img src="https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge" alt="MIT License Badge" />
+  </a>
+  <a href="https://github.com/Sept-Moon/mcu-virtual-lab/releases">
+    <img src="https://img.shields.io/github/v/release/Sept-Moon/mcu-virtual-lab?style=for-the-badge" alt="Release" />
+  </a>
+</p>
+
+<p align="center">
+  <a href="./README.md">简体中文</a> &nbsp;|&nbsp; <b>English</b>
+</p>
+
+**Write C51 in the browser, run the board, measure timing — no hardware to buy, no vendor IDE to install first.**
+
+Pure-frontend core · zero runtime dependencies · works offline · optional Windows desktop build · export C51 (`.uvproj`) / SDCC projects · STM32 project export with real compilation on desktop
+
+<p align="center">
+  <a href="https://sept-moon.github.io/mcu-virtual-lab/">Live demo</a> ·
+  <a href="https://github.com/Sept-Moon/mcu-virtual-lab/releases">Download desktop app</a> ·
+  <a href="https://github.com/Sept-Moon/mcu-virtual-lab/issues">Report an issue</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a>
+</p>
+
+> The GitHub account was renamed to `Sept-Moon` on 2026-12-06 and the site URL changed accordingly. Projects saved in your browser are scoped per origin, so old projects stored under the previous address are not carried over — save them again on the new site.
+
+</div>
+
+![Development board](docs/screenshots/board.png)
+
+## What is this
+
+A microcontroller learning tool that squeezes **write code → compile → see the result → measure timing** into a single web page.
+
+- **No hardware needed**: no board, no USB cable, no programmer — open one HTML file and start.
+- **No toolchain to install**: a built-in teaching-grade C51 interpreter compiles and runs entirely in your browser, offline.
+- **Waveforms you can see**: every pin transition is recorded, so you can measure time differences like with a logic analyzer.
+- **32 lessons built in**: the lesson list is grouped by chip (collapsible groups, searchable titles and sections) so you can reach any lesson in two steps.
+
+It does not try to replace a commercial IDE plus a real board. The goal is to **shorten the beginner's feedback loop to one second**: change a line, press F5, and immediately see which LED is on, what the 7-segment display shows, and what the UART printed.
+
+## Highlights
+
+| Highlight | What it means |
+| --- | --- |
+| In-browser loop | Write code, compile & run, watch the board, measure timing on one page; the teaching interpreter works offline |
+| Five switchable chips | STC89C52RC, STC15F2K60S2, STC12C5A60S2, STC8A8K64S4A12, STM32F103C8T6 — board panels and register models follow the selected part |
+| Exportable projects | Export C51 `.uvproj` and SDCC projects; STM32 exports a `.uvprojx` bundle; the desktop app compiles it to a real hex with a slim bundled toolchain and loads it into virtual Flash |
+| Measurable pin timing | Pin levels and UART frames go into the waveform view with time windows, zoom, A/B cursors for Δt, PNG / CSV export |
+| 32 hands-on lessons | Grouped by chip, searchable, one-click load & run, judged against measured port / display / UART values |
+| Circuit lab | Drag-and-drop schematic capture, undo/redo, grid snap, zoom, schematic ↔ PCB views, calculators |
+| Optional desktop app | Standalone Windows window sharing the same page core — handy when you don't want a browser environment |
+
+## Screenshots
+
+| Code: editor + project tree + build output | Timing: pin waveforms & cursors |
+| --- | --- |
+| ![Code](docs/screenshots/code.png) | ![Timing](docs/screenshots/scope.png) |
+
+| Pin board: 40-pin physical layout | Hardware lab: circuit workbench |
+| --- | --- |
+| ![Pin board](docs/screenshots/pins.png) | ![Hardware lab](docs/screenshots/hardware.png) |
+
+| Lessons: grouped by chip, searchable | STC12 lessons 26–29 | Lesson 28: PCA capture |
+| --- | --- | --- |
+| ![Lesson directory](docs/screenshots/lesson-nav.png) | ![STC12 lessons](docs/screenshots/stc12-lessons-29.png) | ![PCA capture](docs/screenshots/stc12-28-pca-signal.png) |
+
+Also usable on phones (the board view adapts to portrait):
+
+<img src="docs/screenshots/mobile.png" alt="Mobile" width="320">
+
+> All screenshots above are rendered by `npm run shots` in a real browser, so they always match the UI. The four desktop shots are captured from a 1440×900 Electron window (`npm run shots:desktop`).
+
+The desktop app shares the same page core but has a native-style shell: a custom single-row title bar, a 「Menu」 dropdown folded into it, and window controls. It uses the same dark "midnight console" skin as the website (`#0a0b0e` background, `#14161c` cards, hairline borders, soft blue accent) and is dark-only. Segmented controls use square slider thumbs (4px radius). IDE density, project tree and shortcuts are kept intact.
+
+| Desktop · Code | Desktop · Hardware lab |
+| --- | --- |
+| ![Desktop code](docs/screenshots/desktop-code.png) | ![Desktop hardware](docs/screenshots/desktop-hardware.png) |
+
+| Desktop · Native board view | Desktop · Menu folded into title bar |
+| --- | --- |
+| ![Desktop board](docs/screenshots/desktop-board.png) | ![Desktop menu](docs/screenshots/desktop-menu.png) |
+
+## Desktop app (Windows)
+
+| Edition | File | Notes |
+| --- | --- | --- |
+| Portable | `McuLab-2.3.27-win-x64.exe` (118.25 MB) | Run directly, no registry writes; extracts to a temp folder on first launch |
+| Installer | `McuLab-Setup-2.3.27-x64.exe` (135.27 MB) | Choose install folder, desktop shortcut, uninstall from "Apps & features" |
+
+Both 2.3.27 packages ship `sw.js` cache `c51lab-v77`; SHA-256 checksums are in `SHA256SUMS.txt` on the Release page, and `dist/latest.yml` corresponds to the installer. Older releases are on the [Releases](https://github.com/Sept-Moon/mcu-virtual-lab/releases) page.
+
+- The desktop app is **offline**: `index.html`, `hardware.html` and the virtual machine are all inside the package. On first launch you get a blank `main.c`.
+- File pickers ("Open folder / disk project") work in Electron; only local file selection is granted, no Node API is exposed.
+- Packages are **not code-signed**, so Windows SmartScreen may warn about an unknown publisher — click "More info → Run anyway".
+- First launch stores window and local project cache under `%APPDATA%\MCU实验台`; uninstalling does not remove it automatically.
+- The window remembers its size, position and maximized state; launching again focuses the existing window instead of opening a second one.
+- Custom draggable title bar shows project name, current file, unsaved dot, and min/max/close buttons; edges remain resizable.
+- The 「菜单」 button opens File / Edit / View / Run / Help with Esc / click-outside to close and focus restored to the button.
+- "Save project file" and "Open project file" use native dialogs (`.c51proj.json`, plus `.uvproj / .uvprojx` on open).
+- File → Export C51 project (`.uvproj`) produces a ZIP with the project file, sources and import notes, tailored to the current chip. File → Export SDCC project (experimental) produces a ZIP with `Makefile`, compatibility headers, chip headers and sources (with C51 keywords rewritten for SDCC: `sfr` / `sbit` / `sfr16` / `interrupt` / `using`, `code` / `data` / `xdata` ...). Real-board flashing is still done with the vendor's IDE / download tool — the app does not pretend to flash hardware.
+- The Timing view's "Export PNG / CSV" writes straight to the system Downloads folder (auto-numbering duplicate names).
+- Help → About shows the app version and Electron version; Help → Check for updates compares the current version with the latest GitHub Release (falls back to jsDelivr if GitHub is unreachable, and says so clearly if both fail).
+
+Build from source:
+
+```bash
+npm install
+npm run desktop          # development mode, opens the Electron window
+npm run test:desktop     # real Electron shell regression (Windows desktop)
+npm run shots:desktop    # regenerate desktop screenshots
+npm run arm:slim         # extract the slim ARM toolchain shipped with the app (required before packaging)
+npm run dist:portable    # build portable exe: dist/McuLab-<version>-win-x64.exe
+npm run dist:installer   # build installer: dist/McuLab-Setup-<version>-x64.exe
+```
+
+> `dist/` is git-ignored; releases upload the two exes through GitHub Release.
+>
+> `npm run arm:slim` picks the ~60 files (~60 MB) the IDE needs from a local ARM toolchain into `desktop/vendor/arm-gcc-slim/` and self-checks by compiling a sample with an empty `PATH`. Add `--download` if no local toolchain is present.
+>
+> Release flow: pushing a `v*` tag triggers `.github/workflows/release.yml`, which prepares the toolchain on a Windows runner, rebuilds both exes and creates a GitHub Release with the two exes and `SHA256SUMS.txt`.
+
+## Quick start
+
+**Online**: open <https://Sept-Moon.github.io/mcu-virtual-lab/>.
+
+**Local**: clone/download the repo, open `index.html` in Edge or Chrome. No network, no server needed.
+
+```bash
+# rebuild root index.html after editing src/
+python build.py
+
+# full regression suite, pure Node, no browser needed
+npm test
+
+# desktop shell regression (real Electron window, Windows)
+npm run test:desktop
+```
+
+> "Connect to a folder on your computer (disk project)" needs the File System Access API (Edge / Chrome only); everything else works in any modern browser.
+
+## Features
+
+### Writing code
+
+- **Teaching-grade C51 interpreter**: variables, arrays, functions, `static`, `typedef`, `struct` (including arrays and nesting), `if/while/for/do/switch`, built-in SFR names, float constants, casts, `P3.0`-style bit names.
+- **IDE-style multi-file projects**: Project → Target → Source Group, per-file compile then link; per-file `static`, cross-file `extern`; multi-level folders and drag-to-regroup.
+- **C51 project import**: `.uvproj / .uvprojx` — pick the project file then its folder; sources are read following the paths recorded in the project. You can also just "Open folder" and edit the original project in place.
+- **Source encodings**: bytes are read and auto-detected as UTF-8, UTF-8 BOM, GBK / GB18030 (including 4-byte rare characters and emoji) or UTF-16 with BOM; each file remembers its original encoding and CRLF/LF line endings, and is written back in the same encoding on save, rename and ZIP export.
+- **IDE feel**: syntax highlighting (CodeMirror 6 since 2.3.27), auto-indent, bracket pairing, auto-complete, `Ctrl+/` comment toggle, breakpoints, step in/over/out, call stack, find & replace, F12 go to definition; a "Focus code" toggle hides the board to give the editor more width.
+- **Structured build output**: level / file / line / message — filterable and clickable, not a wall of log text.
+- **Portable projects**: `.c51proj.json` keeps the project's `chipId`; older projects default to STC89C52RC. The current code can also be compressed into a share link.
+- **Five chips**: switch between STC89C52RC / STC15F2K60S2 / STC12C5A60S2 / STC8A8K64S4A12 / STM32F103C8T6 from the top dropdown. Switching to STM32 swaps the whole main "board" view for a full STM32F103 dev board (8-digit 7-seg with 74HC138 + 74HC595, 8×8 LED matrix, 4×4 keypad, 4 independent keys, buzzer, RTC coin cell, 24C02 socket, CH340 USB-UART, AMS1117-3.3, power switch, Micro-USB, 8 LEDs, ADC pot, BOOT jumpers, reset key, SWD header, DS18B20 / DHT11 headers, IR receiver, WiFi header, PA/PB/PC IO headers, 5V/GND terminals — 33 clickable GPIOs). The code editor loads a register-level skeleton, and the lessons page notes that lessons cover 8051 only. On desktop the app finds `arm-none-eabi-gcc` (bundled slim toolchain first, then `ARM_GCC_DIR`, `%LOCALAPPDATA%\51Lab\toolchains\arm-gcc`, `~/.xpack`, Arm GNU Toolchain under `Program Files`, `PATH`) and compiles straight to hex into virtual Flash. Per-chip peripherals are detailed in the support matrix below.
+- **Chip-aware C51 / SDCC export**: exports C51 `.uvproj` (device, memory sizes, chip header, `REGX52.H` shim) or SDCC (`Makefile`, compatibility headers, headers generated from register tables, keyword rewriting). Verified by actually compiling the exported STC12 / STC15 / STC8 bundles with SDCC 4.4.0.
+- **Blank start**: first launch gives you an empty `main.c`; compile, run, breakpoints and the board all work as usual.
+- **Lessons & example programs**: 32 lessons in IDE ▸ Lessons (port output, software delay, key debounce, 7-seg, LCD1602, timer interrupts, UART, external interrupts, matrix keypad, UART2 + SPI Flash, 16-bit software PWM, PCA 16-bit capture, UART2 9-bit address filtering, PCA 16-bit compare timer, SPI master WCOL, UART2 9th-bit parity, STC12 ADC, PCA 9-bit PWM, UART2 + BRT, hardware SPI master, LVD interrupt 6, PCA real capture, T0 clock output + UART1 FE ...). Each lesson has expected behavior, key points and an example that can be copied or loaded-and-run (with a snapshot of the current project first), then judged against measured port / display / UART / SPI Flash / ADC / PCA values.
+- **Mobile editing**: on narrow screens the editor body grows to 16px (avoiding iOS zoom-on-focus) with a soft-key toolbar below (Tab / `{}` / `()` / quotes / `;` / `//` / `/* */` / arrows / undo / redo); keys use the same editing path as the keyboard, 36px tall, don't steal focus or selection, and insert at the remembered cursor after blur. A "收起" key dismisses the keyboard; the cursor line scrolls back into view. Horizontally overflowing code fades on the right with a "↔ swipe" hint.
+- **Non-disruptive updates**: when the Service Worker finds a new version it shows a small notice; you switch when you click "Refresh". Dialogs accept Enter / Esc.
+
+### Virtual board
+
+- **Function board**: 8 LEDs, K1–K4 keys, 4×4 matrix keypad, 7-segment display, LCD1602, buzzer, DC motor (fan), AT24C02 EEPROM — all drawn as 1:1 vectors. Matrix keypad rows on P1.7–P1.4 and columns on P1.3–P1.0; both scan styles work. Motor defaults to IN1=P3.0, IN2=P3.1; AT24C02 defaults to SCL=P3.2, SDA=P3.3.
+- **On-board devices**: DS1302 RTC, XPT2046 3-channel ADC, DS18B20 1-Wire temperature, 74HC595-driven 8×8 matrix, IR NEC remote, LM358 PWM voltmeter, AT24C02 I2C EEPROM, DC motor/fan. The right-hand "on-board devices" panel groups them into clock & acquisition / actuation & storage / expansion modules, with controls to set time, move sliders, press the remote, change motor/EEPROM pins and clear EEPROM.
+- **STC15 UART2 / SPI**, **CCP capture / compare**, **16-bit software PWM / programmable clock out** have dedicated cards; the same cards adapt to STC8 register semantics when an STC8 project is selected.
+- **Pin board**: 40-pin physical layout; the same code runs on another board face; chip name and silkscreen follow the project's part; includes LCD1602 and UART output windows. STM32 projects have no 8051 pin board (the tab is greyed out; pins are clicked on the board headers).
+- **Realistic timing**: 12 MHz crystal (89C52 machine cycle 1 µs; STC15 / STC12 reset to 12T and can switch to 1T via `AUXR`; STC8 T0/T1 via `AUXR.T0x12/T1x12`, T2 via `T2x12`), timers 0/1/2, external interrupts 0/1, UART1/2 and STC15 hardware SPI. Since 2.3.8 the visible program time advances per a statement cost table (empty statement 2 µs, declaration/control 5 µs, expressions from 4 µs, about 5 µs per statement on average) instead of a 50 µs grid; UART1/UART2 frame bits are scheduled bit by bit.
+
+### Timing view (logic analyzer)
+
+- Records the complete pin waveform of a run; cleared on the next run.
+- Time windows: whole run / 200 ms / 1 s / 5 s; horizontal zoom 1× / 4× / 16×.
+- Besides P0–P3, UART TX also enters the waveform: `U1 TX` and `U2 TX` lanes, one bit per slot, drawn with start / data / stop bits at the configured baud rate.
+- A/B cursors measure Δt, hover reads port values, export PNG / CSV; a 「总览」 button plots all P1.x lanes as one zoomable overview chart (uPlot, since 2.3.27); Ctrl/⌘ + wheel zooms around the pointer.
+
+### Hardware lab (`hardware.html`)
+
+- **Circuit workbench**: component library, drag-and-drop wiring, undo/redo, grid snap, wheel zoom, autosave.
+- **Board simulation**: schematic ↔ PCB dual views, netlist, DRC checks.
+- **Calculators**: LED current limiting, resistor color code / SMD reading, voltage divider, RC, transistor bias, power check.
+
+## Shortcuts
+
+| Key | Action | Key | Action |
+| --- | --- | --- | --- |
+| `F5` / `Ctrl+Enter` | Run | `F9` | Toggle breakpoint |
+| `F10` / `F11` / `Shift+F11` | Step over / into / out | `F12` / `Ctrl+click` | Go to definition |
+| `Ctrl+F` | Find & replace | `Ctrl+Z` / `Ctrl+Y` | Undo / redo |
+| `Ctrl+/` | Toggle line comment | `Esc` | Exit fullscreen board |
+
+## Project structure
+
+```text
+.
+├── index.html            # build output: GitHub Pages entry, do not edit by hand
+├── hardware.html         # build output: hardware lab (standalone page, loaded in an iframe)
+├── src/
+│   ├── index.template.html   # page skeleton; CSS / JS injected at build time
+│   ├── style.css
+│   ├── vm.js                 # C51 preprocessing / lexer / parser / VM / project-level linking
+│   ├── hw.js                 # virtual hardware models (LED, 7-seg, keys, LCD, UART)
+│   ├── encoding.js           # source encoding detection & write-back
+│   ├── diagnostics.js        # build diagnostics & static hints
+│   ├── lessons.js            # lesson texts (32 lessons, loadable & runnable)
+│   ├── desktop-menu.js       # desktop title-bar menu
+│   ├── toolchain-export.js   # C51 (.uvproj) / SDCC project packagers (pure functions, Node-testable)
+│   ├── app.js                # UI, project tree, editor, timing view, sharing
+│   └── hardware.html         # hardware lab (single file)
+├── desktop/                  # Electron main process & preload (window, external links, permissions)
+├── build.py                  # stitches src/ into the two HTML files
+├── test*.js                  # Node regression suites
+├── tools/                    # browser acceptance scripts & screenshot generators
+└── docs/                     # architecture notes, chip docs, screenshots
+```
+
+**Build flow**:
+
+```text
+src/*.js + style.css + index.template.html
+                  │
+           python build.py
+                  │
+        ┌─────────┴─────────┐
+   index.html          hardware.html
+```
+
+The web core has no runtime npm dependencies — concatenation is the build. Electron is used only for development / packaging; the product embeds the same HTML.
+
+## Testing
+
+```bash
+npm test          # 15 Node suites, no browser needed
+npm run lint      # ESLint, zero warnings
+npm run test:desktop  # real Electron window (Windows desktop)
+npm run test:ui   # real-browser UI acceptance suites (needs local Chrome / puppeteer)
+npm run test:a11y # axe-core WCAG 2.0/2.1/2.2 A/AA audit of index.html & hardware.html
+```
+
+CI runs on every push / PR: build → verify no leftover placeholders → lint → Node regression suites. See `.github/workflows/ci.yml` for the exact list. The full per-suite breakdown is in the [Chinese README](./README.md#测试).
+
+## FAQ
+
+**Do I need to buy a board or install a toolchain?**
+No. The web version compiles and runs with its built-in interpreter; for a standalone window, download the Windows desktop app.
+
+**Can the browser compile a hex file?**
+The web version does not produce hex. Export a project and build it with a local toolchain; on desktop, STM32 projects can be compiled to hex with the bundled slim ARM toolchain and loaded into virtual Flash. 8051 still goes export → compile locally.
+
+**Where are projects stored? Will they be lost if I switch computers?**
+Projects live in browser local storage, scoped per origin. Save as `.c51proj.json` or share link to move them.
+
+**Does it work on phones or tablets?**
+Narrow screens adapt to portrait with a soft-key toolbar; complex panels and multi-file projects are still best on desktop.
+
+**How does it relate to a commercial IDE or a real board?**
+It is a teaching-grade simulator meant to shorten the beginner feedback loop; it does not replace a commercial IDE or on-target debugging. See "Known boundaries" below.
+
+**Can exported projects be flashed directly?**
+Export bundles do not include download tools or programmers. Flash with the matching hardware and a USB-UART adapter after compiling locally.
+
+**Which chips are supported?**
+See the chip support matrix below; ESP32 is out of scope.
+
+## Known boundaries
+
+This is a **teaching-grade simulator**, not a cycle-accurate instruction-level emulator:
+
+- The simulator itself does not produce `.hex`; export a C51 / SDCC project and compile with a local toolchain. Export bundles do not include a flash programmer.
+- Exported C51 projects match the current chip (STC89C52RC uses the `AT89C52` skeleton with 8 KB Flash / 12 MHz; STC15 / STC12 / STC8 use their own devices, 60/60/64 KB Flash and chip headers; STC15/STC12 need the STC device pack in the vendor IDE; STC-ISP installs headers under `C51\INC\STC`, add that to Include Paths or copy the header if the IDE reports C318). STC15's `include/REGX52.H` is only a shim redirecting to `STC15.H`.
+- SDCC projects are experimental skeletons: standard C51 subset works, keywords are rewritten automatically. Chip headers are generated from register address tables — verified by compiling the exported STC12/STC15/STC8 bundles with SDCC 4.4.0, but not every macro from the vendor headers is reproduced.
+- STC15 extended-RAM PWM macros need `P_SW2 |= 0x80` before access; 16-bit macros keep the vendor's `unsigned int` form (SDCC is little-endian; use the H/L macros when byte order matters).
+- C51 subset covers `union` (scalar / 1-D array / bitfield shared storage), bitfields and function pointers (global, local, parameter, indirect call); **nested unions, `typedef` function pointers, functions returning function pointers and member function pointers are not modelled**.
+- NRF24L01 is an SPI slave plus a virtual peer on the same channel: register read/write, TX/RX FIFO, STATUS, FLUSH and self-to-self loopback; no real RF channel, address matching, ACK timing or packet loss.
+- LCD12864 only implements ST7920 basic character commands (clear, home, row addresses, character writes); GDRAM graphics mode is not modelled.
+- IR NEC is waveform-level: timer, delay or polling on P3.2 can all decode the 32-bit key.
+- Statement timing follows a cost table (about 5 µs per statement on average, with extra cost for calls and division); it is not cycle-accurate per instruction, but no longer quantised to 50 µs.
+- STC15F2K60S2: L4 complete — T0/T1 12T/1T, T2 auto-reload, vector 12, P4/P5 SFRs, 8-channel 10-bit ADC, 8/7/6-bit PWM, 16-bit software PWM, UART2 8/9-bit frames, SPI master/slave with CPOL/CPHA and WCOL, programmable clock output, PCA 16-bit capture / compare / software timer, CCF/interrupt 7, three CCP pin groups. UART2 frame-error/overrun flags are not modelled.
+- STC12C5A60S2: L4 — T0/T1 12T·1T, INT0/1, UART1 (FE, BRT source via `AUXR.S1BRS`, mode-0 /6) / UART2 (modes 0/1/2/3), hardware SPI, 8-channel 10-bit ADC, 2-channel PCA (9-bit PWM / capture / compare / software PWM), T0/T1 clock output, LVD interrupt 6. 40-pin board, 60 KB Flash, 1280 B SRAM; P4.0–P4.3 only exist at SFR / pin label level.
+- STC8A8K64S4A12: switchable preview + export — P0–P7, T0/T1/T2, UART1 (4 pin groups via `P_SW1`), UART2, hardware SPI (4 pin groups), 16-channel 12-bit ADC (channel 15 referenced to internal 1.344 V), 4-channel PCA/CCP/PWM (6–10-bit PWM driving pins per tick), watchdog, on-chip EEPROM/IAP, analog comparator, enhanced PWM (8 channels, 15-bit period, dual toggle points, `Cn_S`, fault detect, interrupts 22/23), complementary + dead-band presets. P4–P7 are SFR-level with board byte/bitmap cards; 40-pin preview board with LQFP64 silkscreen; C51 / SDCC exportable; lessons 30–32 cover SPI + UART2, watchdog + EEPROM, comparator.
+- STM32F103C8T6: official chip since 2.3.20 (new / save / export; no in-browser compile) — ARM Thumb core plus common Thumb-2 encodings; RCC, GPIOA/B/C, SysTick, NVIC, USART1, TIM2 (PWM, output compare, update interrupt 44), EXTI (interrupt 22), ADC1, SPI1, FLASH interface; built-in examples (blink, UART Hello, SysTick 1 ms, TIM2 PWM, EXTI key, ADC sampling, SPI1 master); MDK-ARM export (`.uvprojx`, `main.c`, startup with 59 vectors, register headers, notes); load `.hex` / `.bin` firmware into virtual Flash and run from the vector table; 7 sample firmwares in `docs/firmware/`. On desktop, Build compiles with the bundled toolchain. See [docs/stm32-integration-design.md](docs/stm32-integration-design.md).
+- ESP32 is out of scope (different ISA and wireless stack).
+
+## Chip support matrix
+
+Following the L1–L4 levels in [docs/chip-architecture.md](docs/chip-architecture.md) (L1 core / L2 timers & interrupts / L3 serial & buses / L4 analog & advanced peripherals):
+
+| Chip | Status | L1 Core | L2 Timers / IRQ | L3 Serial / Bus | L4 Analog / Advanced | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| STC89C52RC | Supported (default) | ✅ | ✅ T0/T1, INT0/1 | ✅ UART1; I2C / 1-Wire bit-banged on GPIO | — (no on-chip ADC/PWM/PCA) | On-board LCD, 7-seg, keys, AT24C02, NRF24L01 all work |
+| STC15F2K60S2 | Supported | ✅ | ✅ T0/T1 12T/1T, T2, INT0/1 | ✅ UART1 (with FE) / UART2, hardware SPI master/slave | ✅ 8-ch 10-bit ADC, 8/7/6-bit PWM, 16-bit software PWM, PCA capture/compare, clock output | UART2 timed from T2 baud; 16 bit-level SCLK edges enter the waveform; UART2 frame-error/overrun flags not modelled |
+| STC12C5A60S2 | L4 supported | ✅ | ✅ T0/T1 12T/1T, INT0/1 | ✅ UART1 (FE / BRT source) / UART2 (modes 0/1/2/3), hardware SPI master/slave | ✅ 8-ch 10-bit ADC (ADRJ=AUXR1.2), 2-ch PCA 9-bit PWM / capture / compare / software PWM, PCA clock sources, P4 pin switching, T0/T1 clock output, LVD interrupt 6 | 40-pin board, 60 KB Flash, 1280 B SRAM; P4.0–P4.3 only at SFR / pin label level |
+| STC8A8K64S4A12 | Switchable preview + export (2.3.17) | ✅ | ✅ T0/T1 (mode 0 = 16-bit auto-reload), T2, INT0/1 | ✅ UART1 (T1/T2 baud sources, four pin groups), UART2 (8/9-bit, T2 baud), hardware SPI (four pin groups) | ✅ 16-ch 12-bit ADC (ch 15 vs internal 1.344 V), 4-ch PCA/CCP/PWM (6–10-bit per-tick pin drive), watchdog, 1 KB EEPROM (IAP, 512 B pages, `SWRST`), analog comparator, enhanced PWM (8 channels, dual toggle points, fault detection) | 64 KB Flash, 8 KB XRAM, 256 B IRAM; P0–P7 readable/writable, P4–P7 SFR-level with board cards; 40-pin preview board, LQFP64 silkscreen; lessons 30–32; see `docs/chips/stc8a8k64s4a12.md` |
+| STM32F103C8T6 | Official chip (2.3.20; new / save / export; no browser compile) | 🔧 Thumb subset (incl. common Thumb-2 encodings) | — | — | 🔧 TIM2 PWM · EXTI · ADC1 · SPI1 | ARM Thumb core, RCC / GPIO / USART1 / SysTick / NVIC / TIM2 / EXTI / ADC1 / SPI1 / FLASH; full STM32 dev board view (33 clickable GPIOs); 7 examples; MDK-ARM project export; load hex/bin firmware; desktop Build uses bundled toolchain; see [docs/stm32-integration-design.md](docs/stm32-integration-design.md) |
+| ESP32 | Out of scope | — | — | — | — | Different ISA and wireless stack |
+
+To add a chip, see [docs/chip-architecture.md](docs/chip-architecture.md#13-加一颗芯片的步骤): describe the chip table, pass core regression, wire up the UI, add the top-level acceptance tests and `docs/chips/<id>.md`.
+
+## Roadmap (shipped highlights)
+
+- [x] Pointers, array indexing, function pointers; `union` / bitfields
+- [x] I2C (AT24C02), NRF24L01 loopback, 595 matrix / IR NEC / LM358 voltmeter, DS18B20, DC motor, DS1302 / XPT2046
+- [x] Export C51 (`.uvproj`) / SDCC projects; NRF24L01, ADC, PWM, PCA, SPI and UART2 lessons
+- [x] STC15F2K60S2 as the second chip (L4)
+- [x] STC12C5A60S2 as the third chip (L4)
+- [x] STC8A8K64S4A12 as the fourth chip (preview + export, watchdog / EEPROM / comparator / enhanced PWM)
+- [x] STM32F103C8T6 (Thumb core, board view, TIM2 / EXTI / ADC1 / SPI1, MDK-ARM export, firmware import, desktop compile)
+- [x] 32 lessons with "load & run → judge"
+- [x] UART1/UART2 bit-by-bit framing, statement-time table, TX lanes in the timing view
+- [x] Mobile editor experience (soft keys, swipe hint, focus-preserving toolbar)
+- [x] CodeMirror 6 editor core, scope overview chart & wheel zoom, WCAG audit tooling (2.3.27)
+
+Feature requests are welcome in [Issues](https://github.com/Sept-Moon/mcu-virtual-lab/issues); see [CONTRIBUTING.md](CONTRIBUTING.md) for how to contribute.
+
+## Credits & license
+
+The C51 interpreter, virtual hardware models, lesson texts, sample code, UI and build scripts in this project are original work released under the MIT License. Chip part numbers, register names, addresses, bit definitions and project file formats are functional interface facts used only to describe compatibility; this version does not copy vendor header files, third-party tutorial text, lessons, original projects or sample code.
+
+Releases up to `v2.3.1` were removed on 2026-12-05; old tags and assets are no longer available, and the remote `main` history was squashed to a single commit the same day. Since 2.3.2, lessons 1–15 and the hardware chapters have been rewritten as independent implementations. If you believe anything in the repository is substantially similar to your work, please open an Issue with the file, line numbers and comparison material and we will review and fix it. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for third-party components and boundaries.
+
+### Trademarks & affiliation
+
+This project is not affiliated with, authorized by or otherwise connected to Arm, Keil, STC, Microchip, WCH or their products. Device part numbers (e.g. AT89C52, STC89C52RC, AT24C02, CH340) and project format names (e.g. `.uvproj`) appear only to describe target compatibility; all trademarks are the property of their respective owners. No vendor logos, trademark fonts or official assets are used.

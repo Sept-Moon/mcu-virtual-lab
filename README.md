@@ -13,6 +13,10 @@
 </p>
 
 <p align="center">
+  <b>简体中文</b> &nbsp;|&nbsp; <a href="./README.en.md">English</a>
+</p>
+
+<p align="center">
   <img src="./icon.svg" alt="McuLab Logo" width="96" height="96" />
 </p>
 
