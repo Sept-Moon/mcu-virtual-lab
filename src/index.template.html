@@ -265,6 +265,8 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <div class="marks" id="marks" aria-hidden="true"></div>
               <pre id="hl" aria-hidden="true"></pre>
               <textarea id="code" spellcheck="false" aria-label="C51 代码编辑器"></textarea>
+              <div class="editor-empty" id="editor-empty" hidden aria-hidden="true">空白工程
+直接写 C 代码，按 F5 运行；或从上方「IDE ▾ › 讲义」载入一讲例程</div>
               <div class="code-hint" id="code-hint" hidden aria-hidden="true">↔ 横向滑动</div>
               <div id="ac" class="ac" hidden role="listbox" aria-label="代码补全"></div>
             </div>
@@ -374,11 +376,12 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     </div>
     <div class="panel">
       <div class="panel-h">
-        <span class="idx">02</span><h2>本节要点</h2>
+        <span class="idx">02</span><h2>讲义正文</h2>
         <span class="sp"></span>
       </div>
       <div class="panel-b" id="lesson-scroll">
         <p id="lesson-arm-note" class="arm-note" hidden>讲义只覆盖 8051 系列；STM32 的要点见「开发板」页的板上提示。</p>
+        <div id="lesson-title" class="lesson-title"></div>
         <div id="lesson-chapter" class="chapter"></div>
         <div id="lesson-goal" class="goal"></div>
         <h3>要点</h3>
@@ -433,7 +436,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <div class="dev-meta"><span>IO <b>P3.4</b></span><span>CE <b>P3.5</b></span><span>SCLK <b>P3.6</b></span></div>
             </div>
             <div class="dev-card">
-              <div class="dev-head"><b>XPT2046 模数</b><span id="xpt-out" class="dev-pill">电位器 50%</span></div>
+              <div class="dev-head"><b>XPT2046 模数转换</b><span id="xpt-out" class="dev-pill">电位器 50%</span></div>
               <label class="dev-range"><span>电位器</span><input id="xpt-pot" type="range" min="0" max="100" value="50"><b id="xpt-pot-v">50%</b></label>
               <label class="dev-range"><span>热敏</span><input id="xpt-ntc" type="range" min="-20" max="80" value="25"><b id="xpt-ntc-v">25℃</b></label>
               <label class="dev-range"><span>光敏</span><input id="xpt-ldr" type="range" min="0" max="1000" value="500"><b id="xpt-ldr-v">500 lx</b></label>

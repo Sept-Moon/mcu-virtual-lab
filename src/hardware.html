@@ -384,6 +384,7 @@ html.light .readout .warn-box.ok { background: rgba(21,128,61,.1); border-color:
 /* ========== 参数计算器 ========== */
 .calc-grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-auto-rows: max-content;
   gap: 12px; width: 100%; align-content: start; overflow: auto; padding: 2px 2px 12px;
 }
 .calc-card .panel-b { padding: 16px; }
@@ -574,9 +575,10 @@ html.light .readout .warn-box.ok { background: rgba(21,128,61,.1); border-color:
 .pin-controls .speed-lbl { font-size: var(--fs-1); color: var(--faint); white-space: nowrap; }
 .pin-controls .speed-lbl input { width: 60px; accent-color: var(--accent); vertical-align: middle; }
 #pin-code.hex-lock { opacity: .42; }
-.hex-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line-soft);
+.hex-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 12px; border-bottom: 1px solid var(--line-soft);
   font-size: var(--fs-2); color: var(--muted); }
-.hex-bar .hex-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--faint); }
+.hex-bar .hex-name { flex: 1 1 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--faint); line-height: 1.5; }
 .hex-bar .ghost { padding: 4px 8px; font-size: var(--fs-2); }
 .hex-bar.on .hex-name { color: var(--accent); }
 .hex-asm { flex: 0 0 168px; min-height: 0; overflow: auto; border-bottom: 1px solid var(--line-soft); padding: 8px 0 8px; }
@@ -589,7 +591,9 @@ html.light .readout .warn-box.ok { background: rgba(21,128,61,.1); border-color:
   border-top: 1px dashed var(--line-soft); margin-top: 5px; }
 .hex-asm .ax-warn { color: var(--warn, #e2a03f); }
 .run-btn { appearance: none; border: 0; border-radius: var(--r-sm); padding: 8px 12px; cursor: pointer;
+  flex: none; white-space: nowrap;
   background: var(--white); color: var(--bg); font-family: var(--sans); font-size: var(--fs-2); font-weight: 600; }
+.pin-controls .ghost { flex: none; white-space: nowrap; }
 .run-btn:hover { background: #fff; }
 .pin-status .ps-row { display: flex; align-items: center; gap: 4px; padding: 2px 0; font-family: var(--mono); font-size: var(--fs-1); }
 .pin-status .ps-name { width: 62px; color: var(--muted); }
@@ -598,10 +602,11 @@ html.light .readout .warn-box.ok { background: rgba(21,128,61,.1); border-color:
   font-size: var(--fs-1); background: rgba(255,255,255,.06); color: var(--faint); }
 .pin-status .ps-bit.lo { background: rgba(255,90,70,.28); color: #ff9a8c; border: 1px solid rgba(255,90,70,.42); }
 .pin-status .ps-bit.hi { background: rgba(255,255,255,.05); color: rgba(220,240,255,.55); border: 1px solid transparent; }
-.pin-canvas { min-width: 0; }
-.pin-tools { display: flex; gap: 4px; }
+.pin-canvas { min-width: 0; overflow-y: auto; scrollbar-width: thin; }
+.pin-canvas > .panel-h { flex-wrap: wrap; row-gap: 4px; }
+.pin-tools { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
 .pin-tools .ghost { font-size: var(--fs-1); padding: 4px 8px; }
-.pin-stage { position: relative; flex: 1; min-height: 340px; overflow: hidden; cursor: grab;
+.pin-stage { position: relative; flex: 1; min-height: 280px; overflow: hidden; cursor: grab;
   background: radial-gradient(ellipse at 50% 38%, #1b3b57 0%, #0e1f2e 58%, #070d14 100%); }
 #pin-svg { display: block; width: 100%; height: 100%; user-select: none; touch-action: none; }
 #pin-svg.grabbing { cursor: grabbing; }
@@ -3826,7 +3831,7 @@ window.addEventListener('message', function (e) {
   /* ================= 预置电路 ================= */
   var PRESETS = {
     led: {
-      title: 'LED 限流电路', desc: '5V · Vf 2V · 600Ω',
+      title: 'LED 限流电路', desc: '5 V · Vf 2 V · 600 Ω',
       build: function () {
         return {
           comps: [
@@ -3845,7 +3850,7 @@ window.addEventListener('message', function (e) {
       }
     },
     divider: {
-      title: '分压采样电路', desc: '10kΩ / 20kΩ · 抽头 3.33V',
+      title: '分压采样电路', desc: '10 kΩ / 20 kΩ · 抽头 3.33 V',
       build: function () {
         return {
           comps: [
@@ -3864,7 +3869,7 @@ window.addEventListener('message', function (e) {
       }
     },
     rc: {
-      title: 'RC 充放电', desc: '10kΩ · 100μF · τ 1s',
+      title: 'RC 充放电', desc: '10 kΩ · 100 μF · τ 1 s',
       build: function () {
         return {
           comps: [
@@ -3885,7 +3890,7 @@ window.addEventListener('message', function (e) {
       }
     },
     transistor: {
-      title: '三极管开关驱动 LED', desc: 'β 100 · Rb 7.5kΩ · Ic 18.7mA',
+      title: '三极管开关驱动 LED', desc: 'β 100 · Rb 7.5 kΩ · Ic 18.7 mA',
       build: function () {
         return {
           comps: [
@@ -4023,6 +4028,9 @@ window.addEventListener('message', function (e) {
       selectedWj = null; selectedDb = null;
       $('ckt-title').textContent = s.title || '自由搭建';
       $('ckt-desc').textContent = s.desc || '';
+      /* 恢复工程后也选中一个电阻，右侧参数面板不空着（和预置加载保持一致） */
+      var firstR = components.filter(function (c) { return c.kind === 'resistor'; })[0];
+      selected = firstR ? firstR.id : (components[0] ? components[0].id : null);
       syncPresetButtons();
       /* 视角：优先恢复上次的相机，没有记录才自动适应 */
       var huiFou = false;
@@ -5314,7 +5322,7 @@ window.addEventListener('message', function (e) {
     quMing[QU_ZHENG_SHANG] = '正极上轨'; quMing[QU_FU_SHANG] = '负极上轨';
     quMing[QU_ZHENG_XIA] = '正极下轨'; quMing[QU_FU_XIA] = '负极下轨';
     quMing[QU_SHANG] = '上区'; quMing[QU_XIA] = '下区';
-    var chu = '板' + String(xi.id).replace('ban-', '') + ' ' + (quMing[xi.qu] || xi.qu) + ' ' + (xi.lie + 1) + '列';
+    var chu = '板' + String(xi.id).replace('ban-', '') + ' ' + (quMing[xi.qu] || xi.qu) + ' ' + (xi.lie + 1) + ' 列';
     if (!shiGuiQu(xi.qu)) {
       chu += ' ' + (xi.qu === QU_SHANG ? 'abcdefg'[xi.wei] : 'fghijkl'[xi.wei]);
     }
@@ -7713,7 +7721,7 @@ window.addEventListener('message', function (e) {
         var tol = String(v.smd).length === 4 && String(v.smd).indexOf('R') < 0 ? '±1%' : '±5%';
         return {
           big: isFinite(r) ? C.fmtR(r) : '无法识别',
-          sub: isFinite(r) ? '当前 ' + tol + '<br>3 位：前两位有效，末位为倍率<br>4 位：前三位有效，末位为倍率；R 表示小数点' : '可输入 103、4701、4R7 这类标注',
+          sub: isFinite(r) ? '精度 ' + tol + '<br>3 位：前两位有效，末位为倍率<br>4 位：前三位有效，末位为倍率；R 表示小数点' : '可输入 103、4701、4R7 这类标注',
           formula: '例：103 = 10 × 10³ = 10 kΩ<br>4701 = 470 × 10¹ = 4.7 kΩ'
         };
       }

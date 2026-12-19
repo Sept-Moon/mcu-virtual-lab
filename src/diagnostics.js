@@ -51,7 +51,7 @@
     if (/这里应该是/.test(m)) return '多半是上一行末尾少了分号，或者括号、花括号没有配对——从报错行的上一行开始检查。';
     if (/缺少右花括号/.test(m)) return '有 { 没有配对的 }，从最近的一个函数开始数一遍大括号。';
     if (/数组越界/.test(m)) return '下标从 0 开始，最大只能到「长度 - 1」；循环条件建议写成 i < 长度，不要写成 i <= 长度。';
-    if (/没有找到 main 函数/.test(m)) return '补一个入口函数：void main(void) { while (1) { ... } }。';
+    if (/没有找到 main 函数/.test(m)) return '补一个入口函数 void main(void) { while (1) { ... } }。';
     mm = /函数 “([^”]+)” 没有定义/.exec(m);
     if (mm) return '先定义再调用，注意大小写；虚拟机内置 Delay、DelayMs、_nop_、_crol_、_cror_ 等，其它函数要自己写。';
     if (/除以 0|对 0 取余/.test(m)) return '除数可能为 0，先加 if (除数 != 0) 再做除法。';

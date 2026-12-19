@@ -1,8 +1,8 @@
 # 视觉问题修复记录
 
-- 日期：2026-12-18（2026-12-19 增补画板模拟专项）
+- 日期：2026-12-18（2026-12-19 增补画板模拟专项、第二轮全站复查）
 - 范围：`index.html` / `hardware.html` 及其源文件
-- 状态：第一至第六节已随 2.3.26 推送（最新提交 `8ed9210`）；第七节画板模拟专项仅本地修改，未提交、未推送
+- 状态：第一至第六节已随 2.3.26 推送（最新提交 `8ed9210`）；第七、八节（画板模拟专项、第二轮全站复查）仅本地修改，未提交、未推送
 - 构建：改的是 `src/`，已用 `python3 build.py` 重新生成根目录的 `index.html`、`hardware.html`
 
 改动文件：
@@ -288,7 +288,54 @@
 
 ---
 
-## 八、这次没有改的部分
+## 八、第二轮全站复查
+
+这一轮把主应用与硬件页逐页、逐状态（浅色 / 深色、1440 / 1024 / 390 宽、空态 / 运行态 / 弹窗 / 抽屉）重新过了一遍，改动如下。
+
+### 布局与可达性
+
+| 位置 | 改前 | 改后 |
+| --- | --- | --- |
+| 参数计算器 | `.calc-grid` 在固定高度里被分成两行等高，卡片内容塞进各自 `.panel-b` 内部滚动：1024 宽下「RC 充放电」「三极管」「功耗校验」的输入项被裁掉 | 加 `grid-auto-rows: max-content`，卡片按内容取高，整页滚动，两种宽度下六个卡片字段全部可达（[hardware.html L385-L389](file:///workspace/src/hardware.html#L385-L389)） |
+| 引脚级仿真板 · 主区 | `.pin-canvas` 是 `overflow: hidden`，1024 宽下外设卡片被裁 167px、展开逻辑分析仪后被裁 393px，滚不到 | `.pin-canvas` 改 `overflow-y: auto`，`.pin-stage` 最小高度 340→280，主区可滚动查看全部外设（[hardware.html L605-L610](file:///workspace/src/hardware.html#L605-L610)） |
+| 引脚级仿真板 · 左栏 | 1024 宽下「运行」被挤成两行；HEX 状态 `.hex-name` 可用宽 0px，只剩「未载…」 | `.run-btn` 与控件按钮 `flex: none; white-space: nowrap`；`.hex-bar` 允许换行，状态独占一行完整显示（[hardware.html L578-L581](file:///workspace/src/hardware.html#L578-L581)、[L593-L596](file:///workspace/src/hardware.html#L593-L596)） |
+| 引脚级仿真板 · 头部 | 手机上 4 个视图按钮把「逻辑分析仪：关」挤出边界 | `.pin-canvas > .panel-h` 与 `.pin-tools` 允许换行、右对齐（[hardware.html L606-L607](file:///workspace/src/hardware.html#L606-L607)） |
+| 工程槽位弹窗 | 说明文字在 380px 宽度下把「源码」的「码。」挤成孤行 | 补 `html.ios .dlg.dlg-slots { width: min(470px, 92vw); }`（[style.css L4107](file:///workspace/src/style.css#L4107)） |
+
+### 文案与一致性
+
+| 位置 | 改前 | 改后 |
+| --- | --- | --- |
+| 编译输出 / 状态 | `compiling main.c`、`linking...`、`1 Error(s)`、`0 Error(s), 0 Warning(s)`、`error:` / `hint:` / `note:` 中英混排；建议行出现「建议：补一个入口函数：…」双冒号 | 改为「编译 / 链接… / 1 个错误 / 0 个错误，0 条警告 / 错误： / 提示： / 说明：」，同步状态栏胶囊；`Build target '…'` 行保留并统一括号写法；诊断建议去重冒号（[app.js L10645-L10675](file:///workspace/src/app.js#L10645-L10675)、[diagnostics.js L54](file:///workspace/src/diagnostics.js#L54)） |
+| 电路实验台 · 示例电路 | `5V · Vf 2V · 600Ω`、`10kΩ / 20kΩ · 抽头 3.33V`、`10kΩ · 100μF · τ 1s`、`β 100 · Rb 7.5kΩ · Ic 18.7mA`，与右栏「5 V / 600 Ω / 15.00 mW」空格写法不一致 | 统一为数值与单位之间加空格（[hardware.html L3834-L3893](file:///workspace/src/hardware.html#L3834-L3893)） |
+| 电路实验台 · 恢复工程 | 预置加载会自动选中限流/分压电阻，但刷新或从其他页回来走 `restoreCircuit` 后右侧参数面板是空的 | 恢复后同样选中首个电阻/元件，参数面板不再空着（[hardware.html L4031-L4033](file:///workspace/src/hardware.html#L4031-L4033)） |
+| 面包板 · 实物元件引脚 | `板1 上区 34列 c`，数字与「列」之间没有空格 | 改为 `34 列 c`（[hardware.html L5325](file:///workspace/src/hardware.html#L5325)） |
+| 参数计算器 · 色环读数 | 结果首行写「当前 ±5%」，和下面的 3 位/4 位说明对不上 | 改为「精度 ±5%」（[hardware.html L7724](file:///workspace/src/hardware.html#L7724)） |
+| 开发板 · 右侧器件 | `XPT2046 模数`（少一个词） | `XPT2046 模数转换`（[index.template.html L439](file:///workspace/src/index.template.html#L439)） |
+| 时序图 · 空态与导出 | 空态仍写「本次运行已结束」；「导出 PNG / 导出 CSV」只有 9px，没跑过也能点 | 没跑过时显示「还没有运行」；无波形时导出按钮置灰禁用；按钮升到 11px（[app.js L8764-L8772](file:///workspace/src/app.js#L8764-L8772)、[style.css L2791-L2792](file:///workspace/src/style.css#L2791-L2792)） |
+| 时序图 · 画布文字 | 通道名 9.5px、时间刻度 9px，2× 屏仍偏小 | 分别提到 10.5px / 10px（[app.js L9001](file:///workspace/src/app.js#L9001)） |
+
+### 信息层级与首次体验
+
+| 位置 | 改前 | 改后 |
+| --- | --- | --- |
+| 写代码 · 空白工程 | 编辑器是一整块空白，只能在左下角日志看到一行「空白工程…」 | 编辑器正中加 `.editor-empty` 起步提示：直接写代码按 F5，或从「IDE ▾ › 讲义」载入一讲；输入后自动收起（[index.template.html L268-L269](file:///workspace/src/index.template.html#L268-L269)、[style.css L1949-L1958](file:///workspace/src/style.css#L1949-L1958)） |
+| 讲义 · 正文 | 正文只有章节名，没有「第几讲 · 标题」；面板标题叫「本节要点」但里面是全文 | 面板标题改「讲义正文」，正文顶部加 `01 · 点亮第一个 LED` 这类标题；目录长标题补 `title` 悬停提示（[index.template.html L379-L384](file:///workspace/src/index.template.html#L379-L384)、[app.js L2338](file:///workspace/src/app.js#L2338)、[L3783](file:///workspace/src/app.js#L3783)） |
+
+### 截图对照
+
+| 场景 | 截图 |
+| --- | --- |
+| 参数计算器卡片截断 | ![参数计算器](screenshots/visual-fixes/25-calc-grid.png) |
+| 引脚级仿真板 1024 宽布局 | ![引脚级仿真板](screenshots/visual-fixes/26-pin-panel.png) |
+| 写代码 · 空白工程提示 | ![空白工程提示](screenshots/visual-fixes/27-ide-empty.png) |
+| 讲义 · 正文标题层级 | ![讲义正文标题](screenshots/visual-fixes/28-notes-title.png) |
+
+复查方式：浅色 + 深色主题；1440×900、1024×768（主应用）与 1392×742、1024×700（硬件嵌入）、390×844（手机）；覆盖空白工程、运行成功/失败、调试/串口、工程槽位弹窗、讲义运行判定、开发板运行态、时序图空态/波形态、电路实验台预置/恢复、面包板空态/放板/放元件、引脚板空态/运行/逻辑分析仪展开、参数计算器整页、画板模拟空态/原理图/DRC/PCB。回归：`node tools/check-wording.js` 通过，`node test.js` 142 通过 / 0 失败，`node test-lessons.js` 193 项通过，`node test-ui.js` 通过，其余 11 个回归脚本全部通过。
+
+---
+
+## 九、这次没有改的部分
 
 这些属于设计取舍或改动面较大，先留着，需要的话再单独做：
 
@@ -296,16 +343,16 @@
 2. **开发板丝印在 1024 宽仍偏小**：SVG viewBox 760×680、字号 4.8–6.2，实际渲染约 3.5px，需要按容器宽度隐藏次要丝印。
 3. **时序图单通道时泳道仍浮在画布中间**，上下留白偏多。
 4. **电路实验台的画布在浅色主题下仍是深色底板**（面板已跟随浅色），属于“仪器画布保持深色”的取舍，没有动。
-5. **空工程首次点「运行」的报错体验**：错误详情默认折叠，编辑器没有空态引导。
+5. **空工程首次点「运行」的报错体验**：错误详情默认折叠，需要手动展开编译输出看建议；这一轮补了编辑器空态引导、并把构建日志中文化，折叠行为没有动。
 6. 深色 `--faint`（4.13:1）和浅色 `--faint`（2.45:1）仍低于 WCAG AA 4.5:1，只用作装饰性提示；若要求全站 AA，需要统一再调一档。
 7. **STM32 模式右栏仍是 8051 面板**：端口监视显示 P0–P3、寄存器提示 TMOD / TCON / IE，对 ARM 核没有意义。隐藏还是补一套 PA / PB / PC 监视，需要先定方向。
 8. **工程树保留 Keil 命名**：`Project` / `Target 1` / `Source Group 1` 没汉化，和 Keil 工程互导时更好对应；如果要全中文，可改成「工程 / 目标 1 / 源组 1」。
 
-## 九、回滚
+## 十、回滚
 
-前几轮视觉与文案改动已随 2.3.26 推送到远程（最新提交 `8ed9210`）；本次画板模拟专项只改了 [src/hardware.html](file:///workspace/src/hardware.html) 并重新构建了 `hardware.html`，尚未提交。只想撤销这一轮时执行：
+前几轮视觉与文案改动已随 2.3.26 推送到远程（最新提交 `8ed9210`）；本地这两轮（画板模拟专项 + 第二轮全站复查）尚未提交。只想撤销本地全部未提交改动时执行：
 
 ```bash
-git checkout -- src/hardware.html hardware.html
+git checkout -- src/hardware.html src/app.js src/diagnostics.js src/style.css src/index.template.html index.html hardware.html
 python3 build.py
 ```

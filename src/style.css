@@ -931,6 +931,13 @@ main {
 .lesson-btn[hidden] { display: none; }
 .lesson-empty { margin: 16px 2px; font-size: var(--fs-4); color: rgba(var(--fg-rgb), var(--a-4)); }
 .lesson-empty[hidden] { display: none; }
+#lesson-scroll .lesson-title {
+  margin-bottom: 6px;
+  color: var(--ink);
+  font: 600 var(--fs-6) var(--sans);
+  letter-spacing: 0;
+  line-height: 1.45;
+}
 #lesson-scroll .chapter {
   margin-bottom: 9px;
   color: rgba(var(--fg-rgb), var(--a-3));
@@ -1938,6 +1945,15 @@ html.light .src-menu .sep { background: rgba(20, 30, 40, .1); }
 }
 .code-box.h-overflow .code-hint { display: inline-flex; }
 .code-hint[hidden] { display: none !important; }
+/* 空白工程：编辑器正中的起步提示，输入后立刻收起 */
+.editor-empty {
+  position: absolute; inset: 0; z-index: 2;
+  display: flex; align-items: center; justify-content: center;
+  padding: 24px; text-align: center; white-space: pre-line; pointer-events: none;
+  color: rgba(var(--fg-rgb), var(--a-4));
+  font: var(--fs-5)/1.9 var(--sans);
+}
+.editor-empty[hidden] { display: none !important; }
 html.light .code-hint {
   background: rgba(255, 255, 255, var(--a-1));
   color: rgba(20, 42, 51, .78);
@@ -2772,7 +2788,8 @@ html.ios .dev-hex { border-radius: var(--r-sm); }
 }
 .scope-foot > span:last-child { flex: none; white-space: nowrap; }
 .scope-foot .scope-btns { display: flex; flex: none; gap: 8px; align-items: center; }
-.scope-foot .scope-btns .ghost { padding: 2px 8px; font-size: var(--fs-1); }
+.scope-foot .scope-btns .ghost { padding: 2px 8px; font-size: var(--fs-2); }
+.scope-foot .scope-btns .ghost:disabled { opacity: .38; cursor: default; pointer-events: none; }
 #scope { cursor: crosshair; }
 
 .seg { display: flex; flex: none; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: var(--r-sm); }
@@ -4055,6 +4072,9 @@ html.ios .scope-foot {
   font: var(--fs-3) var(--sans);
   letter-spacing: 0;
 }
+html.ios .scope-foot .scope-btns .ghost { padding: 3px 8px; font-size: var(--fs-3); }
+html.ios .editor-empty { color: var(--faint); font-size: 12.5px; }
+html.ios #lesson-scroll .lesson-title { font-size: 17px; }
 html.ios .scope-body {
   background-color: var(--panel);
   background-image:
@@ -4076,6 +4096,7 @@ html.ios .dlg-mask {
 html.ios .dlg {
   width: min(380px, 90vw);
   padding: 24px;
+  /* 槽位弹窗有一条长说明，380px 会把最后两个字挤成孤行 */
   border: .5px solid var(--line);
   border-radius: var(--r-sm);
   background: var(--glass-heavy);
@@ -4083,6 +4104,7 @@ html.ios .dlg {
   backdrop-filter: saturate(180%) blur(28px);
   -webkit-backdrop-filter: saturate(180%) blur(28px);
 }
+html.ios .dlg.dlg-slots { width: min(470px, 92vw); }
 html.ios .dlg h3 {
   margin-bottom: 8px;
   font: 600 var(--fs-8) var(--sans);

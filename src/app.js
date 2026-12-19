@@ -2331,10 +2331,11 @@
     /* 离开捕获例程时断开波形源，避免它继续顶住别的例程要用的 CCP 引脚 */
     if (devState.pcaSignal.on && ls.id !== 'stc12-pca-compare') setPcaSignal(null, null, false);
     if (lessonRunTimer) { clearTimeout(lessonRunTimer); lessonRunTimer = 0; }
-    var chapter = $('lesson-chapter'), goal = $('lesson-goal');
+    var title = $('lesson-title'), chapter = $('lesson-chapter'), goal = $('lesson-goal');
     var points = $('lesson-points');
     var codeWrap = $('lesson-code-wrap'), codeEl = $('lesson-code'), codeFile = $('lesson-code-file');
     var codeCopy = $('lesson-code-copy'), codeRun = $('lesson-code-run'), verdict = $('lesson-verdict');
+    if (title) title.textContent = (idx + 1 < 10 ? '0' : '') + (idx + 1) + ' · ' + ls.title;
     if (chapter) chapter.textContent = ls.chapter;
     if (goal) goal.textContent = '预期现象：' + ls.goal;
     if (points) points.innerHTML = ls.points.map(function (p) { return '<li>' + p + '</li>'; }).join('');
@@ -3779,6 +3780,7 @@
       b.dataset.i = i;
       b.dataset.id = ls.id;
       b.dataset.search = (ls.title + ' ' + ls.chapter + ' ' + g.name).toLowerCase();
+      b.title = ls.title;
       var n = document.createElement('span');
       n.className = 'n';
       n.textContent = (i + 1 < 10 ? '0' : '') + (i + 1);
@@ -4681,7 +4683,7 @@
       { sep: true },
       { id: 'proj-verify', label: '用本机编译器校验（C51）' },
       { id: 'proj-i2c-demo', label: '打开 I2C 示例工程（STC8）' },
-    { id: 'proj-epwm-demo', label: '打开增强型 PWM 示例工程（STC8）' },
+      { id: 'proj-epwm-demo', label: '打开增强型 PWM 示例工程（STC8）' },
       { id: 'proj-epwm-adc-demo', label: '打开 PWM 触发 ADC 示例工程（STC8）' },
       { id: 'proj-close', label: '关闭工程，回到空白工程' }
     ];
@@ -8759,10 +8761,15 @@
     el.textContent = view + ' · 电平变化 ' + changes + ' 条 · 通道 ' + lanes
       + (scopeZoom > 0 ? ' · 横向 ' + scopeZoom + ' px/ms' : '')
       + (hw && hw.traceCompacted ? ' · 密集段已抽稀' : '')
-      + (state === 'running' ? ' · 记录中' : ' · 本次运行已结束')
+      + (state === 'running' ? ' · 记录中' : (now > 0 ? ' · 本次运行已结束' : ' · 还没有运行'))
       + (scopeCursorA != null && scopeCursorB != null
           ? ' · 光标 A→B ' + fmtMs(Math.abs(scopeCursorB - scopeCursorA)) : '')
       + (scopeCursorA != null && scopeCursorB == null ? ' · 已放 A 光标，再点放 B' : '');
+    var hasTrace = !!(hw && hw.trace && hw.trace.length);
+    ['btn-scope-png', 'btn-scope-csv'].forEach(function (id) {
+      var b = $(id);
+      if (b) b.disabled = !hasTrace;
+    });
   }
 
   /* 某一时刻某端口的字节值：在该端口的有序记录里二分找最后一条 <= t */
@@ -8991,7 +8998,7 @@
     }
 
     var sx = plotScale;
-    ctx.font = '9.5px "Cascadia Mono", Consolas, monospace';
+    ctx.font = '10.5px "Cascadia Mono", Consolas, monospace';
 
     for (var li = 0; li < lanes.length; li++) {
       var top = top0 + li * laneH;
@@ -9030,7 +9037,7 @@
     }
 
     ctx.fillStyle = pal.time;
-    ctx.font = '9px "Cascadia Mono", Consolas, monospace';
+    ctx.font = '10px "Cascadia Mono", Consolas, monospace';
     ctx.fillText(scopeSpan === 0 && scrollX <= 0 ? '0' : fmtMs(t0v), padL, H - 4);
     var rightT = t0 + Math.min(winDur, (scrollX + visW) / plotScale);
     if (contentW <= W && scopeSpan === 0 && durV > 2) {
@@ -9310,6 +9317,8 @@
     if (!hlEl) return;
     /* 末尾补一个换行，保证最后一行有高度，和 textarea 对齐 */
     hlEl.innerHTML = highlightC51(codeEl.value) + '\n';
+    var emptyHint = $('editor-empty');
+    if (emptyHint) emptyHint.hidden = !!(codeEl.value && codeEl.value.trim());
     syncCodeScroll();
   }
   function syncCodeScroll() {
@@ -10615,8 +10624,8 @@
       updateNativeChipLabel();
       syncChipPicker();
     } catch (e) {
-      buildLine('error: ' + (e && e.message ? e.message : e), 'err');
-      setBuildSum('1 Error(s)', 'err');
+      buildLine('错误：' + (e && e.message ? e.message : e), 'err');
+      setBuildSum('1 个错误', 'err');
       return false;
     }
     if (isArmChip(chip)) {
@@ -10633,39 +10642,39 @@
       syncBoardChipView();
       return false;
     }
-    buildLine('Build target \'' + chip.name + '\'  (仿真解释器，不是真正的 C51 编译器)', 'dim');
+    buildLine('Build target \'' + chip.name + '\'（仿真解释器，不是真正的 C51 编译器）', 'dim');
     var unit;
     try {
       unit = buildProgram();
     } catch (e) {
-      buildLine('error: 工程读取失败 ' + (e && e.message ? e.message : e), 'err');
-      setBuildSum('1 Error(s)', 'err');
+      buildLine('错误：工程读取失败 ' + (e && e.message ? e.message : e), 'err');
+      setBuildSum('1 个错误', 'err');
       return false;
     }
     lastUnit = unit;
     var srcPaths = unit.units.map(function (u) { return u.path; });
     unit.units.forEach(function (u) {
       var bad = unit.errors.filter(function (er) { return er.file === u.path; }).length;
-      buildLine('compiling ' + u.path + (bad ? '   (' + bad + ' error)' : ''), bad ? 'err' : 'dim');
+      buildLine('编译 ' + u.path + (bad ? ' · ' + bad + ' 个错误' : ''), bad ? 'err' : 'dim');
     });
-    if (srcPaths.length > 1) buildLine('compiling ' + srcPaths.length + ' file(s) 完成', 'dim');
+    if (srcPaths.length > 1) buildLine('共编译 ' + srcPaths.length + ' 个文件', 'dim');
     if (unit.errors.length) {
       unit.errors.forEach(function (er) {
         addProblem('error', er.file, er.line, er.msg);
       });
       renderProblems();
-      buildLine('error: ' + unit.errors.length + ' 个错误，详见上方问题列表（点一行可跳转）', 'err');
-      setBuildSum(unit.errors.length + ' Error(s)', 'err');
+      buildLine('编译失败：' + unit.errors.length + ' 个错误，详见上方问题列表（点一行可跳转）', 'err');
+      setBuildSum(unit.errors.length + ' 个错误', 'err');
       setStatus('error', '编译失败');
       return false;
     }
-    buildLine('linking...', 'dim');
+    buildLine('链接…', 'dim');
     if (unit.warnings.length) {
       unit.warnings.forEach(function (w) {
         addProblem('warn', w.file, w.line, w.msg);
       });
       renderProblems();
-      buildLine('warning: ' + unit.warnings.length + ' 条警告，详见上方问题列表', 'warn');
+      buildLine('编译通过，有 ' + unit.warnings.length + ' 条警告，详见上方问题列表', 'warn');
     }
     try {
       hw = C51HW.createHardware();
@@ -10690,7 +10699,7 @@
       });
       var total = 0;
       project.files.forEach(function (f) { total += String(f.content).split('\n').length; });
-      buildLine('OK   语法检查通过 · ' + nFunc + ' 个函数 · ' + nVar + ' 个全局变量 · '
+      buildLine('语法检查通过 · ' + nFunc + ' 个函数 · ' + nVar + ' 个全局变量 · '
         + total + ' 行 · ' + unit.count + ' 个文件', 'ok');
       /* 教学诚实性：很多同学会自己写 Delay()，但内置加速版会覆盖它。
          不说明的话，学生会以为双层空循环真的在跑、断点为什么永远不命中。 */
@@ -10698,7 +10707,7 @@
         return d.t === 'func' && (d.name === 'Delay' || d.name === 'DelayMs');
       });
       if (hasUserDelay) {
-        buildLine('note: 你定义了 Delay()；仿真用内置加速版覆盖它：函数体不执行、断点不命中，虚拟时间仍按毫秒推进；真板上你的代码正常生效。', 'warn');
+        buildLine('说明：你定义了 Delay()；仿真用内置加速版覆盖它：函数体不执行、断点不命中，虚拟时间仍按毫秒推进；真板上你的代码正常生效。', 'warn');
       }
       var irqFns = (vm.ast && vm.ast.body ? vm.ast.body : []).filter(function (d) {
         return d.t === 'func' && d.interrupt != null && d.interrupt !== '';
@@ -10709,7 +10718,7 @@
         var divNote = can1T
           ? 'T0/T1 复位后按 12T 计数，程序可用 AUXR 切 1T；'
           : '定时器按 1 个机器周期 = 1μs 计数；';
-        buildLine('note: 已按 ' + chip.name + ' 的 ' + clockMHz + 'MHz 模拟中断：' + divNote
+        buildLine('说明：已按 ' + chip.name + ' 的 ' + clockMHz + 'MHz 模拟中断：' + divNote
           + '溢出时自动调用 interrupt '
           + irqFns.map(function (d) { return d.interrupt; }).join(' / ') + ' 函数并自动清 TF 标志；'
           + '外部中断按 K3(P3.2)/K4(P3.3) 电平变化触发；串口写 SBUF 立即发送完成，'
@@ -10719,7 +10728,7 @@
           return vecs.indexOf(+d.interrupt) < 0;
         }).map(function (d) { return d.interrupt; });
         if (unk.length) {
-          buildLine('note: interrupt ' + unk.join(' / ') + ' 超出 ' + chip.name + ' 的中断向量，'
+          buildLine('注意：中断号 ' + unk.join(' / ') + ' 超出 ' + chip.name + ' 的中断向量，'
             + '本仿真不会触发（支持 ' + vecs.join(' / ') + '）。', 'warn');
         }
       }
@@ -10732,14 +10741,14 @@
         }
         var tips = lintTips(srcAll);
         for (var ti = 0; ti < tips.length; ti++) {
-          buildLine('hint: ' + tips[ti], 'warn');
+          buildLine('提示：' + tips[ti], 'warn');
           addProblem('warn', project.active || '', 0, tips[ti]);
           nw++;
         }
         if (tips.length) renderProblems();
       }
-      buildLine('0 Error(s), ' + nw + ' Warning(s)', nw ? 'warn' : 'ok');
-      setBuildSum('0 Error(s), ' + nw + ' Warning(s)', nw ? 'warn' : 'ok');
+      buildLine('0 个错误，' + nw + ' 条警告', nw ? 'warn' : 'ok');
+      setBuildSum(nw ? '0 个错误 · ' + nw + ' 条警告' : '0 个错误', nw ? 'warn' : 'ok');
       setStatus('stopped', '已就绪');
       paintCode();
       paintMarks();
@@ -10768,14 +10777,14 @@
       errFile = loc ? loc.file : (project.active || '');
       errLine = loc ? loc.line : uln;
       var where = (errFile || 'main.c') + '(' + (errLine || '?') + ')';
-      buildLine(where + ': error: ' + brief, 'err', errLine, errFile);
+      buildLine(where + '：' + brief, 'err', errLine, errFile);
       var runHint = '';
       try { runHint = typeof diagnose === 'function' ? diagnose(brief) : ''; } catch (e) { runHint = ''; }
       if (runHint) buildLine('建议：' + runHint, 'warn');
       addProblem('error', errFile, errLine, brief);
       renderProblems();
-      buildLine('1 Error(s), 0 Warning(s)', 'err');
-      setBuildSum('1 Error(s)', 'err');
+      buildLine('1 个错误，0 条警告', 'err');
+      setBuildSum('1 个错误', 'err');
       log('编译未通过：' + msg + (loc ? '（' + loc.file + ' 第 ' + loc.line + ' 行）' : ''), 'err');
       setStatus('error', '编译失败');
       state = 'stopped';
@@ -12361,13 +12370,13 @@
     setStatus('stopped', 'STM32 · 编译中');
     desk.compileArm({ files: files }).then(function (r) {
       if (!r) {
-        buildLine('error: 本机编译器没有返回结果', 'err');
-        setBuildSum('1 Error(s)', 'err');
+        buildLine('错误：本机编译器没有返回结果', 'err');
+        setBuildSum('1 个错误', 'err');
         setStatus('error', '编译失败');
         return;
       }
       if (r.missing) {
-        buildLine('error: ' + r.log, 'err');
+        buildLine('错误：' + r.log, 'err');
         buildLine('装好 arm-none-eabi-gcc 后重启程序即可自动识别；网页版仍然可以走「导出工程」。', 'dim');
         setBuildSum('未编译（缺工具链）', 'err');
         setStatus('stopped', 'STM32 · 缺工具链');
@@ -12377,15 +12386,15 @@
         String(r.log || '').replace(/\r\n/g, '\n').split('\n').forEach(function (line) {
           if (line.trim()) buildLine(line, 'err');
         });
-        buildLine('error: 编译失败，按上面的行号改 main.c 再试', 'err');
-        setBuildSum('1 Error(s)', 'err');
+        buildLine('编译失败：按上面的行号改 main.c 再试', 'err');
+        setBuildSum('1 个错误', 'err');
         setStatus('error', '编译失败');
         return;
       }
       String(r.log || '').replace(/\r\n/g, '\n').split('\n').forEach(function (line) {
         if (line.trim()) buildLine(line, 'warn');
       });
-      buildLine('linking... ' + (r.size ? r.size.text + ' B text / ' + r.size.data + ' B data / ' + r.size.bss + ' B bss' : ''), 'dim');
+      buildLine('链接… ' + (r.size ? r.size.text + ' B text / ' + r.size.data + ' B data / ' + r.size.bss + ' B bss' : ''), 'dim');
       var fw = window.STM32Firmware;
       var res = null;
       try {
@@ -12394,8 +12403,8 @@
         res = null;
       }
       if (!res || !res.ok) {
-        buildLine('error: 产物校验不通过' + (res && res.errors && res.errors[0] ? '：' + res.errors[0] : '（固件模块缺失）'), 'err');
-        setBuildSum('1 Error(s)', 'err');
+        buildLine('错误：产物校验不通过' + (res && res.errors && res.errors[0] ? '：' + res.errors[0] : '（固件模块缺失）'), 'err');
+        setBuildSum('1 个错误', 'err');
         setStatus('error', '镜像不合法');
         return;
       }
@@ -12403,8 +12412,8 @@
       try {
         fw.loadInto(armBoard.vm, res);
       } catch (e2) {
-        buildLine('error: 写入虚拟 Flash 失败 ' + (e2 && e2.message ? e2.message : e2), 'err');
-        setBuildSum('1 Error(s)', 'err');
+        buildLine('错误：写入虚拟 Flash 失败 ' + (e2 && e2.message ? e2.message : e2), 'err');
+        setBuildSum('1 个错误', 'err');
         setStatus('error', '装载失败');
         return;
       }
@@ -12417,13 +12426,13 @@
         window.ArmBoard.setDemo('');
       }
       armBoardSetRunning(true);
-      setBuildSum('0 Error(s)', 'ok');
+      setBuildSum('0 个错误', 'ok');
       setStatus('running', 'STM32 · 运行中');
       log('编译完成并已装载：' + res.bytes + ' 字节，SP 0x' + hexPad(res.sp, 8)
         + '，入口 0x' + hexPad(res.reset, 8) + '。', 'ok');
     }).catch(function (e) {
-      buildLine('error: 调用本机编译器失败 ' + (e && e.message ? e.message : e), 'err');
-      setBuildSum('1 Error(s)', 'err');
+      buildLine('错误：调用本机编译器失败 ' + (e && e.message ? e.message : e), 'err');
+      setBuildSum('1 个错误', 'err');
       setStatus('error', '编译失败');
     });
     return true;
