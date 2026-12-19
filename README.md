@@ -283,16 +283,16 @@ npm run test:desktop
 │   ├── icon.ico              # Windows 应用图标
 │   └── make_icon.py          # 图标生成脚本
 ├── build.py              # 把 src/ 拼成两个 HTML
-├── test.js               # 虚拟机与硬件模型回归（138 条）
+├── test.js               # 虚拟机与硬件模型回归（142 条）
 ├── test-chip.js          # 第二颗芯片 STC15 定时器/中断/UART1 FE/UART2/SPI/CCP/时钟回归（156 条）
 ├── test-chip8.js         # 第四颗芯片 STC8A8K64S4A12 核表/GPIO/定时器/UART1/ADC/PCA/SPI/UART2/硬件 I2C/增强型 PWM/故障注入/ETADC 示例/导出回归（234 条）
-├── test-c51-toolchain.js # 本机编译器通道：找安装位置、临时目录真编译、报错行号（6 条）
+├── test-c51-toolchain.js # 本机编译器通道：找安装位置、临时目录真编译、报错行号（7 条）
 ├── test-timing.js        # 语句耗时表、UART1/UART2 逐位帧与 TI/S2TI 时刻、串口波形边沿（13 条）
 ├── test-ui.js            # 极简 DOM 桩跑界面代码（树、编辑器、事件）
 ├── test-encoding.js      # 编码识别、写回与状态栏回归（30 条）
 ├── test-export.js        # C51 / SDCC 工程包结构回归（15 组）
 ├── test-lessons.js       # 讲义 UART2 + SPI Flash / 软件 PWM / PCA 捕获 / UART2 9 位帧 / PCA 比较 / SPI WCOL / UART2 奇偶校验 / STC12 ADC·PWM·BRT·SPI·LVD·PCA 捕获·时钟输出例程 / STC8 SPI + 串口2 / 看门狗+EEPROM / 比较器例程（193 条）
-├── test-desktop.js       # 真实 Electron 窗口的桌面壳回归（22 项）
+├── test-desktop.js       # 真实 Electron 窗口的桌面壳回归（23 项）
 ├── test-diagnostics.js   # 编译诊断与静态提醒
 ├── test-persistence.js   # 工程存档、空白启动与分享持久化
 ├── tools/
@@ -328,7 +328,7 @@ src/*.js + style.css + index.template.html
                   │
         ┌─────────┴─────────┐
    index.html          hardware.html
-  （单文件 约 1309.2 KB）  （原样复制）
+  （单文件 约 1866 KB）  （原样复制）
 ```
 
 网页内核没有运行时 npm 依赖，拼字符串就是构建；桌面壳只在开发 / 打包阶段使用 Electron，产物仍把同一份 HTML 装进包里。
@@ -336,7 +336,7 @@ src/*.js + style.css + index.template.html
 ## 测试
 
 ```bash
-npm test          # 十套全跑，不依赖浏览器
+npm test          # 十五套全跑，不依赖浏览器
 npm run lint      # ESLint，源码零告警
 npm run test:desktop  # 真实 Electron 窗口，Windows 桌面环境
 npm run test:chip-ui  # 真实浏览器切芯验收（需要本机 Chrome）
@@ -360,7 +360,7 @@ npm run test:uart2-parity-ui    # 只跑第 22 讲：代码块、复制、DU/EU 
 | `test-encoding.js` | UTF-8 / UTF-8 BOM / GBK / GB18030 / UTF-16 识别，CRLF 写回与状态栏标签 | 30 条断言 |
 | `test-export.js` | C51 `.uvproj` 分组与文件路径、STC89/STC15/STC8 器件与内存、`REGX52.H` 兼容垫片、STC8 自包含 C51 头、SDCC Makefile、SDCC 源码关键字转换（含 `sfr16` 与宏体 `xdata`）与汇编文件不转换、STC12/STC15/STC8 SDCC 芯片头地址与 STC15 扩展 RAM 宏、空工程报错 | 15 组 |
 | `test-lessons.js` | 讲义 UART2 + SPI Flash 例程：上电读参数、`?` 查询、`W` 写入、其他字节回显、重新上电保持；16 位软件 PWM 例程：PCA 中断 7、边沿测周期/占空比、`PWM_HIGH` 参数化；PCA 16 位捕获例程：T0CLKO 自捕获、`highCnt/periodCnt`、P3.5 捕获模式；UART2 9 位帧例程：`S2CON=0xB0`、地址 0x32 命中/不命中、数据帧丢弃与恢复、`OK/NO/DA/DC` 日志；PCA 比较例程：`CCAPM0=0x49`、10 ms 比较中断、比较值重装、`total/ticks` 心跳；SPI WCOL 例程：`SPCTL=0xD3`、连续两次 `SPDAT`、WCOL 置位/清零、当前传输继续、只发生 2 次交换；UART2 奇偶校验例程：`S2CON=0x90`、逐位异或、`S2TB8/S2RB8` 掩码、`DU/EU` 判定、清 `S2RI`；STC12 七讲：ADC 注入 0/640/512/1023 后 `P2=0xFF/0xE0/0xF0/0x80`、PCA 9 位 PWM 46875 Hz 且占空比在变、UART2 BRT 9615 bps 回显 `[A]/[Z]`、SPI 读回 `EF 40 18`、LVD 两次注入 `LVD 1/LVD 2` 且 LVDF 清 0、PCA 捕获 140 ms 内高电平 5000、周期 10000、关掉波形源不产生边沿、重复写设置不丢事件、T0 `2500 Hz` 且 FE 打印后清 0 | 193 条断言 |
-| `test.js` | 端口位操作、数码管扫描、按键消抖、矩阵键盘（列扫描 + 行扫描 + 键码编号）、LCD、定时器与中断（模式 0/1/2）、串口、多文件链接、宏与条件编译（含 `#if` 里的宏数值）、struct / union / 位域 / 函数指针、指针、有符号 int、IP 位别名、工程压平、浮点常量与强制转换、DS1302 / XPT2046 / DS18B20（含负温）/ 595 点阵 / LM358 / 红外 / 直流电机 PWM 与方向 / AT24C02 读写与掉电保留 / LCD12864 / NRF24L01 回环 | 135 条断言 |
+| `test.js` | 端口位操作、数码管扫描、按键消抖、矩阵键盘（列扫描 + 行扫描 + 键码编号）、LCD、定时器与中断（模式 0/1/2）、串口、多文件链接、宏与条件编译（含 `#if` 里的宏数值）、struct / union / 位域 / 函数指针、指针、有符号 int、IP 位别名、工程压平、浮点常量与强制转换、DS1302 / XPT2046 / DS18B20（含负温）/ 595 点阵 / LM358 / 红外 / 直流电机 PWM 与方向 / AT24C02 读写与掉电保留 / LCD12864 / NRF24L01 回环 | 142 条断言 |
 | `test-chip.js` | STC15F2K60S2：默认 12T、AUXR 1T、T2 自动重装、T2 向量 12、ET2/IE2、P4、ADC/PWM、UART1 帧错误 FE（SMOD0/方式锁存/波特率不受影响）、UART2 收发/中断/波特率/引脚/9 位帧、SPI Flash 与回环/从机/CPOL/CPHA/主机与从机 WCOL、三组引脚切换、CCP 捕获/16 位比较/TOG/中断 7、6/7 位 PWM、16 位软件 PWM、可编程时钟、端口模式寄存器，以及 89C52 上误用 T2 / ADC_CONTR / S2CON 的明确报错 | 156 条断言 |
 | `test-chip12.js` | STC12C5A60S2：核表边界、GPIO/P4、端口模式、T0/T1 12T 与 AUXR 1T、INT0/INT1、UART1（含 FE/BRT 源/UART_M0x6）、LVD 中断 6、ADC（AUXR1.ADRJ）、2 路 9 位 PWM（EPCnH/EPCnL）与 PCA 时钟（T0 溢出/ECI 上升沿）、捕获/比较/中断 7/P4 捕获、SPI Flash/回环/中断 9/P4 切脚、UART2 方式 0/1/2/3 与 BRT 波特率/引脚/中断 8/9 位帧、T0/T1 时钟输出、导出器件描述 | 119 条断言 |
 | `test-chip8.js` | STC8A8K64S4A12：核表与 AUXR 复位、P0～P7 与位寻址、T0/T1 模式 0 16 位自动重装、T0 模式 3 自动重装与 NMI 锁存、T1 模式 3 停止、T2 自动重装/T2IF/中断 12/时钟输出、UART1 方式 0/2 与 T1/T2 两种波特率源、16 路 12 位 ADC 左右对齐、4 路 PCA/PWM 占空比/频率/10 位 PWM 重装/`P_SW1` 引脚组、UART2 的 `S2SM0` 单选 8/9 位与 T2 波特率/`P_SW2` 引脚/轮询接收、SPI 四组引脚（含 `11`）/3 MHz 分频/读 JEDEC、C51 / SDCC 导出头（含 UART2/SPI SFR）、看门狗 `WDT_CONTR`（PS 分频/喂狗/溢出复位/0xC1 反面案例）、片内 EEPROM/IAP（5A→A5 触发、页擦、乱序与 IAPEN=0 报 CMD_FAIL）、模拟比较器（1.344 V 判限、`P_SW2` 切 P3.4/P4.1 输出、中断 21）、软件复位 `SWRST`、P4～P7 扩展口、绝对 xdata 与扩展 SFR 寻址、I2C 板级读数与示例例程、增强型 PWM（8 通道/双翻转点/`Cn_S`/HLD/中断 22/T2 时钟/故障检测/导出宏/示例工程/互补死区、四组一键、三相互补预设、ETADC 触发 ADC、故障注入与中断计数、PWM 触发 ADC 示例） | 234 条断言 |
@@ -390,7 +390,7 @@ npm run test:uart2-parity-ui    # 只跑第 22 讲：代码块、复制、DU/EU 
 | `tools/check-softkeys-ui.js` | 真实浏览器手机软键盘验收：390 宽工具条显示、软键 36px、点按不丢焦点/选区、失焦后按记住的光标插入、「收起」主动 blur、方向键移动、页面不横向溢出 | `npm run test:softkeys-ui` |
 | `tools/check-stm32-ui.js` | 真实浏览器 STM32 面板验收（146 项）：开发板 35 格排针与引脚读数、TIM2 PWM 卡片与滑杆、EXTI 卡片与软件触发、ADC 卡片与电压滑杆、SPI1 卡片与位流条、七个示例切换与灰化、暂停/复位/关闭、底部「导出工程」真实下载 zip（PK 头、六个文件、器件行、启动向量、收发字节）、「载入固件」全流程（状态条四段信息、外部固件下示例失焦与导出被拒、坏固件转红且旧镜像继续跑、清除回示例） | `npm run test:stm32-ui` |
 
-桌面壳另有 `test-desktop.js`：真实 Electron 窗口里验证菜单入口、五个根菜单、文件子菜单返回、`Esc` 焦点恢复、点击外部关闭、960 宽无横向溢出、「视图 → 开发板」切页，以及引脚板 STC15 的 IE2/T2 实际运行与丝印同步，共 21 项。
+桌面壳另有 `test-desktop.js`：真实 Electron 窗口里验证菜单入口、五个根菜单、文件子菜单返回、`Esc` 焦点恢复、点击外部关闭、960 宽无横向溢出、「视图 → 开发板」切页，以及引脚板 STC15 的 IE2/T2 实际运行与丝印同步，共 23 项。
 
 CI 在每次 push / PR 时跑两条 job（见 `.github/workflows/ci.yml`）：
 

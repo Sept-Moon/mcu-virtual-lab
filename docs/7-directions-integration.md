@@ -7,7 +7,7 @@
 |---|---|---|---|---|---|---|
 | ① | 时序波形 | uPlot | 时序图页加「总览」按钮，弹窗里用 uPlot 画整段运行的阶梯波形（缩放 / 图例 / 游标）；原 canvas 逻辑不动 | `src/vendor/uplot.*`、`build.py`、`src/index.template.html`、`src/app.js`、`src/style.css` | 3–4 h | 低（新增路径，旧路径零改动） |
 | ② | 视觉 / token | open-props | 把 `easings` / `shadows` 两个子集内联进页面（在自有样式之前）；`--ease` 改为引用 `--ease-3`，新动效用其 easing 曲线 | `src/vendor/open-props.*`、`build.py`、`src/index.template.html`、`src/style.css` | 0.5–1 h | 低（`:where(html)` 零优先级，不覆盖既有样式） |
-| ③ | 动效 / 互动 | anime.js | 内联 anime v3（~17 KB）；toast 浮出改用它做 translateY + opacity，`prefers-reduced-motion` 时跳过 | `src/vendor/anime.min.js`、`build.py`、`src/app.js` | 1–2 h | 低（只影响提示条入场） |
+| ③ | 动效 / 互动 | anime.js | 内联 anime v3（～17 KB）；toast 浮出改用它做 translateY + opacity，`prefers-reduced-motion` 时跳过 | `src/vendor/anime.min.js`、`build.py`、`src/app.js` | 1–2 h | 低（只影响提示条入场） |
 | ④ | 画布 / 编辑器 | CodeMirror 6 | 用 esbuild 把 CM6 打成单文件 IIFE 内联；把 `#code` textarea 换成 CM 编辑器，外面包一层适配对象兼容 `codeEl` API | `src/vendor/codemirror.bundle.js`、`src/app.js`、`src/style.css`、`build.py` | 6–10 h | 高（123 处 `codeEl.*`，自研历史/补全/查找/行号都依赖 textarea） |
 | ⑤ | 波形交互参考 | Vaporview | 照它的「滚轮/触控板缩放 + 平移」给时序图加 Ctrl/⌘+滚轮以指针为中心缩放（普通滚轮保持滚动） | `src/app.js`（scope 事件区） | 1–2 h | 低（无改动测试依赖） |
 | ⑥ | 仿真架构参考 | avr8js | 阅读其「CPU 核 + 胶水层 + 外设模型 + 显示」分层与单步测试写法，整理成 `docs/references-avr8js.md` 对照我们的 VM；不引代码 | `docs/references-avr8js.md` | 0.5 h | 无 |

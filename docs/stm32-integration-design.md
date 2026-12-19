@@ -11,7 +11,7 @@
 | 维度 | 8051 / STC | STM32F103 |
 | --- | --- | --- |
 | 指令集 | 变长 8051 机器码 | 定长 16 位 Thumb + 32 位 Thumb-2 |
-| 寄存器 | A/B/DPTR/R0~R7 + SFR | R0~R15 + xPSR + 特殊寄存器 |
+| 寄存器 | A/B/DPTR/R0～R7 + SFR | R0～R15 + xPSR + 特殊寄存器 |
 | 中断 | 固定向量表在 Flash 低地址 | NVIC，向量表可重定位 |
 | 时钟 | 晶振直接分频 | RCC 时钟树（HSI/PLL/AHB/APB） |
 | 存储器 | 64 KB 统一寻址 | Flash 0x08000000、SRAM 0x20000000、外设 0x40000000 |
@@ -77,7 +77,7 @@
 | TIM2 | 向上计数、影子寄存器、输出比较 8 种 OCxM、PWM1/PWM2、CCxP 极性、更新中断（异常 44）、引脚复用输出、`TIM2_REMAP` 三组引脚 | 占空比、周期、边沿时间戳与计算值一致；向量 44 能进能返回 |
 | EXTI | 16 条线（IMR/EMR/RTSR/FTSR/PR/SWIER），`AFIO_EXTICR1–4` 选端口，上升/下降/双沿采样，线 0–4 → IRQ 6–10、5–9 → IRQ 23、10–15 → IRQ 40 | PR 写 1 清、与 IMR 解耦；按键真的进异常 22 并在处理函数里清 PR；`SWIER` 软件触发同路 |
 | NVIC（扩到 64 根） | ISER0/ISER1、ISPR0/ISPR1、ICER0、ICPR0，跨两组使能与挂起 | IRQ 40（EXTI15_10）经 ISER1 进异常 56；ICER 写 1 是真关而不是被当 OR |
-| ADC1 | 规则通道序列（SQR1–SQR3，1~16 个通道）、每通道采样时间（SMPR1/SMPR2，1.5~239.5 周期）、ADON/CONT/CAL/RSTCAL、EXTSEL=111 的 SWSTART 软件触发、ALIGN 左对齐、EOC/AWD 标志与 `IRQ 18 / 异常 34`、模拟看门狗 HTR/LTR | 通道 0–7 → PA0–PA7、8/9 → PB0/PB1；ADCCLK = PCLK2/2/4/6/8（示例取 /6 = 12 MHz）；转换耗时 = 采样 + 12.5 个 ADC 时钟；读 DR 清 EOC；校准期间启动被忽略 |
+| ADC1 | 规则通道序列（SQR1–SQR3，1～16 个通道）、每通道采样时间（SMPR1/SMPR2，1.5～239.5 周期）、ADON/CONT/CAL/RSTCAL、EXTSEL=111 的 SWSTART 软件触发、ALIGN 左对齐、EOC/AWD 标志与 `IRQ 18 / 异常 34`、模拟看门狗 HTR/LTR | 通道 0–7 → PA0–PA7、8/9 → PB0/PB1；ADCCLK = PCLK2/2/4/6/8（示例取 /6 = 12 MHz）；转换耗时 = 采样 + 12.5 个 ADC 时钟；读 DR 清 EOC；校准期间启动被忽略 |
 | SPI1 | 主机帧级收发：CR1 的 MSTR/SPE/BR（八档分频）/CPOL/CPHA/LSBFIRST/DFF/SSM/SSI、CR2 的 SSOE/RXNEIE/TXEIE/ERRIE、SR 的 TXE/RXNE/BSY/OVR/MODF/CRCERR；`IRQ 35 / 异常 51`；`AFIO_MAPR` bit0 把 NSS/SCK/MISO/MOSI 从 PA4–PA7 挪到 PA15/PB3/PB4/PB5 | 一帧 = 8 位（DFF=1 时 16 位）× 1 个 SCK，SCK = PCLK2/BR（72 MHz 下 /128 = 562.5 kHz，一帧 1024 个内核周期）；一帧结束 TXE 回 1、BSY 清，RXNE 已满则置 OVR（旧数据留、新数据丢），否则 `rx = tx`（虚拟从机把 MOSI 回环到 MISO）；SPE=0 中止在途帧；MSTR && !SSM && !SSOE 且 NSS 被拉低 → MODF 并清 SPE/MSTR |
 
 ### 2.3 板级描述（M1）
@@ -100,7 +100,7 @@
 - 切芯菜单末尾新增「STM32F103C8T6 · Cortex-M3 · 72 MHz · 独立预览」入口，不加入 `C51.coreList`
 - 打开的是独立面板（`#dlg-arm`），当前工程、芯片选择、编辑器和 localStorage 都不变
 - 面板左侧是开发板视图：板卡外框（四角安装孔 + `USB` / `3V3 / 5V` 标签）、芯片块（`STM32F103C8T6` / `LQFP48 · Cortex-M3` / pin-1 圆点）、PA / PB / PC 三组排针引脚图（2.3.23 起板卡换成 28 项板载资源的完整开发板，可点 GPIO 33 个，PA13 / PA14 改由 SWD 排针体现）、板载器件行（PC13 LED、PA0 按键、PA9/PA10 USART1）、时钟树
-- 引脚格交互：点一下选中并读「模式 · 速度 · 电平」，带 TIM2 通道的引脚额外读「TIM2_CHn 占空比」；引脚下方 2 px 色条按该通道真实占空比伸缩；正在被 ADC 采样的引脚换成蓝色电压条（0~3.3 V 映射满格）并在焊盘描一圈模拟口标记；SPI1 使能后 SCK/MISO/MOSI 三根脚在焊盘描一圈亮边（不逐位画电平），点开详情补 `SPI1_SCK` / `SPI1_MISO` / `SPI1_MOSI` 角色，软件管理 NSS 时 NSS 脚不标角色
+- 引脚格交互：点一下选中并读「模式 · 速度 · 电平」，带 TIM2 通道的引脚额外读「TIM2_CHn 占空比」；引脚下方 2 px 色条按该通道真实占空比伸缩；正在被 ADC 采样的引脚换成蓝色电压条（0～3.3 V 映射满格）并在焊盘描一圈模拟口标记；SPI1 使能后 SCK/MISO/MOSI 三根脚在焊盘描一圈亮边（不逐位画电平），点开详情补 `SPI1_SCK` / `SPI1_MISO` / `SPI1_MOSI` 角色，软件管理 NSS 时 NSS 脚不标角色
 - 引脚格颜色语义：高电平 → 蓝色焊盘 + 亮字；端口时钟未使能 → 整格压暗；选中 → 描边加粗；不靠悬停传达信息
 - 板级全貌见 [stm32-preview.png](screenshots/stm32-preview.png)，PWM 态（三路占空比条 + PA1 详情）见 [stm32-board-pwm.png](screenshots/stm32-board-pwm.png)
 - 引脚数据全部读内核：`gpioClockOn`、`pinMode`（CRL/CRH 的 MODEy/CNFy）、`readGpio`（IDR，含复用输出与上/下拉/按键语义）、`tim2Channel`（重映射后的真实 port/pin）、`extiInfo`（使能的 EXTI 线与 IRQ）
@@ -124,7 +124,7 @@
 - 面板底部「导出工程」按当前示例打一个 zip：`stm32f103c8-<示例>.uvprojx`、`main.c`、`system_stm32f103.c`、`stm32f103_regs.h`、`startup_stm32f103c8.s`、`readme.md`，外加 `Objects/`、`Listings/` 两个空目录占位；按钮样式见 [screenshots/stm32-export.png](screenshots/stm32-export.png)
 - 工程文件按 uVision5 工程格式写：器件 STM32F103C8、IRAM 0x20000000/20 KB、IROM 0x08000000/64 KB、Cortex-M3；启动文件按汇编类型（FileType 2）入组，头文件搜索路径指向工程根目录
 - 寄存器头是手写的，只覆盖已建模外设（RCC / FLASH / GPIO / AFIO / EXTI / TIM2 / ADC1 / USART1 / SPI1 / SysTick / SCB），基址与 `src/stm32f103.js` 导出的常量逐项核对；不引厂商库、不含 `HAL_*`
-- 启动文件 59 项向量（16 系统 + 43 外设，含 11~15 号保留位），默认中断是死循环，`main.c` 里同名函数即接管；复位流程是 `SystemInit` → `__main`
+- 启动文件 59 项向量（16 系统 + 43 外设，含 11～15 号保留位），默认中断是死循环，`main.c` 里同名函数即接管；复位流程是 `SystemInit` → `__main`
 - 每个示例的 `main.c` 都按面板上跑的那套参数写：PWM 是 PSC 71 / ARR 999 / CCR 250·500·750，ADC 是 ADCPRE /6 + 通道 4 + 55.5 周期 + 连续转换，SPI 是 /128 分频 + SSM/SSI + TXE→RXNE 轮询
 - 不导出未建模外设（DMA、低功耗、从机 SPI 等），避免「导出能编译、仿真不认」；本工具不烧写，说明里写清
 - 未做真编译验证：本机只有 51 的编译器，没有 ARM 工具链，导出包是否能编过要在装了 ARM 编译器的环境里再确认；离线只补了两项：下载到的 zip 用 `zipfile` 验过 CRC，七个示例的 `main.c` 与 `system_stm32f103.c`（14 个 .c）用预处理器加语法解析器跑过一遍，都通过
@@ -152,7 +152,7 @@
 | M2 第一步（已完成） | TIM2：影子寄存器、输出比较/PWM1/PWM2、CCxP 极性、更新中断（异常 44）、引脚复用输出与重映射、边沿记录；面板 PWM 卡片与 PA1 滑杆、`pwm` 示例固件；开发板视图（35 格排针、引脚读数、占空比条） | `node test-stm32.js` 102 项、`node tools/check-stm32-ui.js` 41 项全过：1 kHz、占空比 25/50/75%、滑杆改占空比后读数跟随、向量 44 进出、未建模模式写 `board.faults`；引脚图 35 格顺序正确、占空比条对齐三路 PWM、点 PA1 读 `TIM2_CH2` |
 | M2 第二步（已完成） | EXTI：16 条线、EXTICR 选端口、双沿采样、PR/IMR 解耦、SWIER 软件触发；NVIC 扩到 ISER1/ISPR1（IRQ 40 → 异常 56）；面板 EXTI 卡片（线列表、上/下沿计数、软件触发按钮）、`exti` 示例固件（按键翻转 PC13 + SRAM 计数） | `node test-stm32.js` 159 项、`node tools/check-stm32-ui.js` 61 项全过：PR 写 1 清、IMR 关闭仍置 PR、ICER 真关、IRQ 9 进异常 25、IRQ 40 经 ISER1 进异常 56、按键按下/松开各一次、软件触发一次；面板卡片读到 `PA0 双边沿 IRQ 6 · 异常 22`、PA0 详情带 `EXTI0` |
 | M2 第三步（已完成） | ADC1：规则通道序列与逐通道采样时间、ADON/CAL/RSTCAL 时序、SWSTART 软件触发、ALIGN 左对齐、EOC/AWD 与 IRQ 18（异常 34）、模拟通道 0–9 映射到 PA0–PA7/PB0/PB1、PA4 电位器；面板 ADC 卡片（通道/码值/电压条/滑杆）、`adc` 示例固件（轮询 EOC、存值与计数、半量程点灯） | `node test-stm32.js` 228 项、`node tools/check-stm32-ui.js` 87 项全过：ADCPRE 四档频率、55.5+12.5=68 个 ADCCLK、1.65 V→2048、3.3 V→4095、EXTSEL≠111 时 SWSTART 无效、校准期间启动被忽略、单次与连续模式、左对齐 0xFFF0、AWD 置位与 SR 的 rc_w0、EOC 进异常 34 且读 DR 后不重入；面板卡片读到 `ADC_IN4 · PA4 · 连续`、滑杆从 1.650 V 拖到 0.300 V 时码值 2048→372、PC13 跟着灭 |
-| M2 第四步（已完成） | SPI1 主机：CR1/CR2/SR/DR 与八档 BR、模式 0~3、8/16 位、SSM/SSOE、TXE/RXNE/BSY/OVR/MODF、`IRQ 35 / 异常 51`、`AFIO_MAPR` bit0 两组引脚；面板 SPI1 卡片（帧数、位流条、收发字节、异常）、`spi` 示例固件（交替发 A5/5A + 回环接收） | `node test-stm32.js` 285 项、`node tools/check-stm32-ui.js` 106 项全过：八档分频、562.5 kHz 下 1023 周期不出帧 / 1024 周期出一帧、16 位帧走两拍、TXE=0 写 DR 记告警、第二帧未读置 OVR 且旧值保留、读 DR 后再读 SR 清 OVR、SPE=0 中止在途帧、MODF 清 SPE/MSTR、SSM=1 与 SSOE=1 不误触、RXNE 进异常 51 且读 DR 后不重入；面板读到 `SCK 562.5 kHz · /128`、位流条 `10100101` 与 `0xA5` 收发一致、切走后卡片灰化归零 |
+| M2 第四步（已完成） | SPI1 主机：CR1/CR2/SR/DR 与八档 BR、模式 0～3、8/16 位、SSM/SSOE、TXE/RXNE/BSY/OVR/MODF、`IRQ 35 / 异常 51`、`AFIO_MAPR` bit0 两组引脚；面板 SPI1 卡片（帧数、位流条、收发字节、异常）、`spi` 示例固件（交替发 A5/5A + 回环接收） | `node test-stm32.js` 285 项、`node tools/check-stm32-ui.js` 106 项全过：八档分频、562.5 kHz 下 1023 周期不出帧 / 1024 周期出一帧、16 位帧走两拍、TXE=0 写 DR 记告警、第二帧未读置 OVR 且旧值保留、读 DR 后再读 SR 清 OVR、SPE=0 中止在途帧、MODF 清 SPE/MSTR、SSM=1 与 SSOE=1 不误触、RXNE 进异常 51 且读 DR 后不重入；面板读到 `SCK 562.5 kHz · /128`、位流条 `10100101` 与 `0xA5` 收发一致、切走后卡片灰化归零 |
 | M2 第五步（已完成） | MDK-ARM 工程导出：`src/stm32-export.js` 按当前示例生成 `.uvprojx` + `main.c` + `system_stm32f103.c` + 手写寄存器头 + 59 项向量启动文件 + 说明；面板底部「导出工程」按钮 | `node test-stm32.js` 388 项、`node tools/check-stm32-ui.js` 127 项全过：七个示例都能导、文件清单固定、uvprojx 标签配对且器件/存储区正确、寄存器基址与内核常量逐项一致、每个 `main.c` 用到的大写标识符都在头文件里有定义、各示例关键数值与面板一致；浏览器里真下载到 `stm32f103c8-spi.zip` 并检查 PK 头、六个文件名、器件行、SPI 启动向量与 `0xA5/0x5A`，切到 ADC 后文件名和内容跟着换 |
 | M2（完成） | 后续只剩发版（用户说「发」才推） | 未做真编译：本机无 ARM 工具链，`.uvprojx` 的可编译性待有编译器的环境复核 |
 | M3 固件导入闭环（已完成） | 指令集扩到能跑真实产物（32 位立即数展开、`MOVW/MOVT`、`UBFX/SBFX`、IT 块、`ADD Rd,SP` 修正）；芯片补 `FLASH` 接口与 `RCC` 就绪位；新增 `src/stm32-firmware.js`（hex/bin 解析、向量表与 SP 校验、整片重写后复位）；面板「载入固件」+ 状态条 | `node test-stm32.js` 424 项、`node tools/check-stm32-ui.js` 146 项全过：7 套真实产物各跑 2 万步零错误，PC13 亮、串口出 `Hello STM32`、TIM2 起更新、ADC 出码值、SPI 出帧；坏镜像被拒且旧镜像继续跑；外部固件下导出被拒、复位走重载、清除回示例 |
@@ -171,11 +171,11 @@
 
 ## 5. 下一步
 
-1. ~~EXTI：外部中断线与引脚复用、挂起/屏蔽位，接按键做「按下即中断」~~（已完成，见 §3 M2 第二步）
-2. ~~ADC1：规则通道 + 滑杆输入，接现有波形卡片~~（已完成，见 §3 M2 第三步）
-3. ~~SPI1 主机：只做发送与状态位，不接 Flash 模型也能验收~~（已完成，见 §3 M2 第四步）
-4. ~~MDK-ARM 工程导出：`.uvprojx` + `main.c` + 启动文件，只含已建模外设~~（已完成，见 §3 M2 第五步）
-5. ~~固件导入闭环：`.hex` / `.bin` 装进虚拟 Flash 运行，产物可回灌~~（已完成，见 §2.6）
+1. ～～EXTI：外部中断线与引脚复用、挂起/屏蔽位，接按键做「按下即中断」～～（已完成，见 §3 M2 第二步）
+2. ～～ADC1：规则通道 + 滑杆输入，接现有波形卡片～～（已完成，见 §3 M2 第三步）
+3. ～～SPI1 主机：只做发送与状态位，不接 Flash 模型也能验收～～（已完成，见 §3 M2 第四步）
+4. ～～MDK-ARM 工程导出：`.uvprojx` + `main.c` + 启动文件，只含已建模外设～～（已完成，见 §3 M2 第五步）
+5. ～～固件导入闭环：`.hex` / `.bin` 装进虚拟 Flash 运行，产物可回灌～～（已完成，见 §2.6）
 6. 第 5 颗正式芯片（`project.chipId`、工程保存、切芯后源码跟着换）优先；外设广度（DMA、输入捕获、I2C）排在其后
 
 TIM2 未建模项（向下计数、中央对齐、从模式、输入捕获）一律写 `board.faults` 并停表，不静默算错。

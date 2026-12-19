@@ -15,3 +15,9 @@ _audit/
 _*_audit/
 _enc_fixtures/
 _enc_live/
+
+# 本地临时产物、调试脚本与随手截图（不入库）
+.tmp-*
+/*.png
+/*.jpg
+/tools/_*
