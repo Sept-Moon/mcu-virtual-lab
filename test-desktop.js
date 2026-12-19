@@ -184,7 +184,7 @@ const VERSION = require('./package.json').version;
     await page.waitForFunction(() => window.__wjLiebiao().length === 1);
     assert.strictEqual(await page.$eval('#param-title', el => el.textContent), '实物元件参数');
     assert.ok(await page.evaluate(() => {
-      const b = [...document.querySelectorAll('#param-list button')].find(el => el.textContent.trim() === '删除这个元件');
+      const b = [...document.querySelectorAll('#param-list button')].find(el => el.textContent.trim() === '删除');
       if (!b) return false;
       b.click();
       return true;
