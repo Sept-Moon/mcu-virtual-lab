@@ -1,8 +1,8 @@
 # 视觉问题修复记录
 
-- 日期：2026-12-18
+- 日期：2026-12-18（2026-12-19 增补画板模拟专项）
 - 范围：`index.html` / `hardware.html` 及其源文件
-- 状态：**仅本地修改，未提交、未推送、未部署**
+- 状态：第一至第六节已随 2.3.26 推送（最新提交 `8ed9210`）；第七节画板模拟专项仅本地修改，未提交、未推送
 - 构建：改的是 `src/`，已用 `python3 build.py` 重新生成根目录的 `index.html`、`hardware.html`
 
 改动文件：
@@ -254,7 +254,41 @@
 
 ---
 
-## 七、这次没有改的部分
+## 七、画板模拟专项优化
+
+前几轮逐页复查时，画板模拟只处理了文案和括号；这一轮按「元件库 / 属性检查器」同一口径把它整体重做了一遍。
+
+### 问题（改前 / 改后）
+
+| 位置 | 改前 | 改后 |
+| --- | --- | --- |
+| 左右栏高度分配 | `.eda-side` / `.eda-right` 内三个 `.panel-b` 用 `flex: 1` 平分高度，各区段被压成固定高度：检查表第 8 项、生产文件后两项、第二条 DRC 的说明都被裁掉，而且看不出能滚动 | 左右栏各自整体滚动，区段按内容取高；表头 `position: sticky` 吸顶。13 个元件、8 项检查表、5 项生产文件全部可达（[hardware.html L455-L460](file:///workspace/src/hardware.html#L455-L460)） |
+| 工具按钮 | `运行 DRC` / `加网络标签` / `同步到 PCB` / `自动补线` 用 `.ghost`，在 iOS 主题下是裸蓝色文字链接；`自动补线` 还带 inline 样式和 title | 统一为 `.eda-btn` 实体按钮，`运行 DRC` 用 `.primary` 反色；`自动补线` 改 `.eda-btn.sm` 并放进 `.drc-act` 块独占一行（[hardware.html L461-L471](file:///workspace/src/hardware.html#L461-L471)、[L544](file:///workspace/src/hardware.html#L544)、[L8417-L8419](file:///workspace/src/hardware.html#L8417-L8419)） |
+| 左栏标题 | `选择工程模板` / `放置元件`，像两句操作提示 | 改为 `工程模板` / `元件库`，和其他面板的名词标题一致（[hardware.html L1727-L1730](file:///workspace/src/hardware.html#L1727-L1730)） |
+| 左栏元件 | 双列单行排，窄屏（1024 内嵌）名称和封装折成三行；`USB-C 16P` 偏芯片手册写法；说明多带括号尾注 | ≤1200px 时元件库改单列，一条两行；`USB-C 16P` 改名 `Type-C 母座`；`LIB` 各条说明去掉括号、补齐关键连接与布局事实（[hardware.html L553-L557](file:///workspace/src/hardware.html#L553-L557)、[L2654](file:///workspace/src/hardware.html#L2654)） |
+| 网络表 | 空网络引脚直接留空；计数 `8 网络` 缺量词 | 空引脚显示 `未分配引脚`；计数 `8 个网络`（[hardware.html L8331-L8335](file:///workspace/src/hardware.html#L8331-L8335)） |
+| DRC 列表 | 每条都重复同一句规则说明，并带 `（短路/开路检查）` 这类括号尾注；空态是 `点「运行 DRC」，按检查表逐项检查` 的长句 | 规则说明只在第一次出现同一规则时显示，并去掉括号；空态改 `尚未运行 DRC`（[hardware.html L1764](file:///workspace/src/hardware.html#L1764)、[L8402-L8410](file:///workspace/src/hardware.html#L8402-L8410)） |
+| DRC 汇总 | `DRC 完成：2 错误 / 0 警告` | `DRC 完成 · 2 个错误 · 0 个警告`，与状态栏其他文案同写法 |
+| 生产文件 | `.gbr Gerber（各层铜箔/阻焊/丝印/板框）· 检查：层齐全、单位正确、板框闭合` 一行塞三件事，`检查：` 每行重复 | 改成「名称 + 扩展名 + 说明」三列双行：`Gerber` / `.gbr` / `层齐全、单位正确、板框闭合`；`.cpl` 由 `坐标 CPL/Pick&Place` 简化为 `坐标文件`（[hardware.html L547-L552](file:///workspace/src/hardware.html#L547-L552)、[L8448-L8452](file:///workspace/src/hardware.html#L8448-L8452)） |
+| 空画布 | 只有深色点阵，没有下一步提示 | 中心加 `.eda-hint` `选左侧模板开始`，选中模板后隐藏（[hardware.html L472-L477](file:///workspace/src/hardware.html#L472-L477)、[L1751](file:///workspace/src/hardware.html#L1751)） |
+| 状态栏 | `就绪 · 选一个工程模板开始`、`DRC 完成：…`、`已同步到 PCB：…` 混用冒号与空格 | 统一成 `就绪` / `原理图视图` / `PCB 视图 · 可拖动元件` / `已放置 … · …` / `DRC 完成 · …` |
+| 原理图元件名 | 浅色主题下 `.comp-name` 透明度 .4，压在深色画布上偏淡 | 提到 .52（[hardware.html L1172](file:///workspace/src/hardware.html#L1172)） |
+
+### 截图对照
+
+截图方式：直接打开 `hardware.html?theme=light` 并加 `embed` 类模拟 iframe 嵌入，2× DPR；改前 / 改后同一脚本、同尺寸、同交互（加载「51 核心板」并运行 DRC，或保持空态）。
+
+| 场景 | 截图 |
+| --- | --- |
+| 整体（运行 DRC 后） | ![画板模拟整体](screenshots/visual-fixes/22-eda-panel.png) |
+| 左栏与右栏局部 | ![画板模拟左栏与右栏](screenshots/visual-fixes/23-eda-panels.png) |
+| 空状态 | ![画板模拟空状态](screenshots/visual-fixes/24-eda-empty.png) |
+
+另外在 1440 / 1024 宽父应用 iframe 内嵌、深色主题、右栏滚动、点击「自动补线」后各复查一遍：1024 宽下元件库单列不折行；滚动时表头吸顶、底部内容可达；补线后状态为 `已为 GND 补线` 并切到 PCB 视图，DRC 列表只剩 `RXD` 一项且说明显示在按钮上方。
+
+---
+
+## 八、这次没有改的部分
 
 这些属于设计取舍或改动面较大，先留着，需要的话再单独做：
 
@@ -267,11 +301,11 @@
 7. **STM32 模式右栏仍是 8051 面板**：端口监视显示 P0–P3、寄存器提示 TMOD / TCON / IE，对 ARM 核没有意义。隐藏还是补一套 PA / PB / PC 监视，需要先定方向。
 8. **工程树保留 Keil 命名**：`Project` / `Target 1` / `Source Group 1` 没汉化，和 Keil 工程互导时更好对应；如果要全中文，可改成「工程 / 目标 1 / 源组 1」。
 
-## 八、回滚
+## 九、回滚
 
-第一轮视觉修复已在提交 `07c33b2` 里；本轮的文案改动（`src/app.js`、`src/lessons.js`、`src/index.template.html`、`src/hardware.html` 及重新构建的 `index.html` / `hardware.html`）尚未提交。只想撤销文案时执行：
+前几轮视觉与文案改动已随 2.3.26 推送到远程（最新提交 `8ed9210`）；本次画板模拟专项只改了 [src/hardware.html](file:///workspace/src/hardware.html) 并重新构建了 `hardware.html`，尚未提交。只想撤销这一轮时执行：
 
 ```bash
-git checkout -- src/app.js src/lessons.js src/index.template.html src/hardware.html
+git checkout -- src/hardware.html hardware.html
 python3 build.py
 ```

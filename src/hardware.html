@@ -451,6 +451,31 @@ html.light .readout .warn-box.ok { background: rgba(21,128,61,.1); border-color:
 /* ========== 画板模拟 ========== */
 .eda-layout { display: grid; grid-template-columns: 244px minmax(0,1fr) 272px; gap: 16px; width: 100%; min-height: 0; }
 
+/* 左右栏整体滚动，区段按内容取高：三个 panel-b 不再平分高度把检查表/生产文件截断 */
+.eda-side, .eda-right { overflow-y: auto; scrollbar-width: thin; }
+.eda-side > *, .eda-right > * { flex: none; }
+.eda-side .panel-b, .eda-right .panel-b { flex: none; overflow: visible; }
+.eda-side .panel-h, .eda-right .panel-h { position: sticky; top: 0; z-index: 3; background: var(--panel); }
+
+/* 画板模拟按钮：工具栏与 DRC 操作用实体按钮，不再用裸 ghost 文本 */
+.eda-btn {
+  appearance: none; border: 0; border-radius: 8px; padding: 5px 11px;
+  background: var(--control); color: var(--ink);
+  font-family: var(--sans); font-size: 12px; font-weight: 500; line-height: 1.4;
+  cursor: pointer; white-space: nowrap;
+  transition: background .16s, color .16s, filter .16s;
+}
+.eda-btn:hover { background: var(--accent-soft); color: var(--accent); }
+.eda-btn.primary { background: var(--accent); color: #fff; }
+.eda-btn.primary:hover { background: var(--accent); color: #fff; filter: brightness(.94); }
+.eda-btn.sm { padding: 3px 9px; font-size: 11px; }
+.eda-hint {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  color: rgba(235, 235, 245, .5); font-size: 13px; line-height: 1.9;
+  pointer-events: none; text-align: center; white-space: pre-line;
+}
+.eda-hint[hidden] { display: none; }
+
 /* 左栏：模板 / 元件按「一行一条」排，不再用一格格卡片 */
 .eda-side .presets { display: flex; flex-direction: column; gap: 1px; }
 .eda-side .preset {
@@ -516,12 +541,20 @@ html.light .readout .warn-box.ok { background: rgba(21,128,61,.1); border-color:
 .drc-item .tag.ok { background: rgba(143,211,176,.15); color: var(--ok); }
 .drc-item .drc-msg { color: rgba(246,241,234,.72); }
 .drc-item .drc-hint { color: var(--faint); font-size: var(--fs-1); margin-top: 3px; }
+.drc-item .drc-act { margin-top: 6px; }
 .checklist .ck-item { display: flex; gap: 8px; align-items: flex-start; padding: 4px 0; font-size: var(--fs-2); line-height: 1.5; color: rgba(246,241,234,.65); }
 .checklist .ck-item input { margin-top: 2px; accent-color: var(--ok); }
-.fablist .fab-item { padding: 4px 0; font-size: var(--fs-1); border-bottom: 1px solid var(--line-soft); }
-.fab-item b { font-family: var(--mono); color: var(--accent); }
-.fab-item span { color: var(--faint); }
-@media (max-width: 1200px) { .eda-layout { grid-template-columns: 196px minmax(0,1fr) 226px; } }
+.fablist .fab-item { padding: 7px 0; font-size: var(--fs-1); border-bottom: 1px solid var(--line-soft); }
+.fab-item:last-child { border-bottom: 0; }
+.fab-item .fab-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.fab-item b { font-family: var(--sans); font-weight: 500; color: var(--accent); }
+.fab-item code { font-family: var(--mono); color: var(--faint); }
+.fab-item span { display: block; margin-top: 1px; color: var(--faint); line-height: 1.5; }
+@media (max-width: 1200px) {
+  .eda-layout { grid-template-columns: 196px minmax(0,1fr) 226px; }
+  /* 窄栏放不下两列元件名：改单列，名称和封装各占一行，不再折成三行 */
+  .eda-lib { grid-template-columns: 1fr; }
+}
 @media (max-width: 900px) { .eda-layout { grid-template-columns: 1fr; } }
 
 /* 通用：选中态按钮 */
@@ -1136,7 +1169,7 @@ html.ios .eda-stage {
 html.ios .eda-comp .body { stroke: rgba(235, 235, 245, .72); fill: rgba(255, 255, 255, .04); }
 html.ios .eda-comp.sel .body { stroke: var(--accent); }
 html.ios .eda-comp .ref { fill: rgba(235, 235, 245, .86); }
-html.ios .eda-comp .comp-name { fill: rgba(235, 235, 245, .4); }
+html.ios .eda-comp .comp-name { fill: rgba(235, 235, 245, .52); }
 html.ios .eda-comp .pin-n { fill: var(--faint); }
 html.ios .eda-comp .pin-wire { stroke: rgba(235,235,245,.28); }
 html.ios .eda-wire { stroke: rgba(10, 132, 255, .4); }
@@ -1151,7 +1184,8 @@ html.ios .drc-list .drc-item { border-bottom: .5px solid var(--line-soft); }
 html.ios .drc-item .drc-msg { color: var(--muted); }
 html.ios .drc-item .drc-hint { color: var(--faint); }
 html.ios .checklist .ck-item { color: var(--muted); }
-html.ios .fab-item b { color: var(--accent); }
+html.ios .fab-item b { color: var(--ink); }
+html.ios .fab-item code { color: var(--accent); }
 html.ios .fab-item span { color: var(--faint); }
 
 /* 浅色模式下仍放在白卡片上的小字改用系统墨色；深色仪器画布保持浅字 */
@@ -1339,14 +1373,18 @@ html.ios .pin-tools .ghost { font-size: 11px; }
 html.ios .pt-row b { font-size: 9px; }
 html.ios .pt-row span { font-size: 10px; }
 
-html.ios .eda-part b { font-size: 11.5px; }
+html.ios .eda-part b { font-size: 12px; }
 html.ios .eda-part span { font-size: 10.5px; }
-html.ios .net-item .net-name { font-size: 11px; }
-html.ios .net-item .net-pins { font-size: 10.5px; }
-html.ios .drc-list .drc-item { font-size: 11.5px; }
-html.ios .drc-item .drc-hint { font-size: 10.5px; }
-html.ios .checklist .ck-item { font-size: 11.5px; }
+html.ios .net-item .net-name { font-size: 11.5px; }
+html.ios .net-item .net-pins { font-size: 11px; }
+html.ios .drc-list .drc-item { font-size: 12px; }
+html.ios .drc-item .drc-hint { font-size: 11px; }
+html.ios .drc-item .eda-btn { font-size: 11px; }
+html.ios .checklist .ck-item { font-size: 12px; }
 html.ios .fablist .fab-item { font-size: 11px; }
+html.ios .fab-item b { font-size: 11.5px; }
+html.ios .fab-item code { font-size: 10.5px; }
+html.ios .fab-item span { font-size: 11px; }
 
 /* 元件库帮助文案降级成一行脚注：不再用强调色卡片和标题，避免整栏像新手引导 */
 .lib-tip,
@@ -1686,14 +1724,14 @@ window.addEventListener('message', function (e) {
       <aside class="panel eda-side">
         <div class="panel-h"><span class="idx">01</span><h2>工程</h2></div>
         <div class="panel-b">
-          <div class="lib-title">选择工程模板</div>
+          <div class="lib-title">工程模板</div>
           <div class="presets" id="eda-projects"></div>
           <div class="lib-section">
-            <div class="lib-title">放置元件</div>
+            <div class="lib-title">元件库</div>
             <div class="eda-lib" id="eda-lib"></div>
           </div>
         </div>
-        <div class="panel-h sub-h"><span class="idx">02</span><h2>网络表</h2><span class="sp"></span><span class="hint" id="net-count">0 网络</span></div>
+        <div class="panel-h sub-h"><span class="idx">02</span><h2>网络表</h2><span class="sp"></span><span class="hint" id="net-count">0 个网络</span></div>
         <div class="panel-b netlist" id="netlist"></div>
       </aside>
 
@@ -1705,14 +1743,15 @@ window.addEventListener('message', function (e) {
             <button type="button" data-view="pcb">PCB 布局布线</button>
           </div>
           <span class="sp"></span>
-          <button id="btn-add-net" class="ghost" type="button">加网络标签</button>
-          <button id="btn-sync-pcb" class="ghost" type="button">同步到 PCB</button>
+          <button id="btn-add-net" class="eda-btn" type="button">加网络标签</button>
+          <button id="btn-sync-pcb" class="eda-btn" type="button">同步到 PCB</button>
         </div>
         <div class="eda-stage" id="eda-stage">
           <svg id="eda-svg" xmlns="http://www.w3.org/2000/svg" aria-label="原理图与PCB画布"></svg>
+          <div class="eda-hint" id="eda-hint">选左侧模板开始</div>
         </div>
         <div class="canvas-foot">
-          <span id="eda-status">就绪 · 选一个工程模板开始</span>
+          <span id="eda-status">就绪</span>
           <span class="sp"></span>
           <span class="legend" id="eda-layer-info">两层板 Top/Bottom</span>
         </div>
@@ -1720,9 +1759,9 @@ window.addEventListener('message', function (e) {
 
       <!-- 右：DRC / 检查表 / 生产文件 -->
       <aside class="panel eda-right">
-        <div class="panel-h"><span class="idx">03</span><h2>DRC 检查</h2><span class="sp"></span><button id="btn-run-drc" class="ghost" type="button">运行 DRC</button></div>
+        <div class="panel-h"><span class="idx">03</span><h2>DRC 检查</h2><span class="sp"></span><button id="btn-run-drc" class="eda-btn primary" type="button">运行 DRC</button></div>
         <div class="panel-b drc-list" id="drc-list">
-          <div class="empty-note">点「运行 DRC」，按检查表逐项检查</div>
+          <div class="empty-note">尚未运行 DRC</div>
         </div>
         <div class="panel-h sub-h"><span class="idx">04</span><h2>设计检查表</h2></div>
         <div class="panel-b checklist" id="eda-checklist"></div>
@@ -2554,57 +2593,57 @@ window.addEventListener('message', function (e) {
     'MCU-51': {
       name: 'STC89C52RC', cat: '主控', sym: 'ic', pkg: 'DIP-40', pins: 40,
       pinNames: { 40: 'VCC', 20: 'GND', 9: 'RST', 31: 'EA', 18: 'XTAL2', 19: 'XTAL1', 10: 'RXD', 11: 'TXD' },
-      note: '40脚DIP；P0口需上拉；EA接高才执行内部Flash；VCC=40脚,GND=20脚',
+      note: '40 脚 DIP，VCC=40、GND=20；P0 口需上拉；EA 接高执行内部 Flash',
       fp: { w: 300, h: 90 }, color: '#8fd3b0'
     },
     'USB-C': {
-      name: 'USB-C 16P', cat: '接口', sym: 'connector', pkg: 'USB-C-16P', pins: 16,
+      name: 'Type-C 母座', cat: '接口', sym: 'connector', pkg: 'USB-C-16P', pins: 16,
       pinNames: { 1: 'GND', 2: 'VBUS', 5: 'CC1', 6: 'D+', 7: 'D-', 9: 'VBUS', 12: 'CC2' },
-      note: '受电端 CC1/CC2 各接 5.1kΩ 下拉；D+/D- 走 90Ω 差分', color: '#78c8ff'
+      note: '受电端 CC1/CC2 各接 5.1 kΩ 下拉；D+/D- 走 90Ω 差分', color: '#78c8ff'
     },
     'CRYSTAL': {
       name: '晶振 12MHz', cat: '时钟', sym: 'crystal', pkg: 'HC49-SMD', pins: 2,
       pinNames: { 1: 'XTAL1', 2: 'XTAL2' },
-      note: '靠近 XTAL 脚，走线短、包地；配 2×22~47pF 负载电容', color: '#f0be64'
+      note: '靠近 XTAL 脚，走线短并包地；配 2×22~47 pF 负载电容', color: '#f0be64'
     },
     'CAP': {
       name: '电容 0.1μF', cat: '阻容', sym: 'cap', pkg: '0603', pins: 2,
-      note: '去耦电容贴近芯片电源脚，回路越短越好', color: '#c9a0f0'
+      note: '去耦电容，贴近芯片电源脚', color: '#c9a0f0'
     },
     'CAP-ELEC': {
       name: '电解电容 10μF', cat: '阻容', sym: 'capp', pkg: 'CP-Elec', pins: 2,
-      note: '有极性；储能/复位；注意耐压与寿命', color: '#c9a0f0'
+      note: '有极性，注意耐压', color: '#c9a0f0'
     },
     'RES': {
       name: '电阻 10k', cat: '阻容', sym: 'res', pkg: '0603', pins: 2,
-      note: '限流/上拉/分压；留意功率', color: '#e0c9a0'
+      note: '限流、上拉、分压；留意功率', color: '#e0c9a0'
     },
     'LED': {
       name: 'LED 红色', cat: '指示', sym: 'led', pkg: '0603-LED', pins: 2,
       pinNames: { 1: 'A', 2: 'K' },
-      note: '串限流电阻；注意极性', color: '#ff7a6b'
+      note: '串限流电阻，注意极性', color: '#ff7a6b'
     },
     'BUTTON': {
       name: '轻触按键', cat: '接口', sym: 'button', pkg: 'SW-SMD', pins: 4,
-      note: '上拉/下拉要明确；并联电容实现复位', color: '#8fd3b0'
+      note: '上拉或下拉要明确', color: '#8fd3b0'
     },
     'CH340': {
       name: 'USB 转串口', cat: '接口', sym: 'ic', pkg: 'SOP-16', pins: 16,
       pinNames: { 2: 'TXD', 3: 'RXD' },
-      note: 'TXD/RXD 与单片机交叉：TXD→P3.0(RXD)，RXD→P3.1(TXD)', color: '#78c8ff'
+      note: 'TXD/RXD 与单片机交叉：TXD→P3.0，RXD→P3.1', color: '#78c8ff'
     },
     'HUB': {
       name: 'USB Hub', cat: '接口', sym: 'ic', pkg: 'QFN-24', pins: 24,
-      note: '上行1口→下行4口；需外部供电或限流；差分线等长', color: '#78c8ff'
+      note: '上行 1 口 → 下行 4 口；需外部供电或限流', color: '#78c8ff'
     },
     'LDO': {
       name: 'AMS1117-3.3', cat: '电源', sym: 'ic', pkg: 'SOT-223', pins: 3,
       pinNames: { 1: 'GND', 2: 'VOUT', 3: 'VIN' },
-      note: '输入输出电容按手册；注意压差与散热', color: '#f0be64'
+      note: '注意压差与散热', color: '#f0be64'
     },
     'TVS': {
       name: 'TVS 阵列', cat: '电源', sym: 'diode', pkg: 'SOT-23', pins: 2,
-      note: '靠近连接器，走线先过 TVS 再进芯片；结电容不能太大', color: '#ff7a6b'
+      note: '靠近连接器，走线先过 TVS 再进芯片', color: '#ff7a6b'
     },
     'HEADER': {
       name: '排针 2×20', cat: '接口', sym: 'header', pkg: 'HDR-2x20', pins: 40,
@@ -2680,17 +2719,17 @@ window.addEventListener('message', function (e) {
   /* DRC 规则 */
   var DRC_RULES = [
     { id: 'net-unconnected', name: '网络未完全连接', level: 'err',
-      desc: '同一网络里的焊盘必须全部用走线/铺铜连起来（短路/开路检查）' },
+      desc: '同一网络里的焊盘必须全部连通' },
     { id: 'trace-width', name: '线宽低于工艺', level: 'err',
-      desc: '普通信号 ≥6mil，电源支路 ≥15mil，主干 ≥40mil（常见线宽经验值）' },
+      desc: '信号 ≥ 6 mil，电源支路 ≥ 15 mil，主干 ≥ 40 mil' },
     { id: 'silk-pad', name: '丝印压焊盘', level: 'warn',
-      desc: '丝印字高 ≥0.8mm，不能压焊盘，否则焊接沾锡/看不清（丝印可读性）' },
+      desc: '丝印字高 ≥ 0.8 mm，不能压焊盘' },
     { id: 'via-ring', name: '过孔环宽不足', level: 'warn',
-      desc: '孔径/环宽要满足板厂最小环宽，避免破环（板厂工艺）' },
+      desc: '孔径与环宽满足板厂最小环宽' },
     { id: 'diff-pair', name: '差分线未等长', level: 'warn',
-      desc: 'USB D+/D- 90Ω，等长等距，长度差 ≤5mil（差分对布线）' },
+      desc: 'USB 差分 90Ω，长度差 ≤ 5 mil' },
     { id: 'decoupling', name: '电源脚缺去耦', level: 'warn',
-      desc: '每个芯片电源脚附近 0.1μF，回路越短越好（电源去耦）' }
+      desc: '每个芯片电源脚就近放 0.1 μF' }
   ];
 
   /* 线宽参考（mil），常见线宽 */
@@ -2707,7 +2746,7 @@ window.addEventListener('message', function (e) {
     { ext: '.gbr', name: 'Gerber', check: '层齐全、单位正确、板框闭合' },
     { ext: '.drl', name: '钻孔文件', check: '孔径与数量匹配' },
     { ext: '.csv', name: 'BOM', check: '位号与 PCB 一致' },
-    { ext: '.cpl', name: '坐标 CPL/Pick&Place', check: '旋转角与封装方向一致' },
+    { ext: '.cpl', name: '坐标文件', check: '旋转角与封装方向一致' },
     { ext: '.pdf', name: '装配图', check: '便于手焊与返修' }
   ];
 
@@ -7856,8 +7895,10 @@ window.addEventListener('message', function (e) {
       view: 'sch'
     };
     view = 'sch'; selected = null;
+    var hint = $('eda-hint');
+    if (hint) hint.hidden = true;
     $('eda-layer-info').textContent = t.layers === 2 ? '两层板 Top/Bottom' : '四层板 信号-地-电源-信号';
-    $('eda-status').textContent = '已载入「' + t.name + '」· ' + t.parts.length + ' 个元件 · ' + t.nets.length + ' 个网络';
+    $('eda-status').textContent = t.name + ' · ' + t.parts.length + ' 个元件 · ' + t.nets.length + ' 个网络';
     var btns = document.querySelectorAll('#eda-projects .preset');
     for (var i = 0; i < btns.length; i++) btns[i].classList.toggle('on', btns[i].getAttribute('data-proj') === key);
     render();
@@ -8287,11 +8328,11 @@ window.addEventListener('message', function (e) {
     var host = $('netlist');
     host.innerHTML = '';
     if (!project) return;
-    $('net-count').textContent = project.nets.length + ' 网络';
+    $('net-count').textContent = project.nets.length + ' 个网络';
     project.nets.forEach(function (net) {
       var item = el('div', 'net-item', null, host);
       el('div', 'net-name', net.name, item);
-      el('div', 'net-pins', net.pins.join(' · '), item);
+      el('div', 'net-pins', net.pins.length ? net.pins.join(' · ') : '未分配引脚', item);
       /* 指到哪条网络，画布上同名焊盘就亮起来 */
       var zhao = function (on) {
         var g = svgRoot.querySelector('.eda-net[data-net="' + net.name + '"]');
@@ -8320,33 +8361,33 @@ window.addEventListener('message', function (e) {
       el('b', null, d.name, b);
       el('span', null, d.pkg + ' · ' + d.cat, b);
       b.addEventListener('click', function () {
-        if (!project) { $('eda-status').textContent = '先选一个工程模板'; return; }
+        if (!project) { $('eda-status').textContent = '先选工程模板'; return; }
         var id = key.charAt(0) + (uid++);
         project.parts.push({ id: id, lib: key, x: 60 + Math.random()*320, y: 60 + Math.random()*220 });
         selected = id; render();
-        $('eda-status').textContent = '已放置 ' + d.name + '（' + id + '）· ' + d.note;
+        $('eda-status').textContent = '已放置 ' + d.name + ' · ' + id;
       });
     });
     var tabs = document.querySelectorAll('#eda-tabs button');
     for (var i=0;i<tabs.length;i++) (function(b){
       b.addEventListener('click', function(){
         view = b.getAttribute('data-view'); render();
-        $('eda-status').textContent = view==='sch' ? '原理图视图 · 元件与网络标签' : 'PCB 视图 · 拖动布局、布线、铺铜';
+        $('eda-status').textContent = view==='sch' ? '原理图视图' : 'PCB 视图 · 可拖动元件';
       });
     })(tabs[i]);
     /* 加网络标签 */
     $('btn-add-net').onclick = function () {
       if (!project) { $('eda-status').textContent='先选工程模板'; return; }
-      var name = window.prompt('网络标签名（同名即相连，如 VCC / GND / USB_DP_UP）', 'NET' + (project.nets.length+1));
+      var name = window.prompt('网络标签名，同名即相连', 'NET' + (project.nets.length+1));
       if (!name) return;
       project.nets.push({ name: name, pins: [] });
-      render(); $('eda-status').textContent='已加网络 ' + name + '（把焊盘分配进来）';
+      render(); $('eda-status').textContent='已加网络 ' + name;
     };
     /* 同步 PCB */
     $('btn-sync-pcb').onclick = function () {
       if (!project) { $('eda-status').textContent='先选工程模板'; return; }
       view = 'pcb'; render();
-      $('eda-status').textContent = '网表已同步到 PCB：' + project.parts.length + ' 个封装 / ' + project.nets.length + ' 个网络（网表同步）';
+      $('eda-status').textContent = '已同步到 PCB · ' + project.parts.length + ' 个封装 · ' + project.nets.length + ' 个网络';
     };
     /* 运行 DRC */
     $('btn-run-drc').onclick = function () {
@@ -8356,21 +8397,25 @@ window.addEventListener('message', function (e) {
       if (!issues.length) {
         var okDiv = el('div', 'drc-item', null, host);
         el('span', 'tag ok', '通过', okDiv);
-        el('span', 'drc-msg', 'DRC 无错误（教学规则集）', okDiv);
+        el('span', 'drc-msg', '未发现问题', okDiv);
       } else {
+        var seenRule = {};
         issues.forEach(function (iss) {
           var item = el('div', 'drc-item', null, host);
           el('span', 'tag ' + (iss.level==='err'?'err':'warn'), iss.level==='err'?'错误':'警告', item);
           el('span', 'drc-msg', iss.msg, item);
           var rule = E.DRC_RULES.filter(function(r){return r.id===iss.rule;})[0];
-          if (rule) el('div', 'drc-hint', rule.desc, item);
+          /* 同一规则只解释一次，避免两条未连接各挂一遍长说明 */
+          if (rule && !seenRule[iss.rule]) {
+            seenRule[iss.rule] = true;
+            el('div', 'drc-hint', rule.desc, item);
+          }
           /* 未连接错误：点一下补线，形成 DRC 修复闭环 */
           if (iss.rule === 'net-unconnected') {
             var m = iss.msg.match(/网络 (\S+) /);
             if (m) {
-              var fix = el('button', 'ghost', '自动补线', item);
-              fix.title = '把该网络的两个引脚直接连起来';
-              fix.style.cssText = 'margin-top:6px;font-size: var(--fs-1);padding: 2px 8px';
+              var act = el('div', 'drc-act', null, item);
+              var fix = el('button', 'eda-btn sm', '自动补线', act);
               fix.onclick = (function (netName) {
                 return function () {
                   var net = project.nets.filter(function(n){return n.name===netName;})[0];
@@ -8380,18 +8425,18 @@ window.addEventListener('message', function (e) {
                     d:'M120 300 L240 300', prewired:true });
                   view='pcb'; render();
                   $('btn-run-drc').click();
-                  $('eda-status').textContent='已给 ' + netName + ' 补线，再跑 DRC 看结果';
+                  $('eda-status').textContent='已为 ' + netName + ' 补线';
                 };
               })(m[1]);
             }
           }
         });
       }
-      $('eda-status').textContent = 'DRC 完成：' + issues.filter(x=>x.level==='err').length + ' 错误 / ' + issues.filter(x=>x.level==='warn').length + ' 警告';
+      $('eda-status').textContent = 'DRC 完成 · ' + issues.filter(x=>x.level==='err').length + ' 个错误 · ' + issues.filter(x=>x.level==='warn').length + ' 个警告';
     };
     /* 设计检查表 */
     var ck = $('eda-checklist');
-    ['电源入口保护（保险丝 / TVS / ESD）','每个芯片电源脚 0.1 μF 去耦','晶振靠近 XTAL、走线短','TXD/RXD 交叉','网络标签无拼写错误',
+    ['电源入口保护：保险丝 / TVS / ESD','每个芯片电源脚 0.1 μF 去耦','晶振靠近 XTAL、走线短','TXD/RXD 交叉','网络标签无拼写错误',
      '板框闭合、留工艺边','线宽 ≥ 6 mil、电源线 ≥ 15 mil','丝印不压焊盘、字高 ≥ 0.8 mm'].forEach(function (t) {
       var row = el('label', 'ck-item', null, ck);
       var inp = el('input', null, null, row); inp.type='checkbox';
@@ -8401,8 +8446,10 @@ window.addEventListener('message', function (e) {
     var fl = $('fab-list');
     E.FAB_FILES.forEach(function (f) {
       var item = el('div', 'fab-item', null, fl);
-      el('b', null, f.ext, item);
-      el('span', null, ' ' + f.name + ' · ' + f.check, item);
+      var top = el('div', 'fab-top', null, item);
+      el('b', null, f.name, top);
+      el('code', null, f.ext, top);
+      el('span', null, f.check, item);
     });
   })();
 })();
