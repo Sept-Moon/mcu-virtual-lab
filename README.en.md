@@ -143,7 +143,7 @@ npm run dist:installer   # build installer: dist/McuLab-Setup-<version>-x64.exe
 
 > `dist/` is git-ignored; releases upload the two exes through GitHub Release.
 >
-> `npm run arm:slim` picks the ~60 files (~60 MB) the IDE needs from a local ARM toolchain into `desktop/vendor/arm-gcc-slim/` and self-checks by compiling a sample with an empty `PATH`. Add `--download` if no local toolchain is present.
+> `npm run arm:slim` picks about 60 files (about 60 MB) the IDE needs from a local ARM toolchain into `desktop/vendor/arm-gcc-slim/` and self-checks by compiling a sample with an empty `PATH`. Add `--download` if no local toolchain is present.
 >
 > Release flow: pushing a `v*` tag triggers `.github/workflows/release.yml`, which prepares the toolchain on a Windows runner, rebuilds both exes and creates a GitHub Release with the two exes and `SHA256SUMS.txt`.
 
