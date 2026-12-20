@@ -12188,6 +12188,12 @@
   /* 引脚冲突只在运行中隔几百毫秒查一次，同一组冲突只提示一次 */
   var lastPinCheck = 0, pinWarned = {};
   function frame(ts) {
+    /* 隐藏标签页仍可能收到一次 rAF；此时不推进虚拟机或复写 DOM。 */
+    if (document.hidden) {
+      lastTs = 0;
+      requestAnimationFrame(frame);
+      return;
+    }
     var dt = lastTs ? Math.min(60, ts - lastTs) : 16;
     lastTs = ts;
     /* 程序没跑时 DS1302 按真实时间走；跑起来后由虚拟时间推进，避免重复计时 */
