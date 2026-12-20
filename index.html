@@ -30,6 +30,7 @@
    ========================================================================== */
 
 :root {
+  color-scheme: dark;
   /* 深夜仪表台：亮度阶梯（底 → 卡片 → 悬浮）+ 发丝边框，层级靠表面亮度而不是阴影 */
   --bg: #0a0b0e;
   --fg-rgb: 228, 234, 242;
@@ -98,6 +99,29 @@
 }
 
 * { box-sizing: border-box; }
+
+button, input, select, textarea { touch-action: manipulation; }
+
+.skip-link {
+  position: fixed;
+  z-index: 1000;
+  top: 8px;
+  left: 8px;
+  transform: translateY(-160%);
+  padding: 8px 12px;
+  border-radius: var(--r-sm);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: var(--sh-2);
+  transition: transform .16s var(--ease);
+}
+.skip-link:focus {
+  transform: translateY(0);
+  outline: 2px solid var(--white);
+  outline-offset: 2px;
+}
 
 /* 表单控件默认吃浏览器 UA 字体（Windows 上是 Arial），统一交还给正文 */
 button, input, select, textarea { font-family: inherit; font-size: inherit; }
@@ -1148,7 +1172,9 @@ main {
   min-height: 0;
   border: 1px solid var(--line);
   border-radius: var(--r-md);
-  background: var(--panel);
+  background:
+    linear-gradient(135deg, rgba(var(--fg-rgb), .018), transparent 38%),
+    var(--panel);
   box-shadow: var(--sh-in);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
@@ -2969,6 +2995,27 @@ html.ios .dev-hex { border-radius: var(--r-sm); }
   .brand { gap: 8px; white-space: nowrap; }
 }
 
+@media (hover: none) and (pointer: coarse) {
+  .nav-item,
+  .nav-caret,
+  .head-btn,
+  .theme-sw,
+  .circle,
+  .play,
+  .savebtn,
+  .chip-btn,
+  .ghost,
+  .mini {
+    min-height: 44px;
+  }
+  .circle,
+  .theme-sw {
+    min-width: 44px;
+  }
+  .nav-caret { min-width: 44px; }
+  .head-right { gap: 8px; }
+}
+
 /* ===== 寄存器 SFR 面板 / 手动 Watch / 诊断建议 ===== */
 .sfr-panel { flex: none; }
 .sfr { padding: 8px 12px 12px; max-height: 208px; overflow: auto; font-family: var(--mono); }
@@ -3054,6 +3101,7 @@ html.light .update-toast { box-shadow: var(--sh-1); }
 
 /* ===== 浅色主题：航空调度（雾白 / 银灰表面 + 保留蓝色功能主色） ===== */
 :root.light {
+  color-scheme: light;
   --bg: #f2f7f9;
   --fg-rgb: 36, 56, 68;
   --inset: #ffffff;
@@ -5182,6 +5230,8 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
 </script></head>
 <body>
 
+<a class="skip-link" href="#main">跳到主工作区</a>
+
 <div class="desktop-chrome" id="desktop-chrome">
   <div class="desktop-titlebar">
     <div class="dt-brand">
@@ -5314,7 +5364,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
   </div>
 </div>
 
-<main>
+<main id="main">
 
   <!-- ==================== 页面 1：写代码 ==================== -->
   <section class="page page-code active" id="page-code">
@@ -34857,6 +34907,12 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
   /* 引脚冲突只在运行中隔几百毫秒查一次，同一组冲突只提示一次 */
   var lastPinCheck = 0, pinWarned = {};
   function frame(ts) {
+    /* 隐藏标签页仍可能收到一次 rAF；此时不推进虚拟机或复写 DOM。 */
+    if (document.hidden) {
+      lastTs = 0;
+      requestAnimationFrame(frame);
+      return;
+    }
     var dt = lastTs ? Math.min(60, ts - lastTs) : 16;
     lastTs = ts;
     /* 程序没跑时 DS1302 按真实时间走；跑起来后由虚拟时间推进，避免重复计时 */
