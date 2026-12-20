@@ -37,6 +37,9 @@ try {
     if (tcSaved) tcSaved.setAttribute('content', '#f2f2f7');
   }
 } catch (e) {}
+try {
+  if (localStorage.getItem('c51.lang') === 'en') document.documentElement.setAttribute('lang', 'en');
+} catch (e) {}
 /* 桌面版标记：只在 Electron 里显示软件外壳，网页保持原样。
    桌面版不套 iOS 皮肤，只撤掉 ios；亮暗选择仍沿用用户上次的设置（标题栏里有开关）。 */
 if (window.c51Desktop && window.c51Desktop.isDesktop) {
@@ -84,6 +87,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     <b>MCU</b>
   </div>
   <div class="head-right">
+    <button id="btn-lang" class="head-btn lang-btn" type="button" data-no-i18n title="切换到英文界面" aria-label="EN：切换到英文界面">EN</button>
     <button id="btn-share" class="head-btn" type="button" title="复制带工程的分享链接">分享</button>
     <button id="btn-keys" class="head-btn" type="button" title="快捷键一览" aria-label="查看快捷键">?</button>
     <button id="btn-theme" class="theme-sw" type="button" title="切换浅色 / 深色主题" aria-label="切换浅色或深色主题" aria-pressed="false">
@@ -258,7 +262,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <button id="btn-save-proj" type="button" title="把整个工程（文件、分组、标签）保存成一个 .json 文件">保存工程</button>
               <button id="btn-load-proj" type="button" title="打开工程：选一次工程根目录，自动查找 project.uvproj / .uvprojx 或 .c51proj.json">打开工程</button>
               <button id="btn-export" type="button" title="导出源码 ZIP；C51（.uvproj）/ SDCC 工程在来源菜单或「菜单 → 文件」里导出">导出</button>
-              <button id="btn-report" type="button" title="导出实验报告：代码 + 诊断 + 运行状态（Markdown）">报告</button>
+              <button id="btn-report" type="button" title="实验报告：预览、编辑并导出 HTML / PDF / Markdown">报告</button>
             </div>
             <input id="proj-input" type="file" accept=".json,.uvproj,.uvprojx,application/json,text/xml" hidden>
           </aside>
@@ -763,7 +767,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     <span class="sp"></span>
     <button id="btn-bounce" class="ghost" data-legacy-chip title="模拟真实按键 5~20 ms 的接触抖动，用来验证消抖代码">抖动：关</button>
     <button id="btn-sound" class="ghost" data-legacy-chip>声音：关</button>
-    <button id="btn-lcd" class="ghost" data-legacy-chip title="在 LCD1602 和 LCD12864（ST7920）之间切换；两块屏共用 P0 与 P2.5~P2.7">屏：1602</button>
+    <button id="btn-lcd" class="ghost" data-legacy-chip title="在 LCD1602 和 LCD12864（ST7920，字符 + GDRAM 图形）之间切换；两块屏共用 P0 与 P2.5~P2.7">屏：1602</button>
     <button id="btn-nrf" class="ghost" data-legacy-chip title="启用 NRF24L01：P1.0 CE、P1.1 CSN、P1.2 SCK、P1.3 MOSI、P1.4 MISO；虚拟对端同信道回环">无线：关</button>
     <button id="btn-zoom" class="ghost">放大看板</button>
     <button id="ba-run" class="ghost" data-arm-chip type="button" hidden>暂停</button>
@@ -1274,6 +1278,58 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
   </div>
 </div>
 
+<div class="dlg-mask" id="report-mask" aria-hidden="true">
+  <div class="dlg report-dlg" role="dialog" aria-modal="true" aria-labelledby="report-title">
+    <div class="report-head">
+      <div>
+        <h3 id="report-title">实验报告</h3>
+        <p class="report-sub">填好信息，右侧实时预览；可导出 HTML、保存 Markdown 或直接打印成 PDF。</p>
+      </div>
+      <button id="report-close" class="ghost report-x" type="button" aria-label="关闭实验报告">×</button>
+    </div>
+    <div class="report-body">
+      <aside class="report-side" aria-label="报告设置">
+        <label class="report-field"><span>实验题目</span>
+          <input id="report-f-title" type="text" maxlength="80" placeholder="实验题目">
+        </label>
+        <div class="report-row2">
+          <label class="report-field"><span>姓名</span>
+            <input id="report-f-name" type="text" maxlength="40" placeholder="姓名">
+          </label>
+          <label class="report-field"><span>学号 / 班级</span>
+            <input id="report-f-id" type="text" maxlength="40" placeholder="学号或班级">
+          </label>
+        </div>
+        <label class="report-field"><span>实验目的</span>
+          <textarea id="report-f-goal" rows="3" placeholder="例如：掌握 ST7920 图形模式与 GDRAM 写入方法"></textarea>
+        </label>
+        <label class="report-field"><span>实验总结</span>
+          <textarea id="report-f-summary" rows="4" placeholder="写下观察到的现象、遇到的问题和收获（可留空）"></textarea>
+        </label>
+        <fieldset class="report-opts">
+          <legend>包含栏目</legend>
+          <label><input type="checkbox" id="report-opt-code" checked> 实验代码</label>
+          <label><input type="checkbox" id="report-opt-diag" checked> 编译与诊断</label>
+          <label><input type="checkbox" id="report-opt-run" checked> 运行观察（端口 / 串口 / 屏幕）</label>
+          <label><input type="checkbox" id="report-opt-wave" checked> 时序波形图</label>
+          <label><input type="checkbox" id="report-opt-log" checked> 控制台记录</label>
+        </fieldset>
+      </aside>
+      <section class="report-paper-wrap" aria-label="报告预览">
+        <div class="report-paper" id="report-preview"></div>
+      </section>
+    </div>
+    <div class="report-foot">
+      <span class="report-tip" id="report-tip">预览随输入实时更新 · 内容只保存在本机</span>
+      <div class="report-actions">
+        <button id="report-md" class="ghost" type="button">下载 Markdown</button>
+        <button id="report-html" class="ghost" type="button">下载 HTML</button>
+        <button id="report-print" class="play sm" type="button">打印 / 存为 PDF</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
 /*__UPLOT__*/
 </script>
@@ -1348,6 +1404,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
 /*__DESKTOP_MENU__*/
 /*__TOOLCHAIN__*/
 /*__C51GEOM__*/
+/*__I18N__*/
 /*__APP__*/
 </script>
 </body>

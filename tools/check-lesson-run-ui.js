@@ -65,8 +65,8 @@ async function openNotes(page) {
 
 async function pickLesson(page, i) {
   await page.evaluate(n => {
-    const a = document.querySelectorAll('.lesson-btn');
-    if (a[n]) a[n].click();
+    const b = document.querySelector('.lesson-btn[data-i="' + n + '"]');
+    if (b) b.click();
   }, i);
   await sleep(300);
 }

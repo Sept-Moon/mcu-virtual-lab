@@ -1,0 +1,801 @@
+/* 界面多语言（中文 / English）
+   设计目标：不改动业务逻辑，只做「界面外壳」翻译。
+   - 静态与动态 DOM 文本、title / aria-label / placeholder 通过精确词典 + 少量规则翻译；
+   - 切回中文时按记录的原值恢复，不会污染源码、讲义正文、代码区与实验报告纸面；
+   - 语言选择存 localStorage('c51.lang')，刷新后保持。 */
+(function () {
+  'use strict';
+  var KEY = 'c51.lang';
+  var lang = 'zh';
+  try {
+    var qlang = new URLSearchParams(location.search).get('lang');
+    if (qlang === 'en' || qlang === 'zh') lang = qlang;
+    else lang = localStorage.getItem(KEY) === 'en' ? 'en' : 'zh';
+  } catch (e) {}
+
+  /* 精确词典：中文（去掉首尾空白后）→ English */
+  var EN = {
+    /* 顶部栏 / 全局 */
+    '分享': 'Share',
+    '复制带工程的分享链接': 'Copy share link with project',
+    '快捷键': 'Shortcuts',
+    '快捷键一览': 'Keyboard shortcuts',
+    '查看快捷键': 'View keyboard shortcuts',
+    '切换浅色 / 深色主题': 'Toggle light / dark theme',
+    '切换浅色或深色主题': 'Toggle light or dark theme',
+    '切到浅色主题': 'Switch to light theme',
+    '已停止': 'Stopped',
+    '运行中': 'Running',
+    '已暂停': 'Paused',
+    '已就绪': 'Ready',
+    '就绪': 'Ready',
+    '未运行': 'Not running',
+    '未连接': 'Not connected',
+    '待命': 'Idle',
+    '未启用': 'Disabled',
+    '空': 'Empty',
+    '未按下': 'Released',
+    '未发': 'Not sent',
+    '检查中…': 'Checking…',
+    '正在连接更新服务器…': 'Connecting to update server…',
+    '最新版本': 'Up to date',
+    '当前版本': 'Current version',
+    '检查更新': 'Check for updates',
+    '重新检查': 'Check again',
+    '去下载': 'Download',
+    '新版本已准备好，刷新后启用。': 'A new version is ready. Refresh to apply.',
+    '刷新': 'Refresh',
+    '稍后再说': 'Later',
+    '关闭': 'Close',
+    '确定': 'OK',
+    '取消': 'Cancel',
+    '实验台': 'Workbench',
+    '桌面版': 'Desktop',
+    '菜单': 'Menu',
+    '打开应用菜单': 'Open app menu',
+    '应用菜单': 'App menu',
+    '最小化': 'Minimize',
+    '最大化': 'Maximize',
+    '跳到主工作区': 'Skip to workspace',
+
+    /* 导航与工具栏 */
+    '页面导航': 'Page navigation',
+    'IDE 下面的页面': 'Pages under IDE',
+    '开发板下面的页面': 'Pages under Board',
+    '讲义': 'Lessons',
+    '开发板': 'Board',
+    '时序图': 'Timing',
+    '电路实验台': 'Circuit Lab',
+    '运行': 'Run',
+    '继续': 'Resume',
+    '更新代码': 'Update',
+    '更新代码：保存当前代码并重新编译；开发板回到初始状态': 'Update: save and rebuild, then reset the board',
+    '暂停': 'Pause',
+    '进入': 'Step In',
+    '越过': 'Step Over',
+    '跳出': 'Step Out',
+    '复位': 'Reset',
+    '速度': 'Speed',
+    '运行速度': 'Run speed',
+    '芯片': 'Chip',
+    '选择芯片': 'Choose chip',
+    '切换芯片': 'Switch chip',
+    '当前工程绑定的芯片；切换会新建工程，不会原地改旧工程': 'Chip bound to this project. Switching creates a new project instead of modifying the old one.',
+    '当前工程芯片：STC89C52RC': 'Current chip: STC89C52RC',
+    '当前工程芯片：STC89C52RC；切换会新建工程，不会原地改旧工程': 'Current chip: STC89C52RC. Switching creates a new project instead of modifying the old one.',
+    '运行控制：暂停 / 单步进入 / 越过 / 跳出 / 复位': 'Run controls: Pause / Step In / Step Over / Step Out / Reset',
+    '单步进入': 'Step In',
+    '单步越过': 'Step Over',
+    '单步跳出': 'Step Out',
+    '单步进入（F11）：进到函数里面': 'Step In (F11): go inside function calls',
+    '单步越过（F10）：整段跳过函数调用': 'Step Over (F10): skip over function calls',
+    '单步跳出（Shift+F11）：跑完当前函数': 'Step Out (Shift+F11): finish the current function',
+    '继续运行': 'Resume',
+
+    /* 工程侧栏 / 编辑器 */
+    '显示 / 隐藏工程树': 'Show / hide project tree',
+    '显示或隐藏工程树': 'Show or hide project tree',
+    '打开的文件': 'Open files',
+    '当前打开的工程': 'Current project actions',
+    '当前工程的操作': 'Current project actions',
+    '整理': 'Format',
+    '缩进改 4 空格、清行尾空白': 'Re-indent with 4 spaces and trim trailing whitespace',
+    '专注代码：收起右侧开发板，给编辑器更多宽度': 'Focus mode: hide the board panel to give the editor more width',
+    '切换专注代码模式': 'Toggle focus mode',
+    '查找': 'Find',
+    '查找 / 替换': 'Find / Replace',
+    '替换': 'Replace',
+    '全部': 'All',
+    '替换为': 'Replace with',
+    '上一个（Shift + Enter）': 'Previous (Shift + Enter)',
+    '下一个（Enter）': 'Next (Enter)',
+    '替换当前匹配': 'Replace current match',
+    '替换全部': 'Replace all',
+    '关闭（Esc）': 'Close (Esc)',
+    '工程': 'Project',
+    '大纲': 'Outline',
+    '还没连接电脑上的文件夹': 'Not connected to a folder on your computer',
+    '重新读取磁盘上的目录': 'Reload folder from disk',
+    '打开文件夹': 'Open Folder',
+    '选择电脑上的文件夹，直接读写里面的真实文件': 'Choose a folder on your computer to read and write real files directly',
+    '＋文件': '+File',
+    '＋文件夹': '+Folder',
+    '＋分组': '+Group',
+    '导入': 'Import',
+    '保存': 'Save',
+    '保存工程': 'Save Project',
+    '打开工程': 'Open Project',
+    '导出': 'Export',
+    '报告': 'Report',
+    '新建 .c / .h / .txt 文件': 'New .c / .h / .txt file',
+    '新建分组（Source Group）': 'New group (Source Group)',
+    '新建文件夹（可以写 a/b 这样的多级路径）': 'New folder (nested path like a/b allowed)',
+    '从电脑选择 .c / .h 文件，也可以直接把文件拖进来': 'Pick .c / .h files from your computer, or drop them here',
+    '把所有改动写回磁盘（Ctrl + S）': 'Write all changes to disk (Ctrl + S)',
+    '把整个工程（文件、分组、标签）保存成一个 .json 文件': 'Save the whole project (files, groups, tabs) as a .json file',
+    '打开工程：选一次工程根目录，自动查找 project.uvproj / .uvprojx 或 .c51proj.json': 'Open project: pick a root folder; finds project.uvproj / .uvprojx or .c51proj.json',
+    '导出源码 ZIP；C51（.uvproj）/ SDCC 工程在来源菜单或「菜单 → 文件」里导出': 'Export source ZIP; C51 (.uvproj) / SDCC projects via the source menu or Menu → File',
+    '实验报告：预览、编辑并导出 HTML / PDF / Markdown': 'Lab report: preview, edit, export HTML / PDF / Markdown',
+    '工程列表': 'Project list',
+    '新建文件': 'New file',
+    '新建空白工程': 'New blank project',
+    '当前工程': 'Current project',
+    '空白工程': 'Blank project',
+    '空白工程。先写 main.c，再按 F5 运行。': 'Blank project. Write main.c, then press F5 to run.',
+    'C 源文件（.c）': 'C source (.c)',
+    '头文件（.h）': 'Header (.h)',
+    '文本文件（.txt）': 'Text file (.txt)',
+    '类型': 'Type',
+    '名称': 'Name',
+    '创建': 'Create',
+    '在分组中新建文件': 'Create file in group',
+    '复制并新建': 'Duplicate & create',
+    '复制源码并新建': 'Duplicate source & create',
+    '未命名工程': 'Untitled Project',
+    'Project: 未命名工程': 'Project: Untitled Project',
+    'C51 代码编辑器': 'C51 code editor',
+    '代码补全': 'Code completion',
+    '代码输入辅助键': 'Code input helper keys',
+    '光标左移': 'Move cursor left',
+    '光标右移': 'Move cursor right',
+    '光标上移': 'Move cursor up',
+    '光标下移': 'Move cursor down',
+    '撤销': 'Undo',
+    '重做': 'Redo',
+    '收起软键盘': 'Hide helper keys',
+    '收起': 'Collapse',
+    '展开': 'Expand',
+    '当前文件编码': 'Current file encoding',
+    '当前文件编码：UTF-8（切换后按新编码保存）': 'Current file encoding: UTF-8 (saved with the new encoding after switching)',
+    '按所选编码重新读取原文件': 'Reload the original file using the selected encoding',
+    '按状态栏所选编码重新读取原文件（未保存的改动会丢）': 'Reload the original file using the encoding selected in the status bar (unsaved changes will be lost)',
+    '预览': 'Preview',
+    '导出 PNG': 'Export PNG',
+    '导出 CSV': 'Export CSV',
+    '适应': 'Fit',
+    '静音': 'Mute',
+    '音量+': 'Volume+',
+    '清空': 'Clear',
+    '清除': 'Clear',
+    '复制代码': 'Copy code',
+    '清空输出': 'Clear output',
+
+    /* 底部输出区 */
+    '编译输出': 'Build Output',
+    '调试': 'Debug',
+    '串口': 'Serial',
+    '编译': 'Build',
+    '展开或收起输出区（拖动上沿可调高度）': 'Expand or collapse output area (drag the top edge to resize)',
+    '展开输出区，看完整编译日志': 'Expand output area to see the full build log',
+    '拖动调整输出区高度': 'Drag to resize output area',
+    '拖动调整输出区高度，双击恢复默认': 'Drag to resize output area; double-click to reset',
+    '还没运行。按 F5 运行，或点工具栏的播放键。': 'Not running yet. Press F5 or click Play in the toolbar.',
+    '调用栈': 'Call stack',
+    '断点': 'Breakpoints',
+    '点行号设断点 · Shift+点设条件 / 日志': 'Click a line number to set a breakpoint · Shift+click for conditional / log breakpoints',
+    '点「运行」后显示局部变量和全局变量；也可以在下面输入变量名加入监视': 'Run the program to see locals and globals, or add a variable name below to watch it',
+    '变量监视': 'Watch',
+    '输入变量名，回车加入监视': 'Type a variable name and press Enter to watch',
+    '添加监视变量': 'Add watch variable',
+    '把输入的变量加入监视列表': 'Add the entered variable to the watch list',
+    '端口监视': 'Port Monitor',
+    '串口输出': 'Serial output',
+    '发送': 'Send',
+    '输入文本发到板子（写进 SBUF、置 RI）': 'Type text to send to the board (writes SBUF, sets RI)',
+    '主机发一字节（从机模式）': 'Host sends one byte (slave mode)',
+    '发到 RxD2（写 S2BUF、置 S2RI）': 'Send to RxD2 (writes S2BUF, sets S2RI)',
+    '从机收 —': 'Slave RX —',
+    '全程': 'Full run',
+    '总览': 'Overview',
+
+    /* 开发板页 */
+    '开发板视图': 'Board view',
+    '虚拟开发板': 'Virtual Board',
+    '功能板': 'Functional Board',
+    '引脚板': 'Pinout',
+    '全屏看板': 'Fullscreen',
+    '放大看板': 'Enlarge Board',
+    '切到功能板': 'Switch to functional board',
+    '悬停元件看引脚说明': 'Hover a component to see pin details',
+    '点引脚看配置与电平。': 'Hover or click pins to see configuration and levels.',
+    '板载器件': 'On-board Devices',
+    '时钟与采集': 'Clock & Sensing',
+    '执行与存储': 'Actuators & Storage',
+    'DS1302 时钟': 'DS1302 RTC',
+    '备用电池': 'Backup battery',
+    '写入电脑时间': 'Set to PC time',
+    'XPT2046 模数': 'XPT2046 ADC',
+    '电位器': 'Potentiometer',
+    '热敏': 'Thermistor',
+    '光敏': 'Photoresistor',
+    '温度': 'Temperature',
+    'DS18B20 温度': 'DS18B20 Temperature',
+    '支持负温': 'Supports negative temperatures',
+    '风扇 / 直流电机': 'Fan / DC Motor',
+    '停': 'Stop',
+    '不接': 'Not connected',
+    'PWM 调速 · IN1/IN2 定方向 · ENA 不接时按两线电机驱动': 'PWM speed · IN1/IN2 direction · ENA unconnected = 2-wire drive',
+    'AT24C02 掉电保存': 'AT24C02 EEPROM',
+    '默认工程': 'Default project',
+    '开发板页：按 K1~K4 独立按键': 'Board page: press K1–K4 standalone keys',
+    '开发板页：4×4 矩阵键盘（QWER / ASDF / ZXCV / 1234）': 'Board page: 4×4 matrix keypad (QWER / ASDF / ZXCV / 1234)',
+    '关闭查找栏 / 退出全屏看板': 'Close find bar / exit fullscreen board',
+    '板载按键': 'On-board keys',
+    '按住把故障源拉到有效电平，松开恢复': 'Hold to drive the fault input active; release to restore',
+    '按住注入故障': 'Hold to inject fault',
+    '注入低电压': 'Inject low voltage',
+    '按住': 'Hold',
+    '声音：关': 'Sound: Off',
+    '声音：开': 'Sound: On',
+    '抖动：关': 'Debounce: Off',
+    '抖动：开': 'Debounce: On',
+    '模拟真实按键 5~20 ms 的接触抖动，用来验证消抖代码': 'Simulate 5–20 ms contact bounce to test debouncing code',
+    '无线：关': 'Wireless: Off',
+    '无线：开': 'Wireless: On',
+    '启用 NRF24L01：P1.0 CE、P1.1 CSN、P1.2 SCK、P1.3 MOSI、P1.4 MISO；虚拟对端同信道回环': 'Enable NRF24L01: P1.0 CE, P1.1 CSN, P1.2 SCK, P1.3 MOSI, P1.4 MISO; virtual peer loops back on the same channel',
+    '在 LCD1602 和 LCD12864（ST7920，字符 + GDRAM 图形）之间切换；两块屏共用 P0 与 P2.5~P2.7': 'Switch between LCD1602 and LCD12864 (ST7920, text + GDRAM graphics); both share P0 and P2.5–P2.7',
+    '屏：1602': 'LCD: 1602',
+    '屏：12864': 'LCD: 12864',
+    '12864·G': '12864·G',
+    '12864': '12864',
+    '1602': '1602',
+    '下拉查看引脚状态': 'Open to view pin states',
+    '退出全屏': 'Exit fullscreen',
+    '退出全屏（Esc）': 'Exit fullscreen (Esc)',
+    '适应窗口': 'Fit to window',
+
+    /* 引脚板 / 硬件小工具里能共用的部分 */
+    '虚拟实验台': 'Virtual Lab',
+    '电路实验台工具': 'Circuit lab tools',
+    '面包板': 'Breadboard',
+    '画板模拟': 'Drawing simulation',
+    '点灯': 'LED Blink',
+    '熄灭': 'Off',
+    '示例固件': 'Example firmware',
+    '外部固件': 'External firmware',
+    '芯片型号': 'Chip model',
+    '载入 hex 或 bin 固件到 Flash 并运行': 'Load hex or bin firmware into Flash and run',
+    '这块板只跑虚拟核：示例是手写机器码，也可以载入真实编译产物；不改当前工程，也不参与 c51 编译。': 'This board runs only the virtual core: examples are hand-written machine code, and real compiled binaries can be loaded. It does not modify the current project or take part in C51 builds.',
+    '主控芯片': 'MCU',
+    '晶振 12 兆': '12 MHz',
+    '8 位数码管 · P0 段选': '8-digit 7-seg · P0',
+    '8×8 点阵 · 595 驱动': '8×8 matrix · 595',
+    '4×4 键盘': '4×4 Keypad',
+    '独立按键 · 低有效': 'Keys · active low',
+    '液晶接口': 'LCD',
+    '无线模块接口': 'Wireless socket',
+    'USB 供电口': 'USB power',
+    'USB 转串口': 'USB-UART',
+    '电源开关': 'Power switch',
+    '排阻': 'Resistor array',
+    '位选译码': 'Digit select decoder',
+    '段驱动': 'Segment driver',
+    '按键': 'Keys',
+    '电源': 'Power',
+    '电容': 'Capacitor',
+    '红外接收': 'IR receiver',
+    '蜂鸣器提示音': 'Buzzer tone',
+    'P0~P3 排针': 'P0–P3 pins',
+    '扩展口 P4～P7': 'Extension P4–P7',
+    '扩展模块': 'Extension',
+
+    /* 讲义页外壳（正文与例程保持中文） */
+    '讲义目录': 'Lesson Index',
+    '搜索讲义或章节': 'Search lessons or chapters',
+    '清除搜索': 'Clear search',
+    '没有匹配的讲义。': 'No matching lessons.',
+    '本节要点': 'Key Points',
+    '要点': 'Key Points',
+    '配套例程': 'Example Program',
+    '载入并运行': 'Load & Run',
+    '确认载入': 'Confirm & Load',
+    '讲义只覆盖 8051 系列；STM32 的要点见「开发板」页的板上提示。': 'Lessons cover the 8051 family only. For STM32, see the tips on the Board page.',
+    '本节要点（英文界面下讲义正文仍为中文）': 'Key Points (lesson text remains in Chinese in English UI)',
+
+    /* 实验报告弹窗外壳（报告正文仍为中文，方便直接交作业） */
+    '实验报告': 'Lab Report',
+    '填好信息，右侧实时预览；可导出 HTML、保存 Markdown 或直接打印成 PDF。': 'Fill in the details; the preview updates on the right. Export HTML, save Markdown, or print to PDF.',
+    '关闭实验报告': 'Close lab report',
+    '报告设置': 'Report settings',
+    '实验题目': 'Title',
+    '姓名': 'Name',
+    '学号 / 班级': 'Student ID / Class',
+    '实验目的': 'Objective',
+    '实验总结': 'Summary',
+    '包含栏目': 'Sections',
+    '实验代码': 'Code',
+    '编译与诊断': 'Build & Diagnostics',
+    '运行观察（端口 / 串口 / 屏幕）': 'Run observations',
+    '时序波形图': 'Timing waveforms',
+    '控制台记录': 'Console log',
+    '预览随输入实时更新 · 内容只保存在本机': 'Live preview · stored locally only',
+    '下载 Markdown': 'Download Markdown',
+    '下载 HTML': 'Download HTML',
+    '打印 / 存为 PDF': 'Print / Save as PDF',
+    '例如：掌握 ST7920 图形模式与 GDRAM 写入方法': 'e.g. Learn ST7920 graphics mode and GDRAM writes',
+    '写下观察到的现象、遇到的问题和收获（可留空）': 'Describe what you observed, any issues, and takeaways (optional)',
+    '学号或班级': 'ID or class',
+    '报告预览': 'Report preview',
+    '实验报告（中文）': 'Lab Report (Chinese)',
+    '报告正文保持中文，便于直接提交作业。': 'Report content stays in Chinese so it can be submitted directly.',
+
+    /* 快捷键弹窗 */
+    '运行 / 暂停（Ctrl + Enter 同效）': 'Run / Pause (Ctrl + Enter also works)',
+    '在当前行切换断点': 'Toggle breakpoint on current line',
+    '跳转到定义（Ctrl + 点击等效）': 'Go to definition (same as Ctrl+click)',
+    '撤销 / 重做': 'Undo / Redo',
+    '整行注释切换': 'Toggle line comment',
+    '缩进 / 反缩进（可多行）': 'Indent / Outdent (multi-line)',
+    '写回磁盘（仅在打开文件夹时）': 'Write to disk (only when a folder is open)',
+    '跳到「开发板」页，板子更大': 'Go to the Board page for a larger view',
+    '板子再铺满整个窗口': 'Fill the window with the board',
+    '把整次运行的引脚波形画成一张可缩放的总览图': 'Draw the whole run as a zoomable overview',
+    '把本次运行的全部电平变化存成表格': 'Save all logic transitions from this run as a table',
+    '把当前波形存成图片': 'Save the current waveform as an image',
+    '单击放 A 光标，再点放 B 量时间差；双击清除': 'Click to place cursor A, click again for B to measure the interval; double-click to clear',
+    '点击图表放光标': 'Click the chart to place a cursor',
+    '时间窗口': 'Time window',
+    '横向缩放': 'Horizontal zoom',
+    '波形源通道': 'Waveform source channel',
+    '波形源频率': 'Waveform source frequency',
+    '波形源': 'Waveform source',
+    '还没有波形': 'No waveform yet',
+    '通道': 'Channel',
+    '全部四组': 'All four groups',
+    '三相 120° 互补': 'Three-phase 120° complementary',
+    '互补通道组': 'Complementary channel group',
+    '应用互补': 'Apply complementary',
+    '占空比': 'Duty',
+    '占空 —': 'Duty —',
+    '周期': 'Period',
+    '周期 —': 'Period —',
+    '死区': 'Dead time',
+    '低通平均': 'Low-pass average',
+    '轮询 / 定时器': 'Polling / Timer',
+    '增强型 PWM · 8 通道': 'Enhanced PWM · 8 channels',
+    '参数计算器': 'Parameter calculator',
+    '选一组通道，按当前 PWM 时钟算双沿死区': 'Pick a channel group and compute dual-edge dead time from the PWM clock',
+    '每个周期在 T1 翻低、T2 翻高；右侧数字是中断 22 里该通道的触发次数': 'Each period drives T1 low and T2 high; the number on the right is the trigger count in interrupt 22',
+    '可编程时钟输出': 'Programmable clock output',
+    '看门狗': 'Watchdog',
+    '看门狗 · EEPROM · 比较器': 'Watchdog · EEPROM · Comparator',
+    '片内 ADC': 'On-chip ADC',
+    '比较器': 'Comparator',
+    '单总线': '1-Wire',
+    '寄存器': 'Registers',
+    '运行后显示 TMOD / TCON / IE 等寄存器的值和每一位': 'Run to show TMOD / TCON / IE register values and bits',
+    '命令': 'Command',
+    '字节': 'Bytes',
+    '字地址': 'Word address',
+    '应答': 'ACK',
+    '擦除': 'Erase',
+    '保存当前工程': 'Save current project',
+    '快照': 'Snapshot',
+    '工程快照': 'Project Snapshots',
+    '工程槽位': 'Project Slots',
+    '槽位名称': 'Slot name',
+    '快照名称，例如：定时器秒表完成版': 'Snapshot name, e.g. Timer stopwatch finished',
+    '存入新槽位': 'Save to new slot',
+    '切换会先保存当前工程；每个槽位保留自己的芯片和源码。': 'Switching saves the current project first; each slot keeps its own chip and source.',
+    '快照保存在当前浏览器里，最多 8 个；换电脑或换浏览器请用「保存工程」导出文件。': 'Snapshots are stored in this browser (up to 8). To move to another computer or browser, export a project file.',
+    '迁移预检': 'Migration preflight',
+    '当前工程：未命名工程': 'Current project: Untitled Project',
+    '工程管理': 'Project Manager',
+
+
+    /* 开发板丝印补充 */
+    '蜂鸣器 · 停': 'Buzzer · Stop',
+    '时钟电池': 'RTC battery',
+    '模数转换 XPT2046': 'ADC XPT2046',
+    '数模转换 LM358': 'DAC LM358',
+    '风扇 · 停': 'Fan · Stop',
+    'AIN0 电位器': 'AIN0 Potentiometer',
+    'AIN1 热敏': 'AIN1 Thermistor',
+    'AIN2 光敏': 'AIN2 Light',
+    'LM358 电压表': 'LM358 Voltmeter',
+    '74HC595 点阵': '74HC595 Matrix',
+    'P0 行选低有效': 'P0 row select active low',
+    '红外遥控': 'IR Remote',
+    '控制台': 'Console',
+    '时序图 · 逻辑分析仪': 'Timing · Logic Analyzer',
+    '点「运行」或按 F5，这里会记下整次运行的引脚变化': 'Press Run or F5 to record pin changes for the whole run',
+    '跳出当前函数': 'Step out of current function',
+    '8051 开发板': '8051 Board',
+    '整板': 'Full board',
+    '芯片特写': 'Chip close-up',
+    '脚名：关': 'Pin labels: Off',
+    '脚名：开': 'Pin labels: On',
+    '逻辑分析仪：关': 'Logic analyzer: Off',
+    '逻辑分析仪：开': 'Logic analyzer: On',
+    'RS=P2.6 · RW=P2.5 · E=P2.7 · 数据 P0': 'RS=P2.6 · RW=P2.5 · E=P2.7 · Data P0',
+    '装上': 'Mount',
+    '串口 UART': 'UART Serial',
+    'P2.4 单总线': 'P2.4 1-Wire',
+    '暂存器': 'Scratchpad',
+    '最近': 'Latest',
+    '对时': 'Sync time',
+    'XPT2046 触摸': 'XPT2046 Touch',
+    '详情': 'Details',
+    '51 实验板': '51 Lab Board',
+    '40 脚一览': '40-pin Overview',
+    '点一行定位': 'Click to locate',
+    '还没有串口输出': 'No serial output yet',
+    '还没有收发': 'No packets yet',
+    '元件库': 'Components',
+    '基础元件': 'Basic',
+    '电阻': 'Resistor',
+    '二极管': 'Diode',
+    '三极管': 'Transistor',
+    '示例电路': 'Example Circuits',
+    'LED 限流电路': 'LED Current Limiting',
+    '分压采样电路': 'Voltage Divider',
+    'RC 充放电': 'RC Charge/Discharge',
+    '三极管开关驱动 LED': 'Transistor LED Switch',
+    '拖动引脚连线，Delete 删除。': 'Drag pins to wire; Delete to remove.',
+    '清空画布': 'Clear Canvas',
+    '抓手': 'Pan',
+    '小地图': 'Minimap',
+    '高电平': 'High',
+    '低电平': 'Low',
+    '电流': 'Current',
+    '元件参数': 'Component Params',
+    '阻值': 'Resistance',
+    '旋转': 'Rotate',
+    '复制': 'Copy',
+    '删除': 'Delete',
+    '实时计算': 'Live Calculation',
+    '限流电阻': 'Limiting resistor',
+    'LED 电流': 'LED current',
+    'LED 压降 Vf': 'LED drop Vf',
+    '电阻功耗': 'Resistor power',
+
+    /* 电路实验台 / 面包板 / 画板模拟 / 参数计算器 */
+    '全尺寸 830 孔': 'Full-size 830 holes',
+    '半尺寸 400 孔': 'Half-size 400 holes',
+    '点两个孔连线。': 'Click two holes to wire.',
+    '实物元件': 'Real Parts',
+    '四脚按键': '4-pin Button',
+    '滑动开关': 'Slide Switch',
+    '9V 电池': '9V Battery',
+    '蜂鸣器': 'Buzzer',
+    '直流电机': 'DC Motor',
+    '一位数码管': '1-digit 7-seg',
+    '电解电容': 'Electrolytic Cap',
+    '瓷片电容': 'Ceramic Cap',
+    '色环电感': 'Color-ring Inductor',
+    '光敏电阻': 'Photoresistor',
+    '热敏电阻': 'Thermistor',
+    '5号电池': 'AA Battery',
+    '稳压二极管': 'Zener Diode',
+    'NPN 三极管': 'NPN Transistor',
+    '2P 排针': '2P Header',
+    '干簧管': 'Reed Switch',
+    '点一下放到画布；选中后 Delete 删除，R 旋转 90°。': 'Click to place; Delete removes, R rotates 90°.',
+    '杜邦线': 'Jumper Wires',
+    '选颜色，点两个孔连一根；Delete 删除。': 'Pick a color, click two holes to wire; Delete removes.',
+    '面包板实验台': 'Breadboard Lab',
+    '点左侧放一块面包板 元件放到孔上会吸附': 'Click left to place a breadboard. Parts snap onto holes.',
+    '面包板模式 · 未放置': 'Breadboard mode · Not placed',
+    '选中面包板或元件后显示详情': 'Select a breadboard or part to see details',
+    '面包板上还没有元件': 'No parts on the breadboard yet',
+    '选择工程模板': 'Project Templates',
+    '项目一 · 51 核心板': 'Project 1 · 51 Core Board',
+    '最小系统 + USB 下载 + 按键、LED、排针；两层板': 'Minimal system + USB download + keys, LED, headers; 2-layer',
+    '项目二 · USB 拓展坞': 'Project 2 · USB Hub',
+    '上行 USB-C + Hub + 4 个下行口 + ESD + 供电；四层板': 'Upstream USB-C + Hub + 4 downstream ports + ESD + power; 4-layer',
+    '放置元件': 'Place Parts',
+    'DIP-40 · 主控': 'DIP-40 · MCU',
+    'USB-C-16P · 接口': 'USB-C-16P · I/O',
+    '晶振 12MHz': 'Crystal 12MHz',
+    'HC49-SMD · 时钟': 'HC49-SMD · Clock',
+    '电容 0.1μF': 'Cap 0.1μF',
+    '0603 · 阻容': '0603 · Passives',
+    '电解电容 10μF': 'Electrolytic 10μF',
+    'CP-Elec · 阻容': 'CP-Elec · Passives',
+    '电阻 10k': 'Resistor 10k',
+    'LED 红色': 'Red LED',
+    '0603-LED · 指示': '0603-LED · Indicator',
+    '轻触按键': 'Tactile Switch',
+    'SW-SMD · 接口': 'SW-SMD · I/O',
+    'SOP-16 · 接口': 'SOP-16 · I/O',
+    'QFN-24 · 接口': 'QFN-24 · I/O',
+    'SOT-223 · 电源': 'SOT-223 · Power',
+    'TVS 阵列': 'TVS Array',
+    'SOT-23 · 电源': 'SOT-23 · Power',
+    '排针 2×20': 'Header 2×20',
+    'HDR-2x20 · 接口': 'HDR-2x20 · I/O',
+    '网络表': 'Netlist',
+    '0 网络': '0 nets',
+    '原理图': 'Schematic',
+    'PCB 布局布线': 'PCB Layout',
+    '加网络标签': 'Add Net Label',
+    '同步到 PCB': 'Sync to PCB',
+    '就绪 · 选一个工程模板开始': 'Ready · Choose a template to start',
+    '两层板 Top/Bottom': '2-layer Top/Bottom',
+    'DRC 检查': 'DRC Check',
+    '运行 DRC': 'Run DRC',
+    '点「运行 DRC」，按检查表逐项检查': 'Click Run DRC to check each rule',
+    '设计检查表': 'Design Checklist',
+    '电源入口保护（保险丝 / TVS / ESD）': 'Power input protection (fuse / TVS / ESD)',
+    '每个芯片电源脚 0.1 μF 去耦': '0.1 μF decoupling at each chip power pin',
+    '晶振靠近 XTAL、走线短': 'Crystal close to XTAL, short traces',
+    'TXD/RXD 交叉': 'TXD/RXD cross-connected',
+    '网络标签无拼写错误': 'No typos in net labels',
+    '板框闭合、留工艺边': 'Closed board outline with tooling rails',
+    '线宽 ≥ 6 mil、电源线 ≥ 15 mil': 'Trace width ≥ 6 mil, power ≥ 15 mil',
+    '丝印不压焊盘、字高 ≥ 0.8 mm': 'Silkscreen clear of pads, text height ≥ 0.8 mm',
+    '生产文件': 'Production Files',
+    'Gerber · 层齐全、单位正确、板框闭合': 'Gerber · complete layers, correct units, closed outline',
+    '钻孔文件 · 孔径与数量匹配': 'Drill file · hole sizes and counts match',
+    'BOM · 位号与 PCB 一致': 'BOM · designators match PCB',
+    '坐标 CPL/Pick&Place · 旋转角与封装方向一致': 'CPL/Pick&Place · rotation matches footprint',
+    '装配图 · 便于手焊与返修': 'Assembly drawing · easy to hand-solder and rework',
+    'LED 限流电阻': 'LED Current-Limiting Resistor',
+    '已知电源电压、LED 压降和目标电流，算限流电阻与功耗。': 'Given supply, LED drop, and target current, compute resistor and power.',
+    '电源 VCC': 'Supply VCC',
+    '目标电流 If': 'Target current If',
+    '电阻色环 / 贴片读数': 'Resistor Color Code / SMD Code',
+    '输入色环颜色或贴片数字，读出阻值。贴片 3 位 ±5%，4 位 ±1%。': 'Enter color bands or SMD digits to read resistance. SMD 3 digits ±5%, 4 digits ±1%.',
+    '当前 ±5%': 'Current ±5%',
+    '3 位：前两位有效，末位为倍率': '3 digits: first two significant, last is multiplier',
+    '4 位：前三位有效，末位为倍率；R 表示小数点': '4 digits: first three significant, last is multiplier; R is decimal point',
+    '例：103 = 10 × 10³ = 10 kΩ': 'e.g. 103 = 10 × 10³ = 10 kΩ',
+    '贴片标注': 'SMD Code',
+    '分压电路计算 / 设计': 'Voltage Divider Calc / Design',
+    '两种用法：给定 R1/R2 算 Vout；或给定目标电压反推电阻，电流不超过上限。': 'Two modes: R1/R2 → Vout, or target voltage → resistors within current limit.',
+    'Vout = Vin × R2/(R1+R2)　·　设计：R总 = Vin/Imax，R2 = R总 × Vout/Vin': 'Vout = Vin × R2/(R1+R2) · Design: Rtotal = Vin/Imax, R2 = Rtotal × Vout/Vin',
+    '输入 Vin': 'Input Vin',
+    '目标 Vout': 'Target Vout',
+    '电流上限': 'Current limit',
+    'RC 时间常数': 'RC Time Constant',
+    '算 τ = RC，以及任意时刻电容充到多少。': 'Compute τ = RC and the capacitor voltage at any time.',
+    '电阻 R': 'Resistor R',
+    '电容 C': 'Capacitor C',
+    '时刻 t': 'Time t',
+    '三极管基极电阻': 'Transistor Base Resistor',
+    'NPN 驱动负载，取 Ib > Ic/β 的 2–5 倍作为基极电流。': 'NPN driving a load: take 2–5× Ic/β as base current.',
+    '驱动电压': 'Drive voltage',
+    '集电极电流 Ic': 'Collector current Ic',
+    '放大系数 β': 'Gain β',
+    '裕量系数 k': 'Margin factor k',
+    '功耗校验': 'Power Check',
+    '算电阻实际功耗，判断是否超过额定功率的 50%–70%。': 'Compute actual resistor power and check against 50–70% of rating.',
+    '电流 I': 'Current I',
+    '额定功率': 'Rated power'
+  };
+
+  /* 正则规则：处理带动态数字/开关状态的文案 */
+  var RULES = [
+    [/^行 (\d+)，列 (\d+)$/, 'Ln $1, Col $2'],
+    [/^(\d+) 条语句$/, '$1 statements'],
+    [/^(\d+) 讲$/, '$1 lessons'],
+    [/^(\d+) \/ (\d+) 字节$/, '$1 / $2 bytes'],
+    [/^(\d+) 位 · /, '$1-bit · '],
+    [/^屏：(1602|12864)$/, 'LCD: $1'],
+    [/^蜂鸣器 · 翻转 (\d+) 次$/, 'Buzzer · $1 toggles'],
+    [/^(.+) · 翻转 (\d+) 次$/, '$1 · $2 toggles'],
+    [/^(.+) · 停$/, '$1 · Stop'],
+    [/^电位器 (\d+)%$/, 'Potentiometer $1%'],
+    [/^数字(\d+)$/, 'Key $1'],
+    [/^全程 (\d+) → (\d+) ms · 电平变化 (\d+) 条 · 通道 (\d+) · 本次运行已结束$/, 'Run $1 → $2 ms · $3 transitions · $4 channels · run finished'],
+    [/^全程 (\d+) → (\d+) ms · 电平变化 (\d+) 条 · 通道 (\d+) · 记录中$/, 'Run $1 → $2 ms · $3 transitions · $4 channels · recording'],
+    [/^P(\d)\.(\d) · 未启用$/, 'P$1.$2 · Disabled'],
+    [/^P(\d)\.(\d) · 就绪$/, 'P$1.$2 · Ready'],
+    [/^P(\d)\.(\d) · 未触摸$/, 'P$1.$2 · Idle'],
+    [/^P(\d)\.(\d) · 已按下$/, 'P$1.$2 · Pressed'],
+    [/^电源 (0x[0-9A-Fa-f]+)$/, 'Power $1'],
+    [/^音量\+ (0x[0-9A-Fa-f]+)$/, 'Vol+ $1'],
+    [/^音量- (0x[0-9A-Fa-f]+)$/, 'Vol- $1'],
+    [/^静音 (0x[0-9A-Fa-f]+)$/, 'Mute $1'],
+    [/^上一曲 (0x[0-9A-Fa-f]+)$/, 'Previous $1'],
+    [/^下一曲 (0x[0-9A-Fa-f]+)$/, 'Next $1'],
+    [/^(电阻|电容|二极管|三极管|电源|开关) · ([A-Z]\d+)$/, function (m, a, b) { return ({ '电阻': 'Resistor', '电容': 'Capacitor', '二极管': 'Diode', '三极管': 'Transistor', '电源': 'Source', '开关': 'Switch' })[a] + ' · ' + b; }],
+    [/^(.+) · 抽头 (.+)$/, '$1 · tap $2'],
+    [/^✓ (.+)，在 (.+) 以内$/, '✓ $1, within $2'],
+    [/^电阻功率 (.+) · 建议额定 ≥ (.+)$/, 'Resistor power $1 · rated ≥ $2 recommended'],
+    [/^当前 I = (.+) · R1 压降 (.+) · R2 压降 (.+)$/, 'Now I = $1 · R1 drop $2 · R2 drop $3'],
+    [/^反推 (.+) → (.+)，I ≤ (.+)：R1 ≥ (.+)，R2 = (.+)$/, 'Design $1 → $2, I ≤ $3: R1 ≥ $4, R2 = $5'],
+    [/^t = (.+) 时充到 (.+)（(.+)τ）$/, 'At t = $1: $2 charged ($3τ)'],
+    [/^所需 Ib = (.+)（Ic\/β × k） · 电阻功耗 (.+)$/, 'Required Ib = $1 (Ic/β × k) · resistor power $2'],
+    [/^占额定值 (.+) · ✓ 在 (.+) 安全线以下$/, '$1 of rating · ✓ below $2 safety line'],
+    [/^Vout = Vin × R2\/\(R1\+R2\) · 设计：R总 = Vin\/Imax，R2 = R总 × Vout\/Vin$/, 'Vout = Vin × R2/(R1+R2) · Design: Rtotal = Vin/Imax, R2 = Rtotal × Vout/Vin']
+  ];
+
+  var EXCLUDE = 'script,style,noscript,textarea,code,pre,.cm-editor,#hl,#code,.report-paper,.rp-doc,' +
+    '#lesson-items,#lesson-chapter,#lesson-goal,#lesson-points,#lesson-verdict,#lesson-code';
+
+  var textOrig = new Map();
+  var attrOrig = new Map();
+  var applying = false;
+  var inited = false;
+
+  function norm(s) { return String(s || '').replace(/\s+/g, ' ').trim(); }
+  function translateCore(raw) {
+    var core = norm(raw);
+    if (!core) return null;
+    if (Object.prototype.hasOwnProperty.call(EN, core)) return EN[core];
+    for (var i = 0; i < RULES.length; i++) {
+      if (RULES[i][0].test(core)) return core.replace(RULES[i][0], RULES[i][1]);
+    }
+    return null;
+  }
+  function translateTextNode(node) {
+    if (!node || node.nodeType !== 3) return;
+    var parent = node.parentElement;
+    if (!parent) return;
+    if (parent.closest && parent.closest(EXCLUDE)) return;
+    if (parent.closest && parent.closest('[data-no-i18n]')) return;
+    var raw = node.nodeValue;
+    var en = translateCore(raw);
+    if (en === null) return;
+    var m = /^(\s*)([\s\S]*?)(\s*)$/.exec(raw);
+    var out = m ? m[1] + en + m[3] : en;
+    if (out === raw) return;
+    textOrig.set(node, raw);
+    node.nodeValue = out;
+  }
+  function translateAttr(el, attr) {
+    if (!el || el.nodeType !== 1) return;
+    if (el.closest && el.closest(EXCLUDE)) return;
+    if (el.closest && el.closest('[data-no-i18n]')) return;
+    var raw = el.getAttribute(attr);
+    if (!raw) return;
+    var en = translateCore(raw);
+    if (en === null || en === raw) return;
+    var map = attrOrig.get(el);
+    if (!map) { map = {}; attrOrig.set(el, map); }
+    map[attr] = raw;
+    applying = true;
+    el.setAttribute(attr, en);
+    applying = false;
+  }
+  function translateElement(el) {
+    if (!el || el.nodeType !== 1) return;
+    if (el.closest && el.closest(EXCLUDE)) return;
+    ['title', 'aria-label', 'placeholder'].forEach(function (a) {
+      if (el.hasAttribute(a)) translateAttr(el, a);
+    });
+  }
+  function walk(root) {
+    if (!root) return;
+    if (root.nodeType === 3) { translateTextNode(root); return; }
+    if (root.nodeType !== 1 && root.nodeType !== 11) return;
+    if (root.nodeType === 1) translateElement(root);
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, null);
+    var n;
+    while ((n = walker.nextNode())) {
+      if (n.nodeType === 3) translateTextNode(n);
+      else translateElement(n);
+    }
+  }
+  function restoreAll() {
+    applying = true;
+    textOrig.forEach(function (orig, node) {
+      try { node.nodeValue = orig; } catch (e) {}
+    });
+    attrOrig.forEach(function (map, el) {
+      try { Object.keys(map).forEach(function (a) { el.setAttribute(a, map[a]); }); } catch (e) {}
+    });
+    textOrig.clear();
+    attrOrig.clear();
+    applying = false;
+  }
+  function syncButton() {
+    var b = document.getElementById('btn-lang');
+    if (!b) return;
+    if (lang === 'en') {
+      b.textContent = '中文';
+      b.setAttribute('title', 'Switch to Chinese');
+      b.setAttribute('aria-label', '中文：Switch to Chinese');
+    } else {
+      b.textContent = 'EN';
+      b.setAttribute('title', '切换到英文界面');
+      b.setAttribute('aria-label', 'EN：切换到英文界面');
+    }
+  }
+  function applyLang(next) {
+    lang = next === 'en' ? 'en' : 'zh';
+    try { localStorage.setItem(KEY, lang); } catch (e) {}
+    var html = document.documentElement;
+    html.setAttribute('lang', lang === 'en' ? 'en' : 'zh-CN');
+    applying = true;
+    if (lang === 'en') walk(document.body);
+    else restoreAll();
+    applying = false;
+    document.title = lang === 'en' ? 'MCU Virtual Lab' : 'MCU 虚拟实验台';
+    syncButton();
+    /* 通知内嵌的引脚板 / 电路页 iframe 同步语言 */
+    try {
+      ['hw-frame', 'lab-frame'].forEach(function (id) {
+        var fr = document.getElementById(id);
+        if (fr && fr.contentWindow) fr.contentWindow.postMessage({ type: 'c51:lang', lang: lang }, '*');
+      });
+    } catch (e) {}
+  }
+  function init() {
+    if (inited) return;
+    inited = true;
+    var btn = document.getElementById('btn-lang');
+    if (btn) {
+      btn.addEventListener('click', function () { applyLang(lang === 'en' ? 'zh' : 'en'); });
+    }
+    window.addEventListener('message', function (ev) {
+      var d = ev && ev.data;
+      if (d && d.type === 'c51:lang' && (d.lang === 'en' || d.lang === 'zh')) applyLang(d.lang);
+      /* 子页面脚本晚于切换完成加载时，收到 ready 再补发一次当前语言 */
+      if (d && d.type === 'hw:ready' && window.top === window) {
+        try {
+          var srcWin = ev.source;
+          if (srcWin) {
+            ['hw-frame', 'lab-frame'].forEach(function (id) {
+              var fr = document.getElementById(id);
+              if (fr && fr.contentWindow === srcWin) srcWin.postMessage({ type: 'c51:lang', lang: lang }, '*');
+            });
+          }
+        } catch (e) {}
+      }
+    });
+    applyLang(lang);
+    var mo = new MutationObserver(function (muts) {
+      if (lang !== 'en' || applying) return;
+      for (var i = 0; i < muts.length; i++) {
+        var m = muts[i];
+        if (m.type === 'characterData') translateTextNode(m.target);
+        else if (m.type === 'attributes') translateAttr(m.target, m.attributeName);
+        else if (m.type === 'childList') {
+          for (var j = 0; j < m.addedNodes.length; j++) walk(m.addedNodes[j]);
+        }
+      }
+    });
+    mo.observe(document.body, {
+      childList: true, subtree: true, characterData: true,
+      attributes: true, attributeFilter: ['title', 'aria-label', 'placeholder']
+    });
+  }
+
+  /* 读取元素内「翻译前」的中文文本：用于实验报告等必须保持中文的内容生成 */
+  function originalText(el, sep) {
+    if (!el) return '';
+    var parts = [];
+    var walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null);
+    var n;
+    while ((n = walker.nextNode())) {
+      parts.push(textOrig.has(n) ? textOrig.get(n) : n.nodeValue);
+    }
+    return parts.join(sep === undefined ? '\n' : sep);
+  }
+
+  window.I18N = {
+    init: init,
+    lang: function () { return lang; },
+    isEn: function () { return lang === 'en'; },
+    setLang: applyLang,
+    toggle: function () { applyLang(lang === 'en' ? 'zh' : 'en'); },
+    t: function (zh, en) { return lang === 'en' ? en : zh; },
+    translate: function (s) { return lang === 'en' ? (translateCore(s) || s) : s; },
+    originalText: originalText,
+    dict: EN
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();

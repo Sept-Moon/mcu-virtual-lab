@@ -386,6 +386,8 @@ html.desktop.light .dm-title, html.desktop.light .dm-head { color: rgba(36, 56, 
   background: rgba(255, 255, 255, .14);
 }
 .head-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lang-btn { min-width: 46px; padding: 0 11px; font-weight: 600; letter-spacing: .02em; }
+html[lang="en"] .lang-btn { font-family: var(--sans); }
 
 /* ---------------- 亮暗开关：太阳 / 月亮分段滑轨 ----------------
    结构照参考图：一条胶囊轨道 + 两枚图标（太阳在左、月亮在右）+ 压在当前档位上的白色圆滑块。
@@ -5205,6 +5207,101 @@ html.ios #cm-host .cm-focused .cm-selectionBackground { background: rgba(0, 122,
   html.ios #cm-host .cm-content { font-size: var(--fs-7); line-height: 27px; }
 }
 
+/* ---------------- 实验报告弹窗 ---------------- */
+.report-dlg { width: min(1060px, 95vw); max-height: 92vh; padding: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--panel); }
+html.ios .report-dlg {
+  width: min(1060px, 95vw); max-height: 92vh; padding: 0;
+  background: var(--panel); backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+html.ios .report-dlg .report-head h3 { margin: 0; font: 500 18px var(--sans); letter-spacing: .04em; text-align: left; }
+html.ios .report-dlg .report-field input,
+html.ios .report-dlg .report-field textarea {
+  padding: 7px 9px; border: 1px solid var(--line); border-radius: 7px;
+  background: var(--inset, #0c0e12); color: var(--ink); font: inherit; font-size: 12.5px;
+}
+html.ios .report-dlg .report-field input:focus,
+html.ios .report-dlg .report-field textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+html.ios .report-dlg .report-opts input { padding: 0; }
+.report-dlg .report-opts input[type="checkbox"],
+html.ios .report-dlg .report-opts input[type="checkbox"] {
+  width: 15px; height: 15px; flex: none; margin: 0; padding: 0;
+  border: 0; border-radius: 3px; background: transparent; box-shadow: none;
+}
+.report-dlg .report-opts label { white-space: nowrap; }
+.report-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px 20px 14px; border-bottom: 1px solid var(--line-soft); }
+.report-head h3 { margin: 0; font-size: 18px; letter-spacing: .04em; }
+.report-sub { margin: 4px 0 0; font-size: 12px; color: var(--muted); line-height: 1.5; }
+.report-x { width: 30px; height: 30px; padding: 0; font-size: 20px; line-height: 1; border-radius: 8px; flex: none; }
+.report-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 280px minmax(0, 1fr); }
+.report-side { padding: 14px 16px 16px; border-right: 1px solid var(--line-soft); overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.report-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.report-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.report-field input, .report-field textarea { width: 100%; box-sizing: border-box; padding: 7px 9px; border-radius: 7px; border: 1px solid var(--line); background: var(--inset, #0c0e12); color: var(--ink); font: inherit; font-size: 12.5px; outline: none; resize: vertical; }
+.report-field input:focus, .report-field textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.report-opts { border: 1px solid var(--line-soft); border-radius: 8px; padding: 8px 10px 10px; margin: 2px 0 0; display: flex; flex-direction: column; gap: 6px; }
+.report-opts legend { padding: 0 6px; font-size: 11px; color: var(--faint); letter-spacing: .06em; }
+.report-opts label { display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--muted); cursor: pointer; }
+.report-opts input { accent-color: var(--accent); }
+.report-paper-wrap { overflow: auto; padding: 16px 18px 20px; background: var(--panel-soft); }
+html.light .report-paper-wrap { background: #e8ecf1; }
+.report-paper { width: min(100%, 760px); margin: 0 auto; background: #fff; color: #1f2933; border-radius: 5px; box-shadow: 0 12px 34px rgba(0, 0, 0, .35); padding: 30px 34px 34px; font-family: -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif; font-size: 13px; line-height: 1.68; }
+html.light .report-paper { box-shadow: 0 10px 26px rgba(15, 23, 42, .16); }
+.report-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 18px; border-top: 1px solid var(--line-soft); flex-wrap: wrap; }
+.report-tip { font-size: 11.5px; color: var(--faint); }
+.report-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.report-actions .ghost, .report-actions .play { height: 34px; padding: 0 14px; font-size: 12.5px; }
+@media (max-width: 820px) {
+  .report-dlg, html.ios .report-dlg { width: 96vw; max-height: 94vh; }
+  .report-body { grid-template-columns: 1fr; overflow-y: auto; }
+  .report-side { border-right: 0; border-bottom: 1px solid var(--line-soft); overflow: visible; }
+  .report-paper-wrap { overflow: visible; }
+  .report-paper { padding: 22px 20px 26px; }
+}
+/* 报告纸面排版 */
+.rp-doc { color: #1f2933; }
+.rp-kicker { display: flex; align-items: center; justify-content: space-between; font-size: 11px; letter-spacing: .14em; color: #0b6bb8; font-weight: 700; border-bottom: 2px solid #0b6bb8; padding-bottom: 8px; margin-bottom: 16px; }
+.rp-kicker span:last-child { color: #8a94a3; font-weight: 500; letter-spacing: .04em; }
+.rp-title { margin: 0 0 14px; font-size: 23px; line-height: 1.3; color: #111827; letter-spacing: .01em; }
+.rp-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 18px; padding: 12px 14px; margin: 0 0 18px; border: 1px solid #e3e8ef; border-radius: 6px; background: #f8fafc; font-size: 12px; }
+.rp-meta div { display: flex; gap: 8px; min-width: 0; }
+.rp-meta b { flex: none; width: 68px; color: #667085; font-weight: 500; }
+.rp-meta span { color: #1f2933; word-break: break-all; }
+.rp-sec { margin-top: 20px; }
+.rp-sec-h { display: flex; align-items: center; gap: 8px; margin: 0 0 9px; font-size: 14px; font-weight: 700; color: #111827; }
+.rp-sec-h i { display: inline-flex; width: 20px; height: 20px; align-items: center; justify-content: center; border-radius: 5px; background: #0b6bb8; color: #fff; font-style: normal; font-size: 11px; flex: none; }
+.rp-sec-h em { font-style: normal; font-weight: 500; font-size: 11px; color: #8a94a3; margin-left: auto; }
+.rp-p { margin: 0 0 8px; white-space: pre-wrap; color: #344054; }
+.rp-empty { color: #98a2b3; font-style: italic; }
+.rp-file { margin: 6px 0 10px; }
+.rp-file-h { display: flex; justify-content: space-between; font-size: 11px; color: #667085; margin-bottom: 4px; font-family: ui-monospace, Consolas, monospace; }
+.rp-code { margin: 0; padding: 10px 12px; background: #f6f8fa; border: 1px solid #e3e8ef; border-left: 3px solid #0b6bb8; border-radius: 4px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; color: #1f2933; }
+.rp-diag { margin: 0; padding: 9px 12px; background: #f8fafc; border: 1px dashed #cfd8e3; border-radius: 4px; font-family: ui-monospace, Consolas, monospace; font-size: 11px; white-space: pre-wrap; color: #344054; }
+.rp-sub { margin: 10px 0 4px; font-size: 12px; color: #475467; font-weight: 600; }
+.rp-ports { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 6px 0 8px; }
+.rp-port { border: 1px solid #e3e8ef; border-radius: 5px; padding: 6px 8px; background: #fbfcfe; }
+.rp-port b { display: block; font-size: 10px; color: #667085; letter-spacing: .06em; }
+.rp-port code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: #0b4f86; }
+.rp-kv { display: grid; grid-template-columns: 92px 1fr; gap: 4px 10px; font-size: 12px; margin: 4px 0 6px; }
+.rp-kv dt { color: #667085; }
+.rp-kv dd { margin: 0; color: #1f2933; word-break: break-word; }
+.rp-pre { margin: 4px 0 8px; padding: 9px 12px; background: #f6f8fa; border: 1px solid #e3e8ef; border-radius: 4px; font-family: ui-monospace, Consolas, monospace; font-size: 11px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; max-height: 240px; overflow: hidden; }
+.rp-note { font-size: 10px; color: #8a94a3; }
+.rp-wave { margin: 6px 0 8px; padding: 8px; border: 1px solid #e3e8ef; border-radius: 5px; background: #fbfdff; overflow: hidden; }
+.rp-wave svg { display: block; width: 100%; height: auto; }
+.rp-wave-note { font-size: 11px; color: #8a94a3; margin-top: 4px; }
+.rp-foot { margin-top: 22px; padding-top: 10px; border-top: 1px solid #e3e8ef; font-size: 11px; color: #98a2b3; display: flex; justify-content: space-between; }
+
+/* ---------------- 英文界面适配：长文案不挤压、不重叠 ---------------- */
+html[lang="en"] .transport .circle { width: auto; min-width: 33px; padding: 0 6px; }
+html[lang="en"] .transport .circle .tl { font-size: 9px; line-height: 1.05; letter-spacing: 0; }
+html[lang="en"] .proj-f { flex-wrap: wrap; row-gap: 4px; }
+html[lang="en"] .proj-f button { flex: 1 1 auto; padding: 6px 8px; white-space: nowrap; }
+html[lang="en"] .report-body { grid-template-columns: 310px minmax(0, 1fr); }
+html[lang="en"] .report-opts label { white-space: nowrap; }
+@media (max-width: 820px) {
+  html[lang="en"] .report-body { grid-template-columns: 1fr; }
+}
+
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <script>
@@ -5217,6 +5314,9 @@ try {
     var tcSaved = document.querySelector('meta[name="theme-color"]');
     if (tcSaved) tcSaved.setAttribute('content', '#f2f2f7');
   }
+} catch (e) {}
+try {
+  if (localStorage.getItem('c51.lang') === 'en') document.documentElement.setAttribute('lang', 'en');
 } catch (e) {}
 /* 桌面版标记：只在 Electron 里显示软件外壳，网页保持原样。
    桌面版不套 iOS 皮肤，只撤掉 ios；亮暗选择仍沿用用户上次的设置（标题栏里有开关）。 */
@@ -5265,6 +5365,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     <b>MCU</b>
   </div>
   <div class="head-right">
+    <button id="btn-lang" class="head-btn lang-btn" type="button" data-no-i18n title="切换到英文界面" aria-label="EN：切换到英文界面">EN</button>
     <button id="btn-share" class="head-btn" type="button" title="复制带工程的分享链接">分享</button>
     <button id="btn-keys" class="head-btn" type="button" title="快捷键一览" aria-label="查看快捷键">?</button>
     <button id="btn-theme" class="theme-sw" type="button" title="切换浅色 / 深色主题" aria-label="切换浅色或深色主题" aria-pressed="false">
@@ -5439,7 +5540,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <button id="btn-save-proj" type="button" title="把整个工程（文件、分组、标签）保存成一个 .json 文件">保存工程</button>
               <button id="btn-load-proj" type="button" title="打开工程：选一次工程根目录，自动查找 project.uvproj / .uvprojx 或 .c51proj.json">打开工程</button>
               <button id="btn-export" type="button" title="导出源码 ZIP；C51（.uvproj）/ SDCC 工程在来源菜单或「菜单 → 文件」里导出">导出</button>
-              <button id="btn-report" type="button" title="导出实验报告：代码 + 诊断 + 运行状态（Markdown）">报告</button>
+              <button id="btn-report" type="button" title="实验报告：预览、编辑并导出 HTML / PDF / Markdown">报告</button>
             </div>
             <input id="proj-input" type="file" accept=".json,.uvproj,.uvprojx,application/json,text/xml" hidden>
           </aside>
@@ -5944,7 +6045,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     <span class="sp"></span>
     <button id="btn-bounce" class="ghost" data-legacy-chip title="模拟真实按键 5~20 ms 的接触抖动，用来验证消抖代码">抖动：关</button>
     <button id="btn-sound" class="ghost" data-legacy-chip>声音：关</button>
-    <button id="btn-lcd" class="ghost" data-legacy-chip title="在 LCD1602 和 LCD12864（ST7920）之间切换；两块屏共用 P0 与 P2.5~P2.7">屏：1602</button>
+    <button id="btn-lcd" class="ghost" data-legacy-chip title="在 LCD1602 和 LCD12864（ST7920，字符 + GDRAM 图形）之间切换；两块屏共用 P0 与 P2.5~P2.7">屏：1602</button>
     <button id="btn-nrf" class="ghost" data-legacy-chip title="启用 NRF24L01：P1.0 CE、P1.1 CSN、P1.2 SCK、P1.3 MOSI、P1.4 MISO；虚拟对端同信道回环">无线：关</button>
     <button id="btn-zoom" class="ghost">放大看板</button>
     <button id="ba-run" class="ghost" data-arm-chip type="button" hidden>暂停</button>
@@ -6919,6 +7020,58 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
   </div>
 </div>
 
+<div class="dlg-mask" id="report-mask" aria-hidden="true">
+  <div class="dlg report-dlg" role="dialog" aria-modal="true" aria-labelledby="report-title">
+    <div class="report-head">
+      <div>
+        <h3 id="report-title">实验报告</h3>
+        <p class="report-sub">填好信息，右侧实时预览；可导出 HTML、保存 Markdown 或直接打印成 PDF。</p>
+      </div>
+      <button id="report-close" class="ghost report-x" type="button" aria-label="关闭实验报告">×</button>
+    </div>
+    <div class="report-body">
+      <aside class="report-side" aria-label="报告设置">
+        <label class="report-field"><span>实验题目</span>
+          <input id="report-f-title" type="text" maxlength="80" placeholder="实验题目">
+        </label>
+        <div class="report-row2">
+          <label class="report-field"><span>姓名</span>
+            <input id="report-f-name" type="text" maxlength="40" placeholder="姓名">
+          </label>
+          <label class="report-field"><span>学号 / 班级</span>
+            <input id="report-f-id" type="text" maxlength="40" placeholder="学号或班级">
+          </label>
+        </div>
+        <label class="report-field"><span>实验目的</span>
+          <textarea id="report-f-goal" rows="3" placeholder="例如：掌握 ST7920 图形模式与 GDRAM 写入方法"></textarea>
+        </label>
+        <label class="report-field"><span>实验总结</span>
+          <textarea id="report-f-summary" rows="4" placeholder="写下观察到的现象、遇到的问题和收获（可留空）"></textarea>
+        </label>
+        <fieldset class="report-opts">
+          <legend>包含栏目</legend>
+          <label><input type="checkbox" id="report-opt-code" checked> 实验代码</label>
+          <label><input type="checkbox" id="report-opt-diag" checked> 编译与诊断</label>
+          <label><input type="checkbox" id="report-opt-run" checked> 运行观察（端口 / 串口 / 屏幕）</label>
+          <label><input type="checkbox" id="report-opt-wave" checked> 时序波形图</label>
+          <label><input type="checkbox" id="report-opt-log" checked> 控制台记录</label>
+        </fieldset>
+      </aside>
+      <section class="report-paper-wrap" aria-label="报告预览">
+        <div class="report-paper" id="report-preview"></div>
+      </section>
+    </div>
+    <div class="report-foot">
+      <span class="report-tip" id="report-tip">预览随输入实时更新 · 内容只保存在本机</span>
+      <div class="report-actions">
+        <button id="report-md" class="ghost" type="button">下载 Markdown</button>
+        <button id="report-html" class="ghost" type="button">下载 HTML</button>
+        <button id="report-print" class="play sm" type="button">打印 / 存为 PDF</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
 /*! https://github.com/leeoniya/uPlot (v1.6.32) */
 var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="height",i="top",o="bottom",s="left",r="right",u="#000",a=u+"0",f="mousemove",c="mousedown",h="mouseup",d="mouseenter",p="mouseleave",m="dblclick",g="change",x="dppxchange",w="--",_="undefined"!=typeof window,b=_?document:null,v=_?window:null,k=_?navigator:null;let y,M;function S(l,e){if(null!=e){let t=l.classList;!t.contains(e)&&t.add(e)}}function T(l,e){let t=l.classList;t.contains(e)&&t.remove(e)}function E(l,e,t){l.style[e]=t+"px"}function z(l,e,t,n){let i=b.createElement(l);return null!=e&&S(i,e),null!=t&&t.insertBefore(i,n),i}function D(l,e){return z("div",l,e)}const P=new WeakMap;function A(e,t,n,i,o){let s="translate("+t+"px,"+n+"px)";s!=P.get(e)&&(e.style.transform=s,P.set(e,s),0>t||0>n||t>i||n>o?S(e,l):T(e,l))}const W=new WeakMap;function Y(l,e,t){let n=e+t;n!=W.get(l)&&(W.set(l,n),l.style.background=e,l.style.borderColor=t)}const C=new WeakMap;function H(l,e,t,n){let i=e+""+t;i!=C.get(l)&&(C.set(l,i),l.style.height=t+"px",l.style.width=e+"px",l.style.marginLeft=n?-e/2+"px":0,l.style.marginTop=n?-t/2+"px":0)}const F={passive:!0},R={...F,capture:!0};function G(l,e,t,n){e.addEventListener(l,t,n?R:F)}function I(l,e,t){e.removeEventListener(l,t,F)}function L(l,e,t,n){let i;t=t||0;let o=2147483647>=(n=n||e.length-1);for(;n-t>1;)i=o?t+n>>1:sl((t+n)/2),l>e[i]?t=i:n=i;return l-e[t]>e[n]-l?n:t}function O(l){return(e,t,n)=>{let i=-1,o=-1;for(let o=t;n>=o;o++)if(l(e[o])){i=o;break}for(let i=n;i>=t;i--)if(l(e[i])){o=i;break}return[i,o]}}_&&function l(){let e=devicePixelRatio;y!=e&&(y=e,M&&I(g,M,l),M=matchMedia(`(min-resolution: ${y-.001}dppx) and (max-resolution: ${y+.001}dppx)`),G(g,M,l),v.dispatchEvent(new CustomEvent(x)))}();const N=l=>null!=l,j=l=>null!=l&&l>0,U=O(N),V=O(j);function B(l,e,t,n){let i=hl(l),o=hl(e);l==e&&(-1==i?(l*=t,e/=t):(l/=t,e*=t));let s=10==t?dl:pl,r=1==o?ul:sl,u=(1==i?sl:ul)(s(ol(l))),a=r(s(ol(e))),f=cl(t,u),c=cl(t,a);return 10==t&&(0>u&&(f=Al(f,-u)),0>a&&(c=Al(c,-a))),n||2==t?(l=f*i,e=c*o):(l=Pl(l,f),e=Dl(e,c)),[l,e]}function $(l,e,t,n){let i=B(l,e,t,n);return 0==l&&(i[0]=0),0==e&&(i[1]=0),i}const J=.1,q={mode:3,pad:J},K={pad:0,soft:null,mode:0},X={min:K,max:K};function Z(l,e,t,n){return Ol(t)?ll(l,e,t):(K.pad=t,K.soft=n?0:null,K.mode=n?3:0,ll(l,e,X))}function Q(l,e){return null==l?e:l}function ll(l,e,t){let n=t.min,i=t.max,o=Q(n.pad,0),s=Q(i.pad,0),r=Q(n.hard,-gl),u=Q(i.hard,gl),a=Q(n.soft,gl),f=Q(i.soft,-gl),c=Q(n.mode,0),h=Q(i.mode,0),d=e-l,p=dl(d),m=fl(ol(l),ol(e)),g=dl(m),x=ol(g-p);(1e-24>d||x>10)&&(d=0,0!=l&&0!=e||(d=1e-24,2==c&&a!=gl&&(o=0),2==h&&f!=-gl&&(s=0)));let w=d||m||1e3,_=dl(w),b=cl(10,sl(_)),v=Al(Pl(l-w*(0==d?0==l?.1:1:o),b/10),24),k=a>l||1!=c&&(3!=c||v>a)&&(2!=c||a>v)?gl:a,y=fl(r,k>v&&l>=k?k:al(k,v)),M=Al(Dl(e+w*(0==d?0==e?.1:1:s),b/10),24),S=e>f||1!=h&&(3!=h||f>M)&&(2!=h||M>f)?-gl:f,T=al(u,M>S&&S>=e?S:fl(S,M));return y==T&&0==y&&(T=100),[y,T]}const el=new Intl.NumberFormat(_?k.language:"en-US"),tl=l=>el.format(l),nl=Math,il=nl.PI,ol=nl.abs,sl=nl.floor,rl=nl.round,ul=nl.ceil,al=nl.min,fl=nl.max,cl=nl.pow,hl=nl.sign,dl=nl.log10,pl=nl.log2,ml=(l,e=1)=>nl.asinh(l/e),gl=1/0;function xl(l){return 1+(0|dl((l^l>>31)-(l>>31)))}function wl(l,e,t){return al(fl(l,e),t)}function _l(l){return"function"==typeof l}function bl(l){return _l(l)?l:()=>l}const vl=l=>l,kl=(l,e)=>e,yl=()=>null,Ml=()=>!0,Sl=(l,e)=>l==e,Tl=/\.\d*?(?=9{6,}|0{6,})/gm,El=l=>{if(Il(l)||Wl.has(l))return l;const e=""+l,t=e.match(Tl);if(null==t)return l;let n=t[0].length-1;if(-1!=e.indexOf("e-")){let[l,t]=e.split("e");return+`${El(l)}e${t}`}return Al(l,n)};function zl(l,e){return El(Al(El(l/e))*e)}function Dl(l,e){return El(ul(El(l/e))*e)}function Pl(l,e){return El(sl(El(l/e))*e)}function Al(l,e=0){if(Il(l))return l;let t=10**e;return rl(l*t*(1+Number.EPSILON))/t}const Wl=new Map;function Yl(l){return((""+l).split(".")[1]||"").length}function Cl(l,e,t,n){let i=[],o=n.map(Yl);for(let s=e;t>s;s++){let e=ol(s),t=Al(cl(l,s),e);for(let r=0;n.length>r;r++){let u=10==l?+`${n[r]}e${s}`:n[r]*t,a=(0>s?e:0)+(o[r]>s?o[r]:0),f=10==l?u:Al(u,a);i.push(f),Wl.set(f,a)}}return i}const Hl={},Fl=[],Rl=[null,null],Gl=Array.isArray,Il=Number.isInteger;function Ll(l){return"string"==typeof l}function Ol(l){let e=!1;if(null!=l){let t=l.constructor;e=null==t||t==Object}return e}function Nl(l){return null!=l&&"object"==typeof l}const jl=Object.getPrototypeOf(Uint8Array),Ul="__proto__";function Vl(l,e=Ol){let t;if(Gl(l)){let n=l.find((l=>null!=l));if(Gl(n)||e(n)){t=Array(l.length);for(let n=0;l.length>n;n++)t[n]=Vl(l[n],e)}else t=l.slice()}else if(l instanceof jl)t=l.slice();else if(e(l)){t={};for(let n in l)n!=Ul&&(t[n]=Vl(l[n],e))}else t=l;return t}function Bl(l){let e=arguments;for(let t=1;e.length>t;t++){let n=e[t];for(let e in n)e!=Ul&&(Ol(l[e])?Bl(l[e],Vl(n[e])):l[e]=Vl(n[e]))}return l}function $l(l,e,t){for(let n,i=0,o=-1;e.length>i;i++){let s=e[i];if(s>o){for(n=s-1;n>=0&&null==l[n];)l[n--]=null;for(n=s+1;t>n&&null==l[n];)l[o=n++]=null}}}const Jl="undefined"==typeof queueMicrotask?l=>Promise.resolve().then(l):queueMicrotask,ql=["January","February","March","April","May","June","July","August","September","October","November","December"],Kl=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];function Xl(l){return l.slice(0,3)}const Zl=Kl.map(Xl),Ql=ql.map(Xl),le={MMMM:ql,MMM:Ql,WWWW:Kl,WWW:Zl};function ee(l){return(10>l?"0":"")+l}const te={YYYY:l=>l.getFullYear(),YY:l=>(l.getFullYear()+"").slice(2),MMMM:(l,e)=>e.MMMM[l.getMonth()],MMM:(l,e)=>e.MMM[l.getMonth()],MM:l=>ee(l.getMonth()+1),M:l=>l.getMonth()+1,DD:l=>ee(l.getDate()),D:l=>l.getDate(),WWWW:(l,e)=>e.WWWW[l.getDay()],WWW:(l,e)=>e.WWW[l.getDay()],HH:l=>ee(l.getHours()),H:l=>l.getHours(),h:l=>{let e=l.getHours();return 0==e?12:e>12?e-12:e},AA:l=>12>l.getHours()?"AM":"PM",aa:l=>12>l.getHours()?"am":"pm",a:l=>12>l.getHours()?"a":"p",mm:l=>ee(l.getMinutes()),m:l=>l.getMinutes(),ss:l=>ee(l.getSeconds()),s:l=>l.getSeconds(),fff:l=>function(l){return(10>l?"00":100>l?"0":"")+l}(l.getMilliseconds())};function ne(l,e){e=e||le;let t,n=[],i=/\{([a-z]+)\}|[^{]+/gi;for(;t=i.exec(l);)n.push("{"==t[0][0]?te[t[1]]:t[0]);return l=>{let t="";for(let i=0;n.length>i;i++)t+="string"==typeof n[i]?n[i]:n[i](l,e);return t}}const ie=(new Intl.DateTimeFormat).resolvedOptions().timeZone,oe=l=>l%1==0,se=[1,2,2.5,5],re=Cl(10,-32,0,se),ue=Cl(10,0,32,se),ae=ue.filter(oe),fe=re.concat(ue),ce="{YYYY}",he="\n"+ce,de="{M}/{D}",pe="\n"+de,me=pe+"/{YY}",ge="{aa}",xe="{h}:{mm}"+ge,we="\n"+xe,_e=":{ss}",be=null;function ve(l){let e=1e3*l,t=60*e,n=60*t,i=24*n,o=30*i,s=365*i;return[(1==l?Cl(10,0,3,se).filter(oe):Cl(10,-3,0,se)).concat([e,5*e,10*e,15*e,30*e,t,5*t,10*t,15*t,30*t,n,2*n,3*n,4*n,6*n,8*n,12*n,i,2*i,3*i,4*i,5*i,6*i,7*i,8*i,9*i,10*i,15*i,o,2*o,3*o,4*o,6*o,s,2*s,5*s,10*s,25*s,50*s,100*s]),[[s,ce,be,be,be,be,be,be,1],[28*i,"{MMM}",he,be,be,be,be,be,1],[i,de,he,be,be,be,be,be,1],[n,"{h}"+ge,me,be,pe,be,be,be,1],[t,xe,me,be,pe,be,be,be,1],[e,_e,me+" "+xe,be,pe+" "+xe,be,we,be,1],[l,_e+".{fff}",me+" "+xe,be,pe+" "+xe,be,we,be,1]],function(e){return(r,u,a,f,c,h)=>{let d=[],p=c>=s,m=c>=o&&s>c,g=e(a),x=Al(g*l,3),w=Pe(g.getFullYear(),p?0:g.getMonth(),m||p?1:g.getDate()),_=Al(w*l,3);if(m||p){let t=m?c/o:0,n=p?c/s:0,i=x==_?x:Al(Pe(w.getFullYear()+n,w.getMonth()+t,1)*l,3),r=new Date(rl(i/l)),u=r.getFullYear(),a=r.getMonth();for(let o=0;f>=i;o++){let s=Pe(u+n*o,a+t*o,1),r=s-e(Al(s*l,3));i=Al((+s+r)*l,3),i>f||d.push(i)}}else{let o=i>c?c:i,s=_+(sl(a)-sl(x))+Dl(x-_,o);d.push(s);let p=e(s),m=p.getHours()+p.getMinutes()/t+p.getSeconds()/n,g=c/n,w=h/r.axes[u]._space;for(;s=Al(s+c,1==l?0:3),f>=s;)if(g>1){let l=sl(Al(m+g,6))%24,t=e(s).getHours()-l;t>1&&(t=-1),s-=t*n,m=(m+g)%24,.7>Al((s-d[d.length-1])/c,3)*w||d.push(s)}else d.push(s)}return d}}]}const[ke,ye,Me]=ve(1),[Se,Te,Ee]=ve(.001);function ze(l,e){return l.map((l=>l.map(((t,n)=>0==n||8==n||null==t?t:e(1==n||0==l[8]?t:l[1]+t)))))}function De(l,e){return(t,n,i,o,s)=>{let r,u,a,f,c,h,d=e.find((l=>s>=l[0]))||e[e.length-1];return n.map((e=>{let t=l(e),n=t.getFullYear(),i=t.getMonth(),o=t.getDate(),s=t.getHours(),p=t.getMinutes(),m=t.getSeconds(),g=n!=r&&d[2]||i!=u&&d[3]||o!=a&&d[4]||s!=f&&d[5]||p!=c&&d[6]||m!=h&&d[7]||d[1];return r=n,u=i,a=o,f=s,c=p,h=m,g(t)}))}}function Pe(l,e,t){return new Date(l,e,t)}function Ae(l,e){return e(l)}function We(l,e){return(t,n,i,o)=>null==o?w:e(l(n))}Cl(2,-53,53,[1]);const Ye={show:!0,live:!0,isolate:!1,mount:()=>{},markers:{show:!0,width:2,stroke:function(l,e){let t=l.series[e];return t.width?t.stroke(l,e):t.points.width?t.points.stroke(l,e):null},fill:function(l,e){return l.series[e].fill(l,e)},dash:"solid"},idx:null,idxs:null,values:[]},Ce=[0,0];function He(l,e,t,n=!0){return l=>{0==l.button&&(!n||l.target==e)&&t(l)}}function Fe(l,e,t,n=!0){return l=>{(!n||l.target==e)&&t(l)}}const Re={show:!0,x:!0,y:!0,lock:!1,move:function(l,e,t){return Ce[0]=e,Ce[1]=t,Ce},points:{one:!1,show:function(l,e){let i=l.cursor.points,o=D(),s=i.size(l,e);E(o,t,s),E(o,n,s);let r=s/-2;E(o,"marginLeft",r),E(o,"marginTop",r);let u=i.width(l,e,s);return u&&E(o,"borderWidth",u),o},size:function(l,e){return l.series[e].points.size},width:0,stroke:function(l,e){let t=l.series[e].points;return t._stroke||t._fill},fill:function(l,e){let t=l.series[e].points;return t._fill||t._stroke}},bind:{mousedown:He,mouseup:He,click:He,dblclick:He,mousemove:Fe,mouseleave:Fe,mouseenter:Fe},drag:{setScale:!0,x:!0,y:!1,dist:0,uni:null,click:(l,e)=>{e.stopPropagation(),e.stopImmediatePropagation()},_x:!1,_y:!1},focus:{dist:(l,e,t,n,i)=>n-i,prox:-1,bias:0},hover:{skip:[void 0],prox:null,bias:0},left:-10,top:-10,idx:null,dataIdx:null,idxs:null,event:null},Ge={show:!0,stroke:"rgba(0,0,0,0.07)",width:2},Ie=Bl({},Ge,{filter:kl}),Le=Bl({},Ie,{size:10}),Oe=Bl({},Ge,{show:!1}),Ne='12px system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"',je="bold "+Ne,Ue={show:!0,scale:"x",stroke:u,space:50,gap:5,alignTo:1,size:50,labelGap:0,labelSize:30,labelFont:je,side:2,grid:Ie,ticks:Le,border:Oe,font:Ne,lineGap:1.5,rotate:0},Ve={show:!0,scale:"x",auto:!1,sorted:1,min:gl,max:-gl,idxs:[]};function Be(l,e){return e.map((l=>null==l?"":tl(l)))}function $e(l,e,t,n,i,o,s){let r=[],u=Wl.get(i)||0;for(let l=t=s?t:Al(Dl(t,i),u);n>=l;l=Al(l+i,u))r.push(Object.is(l,-0)?0:l);return r}function Je(l,e,t,n,i){const o=[],s=l.scales[l.axes[e].scale].log,r=sl((10==s?dl:pl)(t));i=cl(s,r),10==s&&(i=fe[L(i,fe)]);let u=t,a=i*s;10==s&&(a=fe[L(a,fe)]);do{o.push(u),u+=i,10!=s||Wl.has(u)||(u=Al(u,Wl.get(i))),a>u||(a=(i=u)*s,10==s&&(a=fe[L(a,fe)]))}while(n>=u);return o}function qe(l,e,t,n,i){let o=l.scales[l.axes[e].scale].asinh,s=n>o?Je(l,e,fl(o,t),n,i):[o],r=0>n||t>0?[]:[0];return(-o>t?Je(l,e,fl(o,-n),-t,i):[o]).reverse().map((l=>-l)).concat(r,s)}const Ke=/./,Xe=/[12357]/,Ze=/[125]/,Qe=/1/,lt=(l,e,t,n)=>l.map(((l,i)=>4==e&&0==l||i%n==0&&t.test(l.toExponential()[0>l?1:0])?l:null));function et(l,e,t){let n=l.axes[t],i=n.scale,o=l.scales[i],s=l.valToPos,r=n._space,u=s(10,i),a=s(9,i)-u<r?s(7,i)-u<r?s(5,i)-u<r?Qe:Ze:Xe:Ke;if(a==Qe){let l=ol(s(1,i)-u);if(r>l)return lt(e.slice().reverse(),o.distr,a,ul(r/l)).reverse()}return lt(e,o.distr,a,1)}function tt(l,e,t){let n=l.axes[t],i=n.scale,o=n._space,s=l.valToPos,r=ol(s(1,i)-s(2,i));return o>r?lt(e.slice().reverse(),3,Ke,ul(o/r)).reverse():e}function nt(l,e,t,n){return null==n?w:null==e?"":tl(e)}const it={show:!0,scale:"y",stroke:u,space:30,gap:5,alignTo:1,size:50,labelGap:0,labelSize:30,labelFont:je,side:3,grid:Ie,ticks:Le,border:Oe,font:Ne,lineGap:1.5,rotate:0},ot={scale:null,auto:!0,sorted:0,min:gl,max:-gl},st=(l,e,t,n,i)=>i,rt={show:!0,auto:!0,sorted:0,gaps:st,alpha:1,facets:[Bl({},ot,{scale:"x"}),Bl({},ot,{scale:"y"})]},ut={scale:"y",auto:!0,sorted:0,show:!0,spanGaps:!1,gaps:st,alpha:1,points:{show:function(l,e){let{scale:t,idxs:n}=l.series[0],i=l._data[0],o=l.valToPos(i[n[0]],t,!0),s=l.valToPos(i[n[1]],t,!0);return ol(s-o)/(l.series[e].points.space*y)>=n[1]-n[0]},filter:null},values:null,min:gl,max:-gl,idxs:[],path:null,clip:null};function at(l,e,t){return t/10}const ft={time:!0,auto:!0,distr:1,log:10,asinh:1,min:null,max:null,dir:1,ori:0},ct=Bl({},ft,{time:!1,ori:1}),ht={};function dt(l){let e=ht[l];return e||(e={key:l,plots:[],sub(l){e.plots.push(l)},unsub(l){e.plots=e.plots.filter((e=>e!=l))},pub(l,t,n,i,o,s,r){for(let u=0;e.plots.length>u;u++)e.plots[u]!=t&&e.plots[u].pub(l,t,n,i,o,s,r)}},null!=l&&(ht[l]=e)),e}function pt(l,e,t){const n=l.mode,i=l.series[e],o=2==n?l._data[e]:l._data,s=l.scales,r=l.bbox;let u=o[0],a=2==n?o[1]:o[e],f=2==n?s[i.facets[0].scale]:s[l.series[0].scale],c=2==n?s[i.facets[1].scale]:s[i.scale],h=r.left,d=r.top,p=r.width,m=r.height,g=l.valToPosH,x=l.valToPosV;return 0==f.ori?t(i,u,a,f,c,g,x,h,d,p,m,kt,Mt,Tt,zt,Pt):t(i,u,a,f,c,x,g,d,h,m,p,yt,St,Et,Dt,At)}function mt(l,e){let t=0,n=0,i=Q(l.bands,Fl);for(let l=0;i.length>l;l++){let o=i[l];o.series[0]==e?t=o.dir:o.series[1]==e&&(n|=1==o.dir?1:2)}return[t,1==n?-1:2==n?1:3==n?2:0]}function gt(l,e,t,n,i){let o=l.series[e],s=l.scales[2==l.mode?o.facets[1].scale:o.scale];return-1==i?s.min:1==i?s.max:3==s.distr?1==s.dir?s.min:s.max:0}function xt(l,e,t,n,i,o){return pt(l,e,((l,e,s,r,u,a,f,c,h,d,p)=>{let m=l.pxRound;const g=0==r.ori?Mt:St;let x,w;1==r.dir*(0==r.ori?1:-1)?(x=t,w=n):(x=n,w=t);let _=m(a(e[x],r,d,c)),b=m(f(s[x],u,p,h)),v=m(a(e[w],r,d,c)),k=m(f(1==o?u.max:u.min,u,p,h)),y=new Path2D(i);return g(y,v,k),g(y,_,k),g(y,_,b),y}))}function wt(l,e,t,n,i,o){let s=null;if(l.length>0){s=new Path2D;const r=0==e?Tt:Et;let u=t;for(let e=0;l.length>e;e++){let t=l[e];if(t[1]>t[0]){let l=t[0]-u;l>0&&r(s,u,n,l,n+o),u=t[1]}}let a=t+i-u,f=10;a>0&&r(s,u,n-f/2,a,n+o+f)}return s}function _t(l,e,t,n,i,o,s){let r=[],u=l.length;for(let a=1==i?t:n;a>=t&&n>=a;a+=i)if(null===e[a]){let f=a,c=a;if(1==i)for(;++a<=n&&null===e[a];)c=a;else for(;--a>=t&&null===e[a];)c=a;let h=o(l[f]),d=c==f?h:o(l[c]),p=f-i;h=s>0||0>p||p>=u?h:o(l[p]);let m=c+i;d=0>s||0>m||m>=u?d:o(l[m]),h>d||r.push([h,d])}return r}function bt(l){return 0==l?vl:1==l?rl:e=>zl(e,l)}function vt(l){let e=0==l?kt:yt,t=0==l?(l,e,t,n,i,o)=>{l.arcTo(e,t,n,i,o)}:(l,e,t,n,i,o)=>{l.arcTo(t,e,i,n,o)},n=0==l?(l,e,t,n,i)=>{l.rect(e,t,n,i)}:(l,e,t,n,i)=>{l.rect(t,e,i,n)};return(l,i,o,s,r,u=0,a=0)=>{0==u&&0==a?n(l,i,o,s,r):(u=al(u,s/2,r/2),a=al(a,s/2,r/2),e(l,i+u,o),t(l,i+s,o,i+s,o+r,u),t(l,i+s,o+r,i,o+r,a),t(l,i,o+r,i,o,a),t(l,i,o,i+s,o,u),l.closePath())}}const kt=(l,e,t)=>{l.moveTo(e,t)},yt=(l,e,t)=>{l.moveTo(t,e)},Mt=(l,e,t)=>{l.lineTo(e,t)},St=(l,e,t)=>{l.lineTo(t,e)},Tt=vt(0),Et=vt(1),zt=(l,e,t,n,i,o)=>{l.arc(e,t,n,i,o)},Dt=(l,e,t,n,i,o)=>{l.arc(t,e,n,i,o)},Pt=(l,e,t,n,i,o,s)=>{l.bezierCurveTo(e,t,n,i,o,s)},At=(l,e,t,n,i,o,s)=>{l.bezierCurveTo(t,e,i,n,s,o)};function Wt(){return(l,e,t,n,i)=>pt(l,e,((e,o,s,r,u,a,f,c,h,d,p)=>{let m,g,{pxRound:x,points:w}=e;0==r.ori?(m=kt,g=zt):(m=yt,g=Dt);const _=Al(w.width*y,3);let b=(w.size-w.width)/2*y,v=Al(2*b,3),k=new Path2D,M=new Path2D,{left:S,top:T,width:E,height:z}=l.bbox;Tt(M,S-v,T-v,E+2*v,z+2*v);const D=l=>{if(null!=s[l]){let e=x(a(o[l],r,d,c)),t=x(f(s[l],u,p,h));m(k,e+b,t),g(k,e,t,b,0,2*il)}};if(i)i.forEach(D);else for(let l=t;n>=l;l++)D(l);return{stroke:_>0?k:null,fill:k,clip:M,flags:3}}))}function Yt(l){return(e,t,n,i,o,s)=>{n!=i&&(o!=n&&s!=n&&l(e,t,n),o!=i&&s!=i&&l(e,t,i),l(e,t,s))}}const Ct=Yt(Mt),Ht=Yt(St);function Ft(l){const e=Q(l?.alignGaps,0);return(l,t,n,i)=>pt(l,t,((o,s,r,u,a,f,c,h,d,p,m)=>{[n,i]=U(r,n,i);let g,x,w=o.pxRound,_=l=>w(f(l,u,p,h)),b=l=>w(c(l,a,m,d));0==u.ori?(g=Mt,x=Ct):(g=St,x=Ht);const v=u.dir*(0==u.ori?1:-1),k={stroke:new Path2D,fill:null,clip:null,band:null,gaps:null,flags:1},y=k.stroke;let M=!1;if(i-n<4*p)for(let l=1==v?n:i;l>=n&&i>=l;l+=v){let e=r[l];null===e?M=!0:null!=e&&g(y,_(s[l]),b(e))}else{let e,t,o,a=e=>l.posToVal(e,u.key,!0),f=null,c=null,h=_(s[1==v?n:i]),d=_(s[n]),p=_(s[i]),m=a(1==v?d+1:p-1);for(let l=1==v?n:i;l>=n&&i>=l;l+=v){let n=s[l],i=(1==v?m>n:n>m)?h:_(n),o=r[l];i==h?null!=o?(t=o,null==f?(g(y,i,b(t)),e=f=c=t):f>t?f=t:t>c&&(c=t)):null===o&&(M=!0):(null!=f&&x(y,h,b(f),b(c),b(e),b(t)),null!=o?(t=o,g(y,i,b(t)),f=c=e=t):(f=c=null,null===o&&(M=!0)),h=i,m=a(h+v))}null!=f&&f!=c&&o!=h&&x(y,h,b(f),b(c),b(e),b(t))}let[S,T]=mt(l,t);if(null!=o.fill||0!=S){let e=k.fill=new Path2D(y),r=b(o.fillTo(l,t,o.min,o.max,S)),u=_(s[n]),a=_(s[i]);-1==v&&([a,u]=[u,a]),g(e,a,r),g(e,u,r)}if(!o.spanGaps){let a=[];M&&a.push(..._t(s,r,n,i,v,_,e)),k.gaps=a=o.gaps(l,t,n,i,a),k.clip=wt(a,u.ori,h,d,p,m)}return 0!=T&&(k.band=2==T?[xt(l,t,n,i,y,-1),xt(l,t,n,i,y,1)]:xt(l,t,n,i,y,T)),k}))}function Rt(l,e,t,n,i,o,s=gl){if(l.length>1){let r=null;for(let u=0,a=1/0;l.length>u;u++)if(void 0!==e[u]){if(null!=r){let e=ol(l[u]-l[r]);a>e&&(a=e,s=ol(t(l[u],n,i,o)-t(l[r],n,i,o)))}r=u}}return s}function Gt(l,e,t,n,i){const o=l.length;if(2>o)return null;const s=new Path2D;if(t(s,l[0],e[0]),2==o)n(s,l[1],e[1]);else{let t=Array(o),n=Array(o-1),r=Array(o-1),u=Array(o-1);for(let t=0;o-1>t;t++)r[t]=e[t+1]-e[t],u[t]=l[t+1]-l[t],n[t]=r[t]/u[t];t[0]=n[0];for(let l=1;o-1>l;l++)0===n[l]||0===n[l-1]||n[l-1]>0!=n[l]>0?t[l]=0:(t[l]=3*(u[l-1]+u[l])/((2*u[l]+u[l-1])/n[l-1]+(u[l]+2*u[l-1])/n[l]),isFinite(t[l])||(t[l]=0));t[o-1]=n[o-2];for(let n=0;o-1>n;n++)i(s,l[n]+u[n]/3,e[n]+t[n]*u[n]/3,l[n+1]-u[n]/3,e[n+1]-t[n+1]*u[n]/3,l[n+1],e[n+1])}return s}const It=new Set;function Lt(){for(let l of It)l.syncRect(!0)}_&&(G("resize",v,Lt),G("scroll",v,Lt,!0),G(x,v,(()=>{en.pxRatio=y})));const Ot=Ft(),Nt=Wt();function jt(l,e,t,n){return(n?[l[0],l[1]].concat(l.slice(2)):[l[0]].concat(l.slice(1))).map(((l,n)=>Ut(l,n,e,t)))}function Ut(l,e,t,n){return Bl({},0==e?t:n,l)}function Vt(l,e,t){return null==e?Rl:[e,t]}const Bt=Vt;function $t(l,e,t){return null==e?Rl:Z(e,t,J,!0)}function Jt(l,e,t,n){return null==e?Rl:B(e,t,l.scales[n].log,!1)}const qt=Jt;function Kt(l,e,t,n){return null==e?Rl:$(e,t,l.scales[n].log,!1)}const Xt=Kt;function Zt(l,e,t,n,i){let o=fl(xl(l),xl(e)),s=e-l,r=L(i/n*s,t);do{let l=t[r],e=n*l/s;if(e>=i&&17>=o+(5>l?Wl.get(l):0))return[l,e]}while(++r<t.length);return[0,0]}function Qt(l){let e,t;return[l=l.replace(/(\d+)px/,((l,n)=>(e=rl((t=+n)*y))+"px")),e,t]}function ln(l){l.show&&[l.font,l.labelFont].forEach((l=>{let e=Al(l[2]*y,1);l[0]=l[0].replace(/[0-9.]+px/,e+"px"),l[1]=e}))}function en(u,g,_){const k={mode:Q(u.mode,1)},M=k.mode;function P(l,e,t,n){let i=e.valToPct(l);return n+t*(-1==e.dir?1-i:i)}function W(l,e,t,n){let i=e.valToPct(l);return n+t*(-1==e.dir?i:1-i)}function C(l,e,t,n){return 0==e.ori?P(l,e,t,n):W(l,e,t,n)}k.valToPosH=P,k.valToPosV=W;let F=!1;k.status=0;const R=k.root=D("uplot");null!=u.id&&(R.id=u.id),S(R,u.class),u.title&&(D("u-title",R).textContent=u.title);const O=z("canvas"),K=k.ctx=O.getContext("2d"),X=D("u-wrap",R);G("click",X,(l=>{l.target===el&&(Nn!=Gn||jn!=In)&&Zn.click(k,l)}),!0);const ll=k.under=D("u-under",X);X.appendChild(O);const el=k.over=D("u-over",X),tl=+Q((u=Vl(u)).pxAlign,1),sl=bt(tl);(u.plugins||[]).forEach((l=>{l.opts&&(u=l.opts(k,u)||u)}));const hl=u.ms||.001,pl=k.series=1==M?jt(u.series||[],Ve,ut,!1):function(l,e){return l.map(((l,t)=>0==t?{}:Bl({},e,l)))}(u.series||[null],rt),xl=k.axes=jt(u.axes||[],Ue,it,!0),vl=k.scales={},Tl=k.bands=u.bands||[];Tl.forEach((l=>{l.fill=bl(l.fill||null),l.dir=Q(l.dir,-1)}));const El=2==M?pl[1].facets[0].scale:pl[0].scale,Dl={axes:function(){for(let l=0;xl.length>l;l++){let e=xl[l];if(!e.show||!e._show)continue;let t,n,u=e.side,a=u%2,f=e.stroke(k,l),c=0==u||3==u?-1:1,[h,d]=e._found;if(null!=e.label){let s=rl((e._lpos+e.labelGap*c)*y);_n(e.labelFont[0],f,"center",2==u?i:o),K.save(),1==a?(t=n=0,K.translate(s,rl(lt+st/2)),K.rotate((3==u?-il:il)/2)):(t=rl(Qe+ot/2),n=s);let r=_l(e.label)?e.label(k,l,h,d):e.label;K.fillText(r,t,n),K.restore()}if(0==d)continue;let p=vl[e.scale],m=0==a?ot:st,g=0==a?Qe:lt,x=e._splits,w=2==p.distr?x.map((l=>pn[l])):x,_=2==p.distr?pn[x[1]]-pn[x[0]]:h,b=e.ticks,v=e.border,M=b.show?b.size:0,S=rl(M*y),T=rl((2==e.alignTo?e._size-M-e.gap:e.gap)*y),E=e._rotate*-il/180,z=sl(e._pos*y),D=z+(S+T)*c;n=0==a?D:0,t=1==a?D:0,_n(e.font[0],f,1==e.align?s:2==e.align?r:E>0?s:0>E?r:0==a?"center":3==u?r:s,E||1==a?"middle":2==u?i:o);let P=e.font[1]*e.lineGap,A=x.map((l=>sl(C(l,p,m,g)))),W=e._values;for(let l=0;W.length>l;l++){let e=W[l];if(null!=e){0==a?t=A[l]:n=A[l],e=""+e;let i=-1==e.indexOf("\n")?[e]:e.split(/\n/gm);for(let l=0;i.length>l;l++){let e=i[l];E?(K.save(),K.translate(t,n+l*P),K.rotate(E),K.fillText(e,0,0),K.restore()):K.fillText(e,t,n+l*P)}}}b.show&&zn(A,b.filter(k,w,l,d,_),a,u,z,S,Al(b.width*y,3),b.stroke(k,l),b.dash,b.cap);let Y=e.grid;Y.show&&zn(A,Y.filter(k,w,l,d,_),a,0==a?2:1,0==a?lt:Qe,0==a?st:ot,Al(Y.width*y,3),Y.stroke(k,l),Y.dash,Y.cap),v.show&&zn([z],[1],0==a?1:0,0==a?1:2,1==a?lt:Qe,1==a?st:ot,Al(v.width*y,3),v.stroke(k,l),v.dash,v.cap)}Ci("drawAxes")},series:function(){if(Gt>0){let l=pl.some((l=>l._focus))&&dn!=Tt.alpha;l&&(K.globalAlpha=dn=Tt.alpha),pl.forEach(((l,e)=>{if(e>0&&l.show&&(kn(e,!1),kn(e,!0),null==l._paths)){let t=dn;dn!=l.alpha&&(K.globalAlpha=dn=l.alpha);let n=2==M?[0,g[e][0].length-1]:function(l){let e=wl(Lt-1,0,Gt-1),t=wl(en+1,0,Gt-1);for(;null==l[e]&&e>0;)e--;for(;null==l[t]&&Gt-1>t;)t++;return[e,t]}(g[e]);l._paths=l.paths(k,e,n[0],n[1]),dn!=t&&(K.globalAlpha=dn=t)}})),pl.forEach(((l,e)=>{if(e>0&&l.show){let t=dn;dn!=l.alpha&&(K.globalAlpha=dn=l.alpha),null!=l._paths&&yn(e,!1);{let t=null!=l._paths?l._paths.gaps:null,n=l.points.show(k,e,Lt,en,t),i=l.points.filter(k,e,n,t);(n||i)&&(l.points._paths=l.points.paths(k,e,Lt,en,i),yn(e,!0))}dn!=t&&(K.globalAlpha=dn=t),Ci("drawSeries",e)}})),l&&(K.globalAlpha=dn=1)}}},Pl=(u.drawOrder||["axes","series"]).map((l=>Dl[l]));function Cl(l){const e=3==l.distr?e=>dl(e>0?e:l.clamp(k,e,l.min,l.max,l.key)):4==l.distr?e=>ml(e,l.asinh):100==l.distr?e=>l.fwd(e):l=>l;return t=>{let n=e(t),{_min:i,_max:o}=l;return(n-i)/(o-i)}}function Il(l){let e=vl[l];if(null==e){let t=(u.scales||Hl)[l]||Hl;if(null!=t.from){Il(t.from);let e=Bl({},vl[t.from],t,{key:l});e.valToPct=Cl(e),vl[l]=e}else{e=vl[l]=Bl({},l==El?ft:ct,t),e.key=l;let n=e.time,i=e.range,o=Gl(i);if((l!=El||2==M&&!n)&&(!o||null!=i[0]&&null!=i[1]||(i={min:null==i[0]?q:{mode:1,hard:i[0],soft:i[0]},max:null==i[1]?q:{mode:1,hard:i[1],soft:i[1]}},o=!1),!o&&Ol(i))){let l=i;i=(e,t,n)=>null==t?Rl:Z(t,n,l)}e.range=bl(i||(n?Bt:l==El?3==e.distr?qt:4==e.distr?Xt:Vt:3==e.distr?Jt:4==e.distr?Kt:$t)),e.auto=bl(!o&&e.auto),e.clamp=bl(e.clamp||at),e._min=e._max=null,e.valToPct=Cl(e)}}}Il("x"),Il("y"),1==M&&pl.forEach((l=>{Il(l.scale)})),xl.forEach((l=>{Il(l.scale)}));for(let l in u.scales)Il(l);const jl=vl[El],Ul=jl.distr;let $l,ql;0==jl.ori?(S(R,"u-hz"),$l=P,ql=W):(S(R,"u-vt"),$l=W,ql=P);const Kl={};for(let l in vl){let e=vl[l];null==e.min&&null==e.max||(Kl[l]={min:e.min,max:e.max},e.min=e.max=null)}const Xl=u.tzDate||(l=>new Date(rl(l/hl))),Zl=u.fmtDate||ne,Ql=1==hl?Me(Xl):Ee(Xl),le=De(Xl,ze(1==hl?ye:Te,Zl)),ee=We(Xl,Ae("{YYYY}-{MM}-{DD} {h}:{mm}{aa}",Zl)),te=[],ie=k.legend=Bl({},Ye,u.legend),oe=k.cursor=Bl({},Re,{drag:{y:2==M}},u.cursor),se=ie.show,re=oe.show,ue=ie.markers;let ce,he,de;ie.idxs=te,ue.width=bl(ue.width),ue.dash=bl(ue.dash),ue.stroke=bl(ue.stroke),ue.fill=bl(ue.fill);let pe,me=[],ge=[],xe=!1,we={};if(ie.live){const l=pl[1]?pl[1].values:null;xe=null!=l,pe=xe?l(k,1,0):{_:0};for(let l in pe)we[l]=w}if(se)if(ce=z("table","u-legend",R),de=z("tbody",null,ce),ie.mount(k,ce),xe){he=z("thead",null,ce,de);let l=z("tr",null,he);for(var _e in z("th",null,l),pe)z("th",e,l).textContent=_e}else S(ce,"u-inline"),ie.live&&S(ce,"u-live");const be={show:!0},ve={show:!1},Pe=new Map;function Ce(l,e,t,n=!0){const i=Pe.get(e)||{},o=oe.bind[l](k,e,t,n);o&&(G(l,e,i[l]=o),Pe.set(e,i))}function He(l,e){const t=Pe.get(e)||{};for(let n in t)null!=l&&n!=l||(I(n,e,t[n]),delete t[n]);null==l&&Pe.delete(e)}let Fe=0,Ge=0,Ie=0,Le=0,Oe=0,Ne=0,je=Oe,Ke=Ne,Xe=Ie,Ze=Le,Qe=0,lt=0,ot=0,st=0;k.bbox={};let ht=!1,pt=!1,mt=!1,xt=!1,wt=!1,_t=!1;function vt(l,e,t){(t||l!=k.width||e!=k.height)&&kt(l,e),An(!1),mt=!0,pt=!0,Jn()}function kt(l,e){k.width=Fe=Ie=l,k.height=Ge=Le=e,Oe=Ne=0,function(){let l=!1,e=!1,t=!1,n=!1;xl.forEach((i=>{if(i.show&&i._show){let{side:o,_size:s}=i,r=s+(null!=i.label?i.labelSize:0);r>0&&(o%2?(Ie-=r,3==o?(Oe+=r,n=!0):t=!0):(Le-=r,0==o?(Ne+=r,l=!0):e=!0))}})),Ct[0]=l,Ct[1]=t,Ct[2]=e,Ct[3]=n,Ie-=Rt[1]+Rt[3],Oe+=Rt[3],Le-=Rt[2]+Rt[0],Ne+=Rt[0]}(),function(){let l=Oe+Ie,e=Ne+Le,t=Oe,n=Ne;function i(i,o){switch(i){case 1:return l+=o,l-o;case 2:return e+=o,e-o;case 3:return t-=o,t+o;case 0:return n-=o,n+o}}xl.forEach((l=>{if(l.show&&l._show){let e=l.side;l._pos=i(e,l._size),null!=l.label&&(l._lpos=i(e,l.labelSize))}}))}();let t=k.bbox;Qe=t.left=zl(Oe*y,.5),lt=t.top=zl(Ne*y,.5),ot=t.width=zl(Ie*y,.5),st=t.height=zl(Le*y,.5)}const yt=3;if(k.setSize=function({width:l,height:e}){vt(l,e)},null==oe.dataIdx){let l=oe.hover,e=l.skip=new Set(l.skip??[]);e.add(void 0);let t=l.prox=bl(l.prox),n=l.bias??=0;oe.dataIdx=(l,i,o,s)=>{if(0==i)return o;let r=o,u=t(l,i,o,s)??gl,a=u>=0&&gl>u,f=0==jl.ori?Ie:Le,c=oe.left,h=g[0],d=g[i];if(e.has(d[o])){r=null;let l,t=null,i=null;if(0==n||-1==n)for(l=o;null==t&&l-- >0;)e.has(d[l])||(t=l);if(0==n||1==n)for(l=o;null==i&&l++<d.length;)e.has(d[l])||(i=l);if(null!=t||null!=i)if(a){let l=c-(null==t?-1/0:$l(h[t],jl,f,0)),e=(null==i?1/0:$l(h[i],jl,f,0))-c;l>e?e>u||(r=i):l>u||(r=t)}else r=null==i?t:null==t||o-t>i-o?i:t}else a&&ol(c-$l(h[o],jl,f,0))>u&&(r=null);return r}}const Mt=l=>{oe.event=l};oe.idxs=te,oe._lock=!1;let St=oe.points;St.show=bl(St.show),St.size=bl(St.size),St.stroke=bl(St.stroke),St.width=bl(St.width),St.fill=bl(St.fill);const Tt=k.focus=Bl({},u.focus||{alpha:.3},oe.focus),Et=Tt.prox>=0,zt=Et&&St.one;let Dt=[],Pt=[],At=[];function Wt(l,e){let t=St.show(k,e);if(t instanceof HTMLElement)return S(t,"u-cursor-pt"),S(t,l.class),A(t,-10,-10,Ie,Le),el.insertBefore(t,Dt[e]),t}function Yt(t,n){if(1==M||n>0){let l=1==M&&vl[t.scale].time,e=t.value;t.value=l?Ll(e)?We(Xl,Ae(e,Zl)):e||ee:e||nt,t.label=t.label||(l?"Time":"Value")}if(zt||n>0){t.width=null==t.width?1:t.width,t.paths=t.paths||Ot||yl,t.fillTo=bl(t.fillTo||gt),t.pxAlign=+Q(t.pxAlign,tl),t.pxRound=bt(t.pxAlign),t.stroke=bl(t.stroke||null),t.fill=bl(t.fill||null),t._stroke=t._fill=t._paths=t._focus=null;let l=function(l){return Al(1*(3+2*(l||1)),3)}(fl(1,t.width)),e=t.points=Bl({},{size:l,width:fl(1,.2*l),stroke:t.stroke,space:2*l,paths:Nt,_stroke:null,_fill:null},t.points);e.show=bl(e.show),e.filter=bl(e.filter),e.fill=bl(e.fill),e.stroke=bl(e.stroke),e.paths=bl(e.paths),e.pxAlign=t.pxAlign}if(se){let i=function(t,n){if(0==n&&(xe||!ie.live||2==M))return Rl;let i=[],o=z("tr","u-series",de,de.childNodes[n]);S(o,t.class),t.show||S(o,l);let s=z("th",null,o);if(ue.show){let l=D("u-marker",s);if(n>0){let e=ue.width(k,n);e&&(l.style.border=e+"px "+ue.dash(k,n)+" "+ue.stroke(k,n)),l.style.background=ue.fill(k,n)}}let r=D(e,s);for(var u in t.label instanceof HTMLElement?r.appendChild(t.label):r.textContent=t.label,n>0&&(ue.show||(r.style.color=t.width>0?ue.stroke(k,n):ue.fill(k,n)),Ce("click",s,(l=>{if(oe._lock)return;Mt(l);let e=pl.indexOf(t);if((l.ctrlKey||l.metaKey)!=ie.isolate){let l=pl.some(((l,t)=>t>0&&t!=e&&l.show));pl.forEach(((t,n)=>{n>0&&oi(n,l?n==e?be:ve:be,!0,Fi.setSeries)}))}else oi(e,{show:!t.show},!0,Fi.setSeries)}),!1),Et&&Ce(d,s,(l=>{oe._lock||(Mt(l),oi(pl.indexOf(t),ai,!0,Fi.setSeries))}),!1)),pe){let l=z("td","u-value",o);l.textContent="--",i.push(l)}return[o,i]}(t,n);me.splice(n,0,i[0]),ge.splice(n,0,i[1]),ie.values.push(null)}if(re){te.splice(n,0,null);let l=null;zt?0==n&&(l=Wt(t,n)):n>0&&(l=Wt(t,n)),Dt.splice(n,0,l),Pt.splice(n,0,0),At.splice(n,0,0)}Ci("addSeries",n)}k.addSeries=function(l,e){e=null==e?pl.length:e,l=1==M?Ut(l,e,Ve,ut):Ut(l,e,{},rt),pl.splice(e,0,l),Yt(pl[e],e)},k.delSeries=function(l){if(pl.splice(l,1),se){ie.values.splice(l,1),ge.splice(l,1);let e=me.splice(l,1)[0];He(null,e.firstChild),e.remove()}re&&(te.splice(l,1),Dt.splice(l,1)[0].remove(),Pt.splice(l,1),At.splice(l,1)),Ci("delSeries",l)};const Ct=[!1,!1,!1,!1];function Ht(l,e,t){let[n,i,o,s]=t,r=e%2,u=0;return 0==r&&(s||i)&&(u=0==e&&!n||2==e&&!o?rl(Ue.size/3):0),1==r&&(n||o)&&(u=1==e&&!i||3==e&&!s?rl(it.size/2):0),u}const Ft=k.padding=(u.padding||[Ht,Ht,Ht,Ht]).map((l=>bl(Q(l,Ht)))),Rt=k._padding=Ft.map(((l,e)=>l(k,e,Ct,0)));let Gt,Lt=null,en=null;const tn=1==M?pl[0].idxs:null;let nn,on,sn,rn,un,an,fn,cn,hn,dn,pn=null,mn=!1;function gn(l,e){if(k.data=k._data=g=null==l?[]:l,2==M){Gt=0;for(let l=1;pl.length>l;l++)Gt+=g[l][0].length}else{0==g.length&&(k.data=k._data=g=[[]]),pn=g[0],Gt=pn.length;let l=g;if(2==Ul){l=g.slice();let e=l[0]=Array(Gt);for(let l=0;Gt>l;l++)e[l]=l}k._data=g=l}if(An(!0),Ci("setData"),2==Ul&&(mt=!0),!1!==e){let l=jl;l.auto(k,mn)?xn():ii(El,l.min,l.max),xt=xt||oe.left>=0,_t=!0,Jn()}}function xn(){let l,e;mn=!0,1==M&&(Gt>0?(Lt=tn[0]=0,en=tn[1]=Gt-1,l=g[0][Lt],e=g[0][en],2==Ul?(l=Lt,e=en):l==e&&(3==Ul?[l,e]=B(l,l,jl.log,!1):4==Ul?[l,e]=$(l,l,jl.log,!1):jl.time?e=l+rl(86400/hl):[l,e]=Z(l,e,J,!0))):(Lt=tn[0]=l=null,en=tn[1]=e=null)),ii(El,l,e)}function wn(l,e,t,n,i,o){l??=a,t??=Fl,n??="butt",i??=a,o??="round",l!=nn&&(K.strokeStyle=nn=l),i!=on&&(K.fillStyle=on=i),e!=sn&&(K.lineWidth=sn=e),o!=un&&(K.lineJoin=un=o),n!=an&&(K.lineCap=an=n),t!=rn&&K.setLineDash(rn=t)}function _n(l,e,t,n){e!=on&&(K.fillStyle=on=e),l!=fn&&(K.font=fn=l),t!=cn&&(K.textAlign=cn=t),n!=hn&&(K.textBaseline=hn=n)}function bn(l,e,t,n,i=0){if(n.length>0&&l.auto(k,mn)&&(null==e||null==e.min)){let e=Q(Lt,0),o=Q(en,n.length-1),s=null==t.min?function(l,e,t,n=0,i=!1){let o=i?V:U,s=i?j:N;[e,t]=o(l,e,t);let r=l[e],u=l[e];if(e>-1)if(1==n)r=l[e],u=l[t];else if(-1==n)r=l[t],u=l[e];else for(let n=e;t>=n;n++){let e=l[n];s(e)&&(r>e?r=e:e>u&&(u=e))}return[r??gl,u??-gl]}(n,e,o,i,3==l.distr):[t.min,t.max];l.min=al(l.min,t.min=s[0]),l.max=fl(l.max,t.max=s[1])}}k.setData=gn;const vn={min:null,max:null};function kn(l,e){let t=e?pl[l].points:pl[l];t._stroke=t.stroke(k,l),t._fill=t.fill(k,l)}function yn(l,e){let t=e?pl[l].points:pl[l],{stroke:n,fill:i,clip:o,flags:s,_stroke:r=t._stroke,_fill:u=t._fill,_width:a=t.width}=t._paths;a=Al(a*y,3);let f=null,c=a%2/2;e&&null==u&&(u=a>0?"#fff":r);let h=1==t.pxAlign&&c>0;if(h&&K.translate(c,c),!e){let l=Qe-a/2,e=lt-a/2,t=ot+a,n=st+a;f=new Path2D,f.rect(l,e,t,n)}e?Sn(r,a,t.dash,t.cap,u,n,i,s,o):function(l,e,t,n,i,o,s,r,u,a,f){let c=!1;0!=u&&Tl.forEach(((h,d)=>{if(h.series[0]==l){let l,p=pl[h.series[1]],m=g[h.series[1]],x=(p._paths||Hl).band;Gl(x)&&(x=1==h.dir?x[0]:x[1]);let w=null;p.show&&x&&function(l,e,t){for(e=Q(e,0),t=Q(t,l.length-1);t>=e;){if(null!=l[e])return!0;e++}return!1}(m,Lt,en)?(w=h.fill(k,d)||o,l=p._paths.clip):x=null,Sn(e,t,n,i,w,s,r,u,a,f,l,x),c=!0}})),c||Sn(e,t,n,i,o,s,r,u,a,f)}(l,r,a,t.dash,t.cap,u,n,i,s,f,o),h&&K.translate(-c,-c)}const Mn=3;function Sn(l,e,t,n,i,o,s,r,u,a,f,c){wn(l,e,t,n,i),(u||a||c)&&(K.save(),u&&K.clip(u),a&&K.clip(a)),c?(r&Mn)==Mn?(K.clip(c),f&&K.clip(f),En(i,s),Tn(l,o,e)):2&r?(En(i,s),K.clip(c),Tn(l,o,e)):1&r&&(K.save(),K.clip(c),f&&K.clip(f),En(i,s),K.restore(),Tn(l,o,e)):(En(i,s),Tn(l,o,e)),(u||a||c)&&K.restore()}function Tn(l,e,t){t>0&&(e instanceof Map?e.forEach(((l,e)=>{K.strokeStyle=nn=e,K.stroke(l)})):null!=e&&l&&K.stroke(e))}function En(l,e){e instanceof Map?e.forEach(((l,e)=>{K.fillStyle=on=e,K.fill(l)})):null!=e&&l&&K.fill(e)}function zn(l,e,t,n,i,o,s,r,u,a){let f=s%2/2;1==tl&&K.translate(f,f),wn(r,s,u,a,r),K.beginPath();let c,h,d,p,m=i+(0==n||3==n?-o:o);0==t?(h=i,p=m):(c=i,d=m);for(let n=0;l.length>n;n++)null!=e[n]&&(0==t?c=d=l[n]:h=p=l[n],K.moveTo(c,h),K.lineTo(d,p));K.stroke(),1==tl&&K.translate(-f,-f)}function Dn(l){let e=!0;return xl.forEach(((t,n)=>{if(!t.show)return;let i=vl[t.scale];if(null==i.min)return void(t._show&&(e=!1,t._show=!1,An(!1)));t._show||(e=!1,t._show=!0,An(!1));let o=t.side,s=o%2,{min:r,max:u}=i,[a,f]=function(l,e,t,n){let i,o=xl[l];if(n>0){let s=o._space=o.space(k,l,e,t,n);i=Zt(e,t,o._incrs=o.incrs(k,l,e,t,n,s),n,s)}else i=[0,0];return o._found=i}(n,r,u,0==s?Ie:Le);if(0==f)return;let c=t._splits=t.splits(k,n,r,u,a,f,2==i.distr),h=2==i.distr?c.map((l=>pn[l])):c,d=2==i.distr?pn[c[1]]-pn[c[0]]:a,p=t._values=t.values(k,t.filter(k,h,n,f,d),n,f,d);t._rotate=2==o?t.rotate(k,p,n,f):0;let m=t._size;t._size=ul(t.size(k,p,n,l)),null!=m&&t._size!=m&&(e=!1)})),e}function Pn(l){let e=!0;return Ft.forEach(((t,n)=>{let i=t(k,n,Ct,l);i!=Rt[n]&&(e=!1),Rt[n]=i})),e}function An(l){pl.forEach(((e,t)=>{t>0&&(e._paths=null,l&&(1==M?(e.min=null,e.max=null):e.facets.forEach((l=>{l.min=null,l.max=null}))))}))}let Wn,Yn,Cn,Hn,Fn,Rn,Gn,In,Ln,On,Nn,jn,Un=!1,Vn=!1,Bn=[];function $n(){Vn=!1;for(let l=0;Bn.length>l;l++)Ci(...Bn[l]);Bn.length=0}function Jn(){Un||(Jl(qn),Un=!0)}function qn(){if(ht&&(function(){for(let l in vl){let e=vl[l];null==Kl[l]&&(null==e.min||null!=Kl[El]&&e.auto(k,mn))&&(Kl[l]=vn)}for(let l in vl){let e=vl[l];null==Kl[l]&&null!=e.from&&null!=Kl[e.from]&&(Kl[l]=vn)}null!=Kl[El]&&An(!0);let l={};for(let e in Kl){let t=Kl[e];if(null!=t){let n=l[e]=Vl(vl[e],Nl);if(null!=t.min)Bl(n,t);else if(e!=El||2==M)if(0==Gt&&null==n.from){let l=n.range(k,null,null,e);n.min=l[0],n.max=l[1]}else n.min=gl,n.max=-gl}}if(Gt>0){pl.forEach(((e,t)=>{if(1==M){let n=e.scale,i=Kl[n];if(null==i)return;let o=l[n];if(0==t){let l=o.range(k,o.min,o.max,n);o.min=l[0],o.max=l[1],Lt=L(o.min,g[0]),en=L(o.max,g[0]),en-Lt>1&&(o.min>g[0][Lt]&&Lt++,g[0][en]>o.max&&en--),e.min=pn[Lt],e.max=pn[en]}else e.show&&e.auto&&bn(o,i,e,g[t],e.sorted);e.idxs[0]=Lt,e.idxs[1]=en}else if(t>0&&e.show&&e.auto){let[n,i]=e.facets,o=n.scale,s=i.scale,[r,u]=g[t],a=l[o],f=l[s];null!=a&&bn(a,Kl[o],n,r,n.sorted),null!=f&&bn(f,Kl[s],i,u,i.sorted),e.min=i.min,e.max=i.max}}));for(let e in l){let t=l[e],n=Kl[e];if(null==t.from&&(null==n||null==n.min)){let l=t.range(k,t.min==gl?null:t.min,t.max==-gl?null:t.max,e);t.min=l[0],t.max=l[1]}}}for(let e in l){let t=l[e];if(null!=t.from){let n=l[t.from];if(null==n.min)t.min=t.max=null;else{let l=t.range(k,n.min,n.max,e);t.min=l[0],t.max=l[1]}}}let e={},t=!1;for(let n in l){let i=l[n],o=vl[n];if(o.min!=i.min||o.max!=i.max){o.min=i.min,o.max=i.max;let l=o.distr;o._min=3==l?dl(o.min):4==l?ml(o.min,o.asinh):100==l?o.fwd(o.min):o.min,o._max=3==l?dl(o.max):4==l?ml(o.max,o.asinh):100==l?o.fwd(o.max):o.max,e[n]=t=!0}}if(t){pl.forEach(((l,t)=>{2==M?t>0&&e.y&&(l._paths=null):e[l.scale]&&(l._paths=null)}));for(let l in e)mt=!0,Ci("setScale",l);re&&oe.left>=0&&(xt=_t=!0)}for(let l in Kl)Kl[l]=null}(),ht=!1),mt&&(function(){let l=!1,e=0;for(;!l;){e++;let t=Dn(e),n=Pn(e);l=e==yt||t&&n,l||(kt(k.width,k.height),pt=!0)}}(),mt=!1),pt){if(E(ll,s,Oe),E(ll,i,Ne),E(ll,t,Ie),E(ll,n,Le),E(el,s,Oe),E(el,i,Ne),E(el,t,Ie),E(el,n,Le),E(X,t,Fe),E(X,n,Ge),O.width=rl(Fe*y),O.height=rl(Ge*y),xl.forEach((({_el:e,_show:t,_size:n,_pos:i,side:o})=>{if(null!=e)if(t){let t=o%2==1;E(e,t?"left":"top",i-(3===o||0===o?n:0)),E(e,t?"width":"height",n),E(e,t?"top":"left",t?Ne:Oe),E(e,t?"height":"width",t?Le:Ie),T(e,l)}else S(e,l)})),nn=on=sn=un=an=fn=cn=hn=rn=null,dn=1,_i(!0),Oe!=je||Ne!=Ke||Ie!=Xe||Le!=Ze){An(!1);let l=Ie/Xe,e=Le/Ze;if(re&&!xt&&oe.left>=0){oe.left*=l,oe.top*=e,Cn&&A(Cn,rl(oe.left),0,Ie,Le),Hn&&A(Hn,0,rl(oe.top),Ie,Le);for(let t=0;Dt.length>t;t++){let n=Dt[t];null!=n&&(Pt[t]*=l,At[t]*=e,A(n,ul(Pt[t]),ul(At[t]),Ie,Le))}}if(ei.show&&!wt&&ei.left>=0&&ei.width>0){ei.left*=l,ei.width*=l,ei.top*=e,ei.height*=e;for(let l in ki)E(ti,l,ei[l])}je=Oe,Ke=Ne,Xe=Ie,Ze=Le}Ci("setSize"),pt=!1}Fe>0&&Ge>0&&(K.clearRect(0,0,O.width,O.height),Ci("drawClear"),Pl.forEach((l=>l())),Ci("draw")),ei.show&&wt&&(ni(ei),wt=!1),re&&xt&&(xi(null,!0,!1),xt=!1),ie.show&&ie.live&&_t&&(mi(),_t=!1),F||(F=!0,k.status=1,Ci("ready")),mn=!1,Un=!1}function Kn(l,e){let t=vl[l];if(null==t.from){if(0==Gt){let n=t.range(k,e.min,e.max,l);e.min=n[0],e.max=n[1]}if(e.min>e.max){let l=e.min;e.min=e.max,e.max=l}if(Gt>1&&null!=e.min&&null!=e.max&&1e-16>e.max-e.min)return;l==El&&2==t.distr&&Gt>0&&(e.min=L(e.min,g[0]),e.max=L(e.max,g[0]),e.min==e.max&&e.max++),Kl[l]=e,ht=!0,Jn()}}k.batch=function(l,e=!1){Un=!0,Vn=e,l(k),qn(),e&&Bn.length>0&&queueMicrotask($n)},k.redraw=(l,e)=>{mt=e||!1,!1!==l?ii(El,jl.min,jl.max):Jn()},k.setScale=Kn;let Xn=!1;const Zn=oe.drag;let Qn=Zn.x,li=Zn.y;re&&(oe.x&&(Wn=D("u-cursor-x",el)),oe.y&&(Yn=D("u-cursor-y",el)),0==jl.ori?(Cn=Wn,Hn=Yn):(Cn=Yn,Hn=Wn),Nn=oe.left,jn=oe.top);const ei=k.select=Bl({show:!0,over:!0,left:0,width:0,top:0,height:0},u.select),ti=ei.show?D("u-select",ei.over?el:ll):null;function ni(l,e){if(ei.show){for(let e in l)ei[e]=l[e],e in ki&&E(ti,e,l[e]);!1!==e&&Ci("setSelect")}}function ii(l,e,t){Kn(l,{min:e,max:t})}function oi(e,t,n,i){null!=t.focus&&function(l){if(l!=ui){let e=null==l,t=1!=Tt.alpha;pl.forEach(((n,i)=>{if(1==M||i>0){let o=e||0==i||i==l;n._focus=e?null:o,t&&function(l,e){pl[l].alpha=e,re&&null!=Dt[l]&&(Dt[l].style.opacity=e),se&&me[l]&&(me[l].style.opacity=e)}(i,o?1:Tt.alpha)}})),ui=l,t&&Jn()}}(e),null!=t.show&&pl.forEach(((n,i)=>{0>=i||e!=i&&null!=e||(n.show=t.show,function(e){if(pl[e].show)se&&T(me[e],l);else if(se&&S(me[e],l),re){let l=zt?Dt[0]:Dt[e];null!=l&&A(l,-10,-10,Ie,Le)}}(i),2==M?(ii(n.facets[0].scale,null,null),ii(n.facets[1].scale,null,null)):ii(n.scale,null,null),Jn())})),!1!==n&&Ci("setSeries",e,t),i&&Ii("setSeries",k,e,t)}let si,ri,ui;k.setSelect=ni,k.setSeries=oi,k.addBand=function(l,e){l.fill=bl(l.fill||null),l.dir=Q(l.dir,-1),Tl.splice(e=null==e?Tl.length:e,0,l)},k.setBand=function(l,e){Bl(Tl[l],e)},k.delBand=function(l){null==l?Tl.length=0:Tl.splice(l,1)};const ai={focus:!0};function fi(l,e,t){let n=vl[e];t&&(l=l/y-(1==n.ori?Ne:Oe));let i=Ie;1==n.ori&&(i=Le,l=i-l),-1==n.dir&&(l=i-l);let o=n._min,s=o+l/i*(n._max-o),r=n.distr;return 3==r?cl(10,s):4==r?((l,e=1)=>nl.sinh(l)*e)(s,n.asinh):100==r?n.bwd(s):s}function ci(l,e){E(ti,s,ei.left=l),E(ti,t,ei.width=e)}function hi(l,e){E(ti,i,ei.top=l),E(ti,n,ei.height=e)}se&&Et&&Ce(p,ce,(l=>{oe._lock||(Mt(l),null!=ui&&oi(null,ai,!0,Fi.setSeries))})),k.valToIdx=l=>L(l,g[0]),k.posToIdx=function(l,e){return L(fi(l,El,e),g[0],Lt,en)},k.posToVal=fi,k.valToPos=(l,e,t)=>0==vl[e].ori?P(l,vl[e],t?ot:Ie,t?Qe:0):W(l,vl[e],t?st:Le,t?lt:0),k.setCursor=(l,e,t)=>{Nn=l.left,jn=l.top,xi(null,e,t)};let di=0==jl.ori?ci:hi,pi=1==jl.ori?ci:hi;function mi(l,e){if(null!=l&&(l.idxs?l.idxs.forEach(((l,e)=>{te[e]=l})):(l=>void 0===l)(l.idx)||te.fill(l.idx),ie.idx=te[0]),se&&ie.live){for(let l=0;pl.length>l;l++)(l>0||1==M&&!xe)&&gi(l,te[l]);!function(){if(se&&ie.live)for(let l=2==M?1:0;pl.length>l;l++){if(0==l&&xe)continue;let e=ie.values[l],t=0;for(let n in e)ge[l][t++].firstChild.nodeValue=e[n]}}()}_t=!1,!1!==e&&Ci("setLegend")}function gi(l,e){let t,n=pl[l],i=0==l&&2==Ul?pn:g[l];xe?t=n.values(k,l,e)??we:(t=n.value(k,null==e?null:i[e],l,e),t=null==t?we:{_:t}),ie.values[l]=t}function xi(l,e,t){let n;Ln=Nn,On=jn,[Nn,jn]=oe.move(k,Nn,jn),oe.left=Nn,oe.top=jn,re&&(Cn&&A(Cn,rl(Nn),0,Ie,Le),Hn&&A(Hn,0,rl(jn),Ie,Le)),si=gl,ri=null;let i=0==jl.ori?Ie:Le,o=1==jl.ori?Ie:Le;if(0>Nn||0==Gt||Lt>en){n=oe.idx=null;for(let l=0;pl.length>l;l++){let e=Dt[l];null!=e&&A(e,-10,-10,Ie,Le)}Et&&oi(null,ai,!0,null==l&&Fi.setSeries),ie.live&&(te.fill(n),_t=!0)}else{let l,e,t;1==M&&(l=0==jl.ori?Nn:jn,e=fi(l,El),n=oe.idx=L(e,g[0],Lt,en),t=$l(g[0][n],jl,i,0));let s=-10,r=-10,u=0,a=0,f=!0,c="",h="";for(let l=2==M?1:0;pl.length>l;l++){let d=pl[l],p=te[l],m=null==p?null:1==M?g[l][p]:g[l][1][p],x=oe.dataIdx(k,l,n,e),w=null==x?null:1==M?g[l][x]:g[l][1][x];if(_t=_t||w!=m||x!=p,te[l]=x,l>0&&d.show){let e=null==x?-10:x==n?t:$l(1==M?g[0][x]:g[l][0][x],jl,i,0),p=null==w?-10:ql(w,1==M?vl[d.scale]:vl[d.facets[1].scale],o,0);if(Et&&null!=w){let e=1==jl.ori?Nn:jn,t=ol(Tt.dist(k,l,x,p,e));if(si>t){let n=Tt.bias;if(0!=n){let i=fi(e,d.scale),o=0>i?-1:1;o!=(0>w?-1:1)||(1==o?1==n?i>w:w>i:1==n?w>i:i>w)||(si=t,ri=l)}else si=t,ri=l}}if(_t||zt){let t,n;0==jl.ori?(t=e,n=p):(t=p,n=e);let i,o,d,m,g,x,w=!0,_=St.bbox;if(null!=_){w=!1;let e=_(k,l);d=e.left,m=e.top,i=e.width,o=e.height}else d=t,m=n,i=o=St.size(k,l);if(x=St.fill(k,l),g=St.stroke(k,l),zt)l!=ri||si>Tt.prox||(s=d,r=m,u=i,a=o,f=w,c=x,h=g);else{let e=Dt[l];null!=e&&(Pt[l]=d,At[l]=m,H(e,i,o,w),Y(e,x,g),A(e,ul(d),ul(m),Ie,Le))}}}}if(zt){let l=Tt.prox;if(_t||(null==ui?l>=si:si>l||ri!=ui)){let l=Dt[0];null!=l&&(Pt[0]=s,At[0]=r,H(l,u,a,f),Y(l,c,h),A(l,ul(s),ul(r),Ie,Le))}}}if(ei.show&&Xn)if(null!=l){let[e,t]=Fi.scales,[n,s]=Fi.match,[r,u]=l.cursor.sync.scales,a=l.cursor.drag;if(Qn=a._x,li=a._y,Qn||li){let a,f,c,h,d,{left:p,top:m,width:g,height:x}=l.select,w=l.scales[r].ori,_=l.posToVal,b=null!=e&&n(e,r),v=null!=t&&s(t,u);b&&Qn?(0==w?(a=p,f=g):(a=m,f=x),c=vl[e],h=$l(_(a,r),c,i,0),d=$l(_(a+f,r),c,i,0),di(al(h,d),ol(d-h))):di(0,i),v&&li?(1==w?(a=p,f=g):(a=m,f=x),c=vl[t],h=ql(_(a,u),c,o,0),d=ql(_(a+f,u),c,o,0),pi(al(h,d),ol(d-h))):pi(0,o)}else yi()}else{let l=ol(Ln-Fn),e=ol(On-Rn);if(1==jl.ori){let t=l;l=e,e=t}Qn=Zn.x&&l>=Zn.dist,li=Zn.y&&e>=Zn.dist;let t,n,s=Zn.uni;null!=s?Qn&&li&&(Qn=l>=s,li=e>=s,Qn||li||(e>l?li=!0:Qn=!0)):Zn.x&&Zn.y&&(Qn||li)&&(Qn=li=!0),Qn&&(0==jl.ori?(t=Gn,n=Nn):(t=In,n=jn),di(al(t,n),ol(n-t)),li||pi(0,o)),li&&(1==jl.ori?(t=Gn,n=Nn):(t=In,n=jn),pi(al(t,n),ol(n-t)),Qn||di(0,i)),Qn||li||(di(0,0),pi(0,0))}if(Zn._x=Qn,Zn._y=li,null==l){if(t){if(null!=Ri){let[l,e]=Fi.scales;Fi.values[0]=null!=l?fi(0==jl.ori?Nn:jn,l):null,Fi.values[1]=null!=e?fi(1==jl.ori?Nn:jn,e):null}Ii(f,k,Nn,jn,Ie,Le,n)}if(Et){let l=t&&Fi.setSeries,e=Tt.prox;null==ui?si>e||oi(ri,ai,!0,l):si>e?oi(null,ai,!0,l):ri!=ui&&oi(ri,ai,!0,l)}}_t&&(ie.idx=n,mi()),!1!==e&&Ci("setCursor")}k.setLegend=mi;let wi=null;function _i(l=!1){l?wi=null:(wi=el.getBoundingClientRect(),Ci("syncRect",wi))}function bi(l,e,t,n,i,o){oe._lock||Xn&&null!=l&&0==l.movementX&&0==l.movementY||(vi(l,e,t,n,i,o,0,!1,null!=l),null!=l?xi(null,!0,!0):xi(e,!0,!1))}function vi(l,e,t,n,i,o,s,r,u){if(null==wi&&_i(!1),Mt(l),null!=l)t=l.clientX-wi.left,n=l.clientY-wi.top;else{if(0>t||0>n)return Nn=-10,void(jn=-10);let[l,s]=Fi.scales,r=e.cursor.sync,[u,a]=r.values,[f,c]=r.scales,[h,d]=Fi.match,p=e.axes[0].side%2==1,m=0==jl.ori?Ie:Le,g=1==jl.ori?Ie:Le,x=p?o:i,w=p?i:o,_=p?n:t,b=p?t:n;if(t=null!=f?h(l,f)?C(u,vl[l],m,0):-10:m*(_/x),n=null!=c?d(s,c)?C(a,vl[s],g,0):-10:g*(b/w),1==jl.ori){let l=t;t=n,n=l}}!u||null!=e&&e.cursor.event.type!=f||(t>1&&Ie-1>t||(t=zl(t,Ie)),n>1&&Le-1>n||(n=zl(n,Le))),r?(Fn=t,Rn=n,[Gn,In]=oe.move(k,t,n)):(Nn=t,jn=n)}Object.defineProperty(k,"rect",{get:()=>(null==wi&&_i(!1),wi)});const ki={width:0,height:0,left:0,top:0};function yi(){ni(ki,!1)}let Mi,Si,Ti,Ei;function zi(l,e,t,n,i,o){Xn=!0,Qn=li=Zn._x=Zn._y=!1,vi(l,e,t,n,i,o,0,!0,!1),null!=l&&(Ce(h,b,Di,!1),Ii(c,k,Gn,In,Ie,Le,null));let{left:s,top:r,width:u,height:a}=ei;Mi=s,Si=r,Ti=u,Ei=a}function Di(l,e,t,n,i,o){Xn=Zn._x=Zn._y=!1,vi(l,e,t,n,i,o,0,!1,!0);let{left:s,top:r,width:u,height:a}=ei,f=u>0||a>0,c=Mi!=s||Si!=r||Ti!=u||Ei!=a;if(f&&c&&ni(ei),Zn.setScale&&f&&c){let l=s,e=u,t=r,n=a;if(1==jl.ori&&(l=r,e=a,t=s,n=u),Qn&&ii(El,fi(l,El),fi(l+e,El)),li)for(let l in vl){let e=vl[l];l!=El&&null==e.from&&e.min!=gl&&ii(l,fi(t+n,l),fi(t,l))}yi()}else oe.lock&&(oe._lock=!oe._lock,xi(e,!0,null!=l));null!=l&&(He(h,b),Ii(h,k,Nn,jn,Ie,Le,null))}function Pi(l){oe._lock||(Mt(l),xn(),yi(),null!=l&&Ii(m,k,Nn,jn,Ie,Le,null))}function Ai(){xl.forEach(ln),vt(k.width,k.height,!0)}G(x,v,Ai);const Wi={};Wi.mousedown=zi,Wi.mousemove=bi,Wi.mouseup=Di,Wi.dblclick=Pi,Wi.setSeries=(l,e,t,n)=>{-1!=(t=(0,Fi.match[2])(k,e,t))&&oi(t,n,!0,!1)},re&&(Ce(c,el,zi),Ce(f,el,bi),Ce(d,el,(l=>{Mt(l),_i(!1)})),Ce(p,el,(function(l){if(oe._lock)return;Mt(l);let e=Xn;if(Xn){let l,e,t=!0,n=!0,i=10;0==jl.ori?(l=Qn,e=li):(l=li,e=Qn),l&&e&&(t=i>=Nn||Nn>=Ie-i,n=i>=jn||jn>=Le-i),l&&t&&(Nn=Gn>Nn?0:Ie),e&&n&&(jn=In>jn?0:Le),xi(null,!0,!0),Xn=!1}Nn=-10,jn=-10,te.fill(null),xi(null,!0,!0),e&&(Xn=e)})),Ce(m,el,Pi),It.add(k),k.syncRect=_i);const Yi=k.hooks=u.hooks||{};function Ci(l,e,t){Vn?Bn.push([l,e,t]):l in Yi&&Yi[l].forEach((l=>{l.call(null,k,e,t)}))}(u.plugins||[]).forEach((l=>{for(let e in l.hooks)Yi[e]=(Yi[e]||[]).concat(l.hooks[e])}));const Hi=(l,e,t)=>t,Fi=Bl({key:null,setSeries:!1,filters:{pub:Ml,sub:Ml},scales:[El,pl[1]?pl[1].scale:null],match:[Sl,Sl,Hi],values:[null,null]},oe.sync);2==Fi.match.length&&Fi.match.push(Hi),oe.sync=Fi;const Ri=Fi.key,Gi=dt(Ri);function Ii(l,e,t,n,i,o,s){Fi.filters.pub(l,e,t,n,i,o,s)&&Gi.pub(l,e,t,n,i,o,s)}function Li(){Ci("init",u,g),gn(g||u.data,!1),Kl[El]?Kn(El,Kl[El]):xn(),wt=ei.show&&(ei.width>0||ei.height>0),xt=_t=!0,vt(u.width,u.height)}return Gi.sub(k),k.pub=function(l,e,t,n,i,o,s){Fi.filters.sub(l,e,t,n,i,o,s)&&Wi[l](null,e,t,n,i,o,s)},k.destroy=function(){Gi.unsub(k),It.delete(k),Pe.clear(),I(x,v,Ai),R.remove(),ce?.remove(),Ci("destroy")},pl.forEach(Yt),xl.forEach((function(l,e){if(l._show=l.show,l.show){let t=vl[l.scale];null==t&&(l.scale=l.side%2?pl[1].scale:El,t=vl[l.scale]);let n=t.time;l.size=bl(l.size),l.space=bl(l.space),l.rotate=bl(l.rotate),Gl(l.incrs)&&l.incrs.forEach((l=>{!Wl.has(l)&&Wl.set(l,Yl(l))})),l.incrs=bl(l.incrs||(2==t.distr?ae:n?1==hl?ke:Se:fe)),l.splits=bl(l.splits||(n&&1==t.distr?Ql:3==t.distr?Je:4==t.distr?qe:$e)),l.stroke=bl(l.stroke),l.grid.stroke=bl(l.grid.stroke),l.ticks.stroke=bl(l.ticks.stroke),l.border.stroke=bl(l.border.stroke);let i=l.values;l.values=Gl(i)&&!Gl(i[0])?bl(i):n?Gl(i)?De(Xl,ze(i,Zl)):Ll(i)?function(l,e){let t=ne(e);return(e,n)=>n.map((e=>t(l(e))))}(Xl,i):i||le:i||Be,l.filter=bl(l.filter||(3>t.distr||10!=t.log?3==t.distr&&2==t.log?tt:kl:et)),l.font=Qt(l.font),l.labelFont=Qt(l.labelFont),l._size=l.size(k,null,e,0),l._space=l._rotate=l._incrs=l._found=l._splits=l._values=null,l._size>0&&(Ct[e]=!0,l._el=D("u-axis",X))}})),_?_ instanceof HTMLElement?(_.appendChild(R),Li()):_(k,Li):Li(),k}en.assign=Bl,en.fmtNum=tl,en.rangeNum=Z,en.rangeLog=B,en.rangeAsinh=$,en.orient=pt,en.pxRatio=y,en.join=function(l,e){if(function(l){let e=l[0][0],t=e.length;for(let n=1;l.length>n;n++){let i=l[n][0];if(i.length!=t)return!1;if(i!=e)for(let l=0;t>l;l++)if(i[l]!=e[l])return!1}return!0}(l)){let e=l[0].slice();for(let t=1;l.length>t;t++)e.push(...l[t].slice(1));return function(l,e=100){const t=l.length;if(1>=t)return!0;let n=0,i=t-1;for(;i>=n&&null==l[n];)n++;for(;i>=n&&null==l[i];)i--;if(n>=i)return!0;const o=fl(1,sl((i-n+1)/e));for(let e=l[n],t=n+o;i>=t;t+=o){const n=l[t];if(null!=n){if(e>=n)return!1;e=n}}return!0}(e[0])||(e=function(l){let e=l[0],t=e.length,n=Array(t);for(let l=0;n.length>l;l++)n[l]=l;n.sort(((l,t)=>e[l]-e[t]));let i=[];for(let e=0;l.length>e;e++){let o=l[e],s=Array(t);for(let l=0;t>l;l++)s[l]=o[n[l]];i.push(s)}return i}(e)),e}let t=new Set;for(let e=0;l.length>e;e++){let n=l[e][0],i=n.length;for(let l=0;i>l;l++)t.add(n[l])}let n=[Array.from(t).sort(((l,e)=>l-e))],i=n[0].length,o=new Map;for(let l=0;i>l;l++)o.set(n[0][l],l);for(let t=0;l.length>t;t++){let s=l[t],r=s[0];for(let l=1;s.length>l;l++){let u=s[l],a=Array(i).fill(void 0),f=e?e[t][l]:1,c=[];for(let l=0;u.length>l;l++){let e=u[l],t=o.get(r[l]);null===e?0!=f&&(a[t]=e,2==f&&c.push(t)):a[t]=e}$l(a,c,i),n.push(a)}}return n},en.fmtDate=ne,en.tzDate=function(l,e){let t;return"UTC"==e||"Etc/UTC"==e?t=new Date(+l+6e4*l.getTimezoneOffset()):e==ie?t=l:(t=new Date(l.toLocaleString("en-US",{timeZone:e})),t.setMilliseconds(l.getMilliseconds())),t},en.sync=dt;{en.addGap=function(l,e,t){let n=l[l.length-1];n&&n[0]==e?n[1]=t:l.push([e,t])},en.clipGaps=wt;let l=en.paths={points:Wt};l.linear=Ft,l.stepped=function(l){const e=Q(l.align,1),t=Q(l.ascDesc,!1),n=Q(l.alignGaps,0),i=Q(l.extend,!1);return(l,o,s,r)=>pt(l,o,((u,a,f,c,h,d,p,m,g,x,w)=>{[s,r]=U(f,s,r);let _=u.pxRound,{left:b,width:v}=l.bbox,k=l=>_(d(l,c,x,m)),M=l=>_(p(l,h,w,g)),S=0==c.ori?Mt:St;const T={stroke:new Path2D,fill:null,clip:null,band:null,gaps:null,flags:1},E=T.stroke,z=c.dir*(0==c.ori?1:-1);let D=M(f[1==z?s:r]),P=k(a[1==z?s:r]),A=P,W=P;i&&-1==e&&(W=b,S(E,W,D)),S(E,P,D);for(let l=1==z?s:r;l>=s&&r>=l;l+=z){let t=f[l];if(null==t)continue;let n=k(a[l]),i=M(t);1==e?S(E,n,D):S(E,A,i),S(E,n,i),D=i,A=n}let Y=A;i&&1==e&&(Y=b+v,S(E,Y,D));let[C,H]=mt(l,o);if(null!=u.fill||0!=C){let e=T.fill=new Path2D(E),t=M(u.fillTo(l,o,u.min,u.max,C));S(e,Y,t),S(e,W,t)}if(!u.spanGaps){let i=[];i.push(..._t(a,f,s,r,z,k,n));let h=u.width*y/2,d=t||1==e?h:-h,p=t||-1==e?-h:h;i.forEach((l=>{l[0]+=d,l[1]+=p})),T.gaps=i=u.gaps(l,o,s,r,i),T.clip=wt(i,c.ori,m,g,x,w)}return 0!=H&&(T.band=2==H?[xt(l,o,s,r,E,-1),xt(l,o,s,r,E,1)]:xt(l,o,s,r,E,H)),T}))},l.bars=function(l){const e=Q((l=l||Hl).size,[.6,gl,1]),t=l.align||0,n=l.gap||0;let i=l.radius;i=null==i?[0,0]:"number"==typeof i?[i,0]:i;const o=bl(i),s=1-e[0],r=Q(e[1],gl),u=Q(e[2],1),a=Q(l.disp,Hl),f=Q(l.each,(()=>{})),{fill:c,stroke:h}=a;return(l,e,i,d)=>pt(l,e,((p,m,g,x,w,_,b,v,k,M,S)=>{let T,E,z=p.pxRound,D=t,P=n*y,A=r*y,W=u*y;0==x.ori?[T,E]=o(l,e):[E,T]=o(l,e);const Y=x.dir*(0==x.ori?1:-1);let C,H,F,R=0==x.ori?Tt:Et,G=0==x.ori?f:(l,e,t,n,i,o,s)=>{f(l,e,t,i,n,s,o)},I=Q(l.bands,Fl).find((l=>l.series[0]==e)),L=p.fillTo(l,e,p.min,p.max,null!=I?I.dir:0),O=z(b(L,w,S,k)),N=M,j=z(p.width*y),U=!1,V=null,B=null,$=null,J=null;null==c||0!=j&&null==h||(U=!0,V=c.values(l,e,i,d),B=new Map,new Set(V).forEach((l=>{null!=l&&B.set(l,new Path2D)})),j>0&&($=h.values(l,e,i,d),J=new Map,new Set($).forEach((l=>{null!=l&&J.set(l,new Path2D)}))));let{x0:q,size:K}=a;if(null!=q&&null!=K){D=1,m=q.values(l,e,i,d),2==q.unit&&(m=m.map((e=>l.posToVal(v+e*M,x.key,!0))));let t=K.values(l,e,i,d);H=2==K.unit?t[0]*M:_(t[0],x,M,v)-_(0,x,M,v),N=Rt(m,g,_,x,M,v,N),F=N-H+P}else N=Rt(m,g,_,x,M,v,N),F=N*s+P,H=N-F;1>F&&(F=0),H/2>j||(j=0),5>F&&(z=vl);let X=F>0;H=z(wl(N-F-(X?j:0),W,A)),C=(0==D?H/2:D==Y?0:H)-D*Y*((0==D?P/2:0)+(X?j/2:0));const Z={stroke:null,fill:null,clip:null,band:null,gaps:null,flags:0},ll=U?null:new Path2D;let el=null;if(null!=I)el=l.data[I.series[1]];else{let{y0:t,y1:n}=a;null!=t&&null!=n&&(g=n.values(l,e,i,d),el=t.values(l,e,i,d))}let tl=T*H,nl=E*H;for(let t=1==Y?i:d;t>=i&&d>=t;t+=Y){let n=g[t];if(null==n)continue;if(null!=el){let l=el[t]??0;if(n-l==0)continue;O=b(l,w,S,k)}let i=_(2!=x.distr||null!=a?m[t]:t,x,M,v),o=b(Q(n,L),w,S,k),s=z(i-C),r=z(fl(o,O)),u=z(al(o,O)),f=r-u;if(null!=n){let i=0>n?nl:tl,o=0>n?tl:nl;U?(j>0&&null!=$[t]&&R(J.get($[t]),s,u+sl(j/2),H,fl(0,f-j),i,o),null!=V[t]&&R(B.get(V[t]),s,u+sl(j/2),H,fl(0,f-j),i,o)):R(ll,s,u+sl(j/2),H,fl(0,f-j),i,o),G(l,e,t,s-j/2,u,H+j,f)}}return j>0?Z.stroke=U?J:ll:U||(Z._fill=0==p.width?p._fill:p._stroke??p._fill,Z.width=0),Z.fill=U?B:ll,Z}))},l.spline=function(l){return function(l,e){const t=Q(e?.alignGaps,0);return(e,n,i,o)=>pt(e,n,((s,r,u,a,f,c,h,d,p,m,g)=>{[i,o]=U(u,i,o);let x,w,_,b=s.pxRound,v=l=>b(c(l,a,m,d)),k=l=>b(h(l,f,g,p));0==a.ori?(x=kt,_=Mt,w=Pt):(x=yt,_=St,w=At);const y=a.dir*(0==a.ori?1:-1);let M=v(r[1==y?i:o]),S=M,T=[],E=[];for(let l=1==y?i:o;l>=i&&o>=l;l+=y)if(null!=u[l]){let e=v(r[l]);T.push(S=e),E.push(k(u[l]))}const z={stroke:l(T,E,x,_,w,b),fill:null,clip:null,band:null,gaps:null,flags:1},D=z.stroke;let[P,A]=mt(e,n);if(null!=s.fill||0!=P){let l=z.fill=new Path2D(D),t=k(s.fillTo(e,n,s.min,s.max,P));_(l,S,t),_(l,M,t)}if(!s.spanGaps){let l=[];l.push(..._t(r,u,i,o,y,v,t)),z.gaps=l=s.gaps(e,n,i,o,l),z.clip=wt(l,a.ori,d,p,m,g)}return 0!=A&&(z.band=2==A?[xt(e,n,i,o,D,-1),xt(e,n,i,o,D,1)]:xt(e,n,i,o,D,A)),z}))}(Gt,l)}}return en}();
@@ -7268,7 +7421,7 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
   }
 
   /* ---------------- 词法分析 ---------------- */
-  var OPS2 = ['<<=', '>>=', '==', '!=', '<=', '>=', '&&', '||', '<<', '>>', '++', '--',
+  var OPS2 = ['<<=', '>>=', '==', '!=', '<=', '>=', '&&', '||', '<<', '>>', '++', '--', '->',
               '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^='];
 
   function tokenize(src) {
@@ -7410,7 +7563,8 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
         this.next();
         return {
           base: td.base, unsigned: td.unsigned,
-          mods: mods.concat(td.mods || []), name: td.name, fields: td.fields
+          mods: mods.concat(td.mods || []), name: td.name, fields: td.fields,
+          ptr: td.ptr, fnPtr: td.fnPtr, ret: td.ret, params: td.params
         };
       }
       break;
@@ -7440,6 +7594,21 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     var fields = [];
     while (!this.is('}')) {
       var ty = this.parseType();
+      /* 结构体里的函数指针成员：int (*op)(int); */
+      if (this.is('(')) {
+        this.expect('('); this.expect('*');
+        var fpn = this.next().v;
+        this.expect(')'); this.expect('(');
+        var fparams = this.parseParams();
+        this.expect(')');
+        fields.push({
+          name: fpn, size: null, bits: null,
+          type: { base: ty.base, unsigned: ty.unsigned, mods: ty.mods, name: ty.name,
+            ptr: true, fnPtr: true, ret: ty, params: fparams }
+        });
+        this.expect(';');
+        continue;
+      }
       do {
         var nm = this.next().v;
         var size = null, bits = null;
@@ -7531,6 +7700,19 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     if (this.peek().t === 'id' && this.peek().v === 'typedef') {
       this.next();
       var aliased = this.parseType();
+      /* 函数指针类型别名：typedef int (*Op)(int); */
+      if (this.is('(')) {
+        this.expect('('); this.expect('*');
+        var fptname = this.next().v;
+        this.expect(')'); this.expect('(');
+        var fptParams = this.parseParams();
+        this.expect(')'); this.expect(';');
+        this.typedefs[fptname] = {
+          base: aliased.base, unsigned: aliased.unsigned, mods: aliased.mods, name: aliased.name,
+          fields: aliased.fields, ptr: true, fnPtr: true, ret: aliased, params: fptParams
+        };
+        return { t: 'typedef', name: fptname, line: line };
+      }
       var tname = this.next().v;
       this.expect(';');
       if (aliased.base === 'struct' || aliased.base === 'union') {
@@ -7566,8 +7748,27 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
       return { t: 'sfr', name: sn, line: line };
     }
     /* 函数指针变量：void (*fp)(void); —— 必须放在普通函数声明之前判断，
-       因为普通函数是「名字 + (」，函数指针是「( + * + 名字」。 */
+       因为普通函数是「名字 + (」，函数指针是「( + * + 名字」。
+       另有一种「返回函数指针的函数」：int (*choose(int))(int) { ... }，
+       第一组括号里 *名字 后面直接跟参数表，没有右括号。 */
     if (this.is('(')) {
+      if (this.peek(1) && this.peek(1).v === '*' && this.peek(2) && this.peek(2).t === 'id'
+        && this.peek(3) && this.peek(3).v === '(') {
+        this.expect('('); this.expect('*');
+        var rfName = this.next().v;
+        this.expect('(');
+        var rfParams = this.parseParams();
+        this.expect(')'); this.expect(')'); this.expect('(');
+        var rfRetParams = this.parseParams();
+        this.expect(')');
+        var rfRetType = {
+          base: type.base, unsigned: type.unsigned, mods: type.mods, name: type.name, fields: type.fields,
+          ptr: true, fnPtr: true, ret: type, params: rfRetParams
+        };
+        var rfBody = this.parseBlock();
+        return { t: 'func', name: rfName, params: rfParams, body: rfBody, interrupt: null,
+                 retType: rfRetType, stat: !!(type.mods && type.mods.indexOf('static') >= 0), line: line };
+      }
       var fpv = this.parseFnPtrVar(type, line);
       this.expect(';');
       return { t: 'globaldecl', vars: [fpv], line: line };
@@ -7818,6 +8019,11 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
         } else {
           e = { t: 'member', obj: e, name: fname, line: line3 };
         }
+      } else if (this.is('->')) {
+        var line4 = this.line();
+        this.next();
+        var aname = this.next().v;
+        e = { t: 'arrow', obj: e, name: aname, line: line4 };
       } else if (this.is('++') || this.is('--')) {
         var op = this.next().v;
         e = { t: 'post', op: op, e: e, line: this.line() };
@@ -7929,58 +8135,220 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     for (var i = 0; i < fields.length; i++) if (fields[i].name === name) return fields[i];
     return null;
   }
-  function readRaw(obj, off, size) {
+  function rawRead(raw, off, size) {
     var v = 0;
-    for (var i = 0; i < size; i++) v |= ((obj.__raw[off + i] || 0) & 0xFF) << (i * 8);
+    for (var i = 0; i < size; i++) v |= ((raw[off + i] || 0) & 0xFF) << (i * 8);
     return v >>> 0;
   }
-  function writeRaw(obj, off, size, v) {
-    for (var i = 0; i < size; i++) obj.__raw[off + i] = (v >>> (i * 8)) & 0xFF;
+  function rawWrite(raw, off, size, v) {
+    for (var i = 0; i < size; i++) raw[off + i] = (v >>> (i * 8)) & 0xFF;
+  }
+  function isAggType(t) { return !!(t && (t.base === 'struct' || t.base === 'union')); }
+  /* 联合体里的结构体/联合体成员用“视图”共享底层 __raw 字节区：
+     视图不复制数据，每次读写都落到所属联合体的原始字节上，
+     这样 u.i = 0x1234 之后读 u.part.lo 能看到 0x34，反过来也一样。 */
+  function makeView(obj, offset, type) {
+    var root = (obj && obj.__view) ? obj.__root : obj;
+    var base = ((obj && obj.__view) ? obj.__offset : 0) + offset;
+    return { __view: true, __union: !!(type && type.base === 'union'),
+      __root: root, __offset: base, __type: type };
+  }
+  function viewStore(obj) {
+    if (obj && obj.__view) return { raw: obj.__root.__raw, base: obj.__offset };
+    return { raw: obj.__raw, base: 0 };
+  }
+  function fieldPos(type, name) {
+    var off = 0, fs = (type && type.fields) || [];
+    for (var i = 0; i < fs.length; i++) {
+      var f = fs[i];
+      if (f.name === name) return { field: f, offset: type.base === 'union' ? 0 : off };
+      if (type.base !== 'union') off += fieldBytes(f);
+    }
+    return null;
+  }
+  function readFieldAt(raw, addr, f) {
+    var t = f.type || { base: 'int' };
+    if (f.bits) {
+      var w = bitWidth(f), size = typeBytes(t);
+      var bv = rawRead(raw, addr, size) & bitMask(w);
+      if (!t.unsigned && t.base === 'int' && w > 0 && w < 16 && (bv & (1 << (w - 1)))) bv -= (1 << w);
+      return bv;
+    }
+    var one = typeBytes(t);
+    var sv = rawRead(raw, addr, one);
+    if (!t.unsigned && t.base === 'int' && one === 2) sv = (sv << 16) >> 16;
+    return sv;
+  }
+  function writeFieldAt(raw, addr, f, val) {
+    if (f.bits) {
+      var w = bitWidth(f), size = typeBytes(f.type);
+      var old = rawRead(raw, addr, size);
+      rawWrite(raw, addr, size, (old & ~bitMask(w)) | ((val | 0) & bitMask(w)));
+      return;
+    }
+    rawWrite(raw, addr, typeBytes(f.type), (typeof val === 'number' ? val : 0) | 0);
+  }
+  function writeAggregateInto(obj, relOffset, type, val) {
+    var dstRaw = (obj && obj.__view) ? obj.__root.__raw : obj.__raw;
+    var dstBase = ((obj && obj.__view) ? obj.__offset : 0) + relOffset;
+    var size = typeBytes(type);
+    if (val && val.__view) {
+      var src = viewStore(val);
+      var tmp = [];
+      for (var k = 0; k < size; k++) tmp.push(rawRead(src.raw, src.base + k, 1));
+      for (var k2 = 0; k2 < size; k2++) rawWrite(dstRaw, dstBase + k2, 1, tmp[k2]);
+      return;
+    }
+    if (val && val.__union && val.__raw) {
+      for (var k3 = 0; k3 < size; k3++) rawWrite(dstRaw, dstBase + k3, 1, val.__raw[k3] || 0);
+      return;
+    }
+    if (val && typeof val === 'object' && !Array.isArray(val) && type.base === 'struct') {
+      var off = 0;
+      (type.fields || []).forEach(function (sf) {
+        var subOff = off;
+        off += fieldBytes(sf);
+        var subVal = val[sf.name];
+        var sn = sf.size ? Math.max(0, constInt(sf.size, 1)) : 1;
+        var sone = typeBytes(sf.type);
+        if (isAggType(sf.type)) {
+          if (sn > 1 && Array.isArray(subVal)) {
+            for (var i = 0; i < sn; i++) writeAggregateInto(obj, relOffset + subOff + i * sone, sf.type, subVal[i]);
+          } else writeAggregateInto(obj, relOffset + subOff, sf.type, subVal);
+        } else if (sn > 1 && Array.isArray(subVal)) {
+          for (var j = 0; j < sn; j++) writeFieldAt(dstRaw, dstBase + subOff + j * sone, { type: sf.type }, subVal[j]);
+        } else {
+          writeFieldAt(dstRaw, dstBase + subOff, sf, subVal);
+        }
+      });
+      return;
+    }
+    rawWrite(dstRaw, dstBase, Math.min(size, 4), (typeof val === 'number' ? val : 0) | 0);
   }
   function unionRead(obj, name) {
     var f = unionField(obj.__type, name);
     if (!f) return 0;
-    if (f.bits) {
-      var w = bitWidth(f);
-      var raw = readRaw(obj, 0, typeBytes(f.type));
-      var bv = raw & bitMask(w);
-      if (!f.type.unsigned && f.type.base === 'int' && w > 0 && w < 16 && (bv & (1 << (w - 1)))) bv -= (1 << w);
-      return bv;
-    }
-    var n = f.size ? Math.max(0, constInt(f.size, 0)) : 1;
+    var st = viewStore(obj), raw = st.raw, base = st.base;
     var one = typeBytes(f.type);
-    if (n <= 1) {
-      var sv = readRaw(obj, 0, one);
-      if (!f.type.unsigned && f.type.base === 'int' && one === 2) sv = (sv << 16) >> 16;
-      return sv;
+    var n = f.size ? Math.max(0, constInt(f.size, 0)) : 1;
+    if (isAggType(f.type)) {
+      if (n > 1) {
+        var views = [];
+        for (var i = 0; i < n; i++) views.push(makeView(obj, i * one, f.type));
+        return views;
+      }
+      return makeView(obj, 0, f.type);
     }
+    if (n <= 1) return readFieldAt(raw, base, f);
     var arr = [];
-    for (var i = 0; i < n; i++) arr.push(readRaw(obj, i * one, one));
+    for (var j = 0; j < n; j++) arr.push(readFieldAt(raw, base + j * one, { type: f.type }));
     return arr;
   }
   function unionWrite(obj, name, val) {
     var f = unionField(obj.__type, name);
     if (!f) return;
-    if (f.bits) {
-      var w = bitWidth(f), size = typeBytes(f.type);
-      var old = readRaw(obj, 0, size);
-      writeRaw(obj, 0, size, (old & ~bitMask(w)) | ((val | 0) & bitMask(w)));
-      return;
-    }
     var n = f.size ? Math.max(0, constInt(f.size, 0)) : 1;
     var one = typeBytes(f.type);
-    if (n <= 1) { writeRaw(obj, 0, one, val | 0); return; }
-    for (var i = 0; i < n; i++) {
-      var item = Array.isArray(val) ? val[i] : (i === 0 ? val : 0);
-      writeRaw(obj, i * one, one, item | 0);
+    if (isAggType(f.type)) {
+      if (n > 1 && Array.isArray(val)) {
+        for (var i = 0; i < n; i++) writeAggregateInto(obj, i * one, f.type, val[i]);
+      } else writeAggregateInto(obj, 0, f.type, val);
+      return;
     }
+    var st = viewStore(obj), raw = st.raw, base = st.base;
+    if (n <= 1) { writeFieldAt(raw, base, f, val); return; }
+    for (var j = 0; j < n; j++) {
+      var item = Array.isArray(val) ? val[j] : (j === 0 ? val : 0);
+      writeFieldAt(raw, base + j * one, { type: f.type }, item);
+    }
+  }
+  function readViewField(obj, name) {
+    var fp = fieldPos(obj.__type, name);
+    if (!fp) return 0;
+    var f = fp.field, raw = obj.__root.__raw, base = obj.__offset + fp.offset;
+    var one = typeBytes(f.type);
+    var n = f.size ? Math.max(0, constInt(f.size, 1)) : 1;
+    if (isAggType(f.type)) {
+      if (n > 1) {
+        var views = [];
+        for (var i = 0; i < n; i++) views.push(makeView(obj, fp.offset + i * one, f.type));
+        return views;
+      }
+      return makeView(obj, fp.offset, f.type);
+    }
+    if (n <= 1) return readFieldAt(raw, base, f);
+    var arr = [];
+    for (var j = 0; j < n; j++) arr.push(readFieldAt(raw, base + j * one, { type: f.type }));
+    return arr;
+  }
+  function writeViewField(obj, name, val) {
+    var fp = fieldPos(obj.__type, name);
+    if (!fp) return;
+    var f = fp.field, raw = obj.__root.__raw, base = obj.__offset + fp.offset;
+    var one = typeBytes(f.type);
+    var n = f.size ? Math.max(0, constInt(f.size, 1)) : 1;
+    if (isAggType(f.type)) {
+      if (n > 1 && Array.isArray(val)) {
+        for (var i = 0; i < n; i++) writeAggregateInto(obj, fp.offset + i * one, f.type, val[i]);
+      } else writeAggregateInto(obj, fp.offset, f.type, val);
+      return;
+    }
+    if (n > 1) {
+      for (var j = 0; j < n; j++) {
+        var item = Array.isArray(val) ? val[j] : (j === 0 ? val : 0);
+        writeFieldAt(raw, base + j * one, { type: f.type }, item);
+      }
+      return;
+    }
+    writeFieldAt(raw, base, f, val);
+  }
+  function viewArraySlot(view, name, idx, line) {
+    var fp = fieldPos(view.__type, name);
+    if (!fp || !fp.field.size) throw new VmError('成员「' + name + '」不是数组', line);
+    var n = Math.max(0, constInt(fp.field.size, 0));
+    if (idx < 0 || idx >= n) {
+      throw new VmError('数组成员「' + name + '」越界：下标 ' + idx + '，长度 ' + n, line);
+    }
+    var one = typeBytes(fp.field.type);
+    return {
+      field: fp.field, rel: fp.offset + idx * one,
+      abs: view.__offset + fp.offset + idx * one, one: one
+    };
+  }
+  function readViewElem(view, name, idx, line) {
+    var inf = viewArraySlot(view, name, idx, line);
+    if (isAggType(inf.field.type)) return makeView(view, inf.rel, inf.field.type);
+    return readFieldAt(view.__root.__raw, inf.abs, { type: inf.field.type });
+  }
+  function writeViewElem(view, name, idx, val, line) {
+    var inf = viewArraySlot(view, name, idx, line);
+    if (isAggType(inf.field.type)) throw new VmError('不能直接给结构体数组成员整体赋值，请逐个成员赋值', line);
+    writeFieldAt(view.__root.__raw, inf.abs, { type: inf.field.type }, val);
+  }
+  function makeMemberRef(base, name, line) {
+    if (!base || typeof base !== 'object' || Array.isArray(base)) {
+      throw new VmError('「' + name + '」前面不是结构体或联合体变量', line);
+    }
+    if (base.__view) {
+      var fp = fieldPos(base.__type, name);
+      if (!fp) throw new VmError('结构体里没有成员「' + name + '」', line);
+      return base.__union
+        ? { kind: 'union', obj: base, name: name, field: fp.field, line: line }
+        : { kind: 'viewMember', obj: base, name: name, field: fp.field, line: line };
+    }
+    var fld = base.__type ? unionField(base.__type, name) : null;
+    if (!Object.prototype.hasOwnProperty.call(base, name) && !fld) {
+      throw new VmError('结构体里没有成员「' + name + '」', line);
+    }
+    return { kind: base.__union ? 'union' : 'member', obj: base, name: name, field: fld, line: line };
   }
   function structDefault(type) {
     if (type && type.base === 'union') return unionDefault(type);
     var o = {};
+    Object.defineProperty(o, '__type', { value: type, enumerable: false, writable: true, configurable: true });
     (type.fields || []).forEach(function (f) {
       var n = f.size && f.size.t === 'num' ? f.size.v : 1;
-      var one = (f.type && (f.type.base === 'struct' || f.type.base === 'union'))
+      var one = isAggType(f.type)
         ? function () { return structDefault(f.type); }
         : function () { return 0; };
       if (n > 1) {
@@ -10508,6 +10876,8 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     if (ref.kind === 'var') return this.getVar(ref.name, ref.line);
     if (ref.kind === 'xdata') return this.xdataRead(ref.addr, ref.line);
     if (ref.kind === 'union') return unionRead(ref.obj, ref.name);
+    if (ref.kind === 'viewMember') return readViewField(ref.obj, ref.name);
+    if (ref.kind === 'viewElem') return readViewElem(ref.obj, ref.name, ref.idx, ref.line);
     if (ref.kind === 'unionElem') {
       var ua = unionRead(ref.obj, ref.name);
       if (!Array.isArray(ua)) throw new VmError('联合体成员「' + ref.name + '」不是数组', ref.line);
@@ -10536,6 +10906,8 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     if (ref.kind === 'var') this.setVar(ref.name, v, ref.line);
     else if (ref.kind === 'xdata') this.xdataWrite(ref.addr, v, ref.line);
     else if (ref.kind === 'union') unionWrite(ref.obj, ref.name, v);
+    else if (ref.kind === 'viewMember') writeViewField(ref.obj, ref.name, v);
+    else if (ref.kind === 'viewElem') writeViewElem(ref.obj, ref.name, ref.idx, v, ref.line);
     else if (ref.kind === 'unionElem') {
       var ua = unionRead(ref.obj, ref.name);
       if (!Array.isArray(ua)) throw new VmError('联合体成员「' + ref.name + '」不是数组', ref.line);
@@ -11613,23 +11985,51 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     }
     if (n.t === 'member') {
       var base = yield* this.evalExpr(n.obj);
-      if (!base || typeof base !== 'object' || Array.isArray(base)) {
-        throw new VmError('「' + n.name + '」前面不是结构体或联合体变量', n.line);
+      return makeMemberRef(base, n.name, n.line);
+    }
+    if (n.t === 'arrow') {
+      var pvA = yield* this.evalExpr(n.obj);
+      var tgtA = (pvA && pvA.__ref) ? this.refGet(pvA) : pvA;
+      if (!tgtA || typeof tgtA !== 'object' || Array.isArray(tgtA)) {
+        throw new VmError('「' + n.name + '」前面的指针没有指向结构体或联合体变量', n.line);
       }
-      var fld = base.__type ? unionField(base.__type, n.name) : null;
-      if (!Object.prototype.hasOwnProperty.call(base, n.name) && !fld) {
-        throw new VmError('结构体里没有成员「' + n.name + '」', n.line);
-      }
-      return { kind: base.__union ? 'union' : 'member', obj: base, name: n.name, field: fld, line: n.line };
+      return makeMemberRef(tgtA, n.name, n.line);
     }
     if (n.t === 'index') {
       /* union 的数组字段：先把下标解析成 unionElem，写回共享字节区，
-         不能先读成一个普通数组副本，否则 u.bytes[0] = x 会丢。 */
+         不能先读成一个普通数组副本，否则 u.bytes[0] = x 会丢。
+         联合体内嵌套结构体的数组字段（视图）同理，用 viewElem 直接读写原始字节。 */
       if (n.obj.t === 'member') {
         var ub = yield* this.evalExpr(n.obj.obj);
         if (ub && ub.__union) {
-          var uidx = yield* this.evalExpr(n.index);
-          return { kind: 'unionElem', obj: ub, name: n.obj.name, idx: uidx | 0, line: n.line };
+          var uf = unionField(ub.__type, n.obj.name);
+          if (uf && uf.size && !isAggType(uf.type)) {
+            var uidx = yield* this.evalExpr(n.index);
+            return { kind: 'unionElem', obj: ub, name: n.obj.name, idx: uidx | 0, line: n.line };
+          }
+        } else if (ub && ub.__view) {
+          var vfp = fieldPos(ub.__type, n.obj.name);
+          if (vfp && vfp.field.size) {
+            var vidx = yield* this.evalExpr(n.index);
+            return { kind: 'viewElem', obj: ub, name: n.obj.name, idx: vidx | 0, line: n.line };
+          }
+        }
+      }
+      if (n.obj.t === 'arrow') {
+        var pva = yield* this.evalExpr(n.obj.obj);
+        var tga = (pva && pva.__ref) ? this.refGet(pva) : pva;
+        if (tga && tga.__union) {
+          var auf = unionField(tga.__type, n.obj.name);
+          if (auf && auf.size && !isAggType(auf.type)) {
+            var aidx = yield* this.evalExpr(n.index);
+            return { kind: 'unionElem', obj: tga, name: n.obj.name, idx: aidx | 0, line: n.line };
+          }
+        } else if (tga && tga.__view) {
+          var atfp = fieldPos(tga.__type, n.obj.name);
+          if (atfp && atfp.field.size) {
+            var atidx = yield* this.evalExpr(n.index);
+            return { kind: 'viewElem', obj: tga, name: n.obj.name, idx: atidx | 0, line: n.line };
+          }
         }
       }
       var arr = yield* this.evalExpr(n.obj);
@@ -11684,6 +12084,7 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
         return this.refGet(ref);
       case 'index':
       case 'member':
+      case 'arrow':
         ref = yield* this.evalRef(n);
         return this.refGet(ref);
       case 'call':
@@ -17314,10 +17715,13 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
       lcdSeenAt: -1e9,                           /* 最近一次 LCD 写操作的虚拟时间 */
       lcd: { ddram: new Array(80).fill(32), addr: 0, writes: 0 },
       /* LCD12864（ST7920）与 1602 共用 P0/P2 排针，用 kind 二选一。
-         4 行 × 16 个半角位；汉字按 GBK 双字节写进来时占两个半角位。 */
+         4 行 × 16 个半角位；汉字按 GBK 双字节写进来时占两个半角位。
+         图形模式用 GDRAM：64 行 × 16 个 16 位字（256 列，128×64 屏看前 8 字）。 */
       lcd64: {
         kind: '1602', on: false, writes: 0, basic: true, gfx: false,
-        ac: 0, ddram: new Array(64).fill(32)
+        ac: 0, ddram: new Array(64).fill(32),
+        gdram: new Array(1024).fill(0), gv: 0, gh: 0, gPending: false, gfxHi: -1,
+        gfxDirty: true
       },
       /* NRF24L01：默认不插，避免占用 P1.0~P1.4 影响矩阵键盘/蜂鸣器。
          插上后是 SPI 从机 + 一个固定配置的虚拟对端（同信道、自动回 ACK、回环）。 */
@@ -18080,7 +18484,9 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
       hw.lcd = { ddram: new Array(80).fill(32), addr: 0, writes: 0 };
       hw.lcd64 = {
         kind: hw.lcd64.kind, on: false, writes: 0, basic: true, gfx: false,
-        ac: 0, ddram: new Array(64).fill(32)
+        ac: 0, ddram: new Array(64).fill(32),
+        gdram: new Array(1024).fill(0), gv: 0, gh: 0, gPending: false, gfxHi: -1,
+        gfxDirty: true
       };
       nrfReset();
       hw.buzzer = { level: 1, flips: 0, lastFlip: -1e9, prevFlip: -1e9 };
@@ -18388,8 +18794,9 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
     };
 
     /* LCD12864（ST7920）8 位并口：RS=P2.6 RW=P2.5 E=P2.7 数据=P0。
-       基础指令集只做教学里最常用的清屏、回 home、四行地址和字符写入；
-       图形模式先保留状态位，避免初始化序列把屏判成 1602。 */
+       基础指令（RE=0）：清屏、回 home、四行地址、字符写入；
+       扩展指令（RE=1，0x34/0x36）：先写垂直地址再写水平地址，然后每个 16 位字
+       两个字节（先高 8 位 D15~D8，后低 8 位 D7~D0）写进 GDRAM，水平地址自增。 */
     hw.lcd64Latch = function (vm) {
       var rs = (vm.ports.P2 >> 6) & 1;
       var rw = (vm.ports.P2 >> 5) & 1;
@@ -18399,20 +18806,39 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
       l.writes++;
       if (rw) return;                       /* 读忙/读数据：本模型不阻塞 */
       if (rs) {
+        if (!l.basic) {
+          /* 扩展模式：数据写 GDRAM。一个字 16 位分两字节，高位先写。 */
+          if (l.gfxHi < 0) { l.gfxHi = data; return; }
+          var word = ((l.gfxHi << 8) | data) & 0xFFFF;
+          l.gfxHi = -1;
+          l.gdram[l.gv * 16 + l.gh] = word;
+          l.gh = (l.gh + 1) & 0x0F;
+          l.gfxDirty = true;
+          return;
+        }
         l.ddram[l.ac & 0x3F] = data;
         l.ac = (l.ac + 1) & 0x3F;
         return;
       }
       if (data === 0x01) {
         l.ddram.fill(32); l.ac = 0; l.basic = true; l.gfx = false;
+        l.gPending = false; l.gfxHi = -1;
       } else if (data === 0x02) {
         l.ac = 0;
       } else if (data === 0x30 || data === 0x38) {
-        l.basic = true; l.gfx = false;
+        l.basic = true; l.gfx = false; l.gPending = false; l.gfxHi = -1;
       } else if (data === 0x34) {
-        l.basic = false; l.gfx = false;
+        l.basic = false; l.gfx = false; l.gPending = false; l.gfxHi = -1;
       } else if (data === 0x36) {
-        l.basic = false; l.gfx = true;
+        l.basic = false; l.gfx = true; l.gPending = false; l.gfxHi = -1;
+        l.gfxDirty = true;
+      } else if (!l.basic && (data & 0xC0) === 0x80) {
+        /* 扩展指令 0x80|addr：连续两次，第一次垂直地址（0~63），第二次水平地址（0~15）。 */
+        if (!l.gPending) {
+          l.gv = data & 0x3F; l.gPending = true;
+        } else {
+          l.gh = data & 0x0F; l.gPending = false; l.gfxHi = -1;
+        }
       } else if ((data & 0xF8) === 0x80 || (data & 0xF8) === 0x90
         || (data & 0xF8) === 0x88 || (data & 0xF8) === 0x98) {
         /* ST7920 四行起始地址：0x80/0x90/0x88/0x98，每行 8 个 16 位字。
@@ -18436,11 +18862,24 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
       }
       return rows;
     };
+    /* 128×64 屏可见区的像素（1=亮点）；只取每行前 8 个 16 位字。 */
+    hw.lcd64Pixel = function (x, y) {
+      if (x < 0 || x >= 128 || y < 0 || y >= 64) return 0;
+      var word = hw.lcd64.gdram[y * 16 + (x >> 4)] || 0;
+      return (word >> (15 - (x & 15))) & 1;
+    };
+    hw.lcd64ClearGdram = function () {
+      hw.lcd64.gdram.fill(0);
+      hw.lcd64.gfxDirty = true;
+    };
     hw.setLcdKind = function (kind) {
       hw.lcd64.kind = kind === '12864' ? '12864' : '1602';
       hw.lcd64.on = hw.lcd64.kind === '12864';
       hw.lcd64.ac = 0;
       hw.lcd64.ddram.fill(32);
+      hw.lcd64.gdram.fill(0);
+      hw.lcd64.gv = 0; hw.lcd64.gh = 0; hw.lcd64.gPending = false; hw.lcd64.gfxHi = -1;
+      hw.lcd64.gfxDirty = true;
       hw.lcd64.writes = 0;
     };
 
@@ -21412,6 +21851,116 @@ void main(void)
         }
     }
 }`
+  },
+  {
+    id: "lcd12864-gfx",
+    title: "LCD12864 图形模式：画边框和心形",
+    chapter: "ST7920 扩展指令与 GDRAM",
+    goal: "切到 LCD12864 后，128×64 屏上出现点阵边框和居中的心形图案。",
+    points: [
+      "字符模式用 0x80/0x90/0x88/0x98 写四行；图形模式先发 0x34 进扩展指令，再发 0x36 打开图形显示。",
+      "GDRAM 地址要连写两条命令：先 0x80|行号（0~63），再 0x80|字列（0~7 对应 128 列，每个字 16 像素）。",
+      "写一个字发两个字节：先高 8 位 D15~D8（左边 8 个像素），再低 8 位 D7~D0（右边 8 个像素），写完水平地址自动 +1。",
+      "32×32 心形点阵按字对齐放在第 3 字列（第 48 列起），每行 4 字节。真实屏写入后要查忙或等 2 ms，本实验台按 E 下降沿直接锁存。",
+    ],
+    fileName: "main.c · STC89C52RC",
+    chipId: "stc89c52rc",
+    check: "lcd12864-gfx",
+    code: `#include <REGX52.H>
+
+sbit LcdRs = P2^6;
+sbit LcdRw = P2^5;
+sbit LcdEn = P2^7;
+
+void LcdWrite(unsigned char value, unsigned char isData)
+{
+    LcdRs = isData;
+    LcdRw = 0;
+    P0 = value;
+    LcdEn = 1;
+    LcdEn = 0;
+}
+
+void LcdCommand(unsigned char c) { LcdWrite(c, 0); }
+void LcdData(unsigned char d) { LcdWrite(d, 1); }
+
+/* GDRAM 地址：先垂直（行 0~63），再水平（字列 0~15，128 列屏用 0~7） */
+void LcdGdramAddr(unsigned char row, unsigned char col)
+{
+    LcdCommand(0x80 | row);
+    LcdCommand(0x80 | col);
+}
+
+/* 画 128×64 边框：上下边全亮，左右边各留一列 */
+void LcdFrame(void)
+{
+    unsigned char y, x;
+    for (y = 0; y < 64; y++) {
+        LcdGdramAddr(y, 0);
+        if (y == 0 || y == 63) {
+            for (x = 0; x < 16; x++) LcdData(0xFF);
+        } else {
+            LcdData(0x80); LcdData(0x00);
+            for (x = 1; x < 7; x++) { LcdData(0x00); LcdData(0x00); }
+            LcdData(0x00); LcdData(0x01);
+        }
+    }
+}
+
+/* 32×32 心形点阵，每行 4 字节（2 个 16 位字），共 128 字节 */
+unsigned char Heart[128] = {
+    0x00, 0x00, 0x00, 0x00,
+    0x03, 0xF8, 0x1F, 0xC0,
+    0x07, 0xFE, 0x7F, 0xE0,
+    0x0F, 0xFF, 0xFF, 0xF0,
+    0x1F, 0xFF, 0xFF, 0xF8,
+    0x1F, 0xFF, 0xFF, 0xF8,
+    0x3F, 0xFF, 0xFF, 0xFC,
+    0x3F, 0xFF, 0xFF, 0xFC,
+    0x3F, 0xFF, 0xFF, 0xFC,
+    0x3F, 0xFF, 0xFF, 0xFC,
+    0x3F, 0xFF, 0xFF, 0xFC,
+    0x3F, 0xFF, 0xFF, 0xFC,
+    0x3F, 0xFF, 0xFF, 0xFC,
+    0x3F, 0xFF, 0xFF, 0xFC,
+    0x1F, 0xFF, 0xFF, 0xF8,
+    0x1F, 0xFF, 0xFF, 0xF8,
+    0x0F, 0xFF, 0xFF, 0xF0,
+    0x07, 0xFF, 0xFF, 0xE0,
+    0x07, 0xFF, 0xFF, 0xE0,
+    0x03, 0xFF, 0xFF, 0xC0,
+    0x01, 0xFF, 0xFF, 0x80,
+    0x00, 0xFF, 0xFF, 0x00,
+    0x00, 0x7F, 0xFE, 0x00,
+    0x00, 0x3F, 0xFC, 0x00,
+    0x00, 0x1F, 0xF8, 0x00,
+    0x00, 0x07, 0xE0, 0x00,
+    0x00, 0x03, 0xC0, 0x00,
+    0x00, 0x01, 0x80, 0x00,
+    0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00
+};
+
+void main(void)
+{
+    unsigned char y, x;
+
+    LcdCommand(0x30);
+    LcdCommand(0x34);
+    LcdCommand(0x36);
+
+    LcdFrame();
+
+    for (y = 0; y < 32; y++) {
+        LcdGdramAddr(16 + y, 3);
+        for (x = 0; x < 4; x++) LcdData(Heart[y * 4 + x]);
+    }
+
+    for (;;) {
+    }
+}`
   }
 ];
 
@@ -22717,6 +23266,807 @@ void main(void)
 }));
 
 window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易互相压边」的坐标。build.py 内联成 window.C51_GEOM，src/app.js 的 buildBoard() 直接读。绘制顺序与动画句柄仍留在 app.js，这里只管数字。","board":{"x":8,"y":104,"w":640,"h":596,"r":10,"inner":{"x":15,"y":111,"w":626,"h":582,"r":7},"holeInset":18,"holeR":6,"holeInnerR":3},"lcd":{"x":300,"y":14,"w":340,"h":92,"screen":{"x":320,"y":30,"w":300,"h":60}},"digits":{"y":116,"w":164,"h":78,"groups":[{"x":24,"first":0},{"x":200,"first":4}],"padX":5,"padY":4,"padW":154,"padH":70,"dx":9,"pitch":38,"translateY":122,"labelY":208},"matrix":{"x":418,"y":146,"size":180,"cells":8,"pitch":22,"r":6,"dx":12,"dy":12,"labelY":338},"leds":{"x0":432,"y":358,"pitch":22,"n":8,"haloR":11,"r":7.5,"coreR":5.5},"keypad":{"x0":424,"y0":392,"pitch":44,"size":30,"labelDy":9},"keys":{"x0":148,"y":634,"pitch":42,"size":30},"headers":[{"x":238,"y":300,"n":12,"pitch":20},{"x":378,"y":300,"n":12,"pitch":20}],"mcu":{"x":258,"y":298,"w":112,"h":262},"crystal":{"x":375,"y":266,"w":30,"h":13,"pinY":270,"pinH":3.2,"pinW":7,"pinGap":0,"rightW":5}};
+/* 界面多语言（中文 / English）
+   设计目标：不改动业务逻辑，只做「界面外壳」翻译。
+   - 静态与动态 DOM 文本、title / aria-label / placeholder 通过精确词典 + 少量规则翻译；
+   - 切回中文时按记录的原值恢复，不会污染源码、讲义正文、代码区与实验报告纸面；
+   - 语言选择存 localStorage('c51.lang')，刷新后保持。 */
+(function () {
+  'use strict';
+  var KEY = 'c51.lang';
+  var lang = 'zh';
+  try {
+    var qlang = new URLSearchParams(location.search).get('lang');
+    if (qlang === 'en' || qlang === 'zh') lang = qlang;
+    else lang = localStorage.getItem(KEY) === 'en' ? 'en' : 'zh';
+  } catch (e) {}
+
+  /* 精确词典：中文（去掉首尾空白后）→ English */
+  var EN = {
+    /* 顶部栏 / 全局 */
+    '分享': 'Share',
+    '复制带工程的分享链接': 'Copy share link with project',
+    '快捷键': 'Shortcuts',
+    '快捷键一览': 'Keyboard shortcuts',
+    '查看快捷键': 'View keyboard shortcuts',
+    '切换浅色 / 深色主题': 'Toggle light / dark theme',
+    '切换浅色或深色主题': 'Toggle light or dark theme',
+    '切到浅色主题': 'Switch to light theme',
+    '已停止': 'Stopped',
+    '运行中': 'Running',
+    '已暂停': 'Paused',
+    '已就绪': 'Ready',
+    '就绪': 'Ready',
+    '未运行': 'Not running',
+    '未连接': 'Not connected',
+    '待命': 'Idle',
+    '未启用': 'Disabled',
+    '空': 'Empty',
+    '未按下': 'Released',
+    '未发': 'Not sent',
+    '检查中…': 'Checking…',
+    '正在连接更新服务器…': 'Connecting to update server…',
+    '最新版本': 'Up to date',
+    '当前版本': 'Current version',
+    '检查更新': 'Check for updates',
+    '重新检查': 'Check again',
+    '去下载': 'Download',
+    '新版本已准备好，刷新后启用。': 'A new version is ready. Refresh to apply.',
+    '刷新': 'Refresh',
+    '稍后再说': 'Later',
+    '关闭': 'Close',
+    '确定': 'OK',
+    '取消': 'Cancel',
+    '实验台': 'Workbench',
+    '桌面版': 'Desktop',
+    '菜单': 'Menu',
+    '打开应用菜单': 'Open app menu',
+    '应用菜单': 'App menu',
+    '最小化': 'Minimize',
+    '最大化': 'Maximize',
+    '跳到主工作区': 'Skip to workspace',
+
+    /* 导航与工具栏 */
+    '页面导航': 'Page navigation',
+    'IDE 下面的页面': 'Pages under IDE',
+    '开发板下面的页面': 'Pages under Board',
+    '讲义': 'Lessons',
+    '开发板': 'Board',
+    '时序图': 'Timing',
+    '电路实验台': 'Circuit Lab',
+    '运行': 'Run',
+    '继续': 'Resume',
+    '更新代码': 'Update',
+    '更新代码：保存当前代码并重新编译；开发板回到初始状态': 'Update: save and rebuild, then reset the board',
+    '暂停': 'Pause',
+    '进入': 'Step In',
+    '越过': 'Step Over',
+    '跳出': 'Step Out',
+    '复位': 'Reset',
+    '速度': 'Speed',
+    '运行速度': 'Run speed',
+    '芯片': 'Chip',
+    '选择芯片': 'Choose chip',
+    '切换芯片': 'Switch chip',
+    '当前工程绑定的芯片；切换会新建工程，不会原地改旧工程': 'Chip bound to this project. Switching creates a new project instead of modifying the old one.',
+    '当前工程芯片：STC89C52RC': 'Current chip: STC89C52RC',
+    '当前工程芯片：STC89C52RC；切换会新建工程，不会原地改旧工程': 'Current chip: STC89C52RC. Switching creates a new project instead of modifying the old one.',
+    '运行控制：暂停 / 单步进入 / 越过 / 跳出 / 复位': 'Run controls: Pause / Step In / Step Over / Step Out / Reset',
+    '单步进入': 'Step In',
+    '单步越过': 'Step Over',
+    '单步跳出': 'Step Out',
+    '单步进入（F11）：进到函数里面': 'Step In (F11): go inside function calls',
+    '单步越过（F10）：整段跳过函数调用': 'Step Over (F10): skip over function calls',
+    '单步跳出（Shift+F11）：跑完当前函数': 'Step Out (Shift+F11): finish the current function',
+    '继续运行': 'Resume',
+
+    /* 工程侧栏 / 编辑器 */
+    '显示 / 隐藏工程树': 'Show / hide project tree',
+    '显示或隐藏工程树': 'Show or hide project tree',
+    '打开的文件': 'Open files',
+    '当前打开的工程': 'Current project actions',
+    '当前工程的操作': 'Current project actions',
+    '整理': 'Format',
+    '缩进改 4 空格、清行尾空白': 'Re-indent with 4 spaces and trim trailing whitespace',
+    '专注代码：收起右侧开发板，给编辑器更多宽度': 'Focus mode: hide the board panel to give the editor more width',
+    '切换专注代码模式': 'Toggle focus mode',
+    '查找': 'Find',
+    '查找 / 替换': 'Find / Replace',
+    '替换': 'Replace',
+    '全部': 'All',
+    '替换为': 'Replace with',
+    '上一个（Shift + Enter）': 'Previous (Shift + Enter)',
+    '下一个（Enter）': 'Next (Enter)',
+    '替换当前匹配': 'Replace current match',
+    '替换全部': 'Replace all',
+    '关闭（Esc）': 'Close (Esc)',
+    '工程': 'Project',
+    '大纲': 'Outline',
+    '还没连接电脑上的文件夹': 'Not connected to a folder on your computer',
+    '重新读取磁盘上的目录': 'Reload folder from disk',
+    '打开文件夹': 'Open Folder',
+    '选择电脑上的文件夹，直接读写里面的真实文件': 'Choose a folder on your computer to read and write real files directly',
+    '＋文件': '+File',
+    '＋文件夹': '+Folder',
+    '＋分组': '+Group',
+    '导入': 'Import',
+    '保存': 'Save',
+    '保存工程': 'Save Project',
+    '打开工程': 'Open Project',
+    '导出': 'Export',
+    '报告': 'Report',
+    '新建 .c / .h / .txt 文件': 'New .c / .h / .txt file',
+    '新建分组（Source Group）': 'New group (Source Group)',
+    '新建文件夹（可以写 a/b 这样的多级路径）': 'New folder (nested path like a/b allowed)',
+    '从电脑选择 .c / .h 文件，也可以直接把文件拖进来': 'Pick .c / .h files from your computer, or drop them here',
+    '把所有改动写回磁盘（Ctrl + S）': 'Write all changes to disk (Ctrl + S)',
+    '把整个工程（文件、分组、标签）保存成一个 .json 文件': 'Save the whole project (files, groups, tabs) as a .json file',
+    '打开工程：选一次工程根目录，自动查找 project.uvproj / .uvprojx 或 .c51proj.json': 'Open project: pick a root folder; finds project.uvproj / .uvprojx or .c51proj.json',
+    '导出源码 ZIP；C51（.uvproj）/ SDCC 工程在来源菜单或「菜单 → 文件」里导出': 'Export source ZIP; C51 (.uvproj) / SDCC projects via the source menu or Menu → File',
+    '实验报告：预览、编辑并导出 HTML / PDF / Markdown': 'Lab report: preview, edit, export HTML / PDF / Markdown',
+    '工程列表': 'Project list',
+    '新建文件': 'New file',
+    '新建空白工程': 'New blank project',
+    '当前工程': 'Current project',
+    '空白工程': 'Blank project',
+    '空白工程。先写 main.c，再按 F5 运行。': 'Blank project. Write main.c, then press F5 to run.',
+    'C 源文件（.c）': 'C source (.c)',
+    '头文件（.h）': 'Header (.h)',
+    '文本文件（.txt）': 'Text file (.txt)',
+    '类型': 'Type',
+    '名称': 'Name',
+    '创建': 'Create',
+    '在分组中新建文件': 'Create file in group',
+    '复制并新建': 'Duplicate & create',
+    '复制源码并新建': 'Duplicate source & create',
+    '未命名工程': 'Untitled Project',
+    'Project: 未命名工程': 'Project: Untitled Project',
+    'C51 代码编辑器': 'C51 code editor',
+    '代码补全': 'Code completion',
+    '代码输入辅助键': 'Code input helper keys',
+    '光标左移': 'Move cursor left',
+    '光标右移': 'Move cursor right',
+    '光标上移': 'Move cursor up',
+    '光标下移': 'Move cursor down',
+    '撤销': 'Undo',
+    '重做': 'Redo',
+    '收起软键盘': 'Hide helper keys',
+    '收起': 'Collapse',
+    '展开': 'Expand',
+    '当前文件编码': 'Current file encoding',
+    '当前文件编码：UTF-8（切换后按新编码保存）': 'Current file encoding: UTF-8 (saved with the new encoding after switching)',
+    '按所选编码重新读取原文件': 'Reload the original file using the selected encoding',
+    '按状态栏所选编码重新读取原文件（未保存的改动会丢）': 'Reload the original file using the encoding selected in the status bar (unsaved changes will be lost)',
+    '预览': 'Preview',
+    '导出 PNG': 'Export PNG',
+    '导出 CSV': 'Export CSV',
+    '适应': 'Fit',
+    '静音': 'Mute',
+    '音量+': 'Volume+',
+    '清空': 'Clear',
+    '清除': 'Clear',
+    '复制代码': 'Copy code',
+    '清空输出': 'Clear output',
+
+    /* 底部输出区 */
+    '编译输出': 'Build Output',
+    '调试': 'Debug',
+    '串口': 'Serial',
+    '编译': 'Build',
+    '展开或收起输出区（拖动上沿可调高度）': 'Expand or collapse output area (drag the top edge to resize)',
+    '展开输出区，看完整编译日志': 'Expand output area to see the full build log',
+    '拖动调整输出区高度': 'Drag to resize output area',
+    '拖动调整输出区高度，双击恢复默认': 'Drag to resize output area; double-click to reset',
+    '还没运行。按 F5 运行，或点工具栏的播放键。': 'Not running yet. Press F5 or click Play in the toolbar.',
+    '调用栈': 'Call stack',
+    '断点': 'Breakpoints',
+    '点行号设断点 · Shift+点设条件 / 日志': 'Click a line number to set a breakpoint · Shift+click for conditional / log breakpoints',
+    '点「运行」后显示局部变量和全局变量；也可以在下面输入变量名加入监视': 'Run the program to see locals and globals, or add a variable name below to watch it',
+    '变量监视': 'Watch',
+    '输入变量名，回车加入监视': 'Type a variable name and press Enter to watch',
+    '添加监视变量': 'Add watch variable',
+    '把输入的变量加入监视列表': 'Add the entered variable to the watch list',
+    '端口监视': 'Port Monitor',
+    '串口输出': 'Serial output',
+    '发送': 'Send',
+    '输入文本发到板子（写进 SBUF、置 RI）': 'Type text to send to the board (writes SBUF, sets RI)',
+    '主机发一字节（从机模式）': 'Host sends one byte (slave mode)',
+    '发到 RxD2（写 S2BUF、置 S2RI）': 'Send to RxD2 (writes S2BUF, sets S2RI)',
+    '从机收 —': 'Slave RX —',
+    '全程': 'Full run',
+    '总览': 'Overview',
+
+    /* 开发板页 */
+    '开发板视图': 'Board view',
+    '虚拟开发板': 'Virtual Board',
+    '功能板': 'Functional Board',
+    '引脚板': 'Pinout',
+    '全屏看板': 'Fullscreen',
+    '放大看板': 'Enlarge Board',
+    '切到功能板': 'Switch to functional board',
+    '悬停元件看引脚说明': 'Hover a component to see pin details',
+    '点引脚看配置与电平。': 'Hover or click pins to see configuration and levels.',
+    '板载器件': 'On-board Devices',
+    '时钟与采集': 'Clock & Sensing',
+    '执行与存储': 'Actuators & Storage',
+    'DS1302 时钟': 'DS1302 RTC',
+    '备用电池': 'Backup battery',
+    '写入电脑时间': 'Set to PC time',
+    'XPT2046 模数': 'XPT2046 ADC',
+    '电位器': 'Potentiometer',
+    '热敏': 'Thermistor',
+    '光敏': 'Photoresistor',
+    '温度': 'Temperature',
+    'DS18B20 温度': 'DS18B20 Temperature',
+    '支持负温': 'Supports negative temperatures',
+    '风扇 / 直流电机': 'Fan / DC Motor',
+    '停': 'Stop',
+    '不接': 'Not connected',
+    'PWM 调速 · IN1/IN2 定方向 · ENA 不接时按两线电机驱动': 'PWM speed · IN1/IN2 direction · ENA unconnected = 2-wire drive',
+    'AT24C02 掉电保存': 'AT24C02 EEPROM',
+    '默认工程': 'Default project',
+    '开发板页：按 K1~K4 独立按键': 'Board page: press K1–K4 standalone keys',
+    '开发板页：4×4 矩阵键盘（QWER / ASDF / ZXCV / 1234）': 'Board page: 4×4 matrix keypad (QWER / ASDF / ZXCV / 1234)',
+    '关闭查找栏 / 退出全屏看板': 'Close find bar / exit fullscreen board',
+    '板载按键': 'On-board keys',
+    '按住把故障源拉到有效电平，松开恢复': 'Hold to drive the fault input active; release to restore',
+    '按住注入故障': 'Hold to inject fault',
+    '注入低电压': 'Inject low voltage',
+    '按住': 'Hold',
+    '声音：关': 'Sound: Off',
+    '声音：开': 'Sound: On',
+    '抖动：关': 'Debounce: Off',
+    '抖动：开': 'Debounce: On',
+    '模拟真实按键 5~20 ms 的接触抖动，用来验证消抖代码': 'Simulate 5–20 ms contact bounce to test debouncing code',
+    '无线：关': 'Wireless: Off',
+    '无线：开': 'Wireless: On',
+    '启用 NRF24L01：P1.0 CE、P1.1 CSN、P1.2 SCK、P1.3 MOSI、P1.4 MISO；虚拟对端同信道回环': 'Enable NRF24L01: P1.0 CE, P1.1 CSN, P1.2 SCK, P1.3 MOSI, P1.4 MISO; virtual peer loops back on the same channel',
+    '在 LCD1602 和 LCD12864（ST7920，字符 + GDRAM 图形）之间切换；两块屏共用 P0 与 P2.5~P2.7': 'Switch between LCD1602 and LCD12864 (ST7920, text + GDRAM graphics); both share P0 and P2.5–P2.7',
+    '屏：1602': 'LCD: 1602',
+    '屏：12864': 'LCD: 12864',
+    '12864·G': '12864·G',
+    '12864': '12864',
+    '1602': '1602',
+    '下拉查看引脚状态': 'Open to view pin states',
+    '退出全屏': 'Exit fullscreen',
+    '退出全屏（Esc）': 'Exit fullscreen (Esc)',
+    '适应窗口': 'Fit to window',
+
+    /* 引脚板 / 硬件小工具里能共用的部分 */
+    '虚拟实验台': 'Virtual Lab',
+    '电路实验台工具': 'Circuit lab tools',
+    '面包板': 'Breadboard',
+    '画板模拟': 'Drawing simulation',
+    '点灯': 'LED Blink',
+    '熄灭': 'Off',
+    '示例固件': 'Example firmware',
+    '外部固件': 'External firmware',
+    '芯片型号': 'Chip model',
+    '载入 hex 或 bin 固件到 Flash 并运行': 'Load hex or bin firmware into Flash and run',
+    '这块板只跑虚拟核：示例是手写机器码，也可以载入真实编译产物；不改当前工程，也不参与 c51 编译。': 'This board runs only the virtual core: examples are hand-written machine code, and real compiled binaries can be loaded. It does not modify the current project or take part in C51 builds.',
+    '主控芯片': 'MCU',
+    '晶振 12 兆': '12 MHz',
+    '8 位数码管 · P0 段选': '8-digit 7-seg · P0',
+    '8×8 点阵 · 595 驱动': '8×8 matrix · 595',
+    '4×4 键盘': '4×4 Keypad',
+    '独立按键 · 低有效': 'Keys · active low',
+    '液晶接口': 'LCD',
+    '无线模块接口': 'Wireless socket',
+    'USB 供电口': 'USB power',
+    'USB 转串口': 'USB-UART',
+    '电源开关': 'Power switch',
+    '排阻': 'Resistor array',
+    '位选译码': 'Digit select decoder',
+    '段驱动': 'Segment driver',
+    '按键': 'Keys',
+    '电源': 'Power',
+    '电容': 'Capacitor',
+    '红外接收': 'IR receiver',
+    '蜂鸣器提示音': 'Buzzer tone',
+    'P0~P3 排针': 'P0–P3 pins',
+    '扩展口 P4～P7': 'Extension P4–P7',
+    '扩展模块': 'Extension',
+
+    /* 讲义页外壳（正文与例程保持中文） */
+    '讲义目录': 'Lesson Index',
+    '搜索讲义或章节': 'Search lessons or chapters',
+    '清除搜索': 'Clear search',
+    '没有匹配的讲义。': 'No matching lessons.',
+    '本节要点': 'Key Points',
+    '要点': 'Key Points',
+    '配套例程': 'Example Program',
+    '载入并运行': 'Load & Run',
+    '确认载入': 'Confirm & Load',
+    '讲义只覆盖 8051 系列；STM32 的要点见「开发板」页的板上提示。': 'Lessons cover the 8051 family only. For STM32, see the tips on the Board page.',
+    '本节要点（英文界面下讲义正文仍为中文）': 'Key Points (lesson text remains in Chinese in English UI)',
+
+    /* 实验报告弹窗外壳（报告正文仍为中文，方便直接交作业） */
+    '实验报告': 'Lab Report',
+    '填好信息，右侧实时预览；可导出 HTML、保存 Markdown 或直接打印成 PDF。': 'Fill in the details; the preview updates on the right. Export HTML, save Markdown, or print to PDF.',
+    '关闭实验报告': 'Close lab report',
+    '报告设置': 'Report settings',
+    '实验题目': 'Title',
+    '姓名': 'Name',
+    '学号 / 班级': 'Student ID / Class',
+    '实验目的': 'Objective',
+    '实验总结': 'Summary',
+    '包含栏目': 'Sections',
+    '实验代码': 'Code',
+    '编译与诊断': 'Build & Diagnostics',
+    '运行观察（端口 / 串口 / 屏幕）': 'Run observations',
+    '时序波形图': 'Timing waveforms',
+    '控制台记录': 'Console log',
+    '预览随输入实时更新 · 内容只保存在本机': 'Live preview · stored locally only',
+    '下载 Markdown': 'Download Markdown',
+    '下载 HTML': 'Download HTML',
+    '打印 / 存为 PDF': 'Print / Save as PDF',
+    '例如：掌握 ST7920 图形模式与 GDRAM 写入方法': 'e.g. Learn ST7920 graphics mode and GDRAM writes',
+    '写下观察到的现象、遇到的问题和收获（可留空）': 'Describe what you observed, any issues, and takeaways (optional)',
+    '学号或班级': 'ID or class',
+    '报告预览': 'Report preview',
+    '实验报告（中文）': 'Lab Report (Chinese)',
+    '报告正文保持中文，便于直接提交作业。': 'Report content stays in Chinese so it can be submitted directly.',
+
+    /* 快捷键弹窗 */
+    '运行 / 暂停（Ctrl + Enter 同效）': 'Run / Pause (Ctrl + Enter also works)',
+    '在当前行切换断点': 'Toggle breakpoint on current line',
+    '跳转到定义（Ctrl + 点击等效）': 'Go to definition (same as Ctrl+click)',
+    '撤销 / 重做': 'Undo / Redo',
+    '整行注释切换': 'Toggle line comment',
+    '缩进 / 反缩进（可多行）': 'Indent / Outdent (multi-line)',
+    '写回磁盘（仅在打开文件夹时）': 'Write to disk (only when a folder is open)',
+    '跳到「开发板」页，板子更大': 'Go to the Board page for a larger view',
+    '板子再铺满整个窗口': 'Fill the window with the board',
+    '把整次运行的引脚波形画成一张可缩放的总览图': 'Draw the whole run as a zoomable overview',
+    '把本次运行的全部电平变化存成表格': 'Save all logic transitions from this run as a table',
+    '把当前波形存成图片': 'Save the current waveform as an image',
+    '单击放 A 光标，再点放 B 量时间差；双击清除': 'Click to place cursor A, click again for B to measure the interval; double-click to clear',
+    '点击图表放光标': 'Click the chart to place a cursor',
+    '时间窗口': 'Time window',
+    '横向缩放': 'Horizontal zoom',
+    '波形源通道': 'Waveform source channel',
+    '波形源频率': 'Waveform source frequency',
+    '波形源': 'Waveform source',
+    '还没有波形': 'No waveform yet',
+    '通道': 'Channel',
+    '全部四组': 'All four groups',
+    '三相 120° 互补': 'Three-phase 120° complementary',
+    '互补通道组': 'Complementary channel group',
+    '应用互补': 'Apply complementary',
+    '占空比': 'Duty',
+    '占空 —': 'Duty —',
+    '周期': 'Period',
+    '周期 —': 'Period —',
+    '死区': 'Dead time',
+    '低通平均': 'Low-pass average',
+    '轮询 / 定时器': 'Polling / Timer',
+    '增强型 PWM · 8 通道': 'Enhanced PWM · 8 channels',
+    '参数计算器': 'Parameter calculator',
+    '选一组通道，按当前 PWM 时钟算双沿死区': 'Pick a channel group and compute dual-edge dead time from the PWM clock',
+    '每个周期在 T1 翻低、T2 翻高；右侧数字是中断 22 里该通道的触发次数': 'Each period drives T1 low and T2 high; the number on the right is the trigger count in interrupt 22',
+    '可编程时钟输出': 'Programmable clock output',
+    '看门狗': 'Watchdog',
+    '看门狗 · EEPROM · 比较器': 'Watchdog · EEPROM · Comparator',
+    '片内 ADC': 'On-chip ADC',
+    '比较器': 'Comparator',
+    '单总线': '1-Wire',
+    '寄存器': 'Registers',
+    '运行后显示 TMOD / TCON / IE 等寄存器的值和每一位': 'Run to show TMOD / TCON / IE register values and bits',
+    '命令': 'Command',
+    '字节': 'Bytes',
+    '字地址': 'Word address',
+    '应答': 'ACK',
+    '擦除': 'Erase',
+    '保存当前工程': 'Save current project',
+    '快照': 'Snapshot',
+    '工程快照': 'Project Snapshots',
+    '工程槽位': 'Project Slots',
+    '槽位名称': 'Slot name',
+    '快照名称，例如：定时器秒表完成版': 'Snapshot name, e.g. Timer stopwatch finished',
+    '存入新槽位': 'Save to new slot',
+    '切换会先保存当前工程；每个槽位保留自己的芯片和源码。': 'Switching saves the current project first; each slot keeps its own chip and source.',
+    '快照保存在当前浏览器里，最多 8 个；换电脑或换浏览器请用「保存工程」导出文件。': 'Snapshots are stored in this browser (up to 8). To move to another computer or browser, export a project file.',
+    '迁移预检': 'Migration preflight',
+    '当前工程：未命名工程': 'Current project: Untitled Project',
+    '工程管理': 'Project Manager',
+
+
+    /* 开发板丝印补充 */
+    '蜂鸣器 · 停': 'Buzzer · Stop',
+    '时钟电池': 'RTC battery',
+    '模数转换 XPT2046': 'ADC XPT2046',
+    '数模转换 LM358': 'DAC LM358',
+    '风扇 · 停': 'Fan · Stop',
+    'AIN0 电位器': 'AIN0 Potentiometer',
+    'AIN1 热敏': 'AIN1 Thermistor',
+    'AIN2 光敏': 'AIN2 Light',
+    'LM358 电压表': 'LM358 Voltmeter',
+    '74HC595 点阵': '74HC595 Matrix',
+    'P0 行选低有效': 'P0 row select active low',
+    '红外遥控': 'IR Remote',
+    '控制台': 'Console',
+    '时序图 · 逻辑分析仪': 'Timing · Logic Analyzer',
+    '点「运行」或按 F5，这里会记下整次运行的引脚变化': 'Press Run or F5 to record pin changes for the whole run',
+    '跳出当前函数': 'Step out of current function',
+    '8051 开发板': '8051 Board',
+    '整板': 'Full board',
+    '芯片特写': 'Chip close-up',
+    '脚名：关': 'Pin labels: Off',
+    '脚名：开': 'Pin labels: On',
+    '逻辑分析仪：关': 'Logic analyzer: Off',
+    '逻辑分析仪：开': 'Logic analyzer: On',
+    'RS=P2.6 · RW=P2.5 · E=P2.7 · 数据 P0': 'RS=P2.6 · RW=P2.5 · E=P2.7 · Data P0',
+    '装上': 'Mount',
+    '串口 UART': 'UART Serial',
+    'P2.4 单总线': 'P2.4 1-Wire',
+    '暂存器': 'Scratchpad',
+    '最近': 'Latest',
+    '对时': 'Sync time',
+    'XPT2046 触摸': 'XPT2046 Touch',
+    '详情': 'Details',
+    '51 实验板': '51 Lab Board',
+    '40 脚一览': '40-pin Overview',
+    '点一行定位': 'Click to locate',
+    '还没有串口输出': 'No serial output yet',
+    '还没有收发': 'No packets yet',
+    '元件库': 'Components',
+    '基础元件': 'Basic',
+    '电阻': 'Resistor',
+    '二极管': 'Diode',
+    '三极管': 'Transistor',
+    '示例电路': 'Example Circuits',
+    'LED 限流电路': 'LED Current Limiting',
+    '分压采样电路': 'Voltage Divider',
+    'RC 充放电': 'RC Charge/Discharge',
+    '三极管开关驱动 LED': 'Transistor LED Switch',
+    '拖动引脚连线，Delete 删除。': 'Drag pins to wire; Delete to remove.',
+    '清空画布': 'Clear Canvas',
+    '抓手': 'Pan',
+    '小地图': 'Minimap',
+    '高电平': 'High',
+    '低电平': 'Low',
+    '电流': 'Current',
+    '元件参数': 'Component Params',
+    '阻值': 'Resistance',
+    '旋转': 'Rotate',
+    '复制': 'Copy',
+    '删除': 'Delete',
+    '实时计算': 'Live Calculation',
+    '限流电阻': 'Limiting resistor',
+    'LED 电流': 'LED current',
+    'LED 压降 Vf': 'LED drop Vf',
+    '电阻功耗': 'Resistor power',
+
+    /* 电路实验台 / 面包板 / 画板模拟 / 参数计算器 */
+    '全尺寸 830 孔': 'Full-size 830 holes',
+    '半尺寸 400 孔': 'Half-size 400 holes',
+    '点两个孔连线。': 'Click two holes to wire.',
+    '实物元件': 'Real Parts',
+    '四脚按键': '4-pin Button',
+    '滑动开关': 'Slide Switch',
+    '9V 电池': '9V Battery',
+    '蜂鸣器': 'Buzzer',
+    '直流电机': 'DC Motor',
+    '一位数码管': '1-digit 7-seg',
+    '电解电容': 'Electrolytic Cap',
+    '瓷片电容': 'Ceramic Cap',
+    '色环电感': 'Color-ring Inductor',
+    '光敏电阻': 'Photoresistor',
+    '热敏电阻': 'Thermistor',
+    '5号电池': 'AA Battery',
+    '稳压二极管': 'Zener Diode',
+    'NPN 三极管': 'NPN Transistor',
+    '2P 排针': '2P Header',
+    '干簧管': 'Reed Switch',
+    '点一下放到画布；选中后 Delete 删除，R 旋转 90°。': 'Click to place; Delete removes, R rotates 90°.',
+    '杜邦线': 'Jumper Wires',
+    '选颜色，点两个孔连一根；Delete 删除。': 'Pick a color, click two holes to wire; Delete removes.',
+    '面包板实验台': 'Breadboard Lab',
+    '点左侧放一块面包板 元件放到孔上会吸附': 'Click left to place a breadboard. Parts snap onto holes.',
+    '面包板模式 · 未放置': 'Breadboard mode · Not placed',
+    '选中面包板或元件后显示详情': 'Select a breadboard or part to see details',
+    '面包板上还没有元件': 'No parts on the breadboard yet',
+    '选择工程模板': 'Project Templates',
+    '项目一 · 51 核心板': 'Project 1 · 51 Core Board',
+    '最小系统 + USB 下载 + 按键、LED、排针；两层板': 'Minimal system + USB download + keys, LED, headers; 2-layer',
+    '项目二 · USB 拓展坞': 'Project 2 · USB Hub',
+    '上行 USB-C + Hub + 4 个下行口 + ESD + 供电；四层板': 'Upstream USB-C + Hub + 4 downstream ports + ESD + power; 4-layer',
+    '放置元件': 'Place Parts',
+    'DIP-40 · 主控': 'DIP-40 · MCU',
+    'USB-C-16P · 接口': 'USB-C-16P · I/O',
+    '晶振 12MHz': 'Crystal 12MHz',
+    'HC49-SMD · 时钟': 'HC49-SMD · Clock',
+    '电容 0.1μF': 'Cap 0.1μF',
+    '0603 · 阻容': '0603 · Passives',
+    '电解电容 10μF': 'Electrolytic 10μF',
+    'CP-Elec · 阻容': 'CP-Elec · Passives',
+    '电阻 10k': 'Resistor 10k',
+    'LED 红色': 'Red LED',
+    '0603-LED · 指示': '0603-LED · Indicator',
+    '轻触按键': 'Tactile Switch',
+    'SW-SMD · 接口': 'SW-SMD · I/O',
+    'SOP-16 · 接口': 'SOP-16 · I/O',
+    'QFN-24 · 接口': 'QFN-24 · I/O',
+    'SOT-223 · 电源': 'SOT-223 · Power',
+    'TVS 阵列': 'TVS Array',
+    'SOT-23 · 电源': 'SOT-23 · Power',
+    '排针 2×20': 'Header 2×20',
+    'HDR-2x20 · 接口': 'HDR-2x20 · I/O',
+    '网络表': 'Netlist',
+    '0 网络': '0 nets',
+    '原理图': 'Schematic',
+    'PCB 布局布线': 'PCB Layout',
+    '加网络标签': 'Add Net Label',
+    '同步到 PCB': 'Sync to PCB',
+    '就绪 · 选一个工程模板开始': 'Ready · Choose a template to start',
+    '两层板 Top/Bottom': '2-layer Top/Bottom',
+    'DRC 检查': 'DRC Check',
+    '运行 DRC': 'Run DRC',
+    '点「运行 DRC」，按检查表逐项检查': 'Click Run DRC to check each rule',
+    '设计检查表': 'Design Checklist',
+    '电源入口保护（保险丝 / TVS / ESD）': 'Power input protection (fuse / TVS / ESD)',
+    '每个芯片电源脚 0.1 μF 去耦': '0.1 μF decoupling at each chip power pin',
+    '晶振靠近 XTAL、走线短': 'Crystal close to XTAL, short traces',
+    'TXD/RXD 交叉': 'TXD/RXD cross-connected',
+    '网络标签无拼写错误': 'No typos in net labels',
+    '板框闭合、留工艺边': 'Closed board outline with tooling rails',
+    '线宽 ≥ 6 mil、电源线 ≥ 15 mil': 'Trace width ≥ 6 mil, power ≥ 15 mil',
+    '丝印不压焊盘、字高 ≥ 0.8 mm': 'Silkscreen clear of pads, text height ≥ 0.8 mm',
+    '生产文件': 'Production Files',
+    'Gerber · 层齐全、单位正确、板框闭合': 'Gerber · complete layers, correct units, closed outline',
+    '钻孔文件 · 孔径与数量匹配': 'Drill file · hole sizes and counts match',
+    'BOM · 位号与 PCB 一致': 'BOM · designators match PCB',
+    '坐标 CPL/Pick&Place · 旋转角与封装方向一致': 'CPL/Pick&Place · rotation matches footprint',
+    '装配图 · 便于手焊与返修': 'Assembly drawing · easy to hand-solder and rework',
+    'LED 限流电阻': 'LED Current-Limiting Resistor',
+    '已知电源电压、LED 压降和目标电流，算限流电阻与功耗。': 'Given supply, LED drop, and target current, compute resistor and power.',
+    '电源 VCC': 'Supply VCC',
+    '目标电流 If': 'Target current If',
+    '电阻色环 / 贴片读数': 'Resistor Color Code / SMD Code',
+    '输入色环颜色或贴片数字，读出阻值。贴片 3 位 ±5%，4 位 ±1%。': 'Enter color bands or SMD digits to read resistance. SMD 3 digits ±5%, 4 digits ±1%.',
+    '当前 ±5%': 'Current ±5%',
+    '3 位：前两位有效，末位为倍率': '3 digits: first two significant, last is multiplier',
+    '4 位：前三位有效，末位为倍率；R 表示小数点': '4 digits: first three significant, last is multiplier; R is decimal point',
+    '例：103 = 10 × 10³ = 10 kΩ': 'e.g. 103 = 10 × 10³ = 10 kΩ',
+    '贴片标注': 'SMD Code',
+    '分压电路计算 / 设计': 'Voltage Divider Calc / Design',
+    '两种用法：给定 R1/R2 算 Vout；或给定目标电压反推电阻，电流不超过上限。': 'Two modes: R1/R2 → Vout, or target voltage → resistors within current limit.',
+    'Vout = Vin × R2/(R1+R2)　·　设计：R总 = Vin/Imax，R2 = R总 × Vout/Vin': 'Vout = Vin × R2/(R1+R2) · Design: Rtotal = Vin/Imax, R2 = Rtotal × Vout/Vin',
+    '输入 Vin': 'Input Vin',
+    '目标 Vout': 'Target Vout',
+    '电流上限': 'Current limit',
+    'RC 时间常数': 'RC Time Constant',
+    '算 τ = RC，以及任意时刻电容充到多少。': 'Compute τ = RC and the capacitor voltage at any time.',
+    '电阻 R': 'Resistor R',
+    '电容 C': 'Capacitor C',
+    '时刻 t': 'Time t',
+    '三极管基极电阻': 'Transistor Base Resistor',
+    'NPN 驱动负载，取 Ib > Ic/β 的 2–5 倍作为基极电流。': 'NPN driving a load: take 2–5× Ic/β as base current.',
+    '驱动电压': 'Drive voltage',
+    '集电极电流 Ic': 'Collector current Ic',
+    '放大系数 β': 'Gain β',
+    '裕量系数 k': 'Margin factor k',
+    '功耗校验': 'Power Check',
+    '算电阻实际功耗，判断是否超过额定功率的 50%–70%。': 'Compute actual resistor power and check against 50–70% of rating.',
+    '电流 I': 'Current I',
+    '额定功率': 'Rated power'
+  };
+
+  /* 正则规则：处理带动态数字/开关状态的文案 */
+  var RULES = [
+    [/^行 (\d+)，列 (\d+)$/, 'Ln $1, Col $2'],
+    [/^(\d+) 条语句$/, '$1 statements'],
+    [/^(\d+) 讲$/, '$1 lessons'],
+    [/^(\d+) \/ (\d+) 字节$/, '$1 / $2 bytes'],
+    [/^(\d+) 位 · /, '$1-bit · '],
+    [/^屏：(1602|12864)$/, 'LCD: $1'],
+    [/^蜂鸣器 · 翻转 (\d+) 次$/, 'Buzzer · $1 toggles'],
+    [/^(.+) · 翻转 (\d+) 次$/, '$1 · $2 toggles'],
+    [/^(.+) · 停$/, '$1 · Stop'],
+    [/^电位器 (\d+)%$/, 'Potentiometer $1%'],
+    [/^数字(\d+)$/, 'Key $1'],
+    [/^全程 (\d+) → (\d+) ms · 电平变化 (\d+) 条 · 通道 (\d+) · 本次运行已结束$/, 'Run $1 → $2 ms · $3 transitions · $4 channels · run finished'],
+    [/^全程 (\d+) → (\d+) ms · 电平变化 (\d+) 条 · 通道 (\d+) · 记录中$/, 'Run $1 → $2 ms · $3 transitions · $4 channels · recording'],
+    [/^P(\d)\.(\d) · 未启用$/, 'P$1.$2 · Disabled'],
+    [/^P(\d)\.(\d) · 就绪$/, 'P$1.$2 · Ready'],
+    [/^P(\d)\.(\d) · 未触摸$/, 'P$1.$2 · Idle'],
+    [/^P(\d)\.(\d) · 已按下$/, 'P$1.$2 · Pressed'],
+    [/^电源 (0x[0-9A-Fa-f]+)$/, 'Power $1'],
+    [/^音量\+ (0x[0-9A-Fa-f]+)$/, 'Vol+ $1'],
+    [/^音量- (0x[0-9A-Fa-f]+)$/, 'Vol- $1'],
+    [/^静音 (0x[0-9A-Fa-f]+)$/, 'Mute $1'],
+    [/^上一曲 (0x[0-9A-Fa-f]+)$/, 'Previous $1'],
+    [/^下一曲 (0x[0-9A-Fa-f]+)$/, 'Next $1'],
+    [/^(电阻|电容|二极管|三极管|电源|开关) · ([A-Z]\d+)$/, function (m, a, b) { return ({ '电阻': 'Resistor', '电容': 'Capacitor', '二极管': 'Diode', '三极管': 'Transistor', '电源': 'Source', '开关': 'Switch' })[a] + ' · ' + b; }],
+    [/^(.+) · 抽头 (.+)$/, '$1 · tap $2'],
+    [/^✓ (.+)，在 (.+) 以内$/, '✓ $1, within $2'],
+    [/^电阻功率 (.+) · 建议额定 ≥ (.+)$/, 'Resistor power $1 · rated ≥ $2 recommended'],
+    [/^当前 I = (.+) · R1 压降 (.+) · R2 压降 (.+)$/, 'Now I = $1 · R1 drop $2 · R2 drop $3'],
+    [/^反推 (.+) → (.+)，I ≤ (.+)：R1 ≥ (.+)，R2 = (.+)$/, 'Design $1 → $2, I ≤ $3: R1 ≥ $4, R2 = $5'],
+    [/^t = (.+) 时充到 (.+)（(.+)τ）$/, 'At t = $1: $2 charged ($3τ)'],
+    [/^所需 Ib = (.+)（Ic\/β × k） · 电阻功耗 (.+)$/, 'Required Ib = $1 (Ic/β × k) · resistor power $2'],
+    [/^占额定值 (.+) · ✓ 在 (.+) 安全线以下$/, '$1 of rating · ✓ below $2 safety line'],
+    [/^Vout = Vin × R2\/\(R1\+R2\) · 设计：R总 = Vin\/Imax，R2 = R总 × Vout\/Vin$/, 'Vout = Vin × R2/(R1+R2) · Design: Rtotal = Vin/Imax, R2 = Rtotal × Vout/Vin']
+  ];
+
+  var EXCLUDE = 'script,style,noscript,textarea,code,pre,.cm-editor,#hl,#code,.report-paper,.rp-doc,' +
+    '#lesson-items,#lesson-chapter,#lesson-goal,#lesson-points,#lesson-verdict,#lesson-code';
+
+  var textOrig = new Map();
+  var attrOrig = new Map();
+  var applying = false;
+  var inited = false;
+
+  function norm(s) { return String(s || '').replace(/\s+/g, ' ').trim(); }
+  function translateCore(raw) {
+    var core = norm(raw);
+    if (!core) return null;
+    if (Object.prototype.hasOwnProperty.call(EN, core)) return EN[core];
+    for (var i = 0; i < RULES.length; i++) {
+      if (RULES[i][0].test(core)) return core.replace(RULES[i][0], RULES[i][1]);
+    }
+    return null;
+  }
+  function translateTextNode(node) {
+    if (!node || node.nodeType !== 3) return;
+    var parent = node.parentElement;
+    if (!parent) return;
+    if (parent.closest && parent.closest(EXCLUDE)) return;
+    if (parent.closest && parent.closest('[data-no-i18n]')) return;
+    var raw = node.nodeValue;
+    var en = translateCore(raw);
+    if (en === null) return;
+    var m = /^(\s*)([\s\S]*?)(\s*)$/.exec(raw);
+    var out = m ? m[1] + en + m[3] : en;
+    if (out === raw) return;
+    textOrig.set(node, raw);
+    node.nodeValue = out;
+  }
+  function translateAttr(el, attr) {
+    if (!el || el.nodeType !== 1) return;
+    if (el.closest && el.closest(EXCLUDE)) return;
+    if (el.closest && el.closest('[data-no-i18n]')) return;
+    var raw = el.getAttribute(attr);
+    if (!raw) return;
+    var en = translateCore(raw);
+    if (en === null || en === raw) return;
+    var map = attrOrig.get(el);
+    if (!map) { map = {}; attrOrig.set(el, map); }
+    map[attr] = raw;
+    applying = true;
+    el.setAttribute(attr, en);
+    applying = false;
+  }
+  function translateElement(el) {
+    if (!el || el.nodeType !== 1) return;
+    if (el.closest && el.closest(EXCLUDE)) return;
+    ['title', 'aria-label', 'placeholder'].forEach(function (a) {
+      if (el.hasAttribute(a)) translateAttr(el, a);
+    });
+  }
+  function walk(root) {
+    if (!root) return;
+    if (root.nodeType === 3) { translateTextNode(root); return; }
+    if (root.nodeType !== 1 && root.nodeType !== 11) return;
+    if (root.nodeType === 1) translateElement(root);
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, null);
+    var n;
+    while ((n = walker.nextNode())) {
+      if (n.nodeType === 3) translateTextNode(n);
+      else translateElement(n);
+    }
+  }
+  function restoreAll() {
+    applying = true;
+    textOrig.forEach(function (orig, node) {
+      try { node.nodeValue = orig; } catch (e) {}
+    });
+    attrOrig.forEach(function (map, el) {
+      try { Object.keys(map).forEach(function (a) { el.setAttribute(a, map[a]); }); } catch (e) {}
+    });
+    textOrig.clear();
+    attrOrig.clear();
+    applying = false;
+  }
+  function syncButton() {
+    var b = document.getElementById('btn-lang');
+    if (!b) return;
+    if (lang === 'en') {
+      b.textContent = '中文';
+      b.setAttribute('title', 'Switch to Chinese');
+      b.setAttribute('aria-label', '中文：Switch to Chinese');
+    } else {
+      b.textContent = 'EN';
+      b.setAttribute('title', '切换到英文界面');
+      b.setAttribute('aria-label', 'EN：切换到英文界面');
+    }
+  }
+  function applyLang(next) {
+    lang = next === 'en' ? 'en' : 'zh';
+    try { localStorage.setItem(KEY, lang); } catch (e) {}
+    var html = document.documentElement;
+    html.setAttribute('lang', lang === 'en' ? 'en' : 'zh-CN');
+    applying = true;
+    if (lang === 'en') walk(document.body);
+    else restoreAll();
+    applying = false;
+    document.title = lang === 'en' ? 'MCU Virtual Lab' : 'MCU 虚拟实验台';
+    syncButton();
+    /* 通知内嵌的引脚板 / 电路页 iframe 同步语言 */
+    try {
+      ['hw-frame', 'lab-frame'].forEach(function (id) {
+        var fr = document.getElementById(id);
+        if (fr && fr.contentWindow) fr.contentWindow.postMessage({ type: 'c51:lang', lang: lang }, '*');
+      });
+    } catch (e) {}
+  }
+  function init() {
+    if (inited) return;
+    inited = true;
+    var btn = document.getElementById('btn-lang');
+    if (btn) {
+      btn.addEventListener('click', function () { applyLang(lang === 'en' ? 'zh' : 'en'); });
+    }
+    window.addEventListener('message', function (ev) {
+      var d = ev && ev.data;
+      if (d && d.type === 'c51:lang' && (d.lang === 'en' || d.lang === 'zh')) applyLang(d.lang);
+      /* 子页面脚本晚于切换完成加载时，收到 ready 再补发一次当前语言 */
+      if (d && d.type === 'hw:ready' && window.top === window) {
+        try {
+          var srcWin = ev.source;
+          if (srcWin) {
+            ['hw-frame', 'lab-frame'].forEach(function (id) {
+              var fr = document.getElementById(id);
+              if (fr && fr.contentWindow === srcWin) srcWin.postMessage({ type: 'c51:lang', lang: lang }, '*');
+            });
+          }
+        } catch (e) {}
+      }
+    });
+    applyLang(lang);
+    var mo = new MutationObserver(function (muts) {
+      if (lang !== 'en' || applying) return;
+      for (var i = 0; i < muts.length; i++) {
+        var m = muts[i];
+        if (m.type === 'characterData') translateTextNode(m.target);
+        else if (m.type === 'attributes') translateAttr(m.target, m.attributeName);
+        else if (m.type === 'childList') {
+          for (var j = 0; j < m.addedNodes.length; j++) walk(m.addedNodes[j]);
+        }
+      }
+    });
+    mo.observe(document.body, {
+      childList: true, subtree: true, characterData: true,
+      attributes: true, attributeFilter: ['title', 'aria-label', 'placeholder']
+    });
+  }
+
+  /* 读取元素内「翻译前」的中文文本：用于实验报告等必须保持中文的内容生成 */
+  function originalText(el, sep) {
+    if (!el) return '';
+    var parts = [];
+    var walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null);
+    var n;
+    while ((n = walker.nextNode())) {
+      parts.push(textOrig.has(n) ? textOrig.get(n) : n.nodeValue);
+    }
+    return parts.join(sep === undefined ? '\n' : sep);
+  }
+
+  window.I18N = {
+    init: init,
+    lang: function () { return lang; },
+    isEn: function () { return lang === 'en'; },
+    setLang: applyLang,
+    toggle: function () { applyLang(lang === 'en' ? 'zh' : 'en'); },
+    t: function (zh, en) { return lang === 'en' ? en : zh; },
+    translate: function (s) { return lang === 'en' ? (translateCore(s) || s) : s; },
+    originalText: originalText,
+    dict: EN
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
 /* 界面与渲染：把 VM / 硬件模型接到页面上 */
 (function () {
   'use strict';
@@ -22876,8 +24226,8 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
   /* 代码在上次 build 之后又改过：旧 VM 不会自动重编译，继续跑的是旧程序 */
   var codeStale = false;
   var ledEls = [], ledHalo = [], segEls = [], dpEls = [], lcdLines = [], keyEls = {}, buzzerEl = null, buzzerText = null;
-  var lcd1602Group = null, lcd64Group = null, lcd64Lines = [], lcdKindLabel = null;
-  var lcdKind = '1602', nrfOn = false, rLcdKind = '';
+  var lcd1602Group = null, lcd64Group = null, lcd64Lines = [], lcdKindLabel = null, lcd64GfxPath = null, lcd64GfxFrame = null;
+  var lcdKind = '1602', nrfOn = false, rLcdKind = '', rLcdGfx = null, rLcdGfxD = '';
   var fanRotor = null, fanText = null, fanAngle = 0;
   var dotEls = [];
   var portBits = {}, portHex = {};
@@ -23192,8 +24542,18 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
         'font-family': 'Consolas, monospace', 'font-size': 12, fill: '#22392a', 'letter-spacing': .2
       }));
     }
+    /* ST7920 图形模式：128×64 位图按正方形像素居中画在屏窗里（60 高 → 120×60） */
+    lcd64GfxFrame = svgEl('rect', {
+      x: 408.5, y: 28.5, width: 123, height: 63, rx: 2.5, fill: 'rgba(34,57,42,.05)',
+      stroke: '#3c5636', 'stroke-width': .8, opacity: .75, 'pointer-events': 'none',
+      visibility: 'hidden'
+    }, lcd64Group);
+    lcd64GfxPath = svgEl('path', {
+      d: '', fill: '#22392a', 'shape-rendering': 'crispEdges', 'pointer-events': 'none',
+      visibility: 'hidden'
+    }, lcd64Group);
     lcdKindLabel = silk(svg, 618, 99, '1602', 6, 'end', { fill: '#8fd3b0' });
-    hot(296, 10, 348, 100, 'LCD1602：RS 接 P2.6、RW 接 P2.5、E 接 P2.7，数据线走 P0；点上方「屏」按钮可换 LCD12864（ST7920，128×64，四行字符）。');
+    hot(296, 10, 348, 100, 'LCD1602：RS 接 P2.6、RW 接 P2.5、E 接 P2.7，数据线走 P0；点上方「屏」按钮可换 LCD12864（ST7920，128×64，四行字符 + GDRAM 图形）。');
 
     /* ============ 板体 ============ */
     var B = G.board;
@@ -25027,7 +26387,8 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     if (!fr) return;
     if (!fr.getAttribute('src')) {
       var theme = document.documentElement.classList.contains('light') ? 'light' : 'dark';
-      fr.src = 'hardware.html?theme=' + theme + '&chip=' + encodeURIComponent(normalizeChipId(project.chipId)) + '#pindemo';
+      var langQ = (window.I18N && I18N.lang() === 'en') ? '&lang=en' : '';
+      fr.src = 'hardware.html?theme=' + theme + langQ + '&chip=' + encodeURIComponent(normalizeChipId(project.chipId)) + '#pindemo';
     }
   }
   function pauseHardwareView() {
@@ -25049,7 +26410,8 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     if (!fr) return;
     if (!fr.getAttribute('src')) {
       var theme = document.documentElement.classList.contains('light') ? 'light' : 'dark';
-      fr.src = 'hardware.html?theme=' + theme + '&chip=' + encodeURIComponent(normalizeChipId(project.chipId)) + '#' + hwTool;
+      var langQ = (window.I18N && I18N.lang() === 'en') ? '&lang=en' : '';
+      fr.src = 'hardware.html?theme=' + theme + langQ + '&chip=' + encodeURIComponent(normalizeChipId(project.chipId)) + '#' + hwTool;
     }
   }
   function setCircuitTool(view) {
@@ -25319,6 +26681,8 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
       return;
     }
     openBlankProject(true, ls.chipId);
+    /* 12864 图形例程要先把板载屏切到 12864，否则程序写的是 1602 */
+    if (ls.id === 'lcd12864-gfx' && lcdKind !== '12864') setLcdKind('12864');
     var f = fileOf('main.c');
     if (f) { f.content = ls.code; f.dirty = false; }
     setCodeValue(ls.code);
@@ -26320,6 +27684,32 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     });
   }
 
+  function checkLessonLcd64Gfx(ls) {
+    function px(x, y) { return hw && hw.lcd64Pixel ? hw.lcd64Pixel(x, y) : 0; }
+    lessonWaitFor(ls, function () {
+      return !!(hw && hw.lcd64 && hw.lcd64.kind === '12864' && hw.lcd64.gfx
+        && px(0, 0) === 1 && px(127, 63) === 1 && px(63, 30) === 1);
+    }, function () {
+      if (!hw || !hw.lcd64 || hw.lcd64.kind !== '12864') {
+        lessonFail('当前屏幕不是 LCD12864：点开发板上方「屏」按钮切到 12864 再运行。');
+        return;
+      }
+      if (!hw.lcd64.gfx) {
+        lessonFail('还没进图形模式：先发 0x34 进扩展指令，再发 0x36 打开图形显示。');
+        return;
+      }
+      if (!px(0, 0) || !px(127, 63)) {
+        lessonFail('边框没画出来：检查 GDRAM 地址顺序（先 0x80|行号，再 0x80|字列）和每字先高 8 位后低 8 位。');
+        return;
+      }
+      if (!px(63, 30)) {
+        lessonFail('心形没出现：检查 Heart 数组下标 y*4+x 和字列 3（第 48 列起）。');
+        return;
+      }
+      lessonPass('判定通过：LCD12864 图形模式画出 128×64 边框和心形。');
+    }, 6000);
+  }
+
   function checkLessonBuzzer(ls) {
     if (!hw || !hw.buzzer) { lessonFail('读不到蜂鸣器状态。'); return; }
     var f0 = 0, t0 = 0;
@@ -26481,6 +27871,9 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
         break;
       case 'lcd':
         checkLessonLcd(ls);
+        break;
+      case 'lcd12864-gfx':
+        checkLessonLcd64Gfx(ls);
         break;
       case 'buzzer':
         checkLessonBuzzer(ls);
@@ -30411,84 +31804,573 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     slotsClose();
   }, true);
 
-  /* ---------------- 实验报告导出（Markdown）：代码 + 诊断 + 运行状态 ---------------- */
-  $('btn-report').onclick = function () {
+/* ---------------- 实验报告：实时预览 + HTML / PDF / Markdown 导出 ---------------- */
+  var REPORT_META_KEY = 'c51lab.report.meta.v1';
+  var reportPrevFocus = null, reportTimer = 0, reportData = null;
+  var REPORT_CN = ['一', '二', '三', '四', '五', '六', '七', '八', '九'];
+  var REPORT_PORT_COLOR = { P0: '#2563eb', P1: '#059669', P2: '#d97706', P3: '#e11d48', P4: '#7c3aed', P5: '#0891b2', P6: '#65a30d', P7: '#c026d3' };
+
+  function rpEsc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function rpVal(id) {
+    var el = $(id);
+    return el ? String(el.value || '').trim() : '';
+  }
+  function reportLoadMeta() {
+    try { return JSON.parse(localStorage.getItem(REPORT_META_KEY) || '{}') || {}; } catch (e) { return {}; }
+  }
+  function reportSaveMeta() {
+    try {
+      localStorage.setItem(REPORT_META_KEY, JSON.stringify({
+        title: rpVal('report-f-title'), name: rpVal('report-f-name'), sid: rpVal('report-f-id'),
+        goal: rpVal('report-f-goal'), summary: rpVal('report-f-summary')
+      }));
+    } catch (e) { /* 隐私模式忽略 */ }
+  }
+  function reportFmtMs(v) {
+    if (v >= 100) return v.toFixed(0);
+    if (v >= 10) return v.toFixed(1);
+    return v.toFixed(2);
+  }
+
+  /* 用 hw.trace 画一张独立的矢量时序图：不依赖示波器页面是否打开，放进报告和打印都清晰 */
+  function reportWaveSvg() {
+    var tr = (hw && hw.trace) || [];
+    if (!tr.length || !vm) return null;
+    var PORTS = ['P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7'];
+    var tEnd = Math.max(vm.vtime || 0, tr[tr.length - 1].t);
+    var tFirst = tr[0].t;
+    var total = Math.max(0.001, tEnd - tFirst);
+    var win = Math.min(total, 20);
+    var t0 = Math.max(tFirst, tEnd - win);
+    var i, e;
+    var hasIn = false;
+    for (i = 0; i < tr.length; i++) {
+      if (tr[i].t >= t0 && PORTS.indexOf(tr[i].port) >= 0) { hasIn = true; break; }
+    }
+    if (!hasIn) { win = total; t0 = tFirst; }
+    var startVals = {};
+    PORTS.forEach(function (pp) { startVals[pp] = 0xFF; });
+    for (i = 0; i < tr.length; i++) {
+      e = tr[i];
+      if (e.t > t0) break;
+      if (startVals.hasOwnProperty(e.port)) startVals[e.port] = e.v & 0xFF;
+    }
+    var portEvents = {};
+    PORTS.forEach(function (pp) { portEvents[pp] = []; });
+    for (i = 0; i < tr.length; i++) {
+      e = tr[i];
+      if (e.t >= t0 && e.t <= tEnd && portEvents[e.port]) portEvents[e.port].push(e);
+    }
+    /* 统计窗口内翻转过的位，翻转多的排前面，最多画 12 路 */
+    var lanes = [];
+    PORTS.forEach(function (pp) {
+      var cnt = new Array(8).fill(0), cur = startVals[pp] || 0;
+      portEvents[pp].forEach(function (ev) {
+        var d = cur ^ (ev.v & 0xFF);
+        for (var b = 0; b < 8; b++) if ((d >> b) & 1) cnt[b]++;
+        cur = ev.v & 0xFF;
+      });
+      for (var b = 7; b >= 0; b--) if (cnt[b] > 0) lanes.push({ port: pp, bit: b, n: cnt[b] });
+    });
+    if (!lanes.length) return null;
+    lanes.sort(function (a, b) {
+      if (b.n !== a.n) return b.n - a.n;
+      if (a.port !== b.port) return PORTS.indexOf(a.port) - PORTS.indexOf(b.port);
+      return b.bit - a.bit;
+    });
+    var dropped = 0;
+    if (lanes.length > 12) { dropped = lanes.length - 12; lanes = lanes.slice(0, 12); }
+    lanes.sort(function (a, b) {
+      if (a.port !== b.port) return PORTS.indexOf(a.port) - PORTS.indexOf(b.port);
+      return b.bit - a.bit;
+    });
+
+    var W = 720, left = 54, right = 12, top = 24, laneH = 17, bottom = 20;
+    var H = top + lanes.length * laneH + bottom;
+    var plotW = W - left - right;
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="端口时序波形">';
+    svg += '<rect x="0" y="0" width="' + W + '" height="' + H + '" fill="#fbfdff"/>';
+    /* 时间网格与刻度 */
+    for (i = 0; i <= 4; i++) {
+      var gx = left + plotW * i / 4;
+      svg += '<line x1="' + gx.toFixed(1) + '" y1="' + (top - 6) + '" x2="' + gx.toFixed(1) + '" y2="' + (H - bottom + 2) +
+        '" stroke="' + (i === 0 ? '#cbd5e1' : '#e8eef5') + '" stroke-width="1"/>';
+      var tv = t0 + win * i / 4;
+      svg += '<text x="' + gx.toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="9.5" fill="#8a94a3">' +
+        reportFmtMs(tv) + '</text>';
+    }
+    svg += '<text x="4" y="' + (H - 6) + '" font-family="ui-monospace,Consolas,monospace" font-size="9" fill="#98a2b3">ms</text>';
+    /* 每一路：先画初始水平和每次翻转的阶梯线 */
+    var laneState = lanes.map(function (ln) { return (startVals[ln.port] >> ln.bit) & 1; });
+    var lanePath = lanes.map(function (ln, idx) {
+      var y = top + idx * laneH;
+      return 'M' + left + ' ' + (y + (laneState[idx] ? 3 : laneH - 4));
+    });
+    lanes.forEach(function (ln, idx) {
+      var y = top + idx * laneH;
+      svg += '<line x1="' + left + '" y1="' + (y + laneH - 0.5) + '" x2="' + (left + plotW) + '" y2="' + (y + laneH - 0.5) + '" stroke="#f0f4f8" stroke-width="1"/>';
+      var label = ln.port + '.' + ln.bit;
+      svg += '<text x="' + (left - 8) + '" y="' + (y + laneH - 5) + '" text-anchor="end" font-family="ui-monospace,Consolas,monospace" font-size="10" fill="#475467">' + label + '</text>';
+    });
+    PORTS.forEach(function (pp) {
+      if (!portEvents[pp].length) return;
+      var cur = startVals[pp] || 0;
+      portEvents[pp].forEach(function (ev) {
+        var nv = ev.v & 0xFF;
+        var x = left + Math.max(0, Math.min(1, (ev.t - t0) / Math.max(0.0001, win))) * plotW;
+        lanes.forEach(function (ln, idx) {
+          if (ln.port !== pp) return;
+          var ob = (cur >> ln.bit) & 1, nb = (nv >> ln.bit) & 1;
+          if (ob === nb) return;
+          var y = top + idx * laneH;
+          lanePath[idx] += ' H' + x.toFixed(2) + ' V' + (y + (nb ? 3 : laneH - 4));
+        });
+        cur = nv;
+      });
+    });
+    lanes.forEach(function (ln, idx) {
+      var col = REPORT_PORT_COLOR[ln.port] || '#2563eb';
+      svg += '<path d="' + lanePath[idx] + ' H' + (left + plotW) + '" fill="none" stroke="' + col + '" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="square"/>';
+    });
+    svg += '<rect x="' + left + '" y="' + (top - 6) + '" width="' + plotW + '" height="' + (lanes.length * laneH + 8) + '" fill="none" stroke="#dbe3ec" stroke-width="1"/>';
+    svg += '</svg>';
+    var note = '时间窗口 ' + reportFmtMs(t0) + ' – ' + reportFmtMs(tEnd) + ' ms（共 ' + (tEnd - t0).toFixed(2) + ' ms） · '
+      + lanes.length + ' 路信号' + (dropped ? '（另有 ' + dropped + ' 路翻转较少的信号未画出）' : '') + ' · 电平来自程序写端口记录';
+    return { svg: svg, note: note };
+  }
+
+  /* 报告正文固定用中文：界面切成英文时，从 i18n 记录的原值取中文，避免半中半英 */
+  function reportRawText(el, sep) {
+    if (!el) return '';
+    if (window.I18N && typeof window.I18N.originalText === 'function') return window.I18N.originalText(el, sep);
+    return String(el.innerText || el.textContent || '');
+  }
+  function reportCollect() {
     var cur = fileOf(project.active);
     if (cur) cur.content = codeEl.value;
-    var lines = [];
-    lines.push('# MCU 实验报告');
-    lines.push('');
-    lines.push('- 工程名称：' + project.name);
-    lines.push('- 导出时间：' + new Date().toLocaleString());
-    lines.push('- 文件数量：' + project.files.length);
-    lines.push('');
-    lines.push('## 一、实验代码');
-    project.files.forEach(function (f) {
-      lines.push('');
-      lines.push('### ' + f.path);
-      lines.push('```c');
-      lines.push(f.content);
-      lines.push('```');
-    });
-    lines.push('');
-    lines.push('## 二、编译与诊断');
-    lines.push('```');
-    var diagEl = $('build-problems');
-    var diagText = diagEl && diagEl.innerText ? diagEl.innerText.trim() : '';
-    lines.push(diagText || '没有发现问题。');
-    lines.push('```');
-    lines.push('');
-    lines.push('## 三、运行观察');
-    if (vm) {
-      ['P0', 'P1', 'P2', 'P3'].forEach(function (p) {
-        var bits = portBits[p] || [];
-        var value = 0;
-        var bin = '';
-        for (var b = 0; b < 8; b++) {
-          var bit = bits[b] && bits[b].textContent === '1' ? 1 : 0;
-          value |= bit << b;
-          bin = bit + bin;
-        }
-        lines.push('- 端口 ' + p + '：0b' + bin + '（0x' + value.toString(16).toUpperCase().padStart(2, '0') + '）');
-      });
-      lines.push('- 寄存器：' + ($('sfr') ? $('sfr').innerText.replace(/\s*\n\s*/g, '；') : ''));
-      lines.push('- 虚拟时间：' + vm.vtime.toFixed(0) + ' ms；已执行语句：' + vm.stepCount + ' 条');
-    } else {
-      lines.push('（还没运行过。先点「运行」再导出，这里就会有端口、寄存器和虚拟时间。）');
-    }
-    lines.push('');
-    lines.push('### 控制台记录（最近 30 条）');
-    lines.push('```');
-    var logLines = consoleEl ? consoleEl.innerText.trim().split('\n').slice(-30) : [];
-    logLines.forEach(function (l) { lines.push(l); });
-    lines.push('```');
-    lines.push('');
-    lines.push('## 四、实验总结（请自行补充）');
-    lines.push('');
-    lines.push('在这里写：实验目的、观察到的现象、遇到的问题和解决思路。');
-    var blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
-    var url = URL.createObjectURL(blob);
-    var a = document.createElement('a');
-    a.href = url;
-    a.download = project.name.replace(/[\\/:*?"<>|]/g, '_') + '-实验报告.md';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
-    log('实验报告已导出（Markdown，含代码、诊断和运行状态），总结部分记得自己补。', 'ok');
-  };
-
-  /* 报告按钮也先确认一句，避免误点直接生成文件 */
-  (function () {
-    var run = $('btn-report') && $('btn-report').onclick;
-    if (!run) return;
-    $('btn-report').onclick = function () {
-      askModal('导出实验报告', {
-        msg: '按当前 ' + project.files.length + ' 个源文件、最近的编译诊断和运行状态生成一份 Markdown 报告'
-          + (vm ? '' : '（现在还没运行过，报告里「运行观察」那一段会是空的）') + '。继续？',
-        input: false, ok: '生成报告'
-      }).then(function (yes) { if (yes) run(); });
+    var opt = {
+      code: !!($('report-opt-code') && $('report-opt-code').checked),
+      diag: !!($('report-opt-diag') && $('report-opt-diag').checked),
+      run: !!($('report-opt-run') && $('report-opt-run').checked),
+      wave: !!($('report-opt-wave') && $('report-opt-wave').checked),
+      log: !!($('report-opt-log') && $('report-opt-log').checked)
     };
+    var chipName = String(project.chipId || '');
+    try { if (typeof C51 !== 'undefined' && C51.resolveCore) chipName = C51.resolveCore(project.chipId).name; } catch (e) { /* 保持原样 */ }
+    var diagEl = $('build-problems');
+    var diag = diagEl ? reportRawText(diagEl, '\n').trim() : '';
+    var ports = [];
+    if (vm && vm.ports) {
+      ['P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7'].forEach(function (p) {
+        if (typeof vm.ports[p] !== 'number') return;
+        var v = vm.ports[p] & 0xFF;
+        ports.push({
+          name: p,
+          hex: '0x' + ('0' + v.toString(16).toUpperCase()).slice(-2),
+          bin: ('00000000' + v.toString(2)).slice(-8)
+        });
+      });
+    }
+    var serial = vm ? String(vm.serial || '') : '';
+    var serial2 = vm ? String(vm.serial2 || '') : '';
+    var lcd = null;
+    if (hw) {
+      if (hw.lcd64 && hw.lcd64.kind === '12864') {
+        if (hw.lcd64.gfx) {
+          var lit = 0;
+          for (var yy = 0; yy < 64; yy++) {
+            for (var xx = 0; xx < 128; xx++) if (hw.lcd64Pixel && hw.lcd64Pixel(xx, yy)) lit++;
+          }
+          lcd = { kind: 'LCD12864 · 图形模式', text: '128×64 GDRAM 点阵，点亮 ' + lit + ' 像素' };
+        } else {
+          lcd = { kind: 'LCD12864 · 字符模式', text: hw.lcd64Text ? hw.lcd64Text().join('\n') : '' };
+        }
+      } else if (hw.lcdText) {
+        lcd = { kind: 'LCD1602', text: hw.lcdText().join('\n') };
+      }
+    }
+    var sfrEl = $('sfr');
+    var sfr = (vm && sfrEl) ? reportRawText(sfrEl, '\n').replace(/\s*\n\s*/g, '；').trim() : '';
+    var logLines = consoleEl ? reportRawText(consoleEl, '\n').trim().split('\n').filter(function (l) { return l.trim(); }).slice(-30) : [];
+    var stateEl = $('status');
+    var stateText = stateEl ? reportRawText(stateEl, '').trim() : '';
+    var now = new Date();
+    function pad2(n) { return (n < 10 ? '0' : '') + n; }
+    var dateStr = now.getFullYear() + '-' + pad2(now.getMonth() + 1) + '-' + pad2(now.getDate());
+    var timeStr = dateStr + ' ' + pad2(now.getHours()) + ':' + pad2(now.getMinutes());
+    var wave = opt.wave ? reportWaveSvg() : null;
+    return {
+      meta: {
+        title: rpVal('report-f-title') || project.name || '实验报告',
+        name: rpVal('report-f-name'), sid: rpVal('report-f-id'),
+        goal: rpVal('report-f-goal'), summary: rpVal('report-f-summary')
+      },
+      opt: opt,
+      projectName: project.name || '未命名工程',
+      files: (project.files || []).map(function (f) { return { path: f.path, content: String(f.content || '') }; }),
+      chipName: chipName,
+      dateStr: dateStr, timeStr: timeStr,
+      hasRun: !!vm,
+      stateText: stateText || (vm ? '已运行' : '尚未运行'),
+      vtime: vm ? Number(vm.vtime || 0) : 0,
+      steps: vm ? Number(vm.stepCount || 0) : 0,
+      ports: ports, sfr: sfr, serial: serial, serial2: serial2, lcd: lcd,
+      diag: diag, logLines: logLines, wave: wave
+    };
+  }
+
+  function reportBuildHtml(d) {
+    var h = '', secNo = 0;
+    function sec(title, body, extra) {
+      if (!body) return '';
+      secNo++;
+      return '<section class="rp-sec"><h2 class="rp-sec-h"><i>' + (REPORT_CN[secNo - 1] || secNo) + '</i>' + rpEsc(title)
+        + (extra ? '<em>' + rpEsc(extra) + '</em>' : '') + '</h2>' + body + '</section>';
+    }
+    h += '<article class="rp-doc">';
+    h += '<header class="rp-kicker"><span>MCU VIRTUAL LAB · 实验报告</span><span>生成于 ' + rpEsc(d.timeStr) + '</span></header>';
+    h += '<h1 class="rp-title">' + rpEsc(d.meta.title) + '</h1>';
+    h += '<div class="rp-meta">';
+    h += '<div><b>姓　　名</b><span>' + rpEsc(d.meta.name || '—') + '</span></div>';
+    h += '<div><b>学号 / 班级</b><span>' + rpEsc(d.meta.sid || '—') + '</span></div>';
+    h += '<div><b>芯片型号</b><span>' + rpEsc(d.chipName) + '</span></div>';
+    h += '<div><b>工程名称</b><span>' + rpEsc(d.projectName) + '</span></div>';
+    h += '<div><b>实验日期</b><span>' + rpEsc(d.dateStr) + '</span></div>';
+    h += '<div><b>运行状态</b><span>' + rpEsc(d.stateText) + '</span></div>';
+    h += '</div>';
+
+    /* 实验目的 */
+    h += sec('实验目的', '<p class="rp-p' + (d.meta.goal ? '' : ' rp-empty') + '">'
+      + rpEsc(d.meta.goal || '（未填写实验目的）') + '</p>');
+
+    /* 实验代码 */
+    if (d.opt.code) {
+      var codeHtml = '';
+      d.files.forEach(function (f) {
+        var lineCount = f.content ? f.content.split('\n').length : 0;
+        codeHtml += '<div class="rp-file"><div class="rp-file-h"><span>' + rpEsc(f.path) + '</span><span>' + lineCount + ' 行</span></div>'
+          + '<pre class="rp-code">' + rpEsc(f.content) + '</pre></div>';
+      });
+      if (!codeHtml) codeHtml = '<p class="rp-empty">当前工程还没有源文件。</p>';
+      h += sec('实验代码', codeHtml, d.files.length + ' 个文件');
+    }
+
+    /* 编译与诊断 */
+    if (d.opt.diag) {
+      h += sec('编译与诊断', '<pre class="rp-diag">' + rpEsc(d.diag || '没有发现问题。') + '</pre>');
+    }
+
+    /* 运行观察 */
+    if (d.opt.run) {
+      var runHtml = '';
+      if (!d.hasRun) {
+        runHtml += '<p class="rp-empty">尚未运行。点击「运行」后再生成报告，可记录端口、串口、屏幕与虚拟时间。</p>';
+      } else {
+        runHtml += '<dl class="rp-kv">';
+        runHtml += '<dt>虚拟时间</dt><dd>' + d.vtime.toFixed(1) + ' ms</dd>';
+        runHtml += '<dt>已执行语句</dt><dd>' + d.steps + ' 条</dd>';
+        runHtml += '<dt>当前状态</dt><dd>' + rpEsc(d.stateText) + '</dd>';
+        runHtml += '</dl>';
+        if (d.ports.length) {
+          runHtml += '<h3 class="rp-sub">端口电平</h3><div class="rp-ports">';
+          d.ports.forEach(function (p) {
+            runHtml += '<div class="rp-port"><b>' + p.name + '</b><code>' + p.hex + '</code><div class="rp-note">' + p.bin + '</div></div>';
+          });
+          runHtml += '</div>';
+        }
+        if (d.serial || d.serial2) {
+          runHtml += '<h3 class="rp-sub">串口输出</h3>';
+          if (d.serial) runHtml += '<div class="rp-file-h"><span>UART1</span></div><pre class="rp-pre">' + rpEsc(d.serial) + '</pre>';
+          if (d.serial2) runHtml += '<div class="rp-file-h"><span>UART2</span></div><pre class="rp-pre">' + rpEsc(d.serial2) + '</pre>';
+        }
+        if (d.lcd) {
+          runHtml += '<h3 class="rp-sub">板载屏幕 · ' + rpEsc(d.lcd.kind) + '</h3><pre class="rp-pre">' + rpEsc(d.lcd.text) + '</pre>';
+        }
+        if (d.sfr) runHtml += '<h3 class="rp-sub">寄存器快照</h3><pre class="rp-pre">' + rpEsc(d.sfr) + '</pre>';
+      }
+      h += sec('运行观察', runHtml);
+    }
+
+    /* 时序波形 */
+    if (d.opt.wave) {
+      var waveHtml = d.wave
+        ? '<div class="rp-wave">' + d.wave.svg + '</div><div class="rp-wave-note">' + rpEsc(d.wave.note) + '</div>'
+        : '<p class="rp-empty">暂无可绘制的电平变化：程序运行并写过端口后，这里会自动生成波形。</p>';
+      h += sec('时序波形', waveHtml);
+    }
+
+    /* 控制台记录 */
+    if (d.opt.log) {
+      var logHtml = d.logLines.length
+        ? '<pre class="rp-pre">' + rpEsc(d.logLines.join('\n')) + '</pre>'
+        : '<p class="rp-empty">没有控制台记录。</p>';
+      h += sec('控制台记录', logHtml, '最近 ' + d.logLines.length + ' 条');
+    }
+
+    /* 实验总结 */
+    h += sec('实验总结', '<p class="rp-p' + (d.meta.summary ? '' : ' rp-empty') + '">'
+      + rpEsc(d.meta.summary || '（未填写实验总结）') + '</p>');
+
+    h += '<div class="rp-foot"><span>MCU 虚拟实验台 · 自动生成</span><span>' + rpEsc(d.timeStr) + '</span></div>';
+    h += '</article>';
+    return h;
+  }
+
+  function reportBuildMarkdown(d) {
+    var out = [];
+    out.push('# ' + d.meta.title);
+    out.push('');
+    out.push('- 姓名：' + (d.meta.name || '—'));
+    out.push('- 学号 / 班级：' + (d.meta.sid || '—'));
+    out.push('- 芯片型号：' + d.chipName);
+    out.push('- 工程名称：' + d.projectName);
+    out.push('- 实验日期：' + d.dateStr);
+    out.push('- 运行状态：' + d.stateText);
+    out.push('');
+    out.push('## 一、实验目的');
+    out.push('');
+    out.push(d.meta.goal || '（未填写实验目的）');
+    if (d.opt.code) {
+      out.push('');
+      out.push('## 二、实验代码');
+      d.files.forEach(function (f) {
+        out.push('');
+        out.push('### ' + f.path);
+        out.push('');
+        out.push('```c');
+        out.push(f.content);
+        out.push('```');
+      });
+    }
+    if (d.opt.diag) {
+      out.push('');
+      out.push('## 三、编译与诊断');
+      out.push('');
+      out.push('```');
+      out.push(d.diag || '没有发现问题。');
+      out.push('```');
+    }
+    if (d.opt.run) {
+      out.push('');
+      out.push('## 四、运行观察');
+      if (!d.hasRun) {
+        out.push('');
+        out.push('（尚未运行。）');
+      } else {
+        out.push('');
+        out.push('- 虚拟时间：' + d.vtime.toFixed(1) + ' ms；已执行语句：' + d.steps + ' 条');
+        d.ports.forEach(function (p) { out.push('- 端口 ' + p.name + '：' + p.hex + '（0b' + p.bin + '）'); });
+        if (d.serial || d.serial2) {
+          out.push('');
+          out.push('### 串口输出');
+          if (d.serial) { out.push(''); out.push('UART1：'); out.push(''); out.push('```'); out.push(d.serial); out.push('```'); }
+          if (d.serial2) { out.push(''); out.push('UART2：'); out.push(''); out.push('```'); out.push(d.serial2); out.push('```'); }
+        }
+        if (d.lcd) {
+          out.push('');
+          out.push('### 板载屏幕（' + d.lcd.kind + '）');
+          out.push('');
+          out.push('```');
+          out.push(d.lcd.text);
+          out.push('```');
+        }
+        if (d.sfr) {
+          out.push('');
+          out.push('### 寄存器快照');
+          out.push('');
+          out.push(d.sfr);
+        }
+      }
+    }
+    if (d.opt.wave) {
+      out.push('');
+      out.push('## 五、时序波形');
+      out.push('');
+      out.push(d.wave ? '（矢量波形图见 HTML / PDF 版本：' + d.wave.note + '）' : '（暂无波形：程序运行并写过端口后生成。）');
+    }
+    if (d.opt.log) {
+      out.push('');
+      out.push('## 六、控制台记录（最近 ' + d.logLines.length + ' 条）');
+      out.push('');
+      out.push('```');
+      if (d.logLines.length) d.logLines.forEach(function (l) { out.push(l); });
+      else out.push('（无）');
+      out.push('```');
+    }
+    out.push('');
+    out.push('## 实验总结');
+    out.push('');
+    out.push(d.meta.summary || '（未填写实验总结）');
+    return out.join('\n');
+  }
+
+  var REPORT_EXPORT_CSS = [
+    '@page{size:A4;margin:16mm 14mm;}',
+    '*{box-sizing:border-box;}',
+    'body{margin:0;background:#fff;color:#1f2933;font-family:-apple-system,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;font-size:13px;line-height:1.68;}',
+    '.rp-doc{max-width:780px;margin:0 auto;padding:22px 6px 36px;}',
+    '.rp-kicker{display:flex;align-items:center;justify-content:space-between;font-size:11px;letter-spacing:.14em;color:#0b6bb8;font-weight:700;border-bottom:2px solid #0b6bb8;padding-bottom:8px;margin-bottom:16px;}',
+    '.rp-kicker span:last-child{color:#8a94a3;font-weight:500;letter-spacing:.04em;}',
+    '.rp-title{margin:0 0 14px;font-size:23px;line-height:1.3;color:#111827;}',
+    '.rp-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 18px;padding:12px 14px;margin:0 0 18px;border:1px solid #e3e8ef;border-radius:6px;background:#f8fafc;font-size:12px;}',
+    '.rp-meta div{display:flex;gap:8px;min-width:0;}',
+    '.rp-meta b{flex:none;width:68px;color:#667085;font-weight:500;}',
+    '.rp-meta span{color:#1f2933;word-break:break-all;}',
+    '.rp-sec{margin-top:20px;}',
+    '.rp-sec-h{display:flex;align-items:center;gap:8px;margin:0 0 9px;font-size:14px;font-weight:700;color:#111827;}',
+    '.rp-sec-h i{display:inline-flex;width:20px;height:20px;align-items:center;justify-content:center;border-radius:5px;background:#0b6bb8;color:#fff;font-style:normal;font-size:11px;flex:none;}',
+    '.rp-sec-h em{font-style:normal;font-weight:500;font-size:11px;color:#8a94a3;margin-left:auto;}',
+    '.rp-p{margin:0 0 8px;white-space:pre-wrap;color:#344054;}',
+    '.rp-empty{color:#98a2b3;font-style:italic;}',
+    '.rp-file{margin:6px 0 10px;}',
+    '.rp-file-h{display:flex;justify-content:space-between;font-size:11px;color:#667085;margin-bottom:4px;font-family:ui-monospace,Consolas,monospace;}',
+    '.rp-code{margin:0;padding:10px 12px;background:#f6f8fa;border:1px solid #e3e8ef;border-left:3px solid #0b6bb8;border-radius:4px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;line-height:1.55;white-space:pre-wrap;word-break:break-word;color:#1f2933;}',
+    '.rp-diag{margin:0;padding:9px 12px;background:#f8fafc;border:1px dashed #cfd8e3;border-radius:4px;font-family:ui-monospace,Consolas,monospace;font-size:11px;white-space:pre-wrap;color:#344054;}',
+    '.rp-sub{margin:10px 0 4px;font-size:12px;color:#475467;font-weight:600;}',
+    '.rp-ports{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:6px 0 8px;}',
+    '.rp-port{border:1px solid #e3e8ef;border-radius:5px;padding:6px 8px;background:#fbfcfe;}',
+    '.rp-port b{display:block;font-size:10px;color:#667085;letter-spacing:.06em;}',
+    '.rp-port code{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:#0b4f86;}',
+    '.rp-kv{display:grid;grid-template-columns:92px 1fr;gap:4px 10px;font-size:12px;margin:4px 0 6px;}',
+    '.rp-kv dt{color:#667085;}',
+    '.rp-kv dd{margin:0;color:#1f2933;word-break:break-word;}',
+    '.rp-pre{margin:4px 0 8px;padding:9px 12px;background:#f6f8fa;border:1px solid #e3e8ef;border-radius:4px;font-family:ui-monospace,Consolas,monospace;font-size:11px;line-height:1.55;white-space:pre-wrap;word-break:break-word;max-height:240px;overflow:hidden;}',
+    '.rp-note{font-size:10px;color:#8a94a3;}',
+    '.rp-wave{margin:6px 0 8px;padding:8px;border:1px solid #e3e8ef;border-radius:5px;background:#fbfdff;overflow:hidden;}',
+    '.rp-wave svg{display:block;width:100%;height:auto;}',
+    '.rp-wave-note{font-size:11px;color:#8a94a3;margin-top:4px;}',
+    '.rp-foot{margin-top:22px;padding-top:10px;border-top:1px solid #e3e8ef;font-size:11px;color:#98a2b3;display:flex;justify-content:space-between;}',
+    '@media print{body{background:#fff;}.rp-doc{max-width:none;padding:0;}.rp-code,.rp-pre,.rp-diag{max-height:none;overflow:visible;}.rp-wave,.rp-file{break-inside:avoid;}.rp-wave{break-inside:avoid;}}'
+  ].join('\n');
+
+  function reportStandaloneHtml(d, bodyHtml) {
+    return '<!doctype html>\n<html lang="zh-CN"><head><meta charset="utf-8">'
+      + '<meta name="viewport" content="width=device-width,initial-scale=1">'
+      + '<title>' + rpEsc(d.meta.title) + ' · 实验报告</title>'
+      + '<style>' + REPORT_EXPORT_CSS + '</style></head><body>' + bodyHtml + '</body></html>';
+  }
+
+  function reportUpdate() {
+    if (!project) return;
+    reportData = reportCollect();
+    var prev = $('report-preview');
+    if (prev) prev.innerHTML = reportBuildHtml(reportData);
+  }
+  function reportScheduleUpdate() {
+    reportSaveMeta();
+    if (reportTimer) clearTimeout(reportTimer);
+    reportTimer = setTimeout(function () {
+      reportTimer = 0;
+      if ($('report-mask') && $('report-mask').classList.contains('on')) reportUpdate();
+    }, 120);
+  }
+  function reportOpen() {
+    var mask = $('report-mask');
+    if (!mask) return;
+    reportPrevFocus = document.activeElement;
+    var meta = reportLoadMeta();
+    var map = { 'report-f-title': meta.title, 'report-f-name': meta.name, 'report-f-id': meta.sid, 'report-f-goal': meta.goal, 'report-f-summary': meta.summary };
+    Object.keys(map).forEach(function (id) {
+      var el = $(id);
+      if (el && typeof map[id] === 'string') el.value = map[id];
+    });
+    if (!rpVal('report-f-title')) { var ti = $('report-f-title'); if (ti) ti.value = project.name || '实验报告'; }
+    ['report-opt-code', 'report-opt-diag', 'report-opt-run', 'report-opt-wave', 'report-opt-log'].forEach(function (id) {
+      var el = $(id);
+      if (el && typeof meta[id] === 'boolean') el.checked = meta[id];
+    });
+    reportUpdate();
+    mask.classList.add('on');
+    try { mask.setAttribute('aria-hidden', 'false'); } catch (e) {}
+    var closeBtn = $('report-close');
+    if (closeBtn && closeBtn.focus) { try { closeBtn.focus(); } catch (e) {} }
+  }
+  function reportClose() {
+    var mask = $('report-mask');
+    if (!mask || !mask.classList.contains('on')) return;
+    reportSaveMeta();
+    mask.classList.remove('on');
+    try { mask.setAttribute('aria-hidden', 'true'); } catch (e) {}
+    if (reportPrevFocus && reportPrevFocus.focus) { try { reportPrevFocus.focus(); } catch (e) {} }
+    reportPrevFocus = null;
+  }
+  function reportFileName(ext) {
+    return String(project.name || '实验报告').replace(/[\\/:*?"<>|]/g, '_') + '-实验报告.' + ext;
+  }
+  function reportDownload(ext) {
+    if (!project) return;
+    reportUpdate();
+    if (!reportData) return;
+    var blob, name = reportFileName(ext);
+    if (ext === 'html') {
+      blob = new Blob([reportStandaloneHtml(reportData, reportBuildHtml(reportData))], { type: 'text/html;charset=utf-8' });
+    } else {
+      blob = new Blob([reportBuildMarkdown(reportData)], { type: 'text/markdown;charset=utf-8' });
+    }
+    saveBlob(name, blob);
+    log('实验报告已导出：' + name, 'ok');
+  }
+  function reportPrint() {
+    if (!project) return;
+    reportUpdate();
+    if (!reportData) return;
+    var html = reportStandaloneHtml(reportData, reportBuildHtml(reportData));
+    var old = $('report-print-frame');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    var f = document.createElement('iframe');
+    f.id = 'report-print-frame';
+    f.setAttribute('aria-hidden', 'true');
+    f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;';
+    document.body.appendChild(f);
+    try {
+      var doc = f.contentDocument || (f.contentWindow && f.contentWindow.document);
+      doc.open(); doc.write(html); doc.close();
+      setTimeout(function () {
+        try {
+          if (f.contentWindow && f.contentWindow.focus) f.contentWindow.focus();
+          if (f.contentWindow && f.contentWindow.print) f.contentWindow.print();
+        } catch (e) {
+          log('打开打印窗口失败：' + (e && e.message ? e.message : e), 'err');
+        }
+      }, 80);
+    } catch (e) {
+      log('生成打印预览失败：' + (e && e.message ? e.message : e), 'err');
+    }
+  }
+  (function initReport() {
+    var btn = $('btn-report');
+    if (btn) btn.onclick = reportOpen;
+    var mask = $('report-mask');
+    if (mask) {
+      mask.addEventListener('click', function (e) { if (e && e.target === mask) reportClose(); });
+    }
+    if ($('report-close')) $('report-close').onclick = reportClose;
+    if ($('report-html')) $('report-html').onclick = function () { reportDownload('html'); };
+    if ($('report-md')) $('report-md').onclick = function () { reportDownload('md'); };
+    if ($('report-print')) $('report-print').onclick = reportPrint;
+    ['report-f-title', 'report-f-name', 'report-f-id', 'report-f-goal', 'report-f-summary'].forEach(function (id) {
+      var el = $(id);
+      if (el) el.addEventListener('input', reportScheduleUpdate);
+    });
+    ['report-opt-code', 'report-opt-diag', 'report-opt-run', 'report-opt-wave', 'report-opt-log'].forEach(function (id) {
+      var el = $(id);
+      if (el) el.addEventListener('change', function () {
+        var meta = reportLoadMeta();
+        meta.title = rpVal('report-f-title'); meta.name = rpVal('report-f-name'); meta.sid = rpVal('report-f-id');
+        meta.goal = rpVal('report-f-goal'); meta.summary = rpVal('report-f-summary');
+        meta[id] = !!el.checked;
+        try { localStorage.setItem(REPORT_META_KEY, JSON.stringify(meta)); } catch (e) { /* 隐私模式忽略 */ }
+        reportScheduleUpdate();
+      });
+    });
+    document.addEventListener('keydown', function (e) {
+      if (!e || !mask || !mask.classList.contains('on')) return;
+      if (e.key === 'Escape') { e.preventDefault(); reportClose(); }
+    });
   })();
 
   /* ---------------- 浅色 / 深色主题 ---------------- */
@@ -34728,6 +36610,31 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
   /* ---------------- 液晶型号 / 无线模块 ----------------
      12864 与 1602 共用 P0 + P2.5~P2.7；NRF24L01 占 P1.0~P1.4。
      两者都只改 hw 模型，不碰用户代码，切换后强制重绘。 */
+  /* GDRAM 64 行 × 128 列 → 一块 path：每行把连续亮点并成一条矩形，更新一次只写一个 d */
+  function lcd64GfxPathD(gd) {
+    var px = 0.9375;                     /* 60 / 64：正方形像素，宽 120 居中 */
+    var x0 = 320 + (300 - 128 * px) / 2, y0 = 30;
+    var parts = [];
+    for (var y = 0; y < 64; y++) {
+      var run = -1;
+      for (var x = 0; x <= 128; x++) {
+        var on = false;
+        if (x < 128) {
+          var word = gd[y * 16 + (x >> 4)] || 0;
+          on = ((word >> (15 - (x & 15))) & 1) === 1;
+        }
+        if (on) {
+          if (run < 0) run = x;
+        } else if (run >= 0) {
+          var w = (x - run) * px;
+          parts.push('M' + (x0 + run * px).toFixed(2) + ' ' + (y0 + y * px).toFixed(2) +
+            'h' + w.toFixed(2) + 'v' + px + 'h-' + w.toFixed(2) + 'z');
+          run = -1;
+        }
+      }
+    }
+    return parts.join('');
+  }
   function setLcdKind(kind, save) {
     lcdKind = kind === '12864' ? '12864' : '1602';
     if (hw && hw.setLcdKind) hw.setLcdKind(lcdKind);
@@ -34739,7 +36646,7 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     if (save !== false) {
       try { localStorage.setItem('c51lab.lcd', lcdKind); } catch (e) {}
     }
-    rLcdKind = ''; rLcd = ['', ''];
+    rLcdKind = ''; rLcd = ['', '']; rLcdGfx = null; rLcdGfxD = '';
     forceRender = true;
   }
   function setNrf(on, save) {
@@ -34799,6 +36706,7 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
   function resetRenderCache() {
     rLed = []; rSeg = []; rLcd = ['', '']; rPortHex = {}; rPortBits = {};
     rBuzzerFill = null; rBuzzerText = null; rVtime = null; rSteps = null; rFanText = null;
+    rLcdKind = ''; rLcdGfx = null; rLcdGfxD = '';
   }
   function paintDot8() {
     if (!hw || !hw.dot8) return;
@@ -34844,10 +36752,31 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
         rLcd = ['', ''];
       }
       if (kind === '12864' && hw.lcd64Text) {
-        var rows64 = hw.lcd64Text();
-        for (var lr = 0; lr < 4; lr++) {
-          var rv = rows64[lr] || '';
-          if (rLcd[lr] !== rv) { rLcd[lr] = rv; lcd64Lines[lr].textContent = rv; }
+        var gfxOn = !!(hw.lcd64 && hw.lcd64.gfx);
+        if (rLcdGfx !== gfxOn) {
+          rLcdGfx = gfxOn;
+          for (var lh = 0; lh < 4; lh++) lcd64Lines[lh].setAttribute('visibility', gfxOn ? 'hidden' : 'visible');
+          if (lcd64GfxPath) lcd64GfxPath.setAttribute('visibility', gfxOn ? 'visible' : 'hidden');
+          if (lcd64GfxFrame) lcd64GfxFrame.setAttribute('visibility', gfxOn ? 'visible' : 'hidden');
+          if (lcdKindLabel) lcdKindLabel.textContent = gfxOn ? '12864·G' : '12864';
+          rLcd = ['', '', '', '']; rLcdGfxD = '';
+          if (hw.lcd64) hw.lcd64.gfxDirty = true;
+        }
+        if (gfxOn) {
+          if (hw.lcd64.gfxDirty || rLcdGfxD === '') {
+            hw.lcd64.gfxDirty = false;
+            var gd = lcd64GfxPathD(hw.lcd64.gdram);
+            if (rLcdGfxD !== gd) {
+              rLcdGfxD = gd;
+              if (lcd64GfxPath) lcd64GfxPath.setAttribute('d', gd);
+            }
+          }
+        } else {
+          var rows64 = hw.lcd64Text();
+          for (var lr = 0; lr < 4; lr++) {
+            var rv = rows64[lr] || '';
+            if (rLcd[lr] !== rv) { rLcd[lr] = rv; lcd64Lines[lr].textContent = rv; }
+          }
         }
       } else {
         var lines = hw.lcdText();

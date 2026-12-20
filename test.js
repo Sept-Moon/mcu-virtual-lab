@@ -748,6 +748,109 @@ void main(){
   check('函数指针：无运行错误', !vm.error, vm.error);
 }
 
+/* 37b2. 嵌套 union：联合体内嵌结构体/联合体，视图共享同一段 __raw；结构体数组成员也可写 */
+{
+  const { vm } = makeVM(`
+union U {
+  unsigned int i;
+  struct { unsigned char lo; unsigned char hi; } part;
+  unsigned char raw[2];
+};
+union U u;
+struct Pair { unsigned char lo; unsigned char hi; };
+struct Pair src;
+union V { unsigned char raw[2]; struct { unsigned char tag; unsigned char buf[1]; } inner; };
+void main(){
+  u.i = 0x1234;
+  P2 = u.part.lo;
+  P3 = u.part.hi;
+  u.part.hi = 0x56;
+  P1 = (u.i >> 8) & 0xFF;
+  u.raw[0] = 0x78;
+  P0 = u.part.lo;
+  src.lo = 0xCD; src.hi = 0xAB;
+  u.part = src;
+  while(1){}
+}
+`);
+  run(vm, 24);
+  check('嵌套 union：写 int 后拆出低/高字节', vm.ports.P2 === 0x34 && vm.ports.P3 === 0x12,
+    'P2=' + vm.ports.P2 + ' P3=' + vm.ports.P3);
+  check('嵌套 union：改结构体成员同步回 int 高位', vm.ports.P1 === 0x56, 'P1=' + vm.ports.P1);
+  check('嵌套 union：改字节数组同步到结构体低字节', vm.ports.P0 === 0x78 && vm.ports.P2 === 0x34,
+    'P0=' + vm.ports.P0 + ' P2=' + vm.ports.P2);
+  var uraw = vm.globals.u.__raw;
+  check('嵌套 union：整体赋值结构体写回共享区', uraw[0] === 0xCD && uraw[1] === 0xAB,
+    'raw=' + uraw.slice(0, 2).join(','));
+  check('嵌套 union：无运行错误', !vm.error, vm.error);
+}
+
+/* 37b3. typedef 函数指针 + 返回函数指针（直接写法与 typedef 写法） */
+{
+  const { vm } = makeVM(`
+typedef int (*Op)(int);
+int add1(int x){ return x + 1; }
+int mul2(int x){ return x * 2; }
+Op gop = add1;
+int apply(Op cb, int x){ return cb(x); }
+int (*choose(int k))(int) { if (k) return add1; return mul2; }
+Op pick(int k) { return choose(k); }
+unsigned char rGop, rLocal, rApply, rRet1, rRet2, rDirect;
+void main(){
+  Op local = mul2;
+  int (*fp)(int);
+  rGop = gop(4);
+  rLocal = local(5);
+  rApply = apply(add1, 6);
+  fp = choose(1);
+  rRet1 = fp(4);
+  fp = pick(0);
+  rRet2 = fp(4);
+  rDirect = choose(1)(9);
+  while(1){}
+}
+`);
+  run(vm, 30);
+  var cg = vm.globals;
+  check('typedef 函数指针：全局/局部/参数调用', cg.rGop === 5 && cg.rLocal === 10 && cg.rApply === 7,
+    'rGop=' + cg.rGop + ' rLocal=' + cg.rLocal + ' rApply=' + cg.rApply);
+  check('返回函数指针：直接声明与 typedef 写法', cg.rRet1 === 5 && cg.rRet2 === 8 && cg.rDirect === 10,
+    'rRet1=' + cg.rRet1 + ' rRet2=' + cg.rRet2 + ' rDirect=' + cg.rDirect);
+  check('typedef/返回函数指针：无运行错误', !vm.error, vm.error);
+}
+
+/* 37b4. 结构体数组成员/函数指针成员与箭头运算符 -> */
+{
+  const { vm } = makeVM(`
+typedef int (*Op)(int);
+typedef struct { Op cb; unsigned char k; } Item;
+struct Inner { unsigned char a; unsigned char b[2]; };
+struct Outer { struct Inner in; unsigned char n; };
+int inc(int x){ return x + 1; }
+void main(){
+  Item it;
+  Item *ip = &it;
+  struct Outer o;
+  struct Outer *p = &o;
+  it.k = 5; it.cb = inc;
+  P2 = it.cb(it.k);
+  P3 = ip->cb(ip->k);
+  p->in.a = 3;
+  p->in.b[1] = 0x55;
+  p->n = 0x10;
+  P1 = p->in.a;
+  P0 = p->in.b[1];
+  while(1){}
+}
+`);
+  run(vm, 26);
+  check('函数指针作为结构体成员：点号与箭头调用', vm.ports.P2 === 6 && vm.ports.P3 === 6,
+    'P2=' + vm.ports.P2 + ' P3=' + vm.ports.P3);
+  check('箭头运算符：嵌套结构体与数组成员读写', vm.ports.P1 === 3 && vm.ports.P0 === 0x55,
+    'P1=' + vm.ports.P1 + ' P0=' + vm.ports.P0.toString(16));
+  check('结构体成员函数指针/箭头：无运行错误', !vm.error, vm.error);
+}
+
 /* 37c. LCD12864（ST7920）：和 1602 共用排针，切到 12864 后写四行 */
 {
   const hw = HW.createHardware();
@@ -773,6 +876,34 @@ void main(){
   check('LCD12864：第二行 OK', rows[1].startsWith('OK'), JSON.stringify(rows));
   check('LCD12864：第三/四行 12/34', rows[2].startsWith('12') && rows[3].startsWith('34'), JSON.stringify(rows));
   check('LCD12864：无运行错误', !vm.error, vm.error);
+}
+
+/* 37c2. LCD12864 图形模式：0x34/0x36、GDRAM 地址连写、16 位字两字节写入 */
+{
+  const hw = HW.createHardware();
+  hw.setLcdKind('12864');
+  const vm = new C51.VM(`
+sbit RS = P2^6; sbit RW = P2^5; sbit EN = P2^7;
+void C(unsigned char c){ RS=0; RW=0; P0=c; EN=1; EN=0; }
+void D(unsigned char d){ RS=1; RW=0; P0=d; EN=1; EN=0; }
+void main(){
+  C(0x30); C(0x34); C(0x36);
+  C(0x80 | 0); C(0x80 | 0); D(0x80); D(0x01);
+  C(0x80 | 1); C(0x80 | 7); D(0x00); D(0x02);
+  C(0x80 | 2); C(0x80 | 2); D(0xAA); D(0x55);
+  while(1){}
+}
+`, hw);
+  run(vm, 16);
+  check('LCD12864 图形：切到 0x36 后 gfx=true', hw.lcd64.gfx === true, JSON.stringify([hw.lcd64.basic, hw.lcd64.gfx]));
+  check('LCD12864 图形：字 0x8001 首尾两像素亮', hw.lcd64Pixel(0, 0) === 1 && hw.lcd64Pixel(15, 0) === 1 && hw.lcd64Pixel(1, 0) === 0,
+    [hw.lcd64Pixel(0, 0), hw.lcd64Pixel(15, 0), hw.lcd64Pixel(1, 0)].join(','));
+  check('LCD12864 图形：字列 7 的 bit1 落在第 126 列', hw.lcd64Pixel(126, 1) === 1 && hw.lcd64Pixel(127, 1) === 0,
+    hw.lcd64Pixel(126, 1) + ',' + hw.lcd64Pixel(127, 1));
+  check('LCD12864 图形：0xAA55 逐像素对位', hw.lcd64Pixel(32, 2) === 1 && hw.lcd64Pixel(33, 2) === 0 && hw.lcd64Pixel(47, 2) === 1,
+    [hw.lcd64Pixel(32, 2), hw.lcd64Pixel(33, 2), hw.lcd64Pixel(47, 2)].join(','));
+  check('LCD12864 图形：超出 128 列的 GDRAM 仍保留', hw.lcd64.gdram[1 * 16 + 7] === 0x0002, 'w=' + hw.lcd64.gdram[23].toString(16));
+  check('LCD12864 图形：无运行错误', !vm.error, vm.error);
 }
 
 /* 37d. NRF24L01：软件 SPI 写 TX_PAYLOAD，CE 触发后虚拟对端回环 */

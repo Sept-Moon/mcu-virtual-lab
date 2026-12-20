@@ -1,6 +1,6 @@
 # 投放文案包（Launch Kit）
 
-给外宣（Show HN / Reddit / V2EX / 知乎 / B 站 / awesome-list PR）准备的现成文案，复制粘贴即可；数字和功能以仓库 README 为准（2.3.28，五颗芯片、32 讲例程、MIT）。
+给外宣（Show HN / Reddit / V2EX / 知乎 / B 站 / awesome-list PR）准备的现成文案，复制粘贴即可；数字和功能以仓库 README 为准（2.3.29，五颗芯片、33 讲例程、MIT）。
 
 - 在线体验：https://sept-moon.github.io/mcu-virtual-lab/
 - 仓库：https://github.com/Sept-Moon/mcu-virtual-lab
@@ -11,7 +11,7 @@
 
 **One-liner (EN)**: McuLab is an offline-ready 8051 / STM32 virtual dev board and IDE in a single web page — write C51, run the board, measure pin timing, no hardware or toolchain install needed.
 
-> 如实说明：目前界面与讲义为中文（界面 i18n 在路线图里）；Web 版不生成 hex，导出工程由本机工具链编译；桌面版可编译 STM32。
+> 如实说明：界面支持中文 / English 一键切换，讲义正文与实验报告纸面保持中文（方便直接交作业）；支持把当前代码、诊断、运行观察与时序波形导出为 HTML / Markdown / 打印 PDF 实验报告；Web 版不生成 hex，导出工程由本机工具链编译；桌面版可编译 STM32。
 
 ---
 
@@ -81,7 +81,7 @@ Would love to hear what would make this actually useful to you (or your students
 - 五颗芯片：STC89C52RC / STC15F2K60S2 / STC12C5A60S2 / STC8A8K64S4A12 / STM32F103C8T6
 - 开发板：LED、数码管、点阵、矩阵键盘、LCD1602/12864、24C02、DS18B20、红外、NRF24L01 回环……
 - 时序图：P2.x 引脚波形 + UART TX 按波特率逐位画帧，光标 A/B 量 Δt，支持缩放/总览/导出 PNG·CSV
-- 32 讲配套讲义，可一键「载入并运行」，按端口/数码管/串口实测值判定
+- 33 讲配套讲义（含 LCD12864 图形模式），可一键「载入并运行」，按端口/数码管/串口实测值判定
 - 可导出 .uvproj / SDCC / MDK-ARM 工程，桌面版能把 STM32 工程真编出 hex 装回虚拟 Flash
 
 项目地址：https://github.com/Sept-Moon/mcu-virtual-lab
@@ -95,7 +95,7 @@ Would love to hear what would make this actually useful to you (or your students
 **想法文案**：
 
 ```
-做了一个 8051 / STM32 的浏览器虚拟实验台：写 C51、跑开发板、看引脚时序一个页面搞定，纯前端单文件、离线可用，还配了 32 讲可自动判定的配套例程。MIT 开源，欢迎试用和提意见 👇
+做了一个 8051 / STM32 的浏览器虚拟实验台：写 C51、跑开发板、看引脚时序一个页面搞定，纯前端单文件、离线可用，还配了 33 讲可自动判定的配套例程。MIT 开源，欢迎试用和提意见 👇
 在线体验：https://sept-moon.github.io/mcu-virtual-lab/
 GitHub：https://github.com/Sept-Moon/mcu-virtual-lab
 ```
@@ -111,7 +111,7 @@ GitHub：https://github.com/Sept-Moon/mcu-virtual-lab
 0:00 写 C51 流水灯代码
 0:01 点运行，开发板 LED 流水
 0:03 切到时序图，8 条 P2.x 波形逐条看
-支持 5 颗芯片、32 讲例程、导出 Keil/SDCC 工程，MIT 开源。
+支持 5 颗芯片、33 讲例程、导出 Keil/SDCC 工程，MIT 开源。
 在线体验：https://sept-moon.github.io/mcu-virtual-lab/
 GitHub：https://github.com/Sept-Moon/mcu-virtual-lab
 ```
@@ -142,12 +142,12 @@ Adds McuLab (https://github.com/Sept-Moon/mcu-virtual-lab), an MIT-licensed, pur
 **中文一行（中文列表）**：
 
 ```
-- [MCU 实验台 McuLab](https://github.com/Sept-Moon/mcu-virtual-lab) — 浏览器里的 8051 / STM32 虚拟开发板与 IDE：五颗芯片、32 讲例程、时序波形，纯前端单文件离线可用。
+- [MCU 实验台 McuLab](https://github.com/Sept-Moon/mcu-virtual-lab) — 浏览器里的 8051 / STM32 虚拟开发板与 IDE：五颗芯片、33 讲例程、时序波形，纯前端单文件离线可用。
 ```
 
 ## 7. 发帖注意
 
 - 不是每个社区都一次性发：先把一个主贴发出去，2–3 天看反馈后再发下一个；同一条链接短时间跨多个社区容易被当 spam。
-- 英文帖子（HN / Reddit）最好用英文回复，并明说 UI 是中文。
+- 英文帖子（HN / Reddit）最好用英文回复；界面可切英文（右上角 EN），讲义正文与报告纸面仍为中文，如实说明即可。
 - 先自己把在线页打开点一遍，确保没问任何登录/验证码；遇到报错直接贴到 Issue 模板里。
 - 有人反馈 bug 时，先建 Issue 记下来，再回帖附上 Issue 链接。

@@ -49,10 +49,13 @@
       lcdSeenAt: -1e9,                           /* 最近一次 LCD 写操作的虚拟时间 */
       lcd: { ddram: new Array(80).fill(32), addr: 0, writes: 0 },
       /* LCD12864（ST7920）与 1602 共用 P0/P2 排针，用 kind 二选一。
-         4 行 × 16 个半角位；汉字按 GBK 双字节写进来时占两个半角位。 */
+         4 行 × 16 个半角位；汉字按 GBK 双字节写进来时占两个半角位。
+         图形模式用 GDRAM：64 行 × 16 个 16 位字（256 列，128×64 屏看前 8 字）。 */
       lcd64: {
         kind: '1602', on: false, writes: 0, basic: true, gfx: false,
-        ac: 0, ddram: new Array(64).fill(32)
+        ac: 0, ddram: new Array(64).fill(32),
+        gdram: new Array(1024).fill(0), gv: 0, gh: 0, gPending: false, gfxHi: -1,
+        gfxDirty: true
       },
       /* NRF24L01：默认不插，避免占用 P1.0~P1.4 影响矩阵键盘/蜂鸣器。
          插上后是 SPI 从机 + 一个固定配置的虚拟对端（同信道、自动回 ACK、回环）。 */
@@ -815,7 +818,9 @@
       hw.lcd = { ddram: new Array(80).fill(32), addr: 0, writes: 0 };
       hw.lcd64 = {
         kind: hw.lcd64.kind, on: false, writes: 0, basic: true, gfx: false,
-        ac: 0, ddram: new Array(64).fill(32)
+        ac: 0, ddram: new Array(64).fill(32),
+        gdram: new Array(1024).fill(0), gv: 0, gh: 0, gPending: false, gfxHi: -1,
+        gfxDirty: true
       };
       nrfReset();
       hw.buzzer = { level: 1, flips: 0, lastFlip: -1e9, prevFlip: -1e9 };
@@ -1123,8 +1128,9 @@
     };
 
     /* LCD12864（ST7920）8 位并口：RS=P2.6 RW=P2.5 E=P2.7 数据=P0。
-       基础指令集只做教学里最常用的清屏、回 home、四行地址和字符写入；
-       图形模式先保留状态位，避免初始化序列把屏判成 1602。 */
+       基础指令（RE=0）：清屏、回 home、四行地址、字符写入；
+       扩展指令（RE=1，0x34/0x36）：先写垂直地址再写水平地址，然后每个 16 位字
+       两个字节（先高 8 位 D15~D8，后低 8 位 D7~D0）写进 GDRAM，水平地址自增。 */
     hw.lcd64Latch = function (vm) {
       var rs = (vm.ports.P2 >> 6) & 1;
       var rw = (vm.ports.P2 >> 5) & 1;
@@ -1134,20 +1140,39 @@
       l.writes++;
       if (rw) return;                       /* 读忙/读数据：本模型不阻塞 */
       if (rs) {
+        if (!l.basic) {
+          /* 扩展模式：数据写 GDRAM。一个字 16 位分两字节，高位先写。 */
+          if (l.gfxHi < 0) { l.gfxHi = data; return; }
+          var word = ((l.gfxHi << 8) | data) & 0xFFFF;
+          l.gfxHi = -1;
+          l.gdram[l.gv * 16 + l.gh] = word;
+          l.gh = (l.gh + 1) & 0x0F;
+          l.gfxDirty = true;
+          return;
+        }
         l.ddram[l.ac & 0x3F] = data;
         l.ac = (l.ac + 1) & 0x3F;
         return;
       }
       if (data === 0x01) {
         l.ddram.fill(32); l.ac = 0; l.basic = true; l.gfx = false;
+        l.gPending = false; l.gfxHi = -1;
       } else if (data === 0x02) {
         l.ac = 0;
       } else if (data === 0x30 || data === 0x38) {
-        l.basic = true; l.gfx = false;
+        l.basic = true; l.gfx = false; l.gPending = false; l.gfxHi = -1;
       } else if (data === 0x34) {
-        l.basic = false; l.gfx = false;
+        l.basic = false; l.gfx = false; l.gPending = false; l.gfxHi = -1;
       } else if (data === 0x36) {
-        l.basic = false; l.gfx = true;
+        l.basic = false; l.gfx = true; l.gPending = false; l.gfxHi = -1;
+        l.gfxDirty = true;
+      } else if (!l.basic && (data & 0xC0) === 0x80) {
+        /* 扩展指令 0x80|addr：连续两次，第一次垂直地址（0~63），第二次水平地址（0~15）。 */
+        if (!l.gPending) {
+          l.gv = data & 0x3F; l.gPending = true;
+        } else {
+          l.gh = data & 0x0F; l.gPending = false; l.gfxHi = -1;
+        }
       } else if ((data & 0xF8) === 0x80 || (data & 0xF8) === 0x90
         || (data & 0xF8) === 0x88 || (data & 0xF8) === 0x98) {
         /* ST7920 四行起始地址：0x80/0x90/0x88/0x98，每行 8 个 16 位字。
@@ -1171,11 +1196,24 @@
       }
       return rows;
     };
+    /* 128×64 屏可见区的像素（1=亮点）；只取每行前 8 个 16 位字。 */
+    hw.lcd64Pixel = function (x, y) {
+      if (x < 0 || x >= 128 || y < 0 || y >= 64) return 0;
+      var word = hw.lcd64.gdram[y * 16 + (x >> 4)] || 0;
+      return (word >> (15 - (x & 15))) & 1;
+    };
+    hw.lcd64ClearGdram = function () {
+      hw.lcd64.gdram.fill(0);
+      hw.lcd64.gfxDirty = true;
+    };
     hw.setLcdKind = function (kind) {
       hw.lcd64.kind = kind === '12864' ? '12864' : '1602';
       hw.lcd64.on = hw.lcd64.kind === '12864';
       hw.lcd64.ac = 0;
       hw.lcd64.ddram.fill(32);
+      hw.lcd64.gdram.fill(0);
+      hw.lcd64.gv = 0; hw.lcd64.gh = 0; hw.lcd64.gPending = false; hw.lcd64.gfxHi = -1;
+      hw.lcd64.gfxDirty = true;
       hw.lcd64.writes = 0;
     };
 

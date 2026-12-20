@@ -318,7 +318,7 @@
   }
 
   /* ---------------- 词法分析 ---------------- */
-  var OPS2 = ['<<=', '>>=', '==', '!=', '<=', '>=', '&&', '||', '<<', '>>', '++', '--',
+  var OPS2 = ['<<=', '>>=', '==', '!=', '<=', '>=', '&&', '||', '<<', '>>', '++', '--', '->',
               '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^='];
 
   function tokenize(src) {
@@ -460,7 +460,8 @@
         this.next();
         return {
           base: td.base, unsigned: td.unsigned,
-          mods: mods.concat(td.mods || []), name: td.name, fields: td.fields
+          mods: mods.concat(td.mods || []), name: td.name, fields: td.fields,
+          ptr: td.ptr, fnPtr: td.fnPtr, ret: td.ret, params: td.params
         };
       }
       break;
@@ -490,6 +491,21 @@
     var fields = [];
     while (!this.is('}')) {
       var ty = this.parseType();
+      /* 结构体里的函数指针成员：int (*op)(int); */
+      if (this.is('(')) {
+        this.expect('('); this.expect('*');
+        var fpn = this.next().v;
+        this.expect(')'); this.expect('(');
+        var fparams = this.parseParams();
+        this.expect(')');
+        fields.push({
+          name: fpn, size: null, bits: null,
+          type: { base: ty.base, unsigned: ty.unsigned, mods: ty.mods, name: ty.name,
+            ptr: true, fnPtr: true, ret: ty, params: fparams }
+        });
+        this.expect(';');
+        continue;
+      }
       do {
         var nm = this.next().v;
         var size = null, bits = null;
@@ -581,6 +597,19 @@
     if (this.peek().t === 'id' && this.peek().v === 'typedef') {
       this.next();
       var aliased = this.parseType();
+      /* 函数指针类型别名：typedef int (*Op)(int); */
+      if (this.is('(')) {
+        this.expect('('); this.expect('*');
+        var fptname = this.next().v;
+        this.expect(')'); this.expect('(');
+        var fptParams = this.parseParams();
+        this.expect(')'); this.expect(';');
+        this.typedefs[fptname] = {
+          base: aliased.base, unsigned: aliased.unsigned, mods: aliased.mods, name: aliased.name,
+          fields: aliased.fields, ptr: true, fnPtr: true, ret: aliased, params: fptParams
+        };
+        return { t: 'typedef', name: fptname, line: line };
+      }
       var tname = this.next().v;
       this.expect(';');
       if (aliased.base === 'struct' || aliased.base === 'union') {
@@ -616,8 +645,27 @@
       return { t: 'sfr', name: sn, line: line };
     }
     /* 函数指针变量：void (*fp)(void); —— 必须放在普通函数声明之前判断，
-       因为普通函数是「名字 + (」，函数指针是「( + * + 名字」。 */
+       因为普通函数是「名字 + (」，函数指针是「( + * + 名字」。
+       另有一种「返回函数指针的函数」：int (*choose(int))(int) { ... }，
+       第一组括号里 *名字 后面直接跟参数表，没有右括号。 */
     if (this.is('(')) {
+      if (this.peek(1) && this.peek(1).v === '*' && this.peek(2) && this.peek(2).t === 'id'
+        && this.peek(3) && this.peek(3).v === '(') {
+        this.expect('('); this.expect('*');
+        var rfName = this.next().v;
+        this.expect('(');
+        var rfParams = this.parseParams();
+        this.expect(')'); this.expect(')'); this.expect('(');
+        var rfRetParams = this.parseParams();
+        this.expect(')');
+        var rfRetType = {
+          base: type.base, unsigned: type.unsigned, mods: type.mods, name: type.name, fields: type.fields,
+          ptr: true, fnPtr: true, ret: type, params: rfRetParams
+        };
+        var rfBody = this.parseBlock();
+        return { t: 'func', name: rfName, params: rfParams, body: rfBody, interrupt: null,
+                 retType: rfRetType, stat: !!(type.mods && type.mods.indexOf('static') >= 0), line: line };
+      }
       var fpv = this.parseFnPtrVar(type, line);
       this.expect(';');
       return { t: 'globaldecl', vars: [fpv], line: line };
@@ -868,6 +916,11 @@
         } else {
           e = { t: 'member', obj: e, name: fname, line: line3 };
         }
+      } else if (this.is('->')) {
+        var line4 = this.line();
+        this.next();
+        var aname = this.next().v;
+        e = { t: 'arrow', obj: e, name: aname, line: line4 };
       } else if (this.is('++') || this.is('--')) {
         var op = this.next().v;
         e = { t: 'post', op: op, e: e, line: this.line() };
@@ -979,58 +1032,220 @@
     for (var i = 0; i < fields.length; i++) if (fields[i].name === name) return fields[i];
     return null;
   }
-  function readRaw(obj, off, size) {
+  function rawRead(raw, off, size) {
     var v = 0;
-    for (var i = 0; i < size; i++) v |= ((obj.__raw[off + i] || 0) & 0xFF) << (i * 8);
+    for (var i = 0; i < size; i++) v |= ((raw[off + i] || 0) & 0xFF) << (i * 8);
     return v >>> 0;
   }
-  function writeRaw(obj, off, size, v) {
-    for (var i = 0; i < size; i++) obj.__raw[off + i] = (v >>> (i * 8)) & 0xFF;
+  function rawWrite(raw, off, size, v) {
+    for (var i = 0; i < size; i++) raw[off + i] = (v >>> (i * 8)) & 0xFF;
+  }
+  function isAggType(t) { return !!(t && (t.base === 'struct' || t.base === 'union')); }
+  /* 联合体里的结构体/联合体成员用“视图”共享底层 __raw 字节区：
+     视图不复制数据，每次读写都落到所属联合体的原始字节上，
+     这样 u.i = 0x1234 之后读 u.part.lo 能看到 0x34，反过来也一样。 */
+  function makeView(obj, offset, type) {
+    var root = (obj && obj.__view) ? obj.__root : obj;
+    var base = ((obj && obj.__view) ? obj.__offset : 0) + offset;
+    return { __view: true, __union: !!(type && type.base === 'union'),
+      __root: root, __offset: base, __type: type };
+  }
+  function viewStore(obj) {
+    if (obj && obj.__view) return { raw: obj.__root.__raw, base: obj.__offset };
+    return { raw: obj.__raw, base: 0 };
+  }
+  function fieldPos(type, name) {
+    var off = 0, fs = (type && type.fields) || [];
+    for (var i = 0; i < fs.length; i++) {
+      var f = fs[i];
+      if (f.name === name) return { field: f, offset: type.base === 'union' ? 0 : off };
+      if (type.base !== 'union') off += fieldBytes(f);
+    }
+    return null;
+  }
+  function readFieldAt(raw, addr, f) {
+    var t = f.type || { base: 'int' };
+    if (f.bits) {
+      var w = bitWidth(f), size = typeBytes(t);
+      var bv = rawRead(raw, addr, size) & bitMask(w);
+      if (!t.unsigned && t.base === 'int' && w > 0 && w < 16 && (bv & (1 << (w - 1)))) bv -= (1 << w);
+      return bv;
+    }
+    var one = typeBytes(t);
+    var sv = rawRead(raw, addr, one);
+    if (!t.unsigned && t.base === 'int' && one === 2) sv = (sv << 16) >> 16;
+    return sv;
+  }
+  function writeFieldAt(raw, addr, f, val) {
+    if (f.bits) {
+      var w = bitWidth(f), size = typeBytes(f.type);
+      var old = rawRead(raw, addr, size);
+      rawWrite(raw, addr, size, (old & ~bitMask(w)) | ((val | 0) & bitMask(w)));
+      return;
+    }
+    rawWrite(raw, addr, typeBytes(f.type), (typeof val === 'number' ? val : 0) | 0);
+  }
+  function writeAggregateInto(obj, relOffset, type, val) {
+    var dstRaw = (obj && obj.__view) ? obj.__root.__raw : obj.__raw;
+    var dstBase = ((obj && obj.__view) ? obj.__offset : 0) + relOffset;
+    var size = typeBytes(type);
+    if (val && val.__view) {
+      var src = viewStore(val);
+      var tmp = [];
+      for (var k = 0; k < size; k++) tmp.push(rawRead(src.raw, src.base + k, 1));
+      for (var k2 = 0; k2 < size; k2++) rawWrite(dstRaw, dstBase + k2, 1, tmp[k2]);
+      return;
+    }
+    if (val && val.__union && val.__raw) {
+      for (var k3 = 0; k3 < size; k3++) rawWrite(dstRaw, dstBase + k3, 1, val.__raw[k3] || 0);
+      return;
+    }
+    if (val && typeof val === 'object' && !Array.isArray(val) && type.base === 'struct') {
+      var off = 0;
+      (type.fields || []).forEach(function (sf) {
+        var subOff = off;
+        off += fieldBytes(sf);
+        var subVal = val[sf.name];
+        var sn = sf.size ? Math.max(0, constInt(sf.size, 1)) : 1;
+        var sone = typeBytes(sf.type);
+        if (isAggType(sf.type)) {
+          if (sn > 1 && Array.isArray(subVal)) {
+            for (var i = 0; i < sn; i++) writeAggregateInto(obj, relOffset + subOff + i * sone, sf.type, subVal[i]);
+          } else writeAggregateInto(obj, relOffset + subOff, sf.type, subVal);
+        } else if (sn > 1 && Array.isArray(subVal)) {
+          for (var j = 0; j < sn; j++) writeFieldAt(dstRaw, dstBase + subOff + j * sone, { type: sf.type }, subVal[j]);
+        } else {
+          writeFieldAt(dstRaw, dstBase + subOff, sf, subVal);
+        }
+      });
+      return;
+    }
+    rawWrite(dstRaw, dstBase, Math.min(size, 4), (typeof val === 'number' ? val : 0) | 0);
   }
   function unionRead(obj, name) {
     var f = unionField(obj.__type, name);
     if (!f) return 0;
-    if (f.bits) {
-      var w = bitWidth(f);
-      var raw = readRaw(obj, 0, typeBytes(f.type));
-      var bv = raw & bitMask(w);
-      if (!f.type.unsigned && f.type.base === 'int' && w > 0 && w < 16 && (bv & (1 << (w - 1)))) bv -= (1 << w);
-      return bv;
-    }
-    var n = f.size ? Math.max(0, constInt(f.size, 0)) : 1;
+    var st = viewStore(obj), raw = st.raw, base = st.base;
     var one = typeBytes(f.type);
-    if (n <= 1) {
-      var sv = readRaw(obj, 0, one);
-      if (!f.type.unsigned && f.type.base === 'int' && one === 2) sv = (sv << 16) >> 16;
-      return sv;
+    var n = f.size ? Math.max(0, constInt(f.size, 0)) : 1;
+    if (isAggType(f.type)) {
+      if (n > 1) {
+        var views = [];
+        for (var i = 0; i < n; i++) views.push(makeView(obj, i * one, f.type));
+        return views;
+      }
+      return makeView(obj, 0, f.type);
     }
+    if (n <= 1) return readFieldAt(raw, base, f);
     var arr = [];
-    for (var i = 0; i < n; i++) arr.push(readRaw(obj, i * one, one));
+    for (var j = 0; j < n; j++) arr.push(readFieldAt(raw, base + j * one, { type: f.type }));
     return arr;
   }
   function unionWrite(obj, name, val) {
     var f = unionField(obj.__type, name);
     if (!f) return;
-    if (f.bits) {
-      var w = bitWidth(f), size = typeBytes(f.type);
-      var old = readRaw(obj, 0, size);
-      writeRaw(obj, 0, size, (old & ~bitMask(w)) | ((val | 0) & bitMask(w)));
-      return;
-    }
     var n = f.size ? Math.max(0, constInt(f.size, 0)) : 1;
     var one = typeBytes(f.type);
-    if (n <= 1) { writeRaw(obj, 0, one, val | 0); return; }
-    for (var i = 0; i < n; i++) {
-      var item = Array.isArray(val) ? val[i] : (i === 0 ? val : 0);
-      writeRaw(obj, i * one, one, item | 0);
+    if (isAggType(f.type)) {
+      if (n > 1 && Array.isArray(val)) {
+        for (var i = 0; i < n; i++) writeAggregateInto(obj, i * one, f.type, val[i]);
+      } else writeAggregateInto(obj, 0, f.type, val);
+      return;
     }
+    var st = viewStore(obj), raw = st.raw, base = st.base;
+    if (n <= 1) { writeFieldAt(raw, base, f, val); return; }
+    for (var j = 0; j < n; j++) {
+      var item = Array.isArray(val) ? val[j] : (j === 0 ? val : 0);
+      writeFieldAt(raw, base + j * one, { type: f.type }, item);
+    }
+  }
+  function readViewField(obj, name) {
+    var fp = fieldPos(obj.__type, name);
+    if (!fp) return 0;
+    var f = fp.field, raw = obj.__root.__raw, base = obj.__offset + fp.offset;
+    var one = typeBytes(f.type);
+    var n = f.size ? Math.max(0, constInt(f.size, 1)) : 1;
+    if (isAggType(f.type)) {
+      if (n > 1) {
+        var views = [];
+        for (var i = 0; i < n; i++) views.push(makeView(obj, fp.offset + i * one, f.type));
+        return views;
+      }
+      return makeView(obj, fp.offset, f.type);
+    }
+    if (n <= 1) return readFieldAt(raw, base, f);
+    var arr = [];
+    for (var j = 0; j < n; j++) arr.push(readFieldAt(raw, base + j * one, { type: f.type }));
+    return arr;
+  }
+  function writeViewField(obj, name, val) {
+    var fp = fieldPos(obj.__type, name);
+    if (!fp) return;
+    var f = fp.field, raw = obj.__root.__raw, base = obj.__offset + fp.offset;
+    var one = typeBytes(f.type);
+    var n = f.size ? Math.max(0, constInt(f.size, 1)) : 1;
+    if (isAggType(f.type)) {
+      if (n > 1 && Array.isArray(val)) {
+        for (var i = 0; i < n; i++) writeAggregateInto(obj, fp.offset + i * one, f.type, val[i]);
+      } else writeAggregateInto(obj, fp.offset, f.type, val);
+      return;
+    }
+    if (n > 1) {
+      for (var j = 0; j < n; j++) {
+        var item = Array.isArray(val) ? val[j] : (j === 0 ? val : 0);
+        writeFieldAt(raw, base + j * one, { type: f.type }, item);
+      }
+      return;
+    }
+    writeFieldAt(raw, base, f, val);
+  }
+  function viewArraySlot(view, name, idx, line) {
+    var fp = fieldPos(view.__type, name);
+    if (!fp || !fp.field.size) throw new VmError('成员「' + name + '」不是数组', line);
+    var n = Math.max(0, constInt(fp.field.size, 0));
+    if (idx < 0 || idx >= n) {
+      throw new VmError('数组成员「' + name + '」越界：下标 ' + idx + '，长度 ' + n, line);
+    }
+    var one = typeBytes(fp.field.type);
+    return {
+      field: fp.field, rel: fp.offset + idx * one,
+      abs: view.__offset + fp.offset + idx * one, one: one
+    };
+  }
+  function readViewElem(view, name, idx, line) {
+    var inf = viewArraySlot(view, name, idx, line);
+    if (isAggType(inf.field.type)) return makeView(view, inf.rel, inf.field.type);
+    return readFieldAt(view.__root.__raw, inf.abs, { type: inf.field.type });
+  }
+  function writeViewElem(view, name, idx, val, line) {
+    var inf = viewArraySlot(view, name, idx, line);
+    if (isAggType(inf.field.type)) throw new VmError('不能直接给结构体数组成员整体赋值，请逐个成员赋值', line);
+    writeFieldAt(view.__root.__raw, inf.abs, { type: inf.field.type }, val);
+  }
+  function makeMemberRef(base, name, line) {
+    if (!base || typeof base !== 'object' || Array.isArray(base)) {
+      throw new VmError('「' + name + '」前面不是结构体或联合体变量', line);
+    }
+    if (base.__view) {
+      var fp = fieldPos(base.__type, name);
+      if (!fp) throw new VmError('结构体里没有成员「' + name + '」', line);
+      return base.__union
+        ? { kind: 'union', obj: base, name: name, field: fp.field, line: line }
+        : { kind: 'viewMember', obj: base, name: name, field: fp.field, line: line };
+    }
+    var fld = base.__type ? unionField(base.__type, name) : null;
+    if (!Object.prototype.hasOwnProperty.call(base, name) && !fld) {
+      throw new VmError('结构体里没有成员「' + name + '」', line);
+    }
+    return { kind: base.__union ? 'union' : 'member', obj: base, name: name, field: fld, line: line };
   }
   function structDefault(type) {
     if (type && type.base === 'union') return unionDefault(type);
     var o = {};
+    Object.defineProperty(o, '__type', { value: type, enumerable: false, writable: true, configurable: true });
     (type.fields || []).forEach(function (f) {
       var n = f.size && f.size.t === 'num' ? f.size.v : 1;
-      var one = (f.type && (f.type.base === 'struct' || f.type.base === 'union'))
+      var one = isAggType(f.type)
         ? function () { return structDefault(f.type); }
         : function () { return 0; };
       if (n > 1) {
@@ -3558,6 +3773,8 @@
     if (ref.kind === 'var') return this.getVar(ref.name, ref.line);
     if (ref.kind === 'xdata') return this.xdataRead(ref.addr, ref.line);
     if (ref.kind === 'union') return unionRead(ref.obj, ref.name);
+    if (ref.kind === 'viewMember') return readViewField(ref.obj, ref.name);
+    if (ref.kind === 'viewElem') return readViewElem(ref.obj, ref.name, ref.idx, ref.line);
     if (ref.kind === 'unionElem') {
       var ua = unionRead(ref.obj, ref.name);
       if (!Array.isArray(ua)) throw new VmError('联合体成员「' + ref.name + '」不是数组', ref.line);
@@ -3586,6 +3803,8 @@
     if (ref.kind === 'var') this.setVar(ref.name, v, ref.line);
     else if (ref.kind === 'xdata') this.xdataWrite(ref.addr, v, ref.line);
     else if (ref.kind === 'union') unionWrite(ref.obj, ref.name, v);
+    else if (ref.kind === 'viewMember') writeViewField(ref.obj, ref.name, v);
+    else if (ref.kind === 'viewElem') writeViewElem(ref.obj, ref.name, ref.idx, v, ref.line);
     else if (ref.kind === 'unionElem') {
       var ua = unionRead(ref.obj, ref.name);
       if (!Array.isArray(ua)) throw new VmError('联合体成员「' + ref.name + '」不是数组', ref.line);
@@ -4663,23 +4882,51 @@
     }
     if (n.t === 'member') {
       var base = yield* this.evalExpr(n.obj);
-      if (!base || typeof base !== 'object' || Array.isArray(base)) {
-        throw new VmError('「' + n.name + '」前面不是结构体或联合体变量', n.line);
+      return makeMemberRef(base, n.name, n.line);
+    }
+    if (n.t === 'arrow') {
+      var pvA = yield* this.evalExpr(n.obj);
+      var tgtA = (pvA && pvA.__ref) ? this.refGet(pvA) : pvA;
+      if (!tgtA || typeof tgtA !== 'object' || Array.isArray(tgtA)) {
+        throw new VmError('「' + n.name + '」前面的指针没有指向结构体或联合体变量', n.line);
       }
-      var fld = base.__type ? unionField(base.__type, n.name) : null;
-      if (!Object.prototype.hasOwnProperty.call(base, n.name) && !fld) {
-        throw new VmError('结构体里没有成员「' + n.name + '」', n.line);
-      }
-      return { kind: base.__union ? 'union' : 'member', obj: base, name: n.name, field: fld, line: n.line };
+      return makeMemberRef(tgtA, n.name, n.line);
     }
     if (n.t === 'index') {
       /* union 的数组字段：先把下标解析成 unionElem，写回共享字节区，
-         不能先读成一个普通数组副本，否则 u.bytes[0] = x 会丢。 */
+         不能先读成一个普通数组副本，否则 u.bytes[0] = x 会丢。
+         联合体内嵌套结构体的数组字段（视图）同理，用 viewElem 直接读写原始字节。 */
       if (n.obj.t === 'member') {
         var ub = yield* this.evalExpr(n.obj.obj);
         if (ub && ub.__union) {
-          var uidx = yield* this.evalExpr(n.index);
-          return { kind: 'unionElem', obj: ub, name: n.obj.name, idx: uidx | 0, line: n.line };
+          var uf = unionField(ub.__type, n.obj.name);
+          if (uf && uf.size && !isAggType(uf.type)) {
+            var uidx = yield* this.evalExpr(n.index);
+            return { kind: 'unionElem', obj: ub, name: n.obj.name, idx: uidx | 0, line: n.line };
+          }
+        } else if (ub && ub.__view) {
+          var vfp = fieldPos(ub.__type, n.obj.name);
+          if (vfp && vfp.field.size) {
+            var vidx = yield* this.evalExpr(n.index);
+            return { kind: 'viewElem', obj: ub, name: n.obj.name, idx: vidx | 0, line: n.line };
+          }
+        }
+      }
+      if (n.obj.t === 'arrow') {
+        var pva = yield* this.evalExpr(n.obj.obj);
+        var tga = (pva && pva.__ref) ? this.refGet(pva) : pva;
+        if (tga && tga.__union) {
+          var auf = unionField(tga.__type, n.obj.name);
+          if (auf && auf.size && !isAggType(auf.type)) {
+            var aidx = yield* this.evalExpr(n.index);
+            return { kind: 'unionElem', obj: tga, name: n.obj.name, idx: aidx | 0, line: n.line };
+          }
+        } else if (tga && tga.__view) {
+          var atfp = fieldPos(tga.__type, n.obj.name);
+          if (atfp && atfp.field.size) {
+            var atidx = yield* this.evalExpr(n.index);
+            return { kind: 'viewElem', obj: tga, name: n.obj.name, idx: atidx | 0, line: n.line };
+          }
         }
       }
       var arr = yield* this.evalExpr(n.obj);
@@ -4734,6 +4981,7 @@
         return this.refGet(ref);
       case 'index':
       case 'member':
+      case 'arrow':
         ref = yield* this.evalRef(n);
         return this.refGet(ref);
       case 'call':

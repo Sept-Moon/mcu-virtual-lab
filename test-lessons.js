@@ -481,6 +481,24 @@ if (s32) {
   ok(v32.cmpInfo().result === 0 && v32.sfr.CMPCR1 & 0x02, 'CMPRES=0 且 CMPOE 仍开着');
 }
 
+/* 第 33 讲：LCD12864 图形模式（GDRAM 边框 + 心形） */
+{
+  const gfxLesson = window.LESSONS.filter(x => x.id === 'lcd12864-gfx')[0];
+  ok(!!gfxLesson, '讲义里存在 lcd12864-gfx');
+  ok(!!gfxLesson && /0x36/.test(gfxLesson.code) && /Heart\[128\]/.test(gfxLesson.code), '例程包含 0x36 与 Heart 点阵');
+  const gfxHw = C51HW.createHardware();
+  gfxHw.setLcdKind('12864');
+  const gfxVm = new C51.VM(gfxLesson.code, gfxHw, null, 'stc89c52rc');
+  pump(gfxVm, 60);
+  ok(!gfxVm.error, '图形例程无运行错误' + (gfxVm.error ? '：' + gfxVm.error : ''));
+  ok(gfxHw.lcd64.gfx === true, '0x36 进入图形显示模式');
+  ok(gfxHw.lcd64Pixel(0, 0) === 1 && gfxHw.lcd64Pixel(127, 0) === 1
+    && gfxHw.lcd64Pixel(0, 63) === 1 && gfxHw.lcd64Pixel(127, 63) === 1, '四角边框像素点亮');
+  ok(gfxHw.lcd64Pixel(20, 20) === 0, '边框内部背景保持熄灭');
+  ok(gfxHw.lcd64Pixel(63, 30) === 1, '心形中心像素点亮');
+  ok(gfxHw.lcd64Pixel(63, 47) === 0, '心形下方留白');
+}
+
 /* 讲义数据：字段完整、不再带题目，四颗芯片都有课 */
 const missing = [];
 window.LESSONS.forEach(ls => {

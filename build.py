@@ -44,6 +44,7 @@ for key, fn in [('STYLE', 'style.css'), ('VM', 'vm.js'), ('HW', 'hw.js'),
                 ('DIAG', 'diagnostics.js'), ('ENCODING', 'encoding.js'),
                 ('LESSONS', 'lessons.js'), ('DESKTOP_MENU', 'desktop-menu.js'),
                 ('TOOLCHAIN', 'toolchain-export.js'),
+                ('I18N', 'i18n.js'),
                 ('OPENPROPS', 'vendor/open-props-easings.css'),
                 ('UPLOTCSS', 'vendor/uplot.min.css'),
                 ('UPLOT', 'vendor/uplot.iife.min.js'),
@@ -65,6 +66,7 @@ if hw_src.exists():
     hw_out = base / 'hardware.html'
     hw_text = hw_src.read_text(encoding='utf-8').replace('__BUILD__', stamp)
     hw_text = hw_text.replace('/*__VM__*/', (src / 'vm.js').read_text(encoding='utf-8'))
+    hw_text = hw_text.replace('/*__I18N__*/', (src / 'i18n.js').read_text(encoding='utf-8'))
     hw_out.write_text(hw_text, encoding='utf-8', newline='\n')
     print('已生成:', hw_out)
     print('大小: %.1f KB' % (hw_out.stat().st_size / 1024))
