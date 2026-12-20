@@ -1,5 +1,26 @@
 # 更新记录
 
+## 2.3.28 — 2026-12-20（界面细节、触控与后台标签页性能）
+
+这一版只动前端样式与渲染循环，不改仿真内核、芯片模型和讲义内容。
+
+### 界面与无障碍
+
+- 根元素声明 `color-scheme`（深色 `dark` / 浅色 `light`），原生滚动条与表单控件跟随主题配色。
+- 新增「跳到主工作区」skip-link：键盘 Tab 聚焦时滑入，回车跳到 `<main id="main">`。
+- 面板背景叠加极淡的斜向渐变，提升层次感。
+
+### 触控与性能
+
+- 按钮/输入控件加 `touch-action: manipulation`，触屏上不再等待双击缩放。
+- 触屏（粗指针）设备下，导航项、主题开关、运行按钮等触控目标最小高度/宽度 44px。
+- 渲染循环在 `document.hidden` 时直接跳过：后台标签页不再推进虚拟机或重写 DOM。
+
+### 验收
+
+- `python build.py` 重建页面（index.html 1867.2 KB）；`npm run lint`、`npm test` 全量 Node 测试、`npm run test:wording`、`test-desktop`（23）、`check-a11y --strict`、`check-c51-board`、`check-armboard-ui` 通过。
+- `sw.js` 缓存版本 `c51lab-v78`。
+
 ## 2.3.27 — 2026-12-19（编辑器内核升级与前端七方向优化）
 
 这一版只动前端与编辑器，不改 8051 / STM32 仿真内核、芯片模型和讲义内容。
