@@ -262,7 +262,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <button id="btn-save-proj" type="button" title="把整个工程（文件、分组、标签）保存成一个 .json 文件">保存工程</button>
               <button id="btn-load-proj" type="button" title="打开工程：选一次工程根目录，自动查找 project.uvproj / .uvprojx 或 .c51proj.json">打开工程</button>
               <button id="btn-export" type="button" title="导出源码 ZIP；C51（.uvproj）/ SDCC 工程在来源菜单或「菜单 → 文件」里导出">导出</button>
-              <button id="btn-report" type="button" title="实验报告：预览、编辑并导出 HTML / PDF / Markdown">报告</button>
+              <button id="btn-report" type="button" title="导出实验报告：代码 + 诊断 + 运行状态（Markdown）">报告</button>
             </div>
             <input id="proj-input" type="file" accept=".json,.uvproj,.uvprojx,application/json,text/xml" hidden>
           </aside>
@@ -1274,58 +1274,6 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
     </div>
     <div class="dlg-f">
       <button id="keys-close" class="ghost" type="button">关闭</button>
-    </div>
-  </div>
-</div>
-
-<div class="dlg-mask" id="report-mask" aria-hidden="true">
-  <div class="dlg report-dlg" role="dialog" aria-modal="true" aria-labelledby="report-title">
-    <div class="report-head">
-      <div>
-        <h3 id="report-title">实验报告</h3>
-        <p class="report-sub">填好信息，右侧实时预览；可导出 HTML、保存 Markdown 或直接打印成 PDF。</p>
-      </div>
-      <button id="report-close" class="ghost report-x" type="button" aria-label="关闭实验报告">×</button>
-    </div>
-    <div class="report-body">
-      <aside class="report-side" aria-label="报告设置">
-        <label class="report-field"><span>实验题目</span>
-          <input id="report-f-title" type="text" maxlength="80" placeholder="实验题目">
-        </label>
-        <div class="report-row2">
-          <label class="report-field"><span>姓名</span>
-            <input id="report-f-name" type="text" maxlength="40" placeholder="姓名">
-          </label>
-          <label class="report-field"><span>学号 / 班级</span>
-            <input id="report-f-id" type="text" maxlength="40" placeholder="学号或班级">
-          </label>
-        </div>
-        <label class="report-field"><span>实验目的</span>
-          <textarea id="report-f-goal" rows="3" placeholder="例如：掌握 ST7920 图形模式与 GDRAM 写入方法"></textarea>
-        </label>
-        <label class="report-field"><span>实验总结</span>
-          <textarea id="report-f-summary" rows="4" placeholder="写下观察到的现象、遇到的问题和收获（可留空）"></textarea>
-        </label>
-        <fieldset class="report-opts">
-          <legend>包含栏目</legend>
-          <label><input type="checkbox" id="report-opt-code" checked> 实验代码</label>
-          <label><input type="checkbox" id="report-opt-diag" checked> 编译与诊断</label>
-          <label><input type="checkbox" id="report-opt-run" checked> 运行观察（端口 / 串口 / 屏幕）</label>
-          <label><input type="checkbox" id="report-opt-wave" checked> 时序波形图</label>
-          <label><input type="checkbox" id="report-opt-log" checked> 控制台记录</label>
-        </fieldset>
-      </aside>
-      <section class="report-paper-wrap" aria-label="报告预览">
-        <div class="report-paper" id="report-preview"></div>
-      </section>
-    </div>
-    <div class="report-foot">
-      <span class="report-tip" id="report-tip">预览随输入实时更新 · 内容只保存在本机</span>
-      <div class="report-actions">
-        <button id="report-md" class="ghost" type="button">下载 Markdown</button>
-        <button id="report-html" class="ghost" type="button">下载 HTML</button>
-        <button id="report-print" class="play sm" type="button">打印 / 存为 PDF</button>
-      </div>
     </div>
   </div>
 </div>

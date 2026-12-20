@@ -1,4 +1,4 @@
-/* 英文界面（i18n）回归：切换、持久化、报告正文保持中文、开发板丝印、引脚板 / 电路页 iframe 同步 */
+/* 英文界面（i18n）回归：切换、持久化、报告按钮与确认弹窗、开发板丝印、引脚板 / 电路页 iframe 同步 */
 const path = require('path');
 const { pathToFileURL } = require('url');
 const puppeteer = require('puppeteer');
@@ -73,17 +73,20 @@ function countChinese(frameOrPage, exclude) {
   const mainLeft = await countChinese(page, '#lesson-items,#lesson-chapter,#lesson-goal,#lesson-points,#lesson-verdict,#lesson-code,#console,#build-log');
   ok(mainLeft.length === 0, '英文界面主页面壳无残留中文');
 
-  /* 3. 报告外壳英文、纸面仍中文 */
+  /* 3. 报告按钮提示与确认弹窗英文（旧版 Markdown 导出流程） */
+  const repTip = await page.evaluate(() => document.getElementById('btn-report').title);
+  ok(repTip === 'Export lab report: code + diagnostics + run state (Markdown)', '报告按钮提示英文');
   await page.evaluate(() => document.getElementById('btn-report').click());
-  await sleep(500);
+  await sleep(450);
   const rp = await page.evaluate(() => ({
-    title: document.getElementById('report-title').textContent.trim(),
-    text: document.getElementById('report-preview').textContent,
-    opts: [...document.querySelectorAll('.report-opts label')].map(x => x.textContent.trim())
+    open: document.getElementById('dlg').classList.contains('on'),
+    title: document.getElementById('dlg-title').textContent.trim(),
+    msg: document.getElementById('dlg-msg').textContent.trim(),
+    ok: document.getElementById('dlg-ok').textContent.trim()
   }));
-  ok(rp.title === 'Lab Report' && rp.opts.includes('Code') && rp.opts.includes('Run observations'), '报告弹窗外壳与栏目英文');
-  ok(rp.text.includes('空白工程') && !rp.text.includes('Blank project'), '英文界面下报告纸面仍用中文（空白工程）');
-  await page.evaluate(() => document.getElementById('report-close').click());
+  ok(rp.open && rp.title === 'Export lab report' && rp.ok === 'Generate report', '报告确认弹窗标题与按钮英文');
+  ok(rp.msg.indexOf('Markdown report') >= 0 && !/[\u4e00-\u9fa5]/.test(rp.msg), '报告确认弹窗说明英文');
+  await page.evaluate(() => document.getElementById('dlg-cancel').click());
   await sleep(250);
 
   /* 4. 引脚板 iframe 同步 */

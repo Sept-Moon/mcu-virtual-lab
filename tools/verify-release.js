@@ -112,26 +112,23 @@ async function setCondBp(page, line, expr) {
   /* 4. 实验报告导出 */
   const client = await page.target().createCDPSession();
   await client.send('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: downloadDir });
-  await page.evaluate(() => document.getElementById('btn-report').click());
-  await sleep(900);
-  const repOpen = await page.evaluate(() => {
-    const m = document.getElementById('report-mask');
-    const pv = document.getElementById('report-preview');
-    return !!(m && m.classList.contains('on') && pv && pv.querySelector('.rp-code'));
-  });
-  assert('实验报告：弹窗打开并显示实时预览', repOpen);
-  await page.click('#report-md');
+  await page.click('#btn-report');
+  await sleep(350);
+  const repDlg = await page.evaluate(() => ({
+    open: document.getElementById('dlg').classList.contains('on'),
+    ok: document.getElementById('dlg-ok').textContent.trim()
+  }));
+  assert('实验报告：确认弹窗已打开', repDlg.open && repDlg.ok === '生成报告');
+  await page.click('#dlg-ok');
   await sleep(1200);
   const files = fs.readdirSync(downloadDir).filter((f) => f.endsWith('.md'));
   assert('实验报告：md 文件已下载', files.length > 0, files.join(','));
   if (files.length) {
     const content = fs.readFileSync(path.join(downloadDir, files[0]), 'utf-8');
-    assert('报告包含代码章节', content.includes('## 二、实验代码') && content.includes('P2 = count;'));
-    assert('报告包含诊断章节', content.includes('## 三、编译与诊断'));
-    assert('报告包含运行观察', content.includes('## 四、运行观察'));
-    assert('报告包含总结占位', content.includes('## 七、实验总结'));
-  }
-  await page.evaluate(() => { const b = document.getElementById('report-close'); if (b) b.click(); });
-  await browser.close();
+    assert('报告包含代码章节', content.includes('## 一、实验代码') && content.includes('P2 = count;'));
+    assert('报告包含诊断章节', content.includes('## 二、编译与诊断'));
+    assert('报告包含运行观察', content.includes('## 三、运行观察'));
+    assert('报告包含总结占位', content.includes('## 四、实验总结'));
+  }  await browser.close();
   console.log('批次3验收结束');
 })().catch((e) => { console.error('FATAL', e); process.exit(1); });

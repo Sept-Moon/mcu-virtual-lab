@@ -7735,573 +7735,84 @@
     slotsClose();
   }, true);
 
-/* ---------------- 实验报告：实时预览 + HTML / PDF / Markdown 导出 ---------------- */
-  var REPORT_META_KEY = 'c51lab.report.meta.v1';
-  var reportPrevFocus = null, reportTimer = 0, reportData = null;
-  var REPORT_CN = ['一', '二', '三', '四', '五', '六', '七', '八', '九'];
-  var REPORT_PORT_COLOR = { P0: '#2563eb', P1: '#059669', P2: '#d97706', P3: '#e11d48', P4: '#7c3aed', P5: '#0891b2', P6: '#65a30d', P7: '#c026d3' };
-
-  function rpEsc(s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
-  }
-  function rpVal(id) {
-    var el = $(id);
-    return el ? String(el.value || '').trim() : '';
-  }
-  function reportLoadMeta() {
-    try { return JSON.parse(localStorage.getItem(REPORT_META_KEY) || '{}') || {}; } catch (e) { return {}; }
-  }
-  function reportSaveMeta() {
-    try {
-      localStorage.setItem(REPORT_META_KEY, JSON.stringify({
-        title: rpVal('report-f-title'), name: rpVal('report-f-name'), sid: rpVal('report-f-id'),
-        goal: rpVal('report-f-goal'), summary: rpVal('report-f-summary')
-      }));
-    } catch (e) { /* 隐私模式忽略 */ }
-  }
-  function reportFmtMs(v) {
-    if (v >= 100) return v.toFixed(0);
-    if (v >= 10) return v.toFixed(1);
-    return v.toFixed(2);
-  }
-
-  /* 用 hw.trace 画一张独立的矢量时序图：不依赖示波器页面是否打开，放进报告和打印都清晰 */
-  function reportWaveSvg() {
-    var tr = (hw && hw.trace) || [];
-    if (!tr.length || !vm) return null;
-    var PORTS = ['P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7'];
-    var tEnd = Math.max(vm.vtime || 0, tr[tr.length - 1].t);
-    var tFirst = tr[0].t;
-    var total = Math.max(0.001, tEnd - tFirst);
-    var win = Math.min(total, 20);
-    var t0 = Math.max(tFirst, tEnd - win);
-    var i, e;
-    var hasIn = false;
-    for (i = 0; i < tr.length; i++) {
-      if (tr[i].t >= t0 && PORTS.indexOf(tr[i].port) >= 0) { hasIn = true; break; }
-    }
-    if (!hasIn) { win = total; t0 = tFirst; }
-    var startVals = {};
-    PORTS.forEach(function (pp) { startVals[pp] = 0xFF; });
-    for (i = 0; i < tr.length; i++) {
-      e = tr[i];
-      if (e.t > t0) break;
-      if (startVals.hasOwnProperty(e.port)) startVals[e.port] = e.v & 0xFF;
-    }
-    var portEvents = {};
-    PORTS.forEach(function (pp) { portEvents[pp] = []; });
-    for (i = 0; i < tr.length; i++) {
-      e = tr[i];
-      if (e.t >= t0 && e.t <= tEnd && portEvents[e.port]) portEvents[e.port].push(e);
-    }
-    /* 统计窗口内翻转过的位，翻转多的排前面，最多画 12 路 */
-    var lanes = [];
-    PORTS.forEach(function (pp) {
-      var cnt = new Array(8).fill(0), cur = startVals[pp] || 0;
-      portEvents[pp].forEach(function (ev) {
-        var d = cur ^ (ev.v & 0xFF);
-        for (var b = 0; b < 8; b++) if ((d >> b) & 1) cnt[b]++;
-        cur = ev.v & 0xFF;
-      });
-      for (var b = 7; b >= 0; b--) if (cnt[b] > 0) lanes.push({ port: pp, bit: b, n: cnt[b] });
-    });
-    if (!lanes.length) return null;
-    lanes.sort(function (a, b) {
-      if (b.n !== a.n) return b.n - a.n;
-      if (a.port !== b.port) return PORTS.indexOf(a.port) - PORTS.indexOf(b.port);
-      return b.bit - a.bit;
-    });
-    var dropped = 0;
-    if (lanes.length > 12) { dropped = lanes.length - 12; lanes = lanes.slice(0, 12); }
-    lanes.sort(function (a, b) {
-      if (a.port !== b.port) return PORTS.indexOf(a.port) - PORTS.indexOf(b.port);
-      return b.bit - a.bit;
-    });
-
-    var W = 720, left = 54, right = 12, top = 24, laneH = 17, bottom = 20;
-    var H = top + lanes.length * laneH + bottom;
-    var plotW = W - left - right;
-    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="端口时序波形">';
-    svg += '<rect x="0" y="0" width="' + W + '" height="' + H + '" fill="#fbfdff"/>';
-    /* 时间网格与刻度 */
-    for (i = 0; i <= 4; i++) {
-      var gx = left + plotW * i / 4;
-      svg += '<line x1="' + gx.toFixed(1) + '" y1="' + (top - 6) + '" x2="' + gx.toFixed(1) + '" y2="' + (H - bottom + 2) +
-        '" stroke="' + (i === 0 ? '#cbd5e1' : '#e8eef5') + '" stroke-width="1"/>';
-      var tv = t0 + win * i / 4;
-      svg += '<text x="' + gx.toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="9.5" fill="#8a94a3">' +
-        reportFmtMs(tv) + '</text>';
-    }
-    svg += '<text x="4" y="' + (H - 6) + '" font-family="ui-monospace,Consolas,monospace" font-size="9" fill="#98a2b3">ms</text>';
-    /* 每一路：先画初始水平和每次翻转的阶梯线 */
-    var laneState = lanes.map(function (ln) { return (startVals[ln.port] >> ln.bit) & 1; });
-    var lanePath = lanes.map(function (ln, idx) {
-      var y = top + idx * laneH;
-      return 'M' + left + ' ' + (y + (laneState[idx] ? 3 : laneH - 4));
-    });
-    lanes.forEach(function (ln, idx) {
-      var y = top + idx * laneH;
-      svg += '<line x1="' + left + '" y1="' + (y + laneH - 0.5) + '" x2="' + (left + plotW) + '" y2="' + (y + laneH - 0.5) + '" stroke="#f0f4f8" stroke-width="1"/>';
-      var label = ln.port + '.' + ln.bit;
-      svg += '<text x="' + (left - 8) + '" y="' + (y + laneH - 5) + '" text-anchor="end" font-family="ui-monospace,Consolas,monospace" font-size="10" fill="#475467">' + label + '</text>';
-    });
-    PORTS.forEach(function (pp) {
-      if (!portEvents[pp].length) return;
-      var cur = startVals[pp] || 0;
-      portEvents[pp].forEach(function (ev) {
-        var nv = ev.v & 0xFF;
-        var x = left + Math.max(0, Math.min(1, (ev.t - t0) / Math.max(0.0001, win))) * plotW;
-        lanes.forEach(function (ln, idx) {
-          if (ln.port !== pp) return;
-          var ob = (cur >> ln.bit) & 1, nb = (nv >> ln.bit) & 1;
-          if (ob === nb) return;
-          var y = top + idx * laneH;
-          lanePath[idx] += ' H' + x.toFixed(2) + ' V' + (y + (nb ? 3 : laneH - 4));
-        });
-        cur = nv;
-      });
-    });
-    lanes.forEach(function (ln, idx) {
-      var col = REPORT_PORT_COLOR[ln.port] || '#2563eb';
-      svg += '<path d="' + lanePath[idx] + ' H' + (left + plotW) + '" fill="none" stroke="' + col + '" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="square"/>';
-    });
-    svg += '<rect x="' + left + '" y="' + (top - 6) + '" width="' + plotW + '" height="' + (lanes.length * laneH + 8) + '" fill="none" stroke="#dbe3ec" stroke-width="1"/>';
-    svg += '</svg>';
-    var note = '时间窗口 ' + reportFmtMs(t0) + ' – ' + reportFmtMs(tEnd) + ' ms（共 ' + (tEnd - t0).toFixed(2) + ' ms） · '
-      + lanes.length + ' 路信号' + (dropped ? '（另有 ' + dropped + ' 路翻转较少的信号未画出）' : '') + ' · 电平来自程序写端口记录';
-    return { svg: svg, note: note };
-  }
-
-  /* 报告正文固定用中文：界面切成英文时，从 i18n 记录的原值取中文，避免半中半英 */
-  function reportRawText(el, sep) {
-    if (!el) return '';
-    if (window.I18N && typeof window.I18N.originalText === 'function') return window.I18N.originalText(el, sep);
-    return String(el.innerText || el.textContent || '');
-  }
-  function reportCollect() {
+/* ---------------- 实验报告导出（Markdown）：代码 + 诊断 + 运行状态 ---------------- */
+  $('btn-report').onclick = function () {
     var cur = fileOf(project.active);
     if (cur) cur.content = codeEl.value;
-    var opt = {
-      code: !!($('report-opt-code') && $('report-opt-code').checked),
-      diag: !!($('report-opt-diag') && $('report-opt-diag').checked),
-      run: !!($('report-opt-run') && $('report-opt-run').checked),
-      wave: !!($('report-opt-wave') && $('report-opt-wave').checked),
-      log: !!($('report-opt-log') && $('report-opt-log').checked)
-    };
-    var chipName = String(project.chipId || '');
-    try { if (typeof C51 !== 'undefined' && C51.resolveCore) chipName = C51.resolveCore(project.chipId).name; } catch (e) { /* 保持原样 */ }
+    var lines = [];
+    lines.push('# MCU 实验报告');
+    lines.push('');
+    lines.push('- 工程名称：' + project.name);
+    lines.push('- 导出时间：' + new Date().toLocaleString());
+    lines.push('- 文件数量：' + project.files.length);
+    lines.push('');
+    lines.push('## 一、实验代码');
+    project.files.forEach(function (f) {
+      lines.push('');
+      lines.push('### ' + f.path);
+      lines.push('```c');
+      lines.push(f.content);
+      lines.push('```');
+    });
+    lines.push('');
+    lines.push('## 二、编译与诊断');
+    lines.push('```');
     var diagEl = $('build-problems');
-    var diag = diagEl ? reportRawText(diagEl, '\n').trim() : '';
-    var ports = [];
-    if (vm && vm.ports) {
-      ['P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7'].forEach(function (p) {
-        if (typeof vm.ports[p] !== 'number') return;
-        var v = vm.ports[p] & 0xFF;
-        ports.push({
-          name: p,
-          hex: '0x' + ('0' + v.toString(16).toUpperCase()).slice(-2),
-          bin: ('00000000' + v.toString(2)).slice(-8)
-        });
+    var diagText = diagEl && diagEl.innerText ? diagEl.innerText.trim() : '';
+    lines.push(diagText || '没有发现问题。');
+    lines.push('```');
+    lines.push('');
+    lines.push('## 三、运行观察');
+    if (vm) {
+      ['P0', 'P1', 'P2', 'P3'].forEach(function (p) {
+        var bits = portBits[p] || [];
+        var value = 0;
+        var bin = '';
+        for (var b = 0; b < 8; b++) {
+          var bit = bits[b] && bits[b].textContent === '1' ? 1 : 0;
+          value |= bit << b;
+          bin = bit + bin;
+        }
+        lines.push('- 端口 ' + p + '：0b' + bin + '（0x' + value.toString(16).toUpperCase().padStart(2, '0') + '）');
       });
-    }
-    var serial = vm ? String(vm.serial || '') : '';
-    var serial2 = vm ? String(vm.serial2 || '') : '';
-    var lcd = null;
-    if (hw) {
-      if (hw.lcd64 && hw.lcd64.kind === '12864') {
-        if (hw.lcd64.gfx) {
-          var lit = 0;
-          for (var yy = 0; yy < 64; yy++) {
-            for (var xx = 0; xx < 128; xx++) if (hw.lcd64Pixel && hw.lcd64Pixel(xx, yy)) lit++;
-          }
-          lcd = { kind: 'LCD12864 · 图形模式', text: '128×64 GDRAM 点阵，点亮 ' + lit + ' 像素' };
-        } else {
-          lcd = { kind: 'LCD12864 · 字符模式', text: hw.lcd64Text ? hw.lcd64Text().join('\n') : '' };
-        }
-      } else if (hw.lcdText) {
-        lcd = { kind: 'LCD1602', text: hw.lcdText().join('\n') };
-      }
-    }
-    var sfrEl = $('sfr');
-    var sfr = (vm && sfrEl) ? reportRawText(sfrEl, '\n').replace(/\s*\n\s*/g, '；').trim() : '';
-    var logLines = consoleEl ? reportRawText(consoleEl, '\n').trim().split('\n').filter(function (l) { return l.trim(); }).slice(-30) : [];
-    var stateEl = $('status');
-    var stateText = stateEl ? reportRawText(stateEl, '').trim() : '';
-    var now = new Date();
-    function pad2(n) { return (n < 10 ? '0' : '') + n; }
-    var dateStr = now.getFullYear() + '-' + pad2(now.getMonth() + 1) + '-' + pad2(now.getDate());
-    var timeStr = dateStr + ' ' + pad2(now.getHours()) + ':' + pad2(now.getMinutes());
-    var wave = opt.wave ? reportWaveSvg() : null;
-    return {
-      meta: {
-        title: rpVal('report-f-title') || project.name || '实验报告',
-        name: rpVal('report-f-name'), sid: rpVal('report-f-id'),
-        goal: rpVal('report-f-goal'), summary: rpVal('report-f-summary')
-      },
-      opt: opt,
-      projectName: project.name || '未命名工程',
-      files: (project.files || []).map(function (f) { return { path: f.path, content: String(f.content || '') }; }),
-      chipName: chipName,
-      dateStr: dateStr, timeStr: timeStr,
-      hasRun: !!vm,
-      stateText: stateText || (vm ? '已运行' : '尚未运行'),
-      vtime: vm ? Number(vm.vtime || 0) : 0,
-      steps: vm ? Number(vm.stepCount || 0) : 0,
-      ports: ports, sfr: sfr, serial: serial, serial2: serial2, lcd: lcd,
-      diag: diag, logLines: logLines, wave: wave
-    };
-  }
-
-  function reportBuildHtml(d) {
-    var h = '', secNo = 0;
-    function sec(title, body, extra) {
-      if (!body) return '';
-      secNo++;
-      return '<section class="rp-sec"><h2 class="rp-sec-h"><i>' + (REPORT_CN[secNo - 1] || secNo) + '</i>' + rpEsc(title)
-        + (extra ? '<em>' + rpEsc(extra) + '</em>' : '') + '</h2>' + body + '</section>';
-    }
-    h += '<article class="rp-doc">';
-    h += '<header class="rp-kicker"><span>MCU VIRTUAL LAB · 实验报告</span><span>生成于 ' + rpEsc(d.timeStr) + '</span></header>';
-    h += '<h1 class="rp-title">' + rpEsc(d.meta.title) + '</h1>';
-    h += '<div class="rp-meta">';
-    h += '<div><b>姓　　名</b><span>' + rpEsc(d.meta.name || '—') + '</span></div>';
-    h += '<div><b>学号 / 班级</b><span>' + rpEsc(d.meta.sid || '—') + '</span></div>';
-    h += '<div><b>芯片型号</b><span>' + rpEsc(d.chipName) + '</span></div>';
-    h += '<div><b>工程名称</b><span>' + rpEsc(d.projectName) + '</span></div>';
-    h += '<div><b>实验日期</b><span>' + rpEsc(d.dateStr) + '</span></div>';
-    h += '<div><b>运行状态</b><span>' + rpEsc(d.stateText) + '</span></div>';
-    h += '</div>';
-
-    /* 实验目的 */
-    h += sec('实验目的', '<p class="rp-p' + (d.meta.goal ? '' : ' rp-empty') + '">'
-      + rpEsc(d.meta.goal || '（未填写实验目的）') + '</p>');
-
-    /* 实验代码 */
-    if (d.opt.code) {
-      var codeHtml = '';
-      d.files.forEach(function (f) {
-        var lineCount = f.content ? f.content.split('\n').length : 0;
-        codeHtml += '<div class="rp-file"><div class="rp-file-h"><span>' + rpEsc(f.path) + '</span><span>' + lineCount + ' 行</span></div>'
-          + '<pre class="rp-code">' + rpEsc(f.content) + '</pre></div>';
-      });
-      if (!codeHtml) codeHtml = '<p class="rp-empty">当前工程还没有源文件。</p>';
-      h += sec('实验代码', codeHtml, d.files.length + ' 个文件');
-    }
-
-    /* 编译与诊断 */
-    if (d.opt.diag) {
-      h += sec('编译与诊断', '<pre class="rp-diag">' + rpEsc(d.diag || '没有发现问题。') + '</pre>');
-    }
-
-    /* 运行观察 */
-    if (d.opt.run) {
-      var runHtml = '';
-      if (!d.hasRun) {
-        runHtml += '<p class="rp-empty">尚未运行。点击「运行」后再生成报告，可记录端口、串口、屏幕与虚拟时间。</p>';
-      } else {
-        runHtml += '<dl class="rp-kv">';
-        runHtml += '<dt>虚拟时间</dt><dd>' + d.vtime.toFixed(1) + ' ms</dd>';
-        runHtml += '<dt>已执行语句</dt><dd>' + d.steps + ' 条</dd>';
-        runHtml += '<dt>当前状态</dt><dd>' + rpEsc(d.stateText) + '</dd>';
-        runHtml += '</dl>';
-        if (d.ports.length) {
-          runHtml += '<h3 class="rp-sub">端口电平</h3><div class="rp-ports">';
-          d.ports.forEach(function (p) {
-            runHtml += '<div class="rp-port"><b>' + p.name + '</b><code>' + p.hex + '</code><div class="rp-note">' + p.bin + '</div></div>';
-          });
-          runHtml += '</div>';
-        }
-        if (d.serial || d.serial2) {
-          runHtml += '<h3 class="rp-sub">串口输出</h3>';
-          if (d.serial) runHtml += '<div class="rp-file-h"><span>UART1</span></div><pre class="rp-pre">' + rpEsc(d.serial) + '</pre>';
-          if (d.serial2) runHtml += '<div class="rp-file-h"><span>UART2</span></div><pre class="rp-pre">' + rpEsc(d.serial2) + '</pre>';
-        }
-        if (d.lcd) {
-          runHtml += '<h3 class="rp-sub">板载屏幕 · ' + rpEsc(d.lcd.kind) + '</h3><pre class="rp-pre">' + rpEsc(d.lcd.text) + '</pre>';
-        }
-        if (d.sfr) runHtml += '<h3 class="rp-sub">寄存器快照</h3><pre class="rp-pre">' + rpEsc(d.sfr) + '</pre>';
-      }
-      h += sec('运行观察', runHtml);
-    }
-
-    /* 时序波形 */
-    if (d.opt.wave) {
-      var waveHtml = d.wave
-        ? '<div class="rp-wave">' + d.wave.svg + '</div><div class="rp-wave-note">' + rpEsc(d.wave.note) + '</div>'
-        : '<p class="rp-empty">暂无可绘制的电平变化：程序运行并写过端口后，这里会自动生成波形。</p>';
-      h += sec('时序波形', waveHtml);
-    }
-
-    /* 控制台记录 */
-    if (d.opt.log) {
-      var logHtml = d.logLines.length
-        ? '<pre class="rp-pre">' + rpEsc(d.logLines.join('\n')) + '</pre>'
-        : '<p class="rp-empty">没有控制台记录。</p>';
-      h += sec('控制台记录', logHtml, '最近 ' + d.logLines.length + ' 条');
-    }
-
-    /* 实验总结 */
-    h += sec('实验总结', '<p class="rp-p' + (d.meta.summary ? '' : ' rp-empty') + '">'
-      + rpEsc(d.meta.summary || '（未填写实验总结）') + '</p>');
-
-    h += '<div class="rp-foot"><span>MCU 虚拟实验台 · 自动生成</span><span>' + rpEsc(d.timeStr) + '</span></div>';
-    h += '</article>';
-    return h;
-  }
-
-  function reportBuildMarkdown(d) {
-    var out = [];
-    out.push('# ' + d.meta.title);
-    out.push('');
-    out.push('- 姓名：' + (d.meta.name || '—'));
-    out.push('- 学号 / 班级：' + (d.meta.sid || '—'));
-    out.push('- 芯片型号：' + d.chipName);
-    out.push('- 工程名称：' + d.projectName);
-    out.push('- 实验日期：' + d.dateStr);
-    out.push('- 运行状态：' + d.stateText);
-    out.push('');
-    out.push('## 一、实验目的');
-    out.push('');
-    out.push(d.meta.goal || '（未填写实验目的）');
-    if (d.opt.code) {
-      out.push('');
-      out.push('## 二、实验代码');
-      d.files.forEach(function (f) {
-        out.push('');
-        out.push('### ' + f.path);
-        out.push('');
-        out.push('```c');
-        out.push(f.content);
-        out.push('```');
-      });
-    }
-    if (d.opt.diag) {
-      out.push('');
-      out.push('## 三、编译与诊断');
-      out.push('');
-      out.push('```');
-      out.push(d.diag || '没有发现问题。');
-      out.push('```');
-    }
-    if (d.opt.run) {
-      out.push('');
-      out.push('## 四、运行观察');
-      if (!d.hasRun) {
-        out.push('');
-        out.push('（尚未运行。）');
-      } else {
-        out.push('');
-        out.push('- 虚拟时间：' + d.vtime.toFixed(1) + ' ms；已执行语句：' + d.steps + ' 条');
-        d.ports.forEach(function (p) { out.push('- 端口 ' + p.name + '：' + p.hex + '（0b' + p.bin + '）'); });
-        if (d.serial || d.serial2) {
-          out.push('');
-          out.push('### 串口输出');
-          if (d.serial) { out.push(''); out.push('UART1：'); out.push(''); out.push('```'); out.push(d.serial); out.push('```'); }
-          if (d.serial2) { out.push(''); out.push('UART2：'); out.push(''); out.push('```'); out.push(d.serial2); out.push('```'); }
-        }
-        if (d.lcd) {
-          out.push('');
-          out.push('### 板载屏幕（' + d.lcd.kind + '）');
-          out.push('');
-          out.push('```');
-          out.push(d.lcd.text);
-          out.push('```');
-        }
-        if (d.sfr) {
-          out.push('');
-          out.push('### 寄存器快照');
-          out.push('');
-          out.push(d.sfr);
-        }
-      }
-    }
-    if (d.opt.wave) {
-      out.push('');
-      out.push('## 五、时序波形');
-      out.push('');
-      out.push(d.wave ? '（矢量波形图见 HTML / PDF 版本：' + d.wave.note + '）' : '（暂无波形：程序运行并写过端口后生成。）');
-    }
-    if (d.opt.log) {
-      out.push('');
-      out.push('## 六、控制台记录（最近 ' + d.logLines.length + ' 条）');
-      out.push('');
-      out.push('```');
-      if (d.logLines.length) d.logLines.forEach(function (l) { out.push(l); });
-      else out.push('（无）');
-      out.push('```');
-    }
-    out.push('');
-    out.push('## 实验总结');
-    out.push('');
-    out.push(d.meta.summary || '（未填写实验总结）');
-    return out.join('\n');
-  }
-
-  var REPORT_EXPORT_CSS = [
-    '@page{size:A4;margin:16mm 14mm;}',
-    '*{box-sizing:border-box;}',
-    'body{margin:0;background:#fff;color:#1f2933;font-family:-apple-system,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;font-size:13px;line-height:1.68;}',
-    '.rp-doc{max-width:780px;margin:0 auto;padding:22px 6px 36px;}',
-    '.rp-kicker{display:flex;align-items:center;justify-content:space-between;font-size:11px;letter-spacing:.14em;color:#0b6bb8;font-weight:700;border-bottom:2px solid #0b6bb8;padding-bottom:8px;margin-bottom:16px;}',
-    '.rp-kicker span:last-child{color:#8a94a3;font-weight:500;letter-spacing:.04em;}',
-    '.rp-title{margin:0 0 14px;font-size:23px;line-height:1.3;color:#111827;}',
-    '.rp-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 18px;padding:12px 14px;margin:0 0 18px;border:1px solid #e3e8ef;border-radius:6px;background:#f8fafc;font-size:12px;}',
-    '.rp-meta div{display:flex;gap:8px;min-width:0;}',
-    '.rp-meta b{flex:none;width:68px;color:#667085;font-weight:500;}',
-    '.rp-meta span{color:#1f2933;word-break:break-all;}',
-    '.rp-sec{margin-top:20px;}',
-    '.rp-sec-h{display:flex;align-items:center;gap:8px;margin:0 0 9px;font-size:14px;font-weight:700;color:#111827;}',
-    '.rp-sec-h i{display:inline-flex;width:20px;height:20px;align-items:center;justify-content:center;border-radius:5px;background:#0b6bb8;color:#fff;font-style:normal;font-size:11px;flex:none;}',
-    '.rp-sec-h em{font-style:normal;font-weight:500;font-size:11px;color:#8a94a3;margin-left:auto;}',
-    '.rp-p{margin:0 0 8px;white-space:pre-wrap;color:#344054;}',
-    '.rp-empty{color:#98a2b3;font-style:italic;}',
-    '.rp-file{margin:6px 0 10px;}',
-    '.rp-file-h{display:flex;justify-content:space-between;font-size:11px;color:#667085;margin-bottom:4px;font-family:ui-monospace,Consolas,monospace;}',
-    '.rp-code{margin:0;padding:10px 12px;background:#f6f8fa;border:1px solid #e3e8ef;border-left:3px solid #0b6bb8;border-radius:4px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;line-height:1.55;white-space:pre-wrap;word-break:break-word;color:#1f2933;}',
-    '.rp-diag{margin:0;padding:9px 12px;background:#f8fafc;border:1px dashed #cfd8e3;border-radius:4px;font-family:ui-monospace,Consolas,monospace;font-size:11px;white-space:pre-wrap;color:#344054;}',
-    '.rp-sub{margin:10px 0 4px;font-size:12px;color:#475467;font-weight:600;}',
-    '.rp-ports{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:6px 0 8px;}',
-    '.rp-port{border:1px solid #e3e8ef;border-radius:5px;padding:6px 8px;background:#fbfcfe;}',
-    '.rp-port b{display:block;font-size:10px;color:#667085;letter-spacing:.06em;}',
-    '.rp-port code{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:#0b4f86;}',
-    '.rp-kv{display:grid;grid-template-columns:92px 1fr;gap:4px 10px;font-size:12px;margin:4px 0 6px;}',
-    '.rp-kv dt{color:#667085;}',
-    '.rp-kv dd{margin:0;color:#1f2933;word-break:break-word;}',
-    '.rp-pre{margin:4px 0 8px;padding:9px 12px;background:#f6f8fa;border:1px solid #e3e8ef;border-radius:4px;font-family:ui-monospace,Consolas,monospace;font-size:11px;line-height:1.55;white-space:pre-wrap;word-break:break-word;max-height:240px;overflow:hidden;}',
-    '.rp-note{font-size:10px;color:#8a94a3;}',
-    '.rp-wave{margin:6px 0 8px;padding:8px;border:1px solid #e3e8ef;border-radius:5px;background:#fbfdff;overflow:hidden;}',
-    '.rp-wave svg{display:block;width:100%;height:auto;}',
-    '.rp-wave-note{font-size:11px;color:#8a94a3;margin-top:4px;}',
-    '.rp-foot{margin-top:22px;padding-top:10px;border-top:1px solid #e3e8ef;font-size:11px;color:#98a2b3;display:flex;justify-content:space-between;}',
-    '@media print{body{background:#fff;}.rp-doc{max-width:none;padding:0;}.rp-code,.rp-pre,.rp-diag{max-height:none;overflow:visible;}.rp-wave,.rp-file{break-inside:avoid;}.rp-wave{break-inside:avoid;}}'
-  ].join('\n');
-
-  function reportStandaloneHtml(d, bodyHtml) {
-    return '<!doctype html>\n<html lang="zh-CN"><head><meta charset="utf-8">'
-      + '<meta name="viewport" content="width=device-width,initial-scale=1">'
-      + '<title>' + rpEsc(d.meta.title) + ' · 实验报告</title>'
-      + '<style>' + REPORT_EXPORT_CSS + '</style></head><body>' + bodyHtml + '</body></html>';
-  }
-
-  function reportUpdate() {
-    if (!project) return;
-    reportData = reportCollect();
-    var prev = $('report-preview');
-    if (prev) prev.innerHTML = reportBuildHtml(reportData);
-  }
-  function reportScheduleUpdate() {
-    reportSaveMeta();
-    if (reportTimer) clearTimeout(reportTimer);
-    reportTimer = setTimeout(function () {
-      reportTimer = 0;
-      if ($('report-mask') && $('report-mask').classList.contains('on')) reportUpdate();
-    }, 120);
-  }
-  function reportOpen() {
-    var mask = $('report-mask');
-    if (!mask) return;
-    reportPrevFocus = document.activeElement;
-    var meta = reportLoadMeta();
-    var map = { 'report-f-title': meta.title, 'report-f-name': meta.name, 'report-f-id': meta.sid, 'report-f-goal': meta.goal, 'report-f-summary': meta.summary };
-    Object.keys(map).forEach(function (id) {
-      var el = $(id);
-      if (el && typeof map[id] === 'string') el.value = map[id];
-    });
-    if (!rpVal('report-f-title')) { var ti = $('report-f-title'); if (ti) ti.value = project.name || '实验报告'; }
-    ['report-opt-code', 'report-opt-diag', 'report-opt-run', 'report-opt-wave', 'report-opt-log'].forEach(function (id) {
-      var el = $(id);
-      if (el && typeof meta[id] === 'boolean') el.checked = meta[id];
-    });
-    reportUpdate();
-    mask.classList.add('on');
-    try { mask.setAttribute('aria-hidden', 'false'); } catch (e) {}
-    var closeBtn = $('report-close');
-    if (closeBtn && closeBtn.focus) { try { closeBtn.focus(); } catch (e) {} }
-  }
-  function reportClose() {
-    var mask = $('report-mask');
-    if (!mask || !mask.classList.contains('on')) return;
-    reportSaveMeta();
-    mask.classList.remove('on');
-    try { mask.setAttribute('aria-hidden', 'true'); } catch (e) {}
-    if (reportPrevFocus && reportPrevFocus.focus) { try { reportPrevFocus.focus(); } catch (e) {} }
-    reportPrevFocus = null;
-  }
-  function reportFileName(ext) {
-    return String(project.name || '实验报告').replace(/[\\/:*?"<>|]/g, '_') + '-实验报告.' + ext;
-  }
-  function reportDownload(ext) {
-    if (!project) return;
-    reportUpdate();
-    if (!reportData) return;
-    var blob, name = reportFileName(ext);
-    if (ext === 'html') {
-      blob = new Blob([reportStandaloneHtml(reportData, reportBuildHtml(reportData))], { type: 'text/html;charset=utf-8' });
+      lines.push('- 寄存器：' + ($('sfr') ? $('sfr').innerText.replace(/\s*\n\s*/g, '；') : ''));
+      lines.push('- 虚拟时间：' + vm.vtime.toFixed(0) + ' ms；已执行语句：' + vm.stepCount + ' 条');
     } else {
-      blob = new Blob([reportBuildMarkdown(reportData)], { type: 'text/markdown;charset=utf-8' });
+      lines.push('（还没运行过。先点「运行」再导出，这里就会有端口、寄存器和虚拟时间。）');
     }
-    saveBlob(name, blob);
-    log('实验报告已导出：' + name, 'ok');
-  }
-  function reportPrint() {
-    if (!project) return;
-    reportUpdate();
-    if (!reportData) return;
-    var html = reportStandaloneHtml(reportData, reportBuildHtml(reportData));
-    var old = $('report-print-frame');
-    if (old && old.parentNode) old.parentNode.removeChild(old);
-    var f = document.createElement('iframe');
-    f.id = 'report-print-frame';
-    f.setAttribute('aria-hidden', 'true');
-    f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;';
-    document.body.appendChild(f);
-    try {
-      var doc = f.contentDocument || (f.contentWindow && f.contentWindow.document);
-      doc.open(); doc.write(html); doc.close();
-      setTimeout(function () {
-        try {
-          if (f.contentWindow && f.contentWindow.focus) f.contentWindow.focus();
-          if (f.contentWindow && f.contentWindow.print) f.contentWindow.print();
-        } catch (e) {
-          log('打开打印窗口失败：' + (e && e.message ? e.message : e), 'err');
-        }
-      }, 80);
-    } catch (e) {
-      log('生成打印预览失败：' + (e && e.message ? e.message : e), 'err');
-    }
-  }
-  (function initReport() {
-    var btn = $('btn-report');
-    if (btn) btn.onclick = reportOpen;
-    var mask = $('report-mask');
-    if (mask) {
-      mask.addEventListener('click', function (e) { if (e && e.target === mask) reportClose(); });
-    }
-    if ($('report-close')) $('report-close').onclick = reportClose;
-    if ($('report-html')) $('report-html').onclick = function () { reportDownload('html'); };
-    if ($('report-md')) $('report-md').onclick = function () { reportDownload('md'); };
-    if ($('report-print')) $('report-print').onclick = reportPrint;
-    ['report-f-title', 'report-f-name', 'report-f-id', 'report-f-goal', 'report-f-summary'].forEach(function (id) {
-      var el = $(id);
-      if (el) el.addEventListener('input', reportScheduleUpdate);
-    });
-    ['report-opt-code', 'report-opt-diag', 'report-opt-run', 'report-opt-wave', 'report-opt-log'].forEach(function (id) {
-      var el = $(id);
-      if (el) el.addEventListener('change', function () {
-        var meta = reportLoadMeta();
-        meta.title = rpVal('report-f-title'); meta.name = rpVal('report-f-name'); meta.sid = rpVal('report-f-id');
-        meta.goal = rpVal('report-f-goal'); meta.summary = rpVal('report-f-summary');
-        meta[id] = !!el.checked;
-        try { localStorage.setItem(REPORT_META_KEY, JSON.stringify(meta)); } catch (e) { /* 隐私模式忽略 */ }
-        reportScheduleUpdate();
-      });
-    });
-    document.addEventListener('keydown', function (e) {
-      if (!e || !mask || !mask.classList.contains('on')) return;
-      if (e.key === 'Escape') { e.preventDefault(); reportClose(); }
-    });
+    lines.push('');
+    lines.push('### 控制台记录（最近 30 条）');
+    lines.push('```');
+    var logLines = consoleEl ? consoleEl.innerText.trim().split('\n').slice(-30) : [];
+    logLines.forEach(function (l) { lines.push(l); });
+    lines.push('```');
+    lines.push('');
+    lines.push('## 四、实验总结（请自行补充）');
+    lines.push('');
+    lines.push('在这里写：实验目的、观察到的现象、遇到的问题和解决思路。');
+    var blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = project.name.replace(/[\\/:*?"<>|]/g, '_') + '-实验报告.md';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    log('实验报告已导出（Markdown，含代码、诊断和运行状态），总结部分记得自己补。', 'ok');
+  };
+
+  /* 报告按钮也先确认一句，避免误点直接生成文件 */
+  (function () {
+    var run = $('btn-report') && $('btn-report').onclick;
+    if (!run) return;
+    $('btn-report').onclick = function () {
+      askModal('导出实验报告', {
+        msg: '按当前 ' + project.files.length + ' 个源文件、最近的编译诊断和运行状态生成一份 Markdown 报告'
+          + (vm ? '' : '（现在还没运行过，报告里「运行观察」那一段会是空的）') + '。继续？',
+        input: false, ok: '生成报告'
+      }).then(function (yes) { if (yes) run(); });
+    };
   })();
 
   /* ---------------- 浅色 / 深色主题 ---------------- */

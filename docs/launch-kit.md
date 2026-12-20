@@ -11,7 +11,7 @@
 
 **One-liner (EN)**: McuLab is an offline-ready 8051 / STM32 virtual dev board and IDE in a single web page — write C51, run the board, measure pin timing, no hardware or toolchain install needed.
 
-> 如实说明：界面支持中文 / English 一键切换，讲义正文与实验报告纸面保持中文（方便直接交作业）；支持把当前代码、诊断、运行观察与时序波形导出为 HTML / Markdown / 打印 PDF 实验报告；Web 版不生成 hex，导出工程由本机工具链编译；桌面版可编译 STM32。
+> 如实说明：界面支持中文 / English 一键切换，讲义正文保持中文；Web 版不生成 hex，导出工程由本机工具链编译；桌面版可编译 STM32。
 
 ---
 
@@ -148,6 +148,6 @@ Adds McuLab (https://github.com/Sept-Moon/mcu-virtual-lab), an MIT-licensed, pur
 ## 7. 发帖注意
 
 - 不是每个社区都一次性发：先把一个主贴发出去，2–3 天看反馈后再发下一个；同一条链接短时间跨多个社区容易被当 spam。
-- 英文帖子（HN / Reddit）最好用英文回复；界面可切英文（右上角 EN），讲义正文与报告纸面仍为中文，如实说明即可。
+- 英文帖子（HN / Reddit）最好用英文回复；界面可切英文（右上角 EN），讲义正文仍为中文，如实说明即可。
 - 先自己把在线页打开点一遍，确保没问任何登录/验证码；遇到报错直接贴到 Issue 模板里。
 - 有人反馈 bug 时，先建 Issue 记下来，再回帖附上 Issue 链接。

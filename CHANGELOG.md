@@ -1,20 +1,14 @@
 # 更新记录
 
-## 2.3.29 — 2026-12-20（LCD12864 图形模式、实验报告工作室、C51 语义补齐、英文界面）
+## 2.3.29 — 2026-12-20（LCD12864 图形模式、C51 语义补齐、英文界面）
 
-这一版同时补四块能力：一块能画图的 12864 屏、一份可编辑导出的实验报告、一组更完整的 C51 语义，以及一套中英文界面切换。
+这一版补三块能力：一块能画图的 12864 屏、一组更完整的 C51 语义，以及一套中英文界面切换；原有「报告」按钮保持直接导出 Markdown 的旧流程。
 
 ### LCD12864 图形模式（ST7920 GDRAM）
 
 - `src/hw.js` 的 `lcd64` 增加 1024 个 16 位字的 GDRAM（64 行 × 16 字列），支持 `0x34` / `0x36` 开关图形、`0x80|addr` 连写两次设置垂直 / 水平地址、RS=1 时按高字节 D15~D8 + 低字节 D7~D0 写入 16 位字；`0x01` 不清 GDRAM。
-- 主界面功能板新增 120×60 可见图形窗（`#lcd64GfxPath` + `lcd64GfxFrame`），引脚板新增 `#pin-lcd64-canvas`，两边都按点亮像素渲染。
+- 主界面功能板新增 120×60 可见图形窗（`lcd64GfxPath` + `lcd64GfxFrame`），引脚板新增 `#pin-lcd64-canvas`，两边都按点亮像素渲染。
 - 新增第 33 讲《LCD12864 图形模式：画边框和心形》：GDRAM 地址写入、`Heart[128]` 字模、`checkLessonLcd64Gfx` 自动判定；讲义导航按芯片分组后为 16 / 7 / 7 / 3 讲，原讲次编号保留。
-
-### 实验报告工作室
-
-- 工具栏「报告」改为宽版双栏弹窗：左栏填写题目 / 姓名 / 学号 / 目的 / 总结并勾选章节，右栏 A4 实时预览；填写信息保存在本机 `localStorage`。
-- 报告内容涵盖实验目的、实验代码、编译与诊断、运行观察、时序波形（内联 SVG）、控制台记录、实验总结，支持导出独立 HTML、保存 Markdown 与打印为 PDF。
-- 英文界面下报告取中文原文渲染，纸面固定中文，不把 `Blank project`、`Ready` 等英文状态带进报告。
 
 ### C51 语义补齐
 
@@ -26,19 +20,19 @@
 
 - 新增 `src/i18n.js`（`window.I18N`）：中文→英文精确词典 + 正则规则 + DOM 翻译引擎，翻译文本节点与 `title` / `aria-label` / `placeholder`，并用 `Map` 记录原文以便无损切回中文。
 - 顶部栏新增 `EN / 中文` 切换按钮与 `aria-label`（语言按钮的无障碍名称包含可见文本），选择写入 `localStorage`（`c51.lang`），支持 URL `?lang=en`；`MutationObserver` 持续翻译动态内容。
-- IDE 外壳、快捷键弹窗、报告弹窗、功能板 SVG 丝印、引脚板与电路实验台 iframe 全部支持英文；讲义正文、代码区、报告纸面、控制台 / 编译日志按设计保持中文。
-- 新增永久浏览器回归 `tools/check-i18n-ui.js`（17 项）并接入 `npm run test:ui`；`tools/check-lesson-nav-ui.js`、`tools/check-lesson-run-ui.js` 适配第 33 讲与按 `data-i` 选择讲义；`tools/verify-release.js` 的报告断言改为新弹窗流程。
+- IDE 外壳、快捷键弹窗、报告按钮提示与确认弹窗、功能板 SVG 丝印、引脚板与电路实验台 iframe 全部支持英文；讲义正文与代码区按设计保持中文。
+- 新增永久浏览器回归 `tools/check-i18n-ui.js`（18 项）并接入 `npm run test:ui`；`tools/check-lesson-nav-ui.js`、`tools/check-lesson-run-ui.js` 适配第 33 讲与按 `data-i` 选择讲义。
 
 ### 文档
 
-- `README.md` / `README.en.md` 更新为 33 讲、LCD12864 图形模式、实验报告工作室、中英文界面、C51 语义边界与测试脚本说明；`docs/launch-kit.md` 同步为 2.3.29 与外宣口径。
+- `README.md` / `README.en.md` 更新为 33 讲、LCD12864 图形模式、中英文界面、C51 语义边界与测试脚本说明；`docs/launch-kit.md` 同步为 2.3.29 与外宣口径。
 
 ### 验收
 
-- `python build.py`：`index.html` 1961.7 KB、`hardware.html` 809.4 KB；`npm run lint` 通过。
+- `python build.py`：`index.html` 1926.1 KB、`hardware.html` 808.5 KB；`npm run lint` 通过。
 - `npm test` 15 套 Node 测试全过（含 `test.js` 159 通过 / 0 失败、STM32 424 项、STC15 156 项、STC12 119 项、ARM 38 项）。
 - `npm run test:wording`、`npm run test:desktop`（23 项）、`node tools/check-a11y.js --strict`、`node tools/check-c51-board.js`、`node tools/check-armboard-ui.js`（35 项）通过。
-- `npm run test:ui` 全链通过：`test:lesson-ui` 十套（`check-lesson-run-ui.js` 169 项、`check-lesson-nav-ui.js` 32 项）、各芯片 / 外设 UI 套件、`check-i18n-ui.js` 17 项全部通过。
+- `npm run test:ui` 全链通过：`test:lesson-ui` 十套（`check-lesson-run-ui.js` 169 项、`check-lesson-nav-ui.js` 32 项）、各芯片 / 外设 UI 套件、`check-i18n-ui.js` 18 项全部通过。
 - `sw.js` 缓存版本 `c51lab-v79`。
 ## 2.3.28 — 2026-12-20（界面细节、触控与后台标签页性能）
 

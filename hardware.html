@@ -1392,7 +1392,7 @@ window.addEventListener('message', function (e) {
   </div>
   <div class="head-right">
     <span class="head-note">电阻电容电感 · 二极管三极管 · 电路定理</span>
-    <span class="build-tag" id="build-tag">构建 12-20 23:00</span>
+    <span class="build-tag" id="build-tag">构建 12-20 23:16</span>
   </div>
 </header>
 
@@ -16839,7 +16839,7 @@ window.addEventListener('message', function (e) {
 <script>/* 界面多语言（中文 / English）
    设计目标：不改动业务逻辑，只做「界面外壳」翻译。
    - 静态与动态 DOM 文本、title / aria-label / placeholder 通过精确词典 + 少量规则翻译；
-   - 切回中文时按记录的原值恢复，不会污染源码、讲义正文、代码区与实验报告纸面；
+   - 切回中文时按记录的原值恢复，不会污染源码、讲义正文与代码区；
    - 语言选择存 localStorage('c51.lang')，刷新后保持。 */
 (function () {
   'use strict';
@@ -16973,7 +16973,9 @@ window.addEventListener('message', function (e) {
     '把整个工程（文件、分组、标签）保存成一个 .json 文件': 'Save the whole project (files, groups, tabs) as a .json file',
     '打开工程：选一次工程根目录，自动查找 project.uvproj / .uvprojx 或 .c51proj.json': 'Open project: pick a root folder; finds project.uvproj / .uvprojx or .c51proj.json',
     '导出源码 ZIP；C51（.uvproj）/ SDCC 工程在来源菜单或「菜单 → 文件」里导出': 'Export source ZIP; C51 (.uvproj) / SDCC projects via the source menu or Menu → File',
-    '实验报告：预览、编辑并导出 HTML / PDF / Markdown': 'Lab report: preview, edit, export HTML / PDF / Markdown',
+    '导出实验报告：代码 + 诊断 + 运行状态（Markdown）': 'Export lab report: code + diagnostics + run state (Markdown)',
+    '导出实验报告': 'Export lab report',
+    '生成报告': 'Generate report',
     '工程列表': 'Project list',
     '新建文件': 'New file',
     '新建空白工程': 'New blank project',
@@ -17149,33 +17151,6 @@ window.addEventListener('message', function (e) {
     '确认载入': 'Confirm & Load',
     '讲义只覆盖 8051 系列；STM32 的要点见「开发板」页的板上提示。': 'Lessons cover the 8051 family only. For STM32, see the tips on the Board page.',
     '本节要点（英文界面下讲义正文仍为中文）': 'Key Points (lesson text remains in Chinese in English UI)',
-
-    /* 实验报告弹窗外壳（报告正文仍为中文，方便直接交作业） */
-    '实验报告': 'Lab Report',
-    '填好信息，右侧实时预览；可导出 HTML、保存 Markdown 或直接打印成 PDF。': 'Fill in the details; the preview updates on the right. Export HTML, save Markdown, or print to PDF.',
-    '关闭实验报告': 'Close lab report',
-    '报告设置': 'Report settings',
-    '实验题目': 'Title',
-    '姓名': 'Name',
-    '学号 / 班级': 'Student ID / Class',
-    '实验目的': 'Objective',
-    '实验总结': 'Summary',
-    '包含栏目': 'Sections',
-    '实验代码': 'Code',
-    '编译与诊断': 'Build & Diagnostics',
-    '运行观察（端口 / 串口 / 屏幕）': 'Run observations',
-    '时序波形图': 'Timing waveforms',
-    '控制台记录': 'Console log',
-    '预览随输入实时更新 · 内容只保存在本机': 'Live preview · stored locally only',
-    '下载 Markdown': 'Download Markdown',
-    '下载 HTML': 'Download HTML',
-    '打印 / 存为 PDF': 'Print / Save as PDF',
-    '例如：掌握 ST7920 图形模式与 GDRAM 写入方法': 'e.g. Learn ST7920 graphics mode and GDRAM writes',
-    '写下观察到的现象、遇到的问题和收获（可留空）': 'Describe what you observed, any issues, and takeaways (optional)',
-    '学号或班级': 'ID or class',
-    '报告预览': 'Report preview',
-    '实验报告（中文）': 'Lab Report (Chinese)',
-    '报告正文保持中文，便于直接提交作业。': 'Report content stays in Chinese so it can be submitted directly.',
 
     /* 快捷键弹窗 */
     '运行 / 暂停（Ctrl + Enter 同效）': 'Run / Pause (Ctrl + Enter also works)',
@@ -17456,10 +17431,12 @@ window.addEventListener('message', function (e) {
     [/^t = (.+) 时充到 (.+)（(.+)τ）$/, 'At t = $1: $2 charged ($3τ)'],
     [/^所需 Ib = (.+)（Ic\/β × k） · 电阻功耗 (.+)$/, 'Required Ib = $1 (Ic/β × k) · resistor power $2'],
     [/^占额定值 (.+) · ✓ 在 (.+) 安全线以下$/, '$1 of rating · ✓ below $2 safety line'],
-    [/^Vout = Vin × R2\/\(R1\+R2\) · 设计：R总 = Vin\/Imax，R2 = R总 × Vout\/Vin$/, 'Vout = Vin × R2/(R1+R2) · Design: Rtotal = Vin/Imax, R2 = Rtotal × Vout/Vin']
+    [/^Vout = Vin × R2\/\(R1\+R2\) · 设计：R总 = Vin\/Imax，R2 = R总 × Vout\/Vin$/, 'Vout = Vin × R2/(R1+R2) · Design: Rtotal = Vin/Imax, R2 = Rtotal × Vout/Vin'],
+    [/^按当前 (\d+) 个源文件、最近的编译诊断和运行状态生成一份 Markdown 报告（现在还没运行过，报告里「运行观察」那一段会是空的）。继续？$/, 'Generate a Markdown report from the current $1 source file(s), latest build diagnostics and run state (not run yet, so Run observations will be empty). Continue?'],
+    [/^按当前 (\d+) 个源文件、最近的编译诊断和运行状态生成一份 Markdown 报告。继续？$/, 'Generate a Markdown report from the current $1 source file(s), latest build diagnostics and run state. Continue?']
   ];
 
-  var EXCLUDE = 'script,style,noscript,textarea,code,pre,.cm-editor,#hl,#code,.report-paper,.rp-doc,' +
+  var EXCLUDE = 'script,style,noscript,textarea,code,pre,.cm-editor,#hl,#code,' +
     '#lesson-items,#lesson-chapter,#lesson-goal,#lesson-points,#lesson-verdict,#lesson-code';
 
   var textOrig = new Map();
@@ -17611,7 +17588,7 @@ window.addEventListener('message', function (e) {
     });
   }
 
-  /* 读取元素内「翻译前」的中文文本：用于实验报告等必须保持中文的内容生成 */
+  /* 读取元素内「翻译前」的中文文本：需要中文原文时可调用 */
   function originalText(el, sep) {
     if (!el) return '';
     var parts = [];
