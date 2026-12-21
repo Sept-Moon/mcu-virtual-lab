@@ -1412,12 +1412,19 @@
           gTitle.textContent = chipExt.id === 'stc8h8k64u' ? 'STC8H 片内'
             : (chipExt.family === '8051' && /^stc8/.test(chipExt.id) ? 'STC8 片内' : 'STC15 / STC12 片内');
         }
-        /* STC8H 没有 PCA/CCP：把整组 PCA 相关卡片收起来，避免只剩空壳 */
+        /* STC8H 没有 PCA/CCP；时钟输出卡片按芯片是否配置 clockOut 单独决定显隐 */
         var hasPca = !!chipExt.pca;
-        ['dev-pca-card', 'dev-ccp-card', 'dev-softpwm-card', 'dev-clock-card'].forEach(function (cid) {
+        var hasClockOut = !!(chipExt.clockOut && Object.keys(chipExt.clockOut).length);
+        ['dev-pca-card', 'dev-ccp-card', 'dev-softpwm-card'].forEach(function (cid) {
           var cel = $(cid);
           if (cel && cel.hidden !== !hasPca) cel.hidden = !hasPca;
         });
+        var clockCard = $('dev-clock-card');
+        if (clockCard && clockCard.hidden !== !(hasPca || hasClockOut)) {
+          clockCard.hidden = !(hasPca || hasClockOut);
+        }
+        var clockNote = $('clock-note');
+        if (clockNote) clockNote.hidden = chipExt.id !== 'stc8h8k64u';
         var pcaCount = chipExt.pca ? chipExt.pca.modules.length : 0;
         var anyPwm = false;
         var ccpPins = vm && vm.pcaPins ? vm.pcaPins() : ['P1.1', 'P1.0', 'P3.7'];
@@ -1579,10 +1586,20 @@
               if (!cmp || !cmp.enabled) cmpN.textContent = 'CMPEN=0 · 未启用';
               else {
                 var mvText = function (mv) { return mv >= 1000 ? (mv / 1000).toFixed(2) + 'V' : mv + 'mV'; };
-                cmpN.textContent = 'CMP+ ' + mvText(cmp.plusMv) + (cmp.result ? ' > ' : ' < ')
-                  + 'CMP- ' + mvText(cmp.minusMv)
+                cmpN.textContent = 'CMP+ ' + (cmp.plusSrc ? cmp.plusSrc + ' ' : '') + mvText(cmp.plusMv)
+                  + (cmp.result ? ' > ' : ' < ') + 'CMP- ' + (cmp.minusSrc ? cmp.minusSrc + ' ' : '')
+                  + mvText(cmp.minusMv)
                   + (cmp.output ? ' · 出 ' + cmp.outPin : ' · 只读 CMPRES');
               }
+            }
+            var cmpExtRow = $('cmp-ext-row');
+            var cmpHasExt = !!(chipExt.cmp && chipExt.cmp.extReg);
+            if (cmpExtRow) cmpExtRow.hidden = !cmpHasExt;
+            if (cmpHasExt) {
+              var cpS = $('cmp-plus-src'), cmS = $('cmp-minus-src'), chS = $('cmp-hyst');
+              if (cpS) cpS.textContent = cmp ? cmp.plusSrc : '—';
+              if (cmS) cmS.textContent = cmp ? cmp.minusSrc : '—';
+              if (chS) chS.textContent = cmp ? (cmp.hysteresisMv + ' mV') : '—';
             }
             var l5 = $('l5-out');
             if (l5) {
@@ -1633,6 +1650,44 @@
             if (u34Out) {
               u34Out.textContent = !anyU34Tx ? '未发' : (anyU34 ? '收发中' : '已发');
               if (u34Out.classList) u34Out.classList.toggle('is-idle', !anyU34Tx);
+            }
+          }
+        }
+
+        /* STC8H USB 从机基础寄存器：USBCON/USBADR/USBDAT 与 SIE 摘要 */
+        var usbCard = $('dev-usb-card');
+        if (usbCard) {
+          var hasUsb = !!chipExt.usb;
+          if (usbCard.hidden !== !hasUsb) usbCard.hidden = !hasUsb;
+          if (hasUsb) {
+            var usb = vm && vm.usbInfo ? vm.usbInfo() : null;
+            var usbOut = $('usb-out');
+            var usbPill = !usb ? '未连接' : (usb.attached ? '已接入' : (usb.enabled ? '已使能' : '停'));
+            if (usbOut) {
+              usbOut.textContent = usbPill;
+              if (usbOut.classList) usbOut.classList.toggle('is-idle', !(usb && usb.enabled));
+            }
+            var setTxt = function (id, val) { var el = $(id); if (el) el.textContent = val; };
+            if (usb) {
+              setTxt('usb-con', '0x' + hexPad(usb.con, 2));
+              setTxt('usb-pullup', usb.pullup ? '开' : '关');
+              setTxt('usb-faddr', '0x' + hexPad(usb.faddr, 2));
+              setTxt('usb-adr', '0x' + hexPad(usb.adr, 2));
+              setTxt('usb-dat', '0x' + hexPad(usb.dat, 2));
+              setTxt('usb-ie', 'INTRUSBE 0x' + hexPad(usb.intrUsbE, 2));
+              setTxt('usb-power', '0x' + hexPad(usb.power, 2));
+              setTxt('usb-intr', '0x' + hexPad(usb.intrUsb, 2));
+              setTxt('usb-frame', '0x' + hexPad(usb.frame & 0x7FF, 3));
+              setTxt('usb-inmaxp', '0x' + hexPad(usb.inmaxp, 2));
+              setTxt('usb-index', '0x' + hexPad(usb.index, 2));
+              setTxt('usb-pending', '挂起中断 0x' + hexPad(usb.pendingUsb, 2));
+              setTxt('usb-note', (usb.attached ? 'ENUSB+PUEN=1 · 已接入主机' : (usb.enabled ? 'ENUSB=1 · 等待 PUEN 上拉' : 'ENUSB=0 · 未使能'))
+                + ' · 读 ' + usb.reads + ' 次 · 写 ' + usb.writes + ' 次 · SIE 复位 ' + usb.resets + ' 次');
+            } else {
+              ['usb-con', 'usb-faddr', 'usb-adr', 'usb-dat', 'usb-power', 'usb-intr', 'usb-inmaxp', 'usb-index'].forEach(function (uid) { setTxt(uid, '—'); });
+              setTxt('usb-pullup', '关'); setTxt('usb-ie', 'INTRUSBE —'); setTxt('usb-frame', '—');
+              setTxt('usb-pending', '挂起中断 —');
+              setTxt('usb-note', 'ENUSB=0 · USBCON.ENUSB+PUEN 接入，USBADR/USBDAT 间址访问 SIE');
             }
           }
         }
@@ -2079,13 +2134,14 @@
           ? '占空 ' + (sw.duty * 100).toFixed(1) + '%' : '占空 —';
         if (swHz) swHz.textContent = sw ? fmtHz(sw.hz) : '—';
 
-        /* 可编程时钟输出：T0/T1/T2 溢出二分频 + SysClkO 状态 */
+        /* 可编程时钟输出：T0~T4（溢出二分频）+ SysClkO 状态 */
         var clk = vm && vm.clockOutSnapshot ? vm.clockOutSnapshot() : [];
         var clkOut = $('clock-out'), anyClk = false;
         for (var ki = 0; ki < clk.length; ki++) {
           var ck = clk[ki];
           if (!ck) continue;
-          var suffix = ck.name === 'SYS' ? 's' : String(ki);
+          var suffix = ck.name === 'SYS' ? 's'
+            : (ck.name.charAt(0) === 'T' ? ck.name.slice(1) : String(ki));
           var ckPin = $('clock-p' + suffix), ckMode = $('clock-m' + suffix),
             ckVal = $('clock-v' + suffix);
           if (ckPin) ckPin.textContent = ck.pin;
@@ -2093,10 +2149,10 @@
           if (ckVal) ckVal.textContent = ck.on ? fmtHz(ck.hz) : '—';
           if (ck.on) anyClk = true;
         }
-        /* 没有对应定时器的行收起来：STC12 只有 T0/T1，没有 T2 和 SysClkO */
-        for (var cri = 0; cri < 3; cri++) {
+        /* 没有对应定时器的行收起来：STC12 只有 T0/T1，STC8H 才有 T3/T4 */
+        for (var cri = 0; cri < 5; cri++) {
           var cr = $('clock-p' + cri);
-          var hasRow = !!clk[cri];
+          var hasRow = !!clk.some(function (c) { return c && c.name === 'T' + cri; });
           if (cr && cr.parentNode) cr.parentNode.hidden = !hasRow;
           if (!hasRow) {
             if (cr) cr.textContent = '—';
@@ -5261,6 +5317,7 @@
     { id: 'proj-epwm-demo', label: '打开增强型 PWM 示例工程（STC8）' },
       { id: 'proj-epwm-adc-demo', label: '打开 PWM 触发 ADC 示例工程（STC8）' },
       { id: 'proj-stc8h-demo', label: '打开高级 PWM + MDU 示例工程（STC8H）' },
+      { id: 'proj-stc8h-cmp-demo', label: '打开比较器 + T3 时钟输出 + USB 示例工程（STC8H）' },
       { id: 'proj-close', label: '关闭工程，回到空白工程' }
     ];
   }
@@ -5326,6 +5383,7 @@
     if (id === 'proj-i2c-demo') { openI2cDemo(); return; }
     if (id === 'proj-epwm-demo') { openEpwmDemo(); return; }
     if (id === 'proj-stc8h-demo') { openStc8hDemo(); return; }
+      if (id === 'proj-stc8h-cmp-demo') { openStc8hCmpDemo(); return; }
     if (id === 'proj-epwm-adc-demo') { openEpwmAdcDemo(); return; }
     if (id === 'proj-close') { closeProject(); return; }
     if (id === 'fs-save') {
@@ -9283,6 +9341,79 @@
     renderDebug();
     setPage('board');
     log('STC8H 示例已载入并开始运行：看右侧「高级 PWM · PWMA / PWMB」「MDU16 乘除法器」「串口 3 / 4」三张卡片。', 'dim');
+  }
+
+  /* STC8H8K64U 示例 2：B 版比较器（P3.7 对内部 1.19 V，CMPO 从 P3.4 输出）、
+     T3 时钟输出（P0.5，62.5 kHz）与 USB 接入/设地址（USBCON/USBADR/USBDAT）。 */
+  var STC8H_CMP_DEMO_CODE = [
+    '/* STC8H8K64U 示例：B 版比较器 4P2N（P3.7 对内部 1.19 V，CMPO 出 P3.4）、',
+    '   T3 溢出时钟输出 62.5 kHz（P0.5）、USB 接入并把设备地址设为 0x15。 */',
+    '#include <reg52.h>',
+    '',
+    'sfr P_SW2  = 0xBA;',
+    'sfr CMPCR1 = 0xE6;',
+    'sfr CMPCR2 = 0xE7;',
+    'sfr T3H    = 0xD4;',
+    'sfr T3L    = 0xD5;',
+    'sfr T4T3M  = 0xD1;',
+    'sfr USBCON = 0xF4;',
+    'sfr USBDAT = 0xEC;',
+    'sfr USBADR = 0xFC;',
+    'sfr USBCLK = 0xDC;',
+    '',
+    '#define CMPEXCFG (*(unsigned char volatile xdata *)0xFEAE)',
+    '#define TM3PS    (*(unsigned char volatile xdata *)0xFEA3)',
+    '',
+    'void main(void)',
+    '{',
+    '    P_SW2 = 0x80;               /* EAXFR=1：打开 XFR 访问 */',
+    '    TM3PS = 0x00;',
+    '',
+    '    /* B 版比较器：CMPPS=00 选 P3.7，CMPNS=1 选内部 1.19 V；CHYS=00 迟滞 0 mV */',
+    '    P3 = 0x80;                  /* P3.7 = 1 → CMP+ ≈ 5 V > 1.19 V */',
+    '    CMPEXCFG = 0x04;',
+    '    CMPCR2 = 0x40;              /* 输出不反相 */',
+    '    CMPCR1 = 0x82;              /* CMPEN=1、CMPOE=1 → CMPO 出 P3.4 */',
+    '',
+    '    /* T3：默认 12T，0xFFF0 起 16 个计数溢出（8 µs），二分频输出 62.5 kHz */',
+    '    T3H = 0xFF; T3L = 0xF0;',
+    '    T4T3M = 0x09;               /* T3R=1、T3CLKO=1 → P0.5 */',
+    '',
+    '    /* USB：48 MHz 时钟、ENUSB+PUEN 接入主机，再经 USBADR/USBDAT 写 FADDR */',
+    '    USBCLK = 0x20;',
+    '    USBCON = 0x90;              /* ENUSB=1、PUEN=1 */',
+    '    USBADR = 0x00;              /* FADDR */',
+    '    USBDAT = 0x95;              /* UPDATE=1，设备地址 0x15 */',
+    '',
+    '    while (1) {',
+    '    }',
+    '}'
+  ].join('\n');
+
+  function openStc8hCmpDemo() {
+    flushSave();
+    openBlankProject(true, 'stc8h8k64u');
+    project.name = 'STC8H 示例：比较器 B + T3 时钟 + USB';
+    var f = fileOf('main.c');
+    if (f) { f.content = STC8H_CMP_DEMO_CODE; f.dirty = false; }
+    setCodeValue(STC8H_CMP_DEMO_CODE);
+    histReset('main.c', STC8H_CMP_DEMO_CODE);
+    refreshGutter();
+    paintCode();
+    saveProject();
+    buildLine('STC8H 示例：B 版比较器 P3.7 对 1.19 V（CMPO 出 P3.4）、T3 输出 62.5 kHz 到 P0.5、USB 设地址 0x15。', 'dim');
+    state = 'stopped';
+    if (!build()) {
+      setPage('code');
+      return;
+    }
+    state = 'running';
+    pausedAtBp = false;
+    setStatus('running', '运行中');
+    updateButtons();
+    renderDebug();
+    setPage('board');
+    log('STC8H 示例已载入并开始运行：看右侧「看门狗 · EEPROM · 比较器」「可编程时钟输出」「USB 从机 · 基础寄存器」三张卡片。', 'dim');
   }
 
   /* ETADC 示例：PWM 计数器走到 TADC 时硬件自己发 ADC 启动，软件只管读结果，

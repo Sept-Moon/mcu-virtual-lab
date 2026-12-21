@@ -1,6 +1,6 @@
 # STC8H8K64U 芯片说明
 
-> 状态：2.3.39 可切换预览 + 工程导出。第六颗芯片，内核、外设、C51 / SDCC 头文件、板级 UI 与示例工程均已在本地打通；**USB 与比较器 B 版 4P2N 尚未建模**。回归用例见 `test-chip8h.js`，界面验收见 `tools/check-chip8h-ui.js`。
+> 状态：2.3.40 可切换预览 + 工程导出。第六颗芯片，内核、外设、C51 / SDCC 头文件、板级 UI 与示例工程均已在本地打通；**比较器 B 版 4P2N、T3/T4 时钟输出、USB 基础寄存器/连接状态与引脚冲突检查已在 2.3.40 补齐**，USB 协议栈与端点收发仍未建模。回归用例见 `test-chip8h.js`（135 条），界面验收见 `tools/check-chip8h-ui.js`（30 条）。
 
 ## 1. 规格与资源
 
@@ -11,7 +11,8 @@
 
 ## 2. 内核与 GPIO
 
-- 定时器：T0、T1、T2（T2 走 `AUXR.T2R/T2_C/T/T2x12`，重装 `T2H/T2L`，带 `TM2PS` 预分频）、新增 **T3 / T4**（`T4T3M` 启停与 12T/1T 选择、`T3H/T3L`、`T4H/T4L`、`TM3PS/TM4PS` 预分频、溢出标志 `AUXINTIF.T3IF/T4IF`、中断使能 `IE2.ET3/ET4`、向量 19/20；`T3T4PIN=1` 时切到 P0.0/P0.1/P0.2/P0.3）。位别名 `T3R` / `T4R` 可直接读写。
+- 定时器：T0、T1、T2（T2 走 `AUXR.T2R/T2_C/T/T2x12`，重装 `T2H/T2L`，带 `TM2PS` 预分频）、**T3 / T4**（`T4T3M` 启停与 12T/1T 选择、`T3H/T3L`、`T4H/T4L`、`TM3PS/TM4PS` 预分频、溢出标志 `AUXINTIF.T3IF/T4IF`、中断使能 `IE2.ET3/ET4`、向量 19/20；`T3T4PIN=1` 时定时器与时钟输出脚一起切到 P0.0~P0.3）。位别名 `T3R` / `T4R` 可直接读写。
+- **可编程时钟输出（T0～T4）**：频率为定时器溢出率 ÷ 2。T0 `INTCLKO.0` → P3.5、T1 `INTCLKO.1` → P3.4、T2 `INTCLKO.2` → P3.0；T3/T4 走 `T4T3M.0/.4`（T3CLKO/T4CLKO），默认 P0.5 / P0.7，`T3T4PIN`（0xFEAC bit0）=1 时随定时器一起切到 P0.1 / P0.3。写 `T3T4PIN` 后输出脚即时改道，板级「可编程时钟输出」卡片显示 T0～T4 五行引脚、分频、频率与启停状态。
 - GPIO：P0～P7 均可按字节读写，P4～P7 同步到板面右侧 4×8 扩展口排针；端口模式寄存器 `P0M0/P0M1`～`P7M0/P7M1` 进 SFR 表（只保存方向值）。
 - 中断与时钟：`IE2`、`IP2`、`AUXINTIF` 等扩展中断寄存器已建；`P_SW2.EAXFR` 作为扩展 XFR 访问门控，写 `P_SW2=0x80` 后才能通过 xdata 指针访问 0xFCxx / 0xFEBx / 0xFECx 区。
 
@@ -19,30 +20,40 @@
 
 - **UART1**：T1/T2 两种波特率源、`P_SW1` 四组引脚、FE 注入与接收溢出统计。
 - **UART2**：8/9 位，T2 波特率源，备用引脚为 **P4.6 / P4.7**（与 STC8A 不同）。
-- **UART3 / UART4**：新增，向量 17/18；默认引脚 P0.0/P0.1 与 P0.2/P0.3，可切到 P5.0/P5.1 与 P5.2/P5.3；波特率源可选 T2/T3/T4（`S3CON.S3ST3` 等），发送与接收帧在 VM 中独立计时；板级新增「串口 3 / 4 · 扩展 UART」卡片，显示引脚、波特率与收发记录。
+- **UART3 / UART4**：向量 17/18；默认引脚 P0.0/P0.1 与 P0.2/P0.3，可切到 P5.0/P5.1 与 P5.2/P5.3；波特率源可选 T2/T3/T4（`S3CON.S3ST3` 等），发送与接收帧在 VM 中独立计时；板级有「串口 3 / 4 · 扩展 UART」卡片。
 - **SPI**：主机/从机，四组引脚（默认 SS=P5.4、MOSI=P1.3、MISO=P1.4、SCLK=P1.5），支持板载 SPI Flash。
 - **硬件 I2C**：`I2CCFG` / `I2CMSCR` / `I2CMSST` / `I2CSLCR` / `I2CSLST` / `I2CSLADR` 等，四组引脚由 `P_SW2` bit5:4 选择：00=P1.5/P1.4、01=P2.5/P2.4、10=P7.7/P7.6、11=P3.2/P3.3。板级接 AT24C02。
+- **USB 从机（基础寄存器模型）**：SFR 收录 `USBCON`(0xF4)、`USBADR`(0xFC)、`USBDAT`(0xEC)、`USBCLK`(0xDC，复位 0x20)；SIE 寄存器经 `USBADR`/`USBDAT` 间址访问（`USBADR.7=1` 读、`AUTORD` 自动递增）。已建模：`USBCON.ENUSB+PUEN` 接入/断开与 `RSTIF` 置位、`USBRST` 复位 SIE（清寄存器/地址/帧号）、`FADDR` 设备地址写入（bit7 UPDATE 自清）、`POWER/INTRIN1/INTROUT1/INTRUSB/INTRIN1E/INTROUT1E/INTRUSBE/INDEX/INMAXP` 读写与写 1 清标志，以及随虚拟毫秒推进的 11 位 `FRAME`。板级「USB 从机 · 基础寄存器」卡片显示接入状态、USBCON、上拉、地址、USBADR/USBDAT、POWER、INTRUSB、FRAME、读写次数与 SIE 复位次数。
 
 ## 4. 模拟与高级外设
 
-- **ADC**：15 路外部 + 1 路内部基准，12 位、15 通道总数；外部通道 0=P1.0、1=P1.1、2=P5.4、3=P1.3、4=P1.4、5=P1.5、6=P1.6、7=P1.7、8～14=P0.0～P0.6，通道 15 为内部 **1.190 V** 基准（Vcc 5.00 V 折算）。默认左对齐（`(ADC_RES<<4)|(ADC_RESL>>4)`），`ADCCFG.SPEED` 分档，`ADCTIM` / `ADCEXCFG` 已收录。板级 16 路滑杆与内部基准换算可用。
+- **ADC**：15 路外部 + 1 路内部基准，12 位、15 通道总数；外部通道 0=P1.0、1=P1.1、2=P5.4、3=P1.3、4=P1.4、5=P1.5、6=P1.6、7=P1.7、8～14=P0.0～P0.6，通道 15 为内部 **1.190 V** 基准（Vcc 5.00 V 折算）。默认左对齐（`(ADC_RES<<4)|(ADC_RESL>>4)`），`ADCCFG.SPEED` 分档，`ADCTIM` / `ADCEXCFG` 已收录。
+- **模拟比较器 B 版 4P2N**：扩展寄存器 `CMPEXCFG`（0xFEAE，需先 `P_SW2.EAXFR=1`）决定输入源：`CMPPS[1:0]`（bit1:0）=00/01/10/11 依次选 P3.7 / P5.0 / P5.1 / ADC 通道；`CMPNS`（bit2）=0 选 P3.6、=1 选内部 1.190 V 基准；`CHYS[7:6]` 对应 0/10/20/30 mV 迟滞。`CMPEN=CMPCR1.7`、`CMPOE=CMPCR1.1`，输出默认从 P3.4 出，`P_SW2.3=1` 切到 P4.1，`CMPCR2.7` 反相。B 版下不再用 `CMPCR1.PIS/NIS` 选输入；板级比较器卡片新增「正端 / 负端 / 迟滞」一行显示当前输入源，摘要行同时标出 CMP+ 电压、CMP- 电压与输出脚。
 - **高级 PWM（PWMA / PWMB）**：
   - 两个独立组，各 4 通道，共 8 路：PWMA 向量 26、PWMB 向量 27；各带 `CCMR1~4`、`CCER1/2`、`PSCRH/L`、`ARRH/L`、`CCRxH/L`、`DTR` 死区、`OEN` 与 `CR1`（CEN / 对齐方式）。
   - 默认引脚：PWM1=P1.0/P1.1（P/N 互补）、PWM2=P5.4/P1.3、PWM3=P1.4/P1.5、PWM4=P1.6/P1.7；PWMB PWM5～PWM8=P2.0～P2.3。`PWMA_PS/PWMB_PS` 切引脚组（0 默认 / 1=P2.0~P2.7 / 2=P6.0~P6.7）。
   - 输出受 `CCER` 通道使能、`CCMR` PWM 模式 1/2、`ENO`、`OEN.MOE` 与 `CR1.CEN` 共同控制；每周期按 CCR/ARR 逐拍更新引脚与占空比。板级「高级 PWM · PWMA / PWMB」卡片显示两组频率、对齐方式、死区与 8 通道 P/N 引脚和占空比条。
 - **MDU16 硬件乘除法器**：XFR 地址 `0xFCF0~0xFCF7`（MD3~MD0 为 32 位 A，MD5/MD4 为 16 位 B，ARCON 选模式，OPCON bit0 ENOP 启动、bit2 MDOV 完成、除 0 置 MDOV 错误）；支持右移/左移/规格化、16×16 乘、16÷16 除、32÷16 除。板级「MDU16 乘除法器」卡片显示 A/B、模式、结果与运算次数。
-- **看门狗 WDT**、**片内 EEPROM / IAP**（`IAP_TPS`、`iap.mem`、越界与完成标志）、**模拟比较器**（内部基准 1.190 V，输出 P3.4/P4.1，`P_SW2` bit3 切脚）：复用「看门狗 · EEPROM · 比较器」卡片。
+- **看门狗 WDT**、**片内 EEPROM / IAP**（`IAP_TPS`、`iap.mem`、越界与完成标志）：复用「看门狗 · EEPROM · 比较器」卡片。
 
-## 5. 示例工程与导出
+## 5. 引脚冲突检查
 
-- 工程菜单新增「打开高级 PWM + MDU 示例工程（STC8H）」：PWMA 1 kHz（PWM1/2 带互补 N，占空比 25/50/75/12.5%），PWMB 500 Hz（PWM5~7 输出 25/50/75%），MDU16 计算 100000÷333 = 300 余 100，UART3 以 9600 bps 打印 `STC8H OK`。
-- 导出：C51 工程附带 `STC8H8K64U.H`（标准 SFR、位定义、XFR 的 `XBYTE[...]` 宏与 `REGX52.H` 兼容垫片）；SDCC 工程附带 `stc8h8k64u.h` 与 xdata 绝对地址宏。C51 / SDCC 导出头均覆盖 P4~P7、T3/T4、S3/S4、I2C、ADC、PWMA/PWMB、MDU 与 EAXFR 相关寄存器。
+`pinConflicts` 除既有外设外，对 STC8H 已覆盖：
 
-## 6. 尚未建模 / 已知边界
+- 高级 PWM 的 P 输出与 N 互补输出（按 `PWMA_PS/PWMB_PS` 的默认 / P2 / P6 三组引脚解析，仅输出使能且 MOE 打开时占用）。
+- UART3/UART4 的默认脚 P0.0~P0.3 与切换脚 P5.0~P5.3（`S3CON/S4CON & 0x10`）。
+- 硬件 I2C 四组引脚中的当前组（`I2CCFG.7` 使能时）。
+- T0~T4 时钟输出（含 T3T4PIN 切换后的 P0.1/P0.3）。
+- B 版比较器启用后的 `CMP+` 与 `CMP-` 物理脚（P3.7 / P5.0 / P5.1 / P3.6，ADC 与内部 REF 不占脚）。
 
-- **USB**：只保留寄存器/引脚占位，不实现 USB 协议与端点。
-- **比较器 B 版 4P2N**：未建模，仍按已有比较器模型。
-- **引脚冲突检查**：新串口/PWM/I2C 的备用引脚组暂未纳入 `pinConflicts` 自动冲突提示。
-- **T3/T4 时钟输出**：`core.clockOut` 暂未把 T3/T4 输出接到外部引脚波形。
+## 6. 示例工程与导出
+
+- 示例 1「打开高级 PWM + MDU 示例工程（STC8H）」：PWMA 1 kHz（PWM1/2 带互补 N，占空比 25/50/75/12.5%），PWMB 500 Hz（PWM5~7 输出 25/50/75%），MDU16 计算 100000÷333 = 300 余 100，UART3 以 9600 bps 打印 `STC8H OK`。
+- 示例 2「打开比较器 + T3 时钟输出 + USB 示例工程（STC8H）」：`CMPEXCFG=0x04`（P3.7 对内部 1.19 V，0 mV 迟滞），`CMPCR1=0x82` 使能比较器并把 CMPO 从 P3.4 输出；T3 12T 重装 `0xFFF0/0xFFF0`，`T4T3M=0x09` 使能并输出 62.5 kHz 到 P0.5；`USBCLK=0x20`、`USBCON=0x90` 接入主机，`USBADR=0x00`、`USBDAT=0x95` 把设备地址设为 0x15。
+- 导出：C51 工程附带 `STC8H8K64U.H`（标准 SFR、位定义、XFR 的 `XBYTE[...]` 宏与 `REGX52.H` 兼容垫片）；SDCC 工程附带 `stc8h8k64u.h` 与 xdata 绝对地址宏。2.3.40 修正 C51 头 `T3CLKO/T4CLKO` 掩码为 `0x01/0x10`，补 `T3T4SEL`、`ENUSB/USBRST/PUEN`、四个 USB SFR 与 `CMPEXCFG`（SDCC 头同步）。
+
+## 7. 尚未建模 / 已知边界
+
+- **USB 协议层**：只做到基础寄存器与连接/复位/帧号状态，不做枚举、端点 CSR0/COUNT0/OUTMAXP 与端点数据收发，USB 中断（向量 24）只进入挂起摘要，不派发到中断服务函数。
 - **EAXFR 语义**：为方便教学，`sfrNames` 中列出的 XFR 别名可直接按名访问；xdata 指针访问 0xFCxx/0xFExx 区已按 `P_SW2.EAXFR` 严格门控，二者宽松度不同。
 - **IAP_TPS**：只保存寄存器值，不影响模拟耗时。

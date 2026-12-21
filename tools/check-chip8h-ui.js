@@ -1,6 +1,6 @@
-/* 2.3.39 STC8H8K64U 板级界面验收：
-   第六颗芯片能新建、芯片菜单标明预览、STC8H 专属卡片显示正确；
-   示例工程能跑通高级 PWM / MDU16 / UART3，并截图留档。 */
+/* 2.3.40 STC8H8K64U 板级界面验收：
+   第六颗芯片能新建、芯片菜单标明预览、STC8H 专属卡片（高级 PWM / MDU16 / UART3·4 / 时钟输出 5 行 / USB / 比较器 B）显示正确；
+   两套示例工程能跑通，切回 STC8A 能正确收起，并截图留档。 */
 const puppeteer = require('puppeteer');
 const path = require('path');
 const { pathToFileURL } = require('url');
@@ -64,6 +64,9 @@ async function chooseChip(page, chipId) {
         groupHidden: document.getElementById('dev-group-stc15').hidden,
         groupTitle: document.getElementById('dev-group-stc15-title').textContent,
         pcaHidden: document.getElementById('dev-pca-card').hidden,
+        clockHidden: document.getElementById('dev-clock-card').hidden,
+        usbHidden: document.getElementById('dev-usb-card').hidden,
+        l5Hidden: document.getElementById('dev-l5-card').hidden,
         pwmHidden: document.getElementById('dev-pwmadv-card').hidden,
         mduHidden: document.getElementById('dev-mdu-card').hidden,
         u34Hidden: document.getElementById('dev-uart34-card').hidden,
@@ -77,6 +80,8 @@ async function chooseChip(page, chipId) {
     ok(created.pcaHidden && created.epwmHidden, 'STC8H 不显示 PCA/增强型 PWM 卡片');
     ok(!created.pwmHidden && !created.mduHidden && !created.u34Hidden && !created.extHidden,
       '高级 PWM、MDU16、串口 3/4、扩展口四张卡片都显示');
+    ok(!created.clockHidden && !created.usbHidden && !created.l5Hidden,
+      'STC8H 显示可编程时钟输出（5 行）、USB 基础寄存器与比较器卡片');
     ok(!!created.pcaHidden && !!created.epwmHidden, '隐藏标记是布尔值');
 
     // 从工程菜单打开 STC8H 示例并运行
@@ -166,6 +171,82 @@ async function chooseChip(page, chipId) {
     await sleep(400);
     await page.screenshot({ path: path.join(OUT, 'stc8h-uart34.png') });
 
+    // 第二套 STC8H 示例：比较器 B 版 + T3 时钟输出 + USB
+    await page.evaluate(() => document.querySelector('.nav-item[data-page="code"]').click());
+    await sleep(300);
+    await page.click('#src-badge');
+    await sleep(200);
+    const hasCmpDemo = await page.evaluate(() => Array.from(document.getElementById('src-menu').querySelectorAll('button'))
+      .some(b => b.textContent.indexOf('打开比较器 + T3 时钟输出 + USB 示例工程') >= 0));
+    ok(hasCmpDemo, '工程菜单里有「打开比较器 + T3 时钟输出 + USB 示例工程（STC8H）」');
+    await page.evaluate(() => {
+      const btn = Array.from(document.getElementById('src-menu').querySelectorAll('button'))
+        .find(b => b.textContent.indexOf('打开比较器 + T3 时钟输出 + USB 示例工程') >= 0);
+      if (btn) btn.click();
+    });
+    await sleep(1800);
+    const cmpDemo = await page.evaluate(() => ({
+      chip: document.getElementById('chip-select').value,
+      status: document.getElementById('status').textContent,
+      problems: document.getElementById('build-sum').textContent,
+      cmpState: document.getElementById('cmp-state').textContent,
+      cmpNote: document.getElementById('cmp-note').textContent,
+      extHidden: document.getElementById('cmp-ext-row').hidden,
+      plus: document.getElementById('cmp-plus-src').textContent,
+      minus: document.getElementById('cmp-minus-src').textContent,
+      hyst: document.getElementById('cmp-hyst').textContent,
+      clockHidden: document.getElementById('dev-clock-card').hidden,
+      clkP0: document.getElementById('clock-p0').textContent,
+      clkV0: document.getElementById('clock-v0').textContent,
+      clkP3: document.getElementById('clock-p3').textContent,
+      clkV3: document.getElementById('clock-v3').textContent,
+      clkM3: document.getElementById('clock-m3').textContent,
+      clkP4: document.getElementById('clock-p4').textContent,
+      clkV4: document.getElementById('clock-v4').textContent,
+      row3Hidden: document.getElementById('clock-p3').parentNode.hidden,
+      row4Hidden: document.getElementById('clock-p4').parentNode.hidden,
+      usbOut: document.getElementById('usb-out').textContent,
+      usbCon: document.getElementById('usb-con').textContent,
+      usbAdr: document.getElementById('usb-adr').textContent,
+      usbDat: document.getElementById('usb-dat').textContent,
+      usbFaddr: document.getElementById('usb-faddr').textContent,
+      usbIntr: document.getElementById('usb-intr').textContent,
+      usbNote: document.getElementById('usb-note').textContent
+    }));
+    ok(cmpDemo.chip === 'stc8h8k64u' && /运行中/.test(cmpDemo.status) && /^0 Error/.test(cmpDemo.problems),
+      '比较器 + T3 + USB 示例编译运行 0 错误：' + cmpDemo.status + ' / ' + cmpDemo.problems);
+    ok(cmpDemo.cmpState === '1' && /P3\.7 5\.00V > CMP- REF 1\.19V/.test(cmpDemo.cmpNote)
+      && /出 P3\.4/.test(cmpDemo.cmpNote) && !cmpDemo.extHidden
+      && cmpDemo.plus === 'P3.7' && cmpDemo.minus === 'REF' && cmpDemo.hyst === '0 mV',
+      'B 版比较器显示 CMP+ P3.7 5.00V > CMP- REF 1.19V，CMPO 出 P3.4：' + cmpDemo.cmpNote);
+    ok(!cmpDemo.clockHidden && cmpDemo.clkP3 === 'P0.5' && cmpDemo.clkV3 === '62.5 kHz'
+      && cmpDemo.clkM3 === '输出' && cmpDemo.clkP4 === 'P0.7' && cmpDemo.clkV4 === '—'
+      && !cmpDemo.row3Hidden && !cmpDemo.row4Hidden && cmpDemo.clkV0 === '—',
+      '时钟输出卡片 5 行：T3 输出 62.5 kHz 到 P0.5，T4 待命，T0 待命');
+    ok(cmpDemo.usbOut === '已接入' && cmpDemo.usbCon === '0x90' && cmpDemo.usbFaddr === '0x15'
+      && cmpDemo.usbAdr === '0x00' && cmpDemo.usbDat === '0x95' && /0x04/.test(cmpDemo.usbIntr)
+      && /已接入主机/.test(cmpDemo.usbNote),
+      'USB 卡片显示已接入、USBCON=0x90、FADDR=0x15、INTRUSB=0x04：' + cmpDemo.usbNote);
+
+    await page.evaluate(() => document.querySelector('.nav-item[data-page="board"]').click());
+    await sleep(700);
+    await page.evaluate(() => {
+      const side = document.querySelector('.side');
+      const card = document.getElementById('dev-l5-card');
+      const top = card.getBoundingClientRect().top - side.getBoundingClientRect().top + side.scrollTop;
+      side.scrollTop = Math.max(0, top - 40);
+    });
+    await sleep(400);
+    await page.screenshot({ path: path.join(OUT, 'stc8h-cmp-usb.png') });
+    await page.evaluate(() => {
+      const side = document.querySelector('.side');
+      const card = document.getElementById('dev-clock-card');
+      const top = card.getBoundingClientRect().top - side.getBoundingClientRect().top + side.scrollTop;
+      side.scrollTop = Math.max(0, top - 100);
+    });
+    await sleep(400);
+    await page.screenshot({ path: path.join(OUT, 'stc8h-clock.png') });
+
     // 切回 STC8A：STC8H 专属卡片收起，PCA 卡片恢复
     await chooseChip(page, 'stc8a8k64s4a12');
     await page.click('#chip-new');
@@ -174,11 +255,18 @@ async function chooseChip(page, chipId) {
       pwmHidden: document.getElementById('dev-pwmadv-card').hidden,
       mduHidden: document.getElementById('dev-mdu-card').hidden,
       u34Hidden: document.getElementById('dev-uart34-card').hidden,
+      usbHidden: document.getElementById('dev-usb-card').hidden,
+      clockHidden: document.getElementById('dev-clock-card').hidden,
+      clockRows: ['0', '1', '2', '3', '4'].map(n => document.getElementById('clock-p' + n).parentNode.hidden),
       pcaHidden: document.getElementById('dev-pca-card').hidden,
       groupTitle: document.getElementById('dev-group-stc15-title').textContent
     }));
     ok(back.pwmHidden && back.mduHidden && back.u34Hidden && !back.pcaHidden,
       '切回 STC8A：STC8H 三张卡片收起，PCA 卡片恢复');
+    ok(back.usbHidden && !back.clockHidden,
+      '切回 STC8A：USB 卡片收起，可编程时钟输出卡片仍显示');
+    ok(back.clockRows.join(',') === 'false,false,false,true,true',
+      '切回 STC8A：时钟输出显示 T0/T1/T2 三行与 SYS 行，T3/T4 两行收起：' + back.clockRows.join(','));
     ok(back.groupTitle === 'STC8 片内', '切回 STC8A 分组标题为「STC8 片内」');
 
     if (errors.length) throw new Error('页面报错：\n' + errors.join('\n'));

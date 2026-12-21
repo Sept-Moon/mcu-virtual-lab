@@ -6201,6 +6201,15 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <div class="dev-meta"><span>看门狗 <b id="wdt-state">关</b></span><span id="wdt-note">PS=000 · 32.8 ms</span></div>
               <div class="dev-meta"><span>EEPROM <b id="iap-state">—</b></span><span id="iap-note">IAP 未启用</span></div>
               <div class="dev-meta"><span>比较器 <b id="cmp-state">—</b></span><span id="cmp-note">CMP+ P3.7 · CMP- 1.344V</span></div>
+              <div class="dev-meta" id="cmp-ext-row" hidden><span>正端 <b id="cmp-plus-src">P3.7</b></span><span>负端 <b id="cmp-minus-src">P3.6</b></span><span>迟滞 <b id="cmp-hyst">0 mV</b></span></div>
+            </div>
+            <div class="dev-card" id="dev-usb-card" hidden>
+              <div class="dev-head"><b>USB 从机 · 基础寄存器</b><span id="usb-out" class="dev-pill is-idle">未连接</span></div>
+              <div class="dev-meta"><span>USBCON <b id="usb-con">0x00</b></span><span>上拉 <b id="usb-pullup">关</b></span><span>地址 <b id="usb-faddr">0x00</b></span></div>
+              <div class="dev-meta"><span>USBADR <b id="usb-adr">0x00</b></span><span>USBDAT <b id="usb-dat">0x00</b></span><span id="usb-ie">INTRUSBE 0x00</span></div>
+              <div class="dev-meta"><span>POWER <b id="usb-power">0x00</b></span><span>INTRUSB <b id="usb-intr">0x00</b></span><span>FRAME <b id="usb-frame">0</b></span></div>
+              <div class="dev-meta"><span>INMAXP <b id="usb-inmaxp">0x00</b></span><span>INDEX <b id="usb-index">0x00</b></span><span id="usb-pending">挂起中断 0x00</span></div>
+              <div class="dev-note" id="usb-note">ENUSB=0 · USBCON.ENUSB+PUEN 接入，USBADR/USBDAT 间址访问 SIE</div>
             </div>
             <div class="dev-card" id="dev-mdu-card" hidden>
               <div class="dev-head"><b>MDU16 乘除法器</b><span id="mdu-out" class="dev-pill is-idle">停</span></div>
@@ -6324,7 +6333,10 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <div class="dev-ccp-row"><span>T0</span><b id="clock-p0">P3.5</b><em id="clock-m0">—</em><b id="clock-v0">—</b></div>
               <div class="dev-ccp-row"><span>T1</span><b id="clock-p1">P3.4</b><em id="clock-m1">—</em><b id="clock-v1">—</b></div>
               <div class="dev-ccp-row"><span>T2</span><b id="clock-p2">P3.0</b><em id="clock-m2">—</em><b id="clock-v2">—</b></div>
+              <div class="dev-ccp-row" hidden><span>T3</span><b id="clock-p3">P0.5</b><em id="clock-m3">—</em><b id="clock-v3">—</b></div>
+              <div class="dev-ccp-row" hidden><span>T4</span><b id="clock-p4">P0.7</b><em id="clock-m4">—</em><b id="clock-v4">—</b></div>
               <div class="dev-ccp-row"><span>Sys</span><b id="clock-ps">P5.4</b><em id="clock-ms">—</em><b id="clock-vs">—</b></div>
+              <div class="dev-note" id="clock-note" hidden>T0/T1/T2 由 INTCLKO 使能；T3/T4 在 T4T3M，T3T4PIN=1 时切到 P0.1/P0.3</div>
             </div>
             <div class="dev-card" id="dev-t2-card" hidden>
               <div class="dev-head"><b>定时器 T2 · 外部计数</b><span id="t2-out" class="dev-pill is-idle">停</span></div>
@@ -9659,8 +9671,9 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
                'CLKSEL', 'CLKDIV', 'HIRCCR', 'XOSCCR', 'IRC32KCR', 'MCLKOCR', 'IRCDB', 'IRC48MCR',
                'P0PU', 'P1PU', 'P2PU', 'P3PU', 'P4PU', 'P5PU', 'P6PU', 'P7PU',
                'I2CCFG', 'I2CMSCR', 'I2CMSST', 'I2CSLST', 'I2CSLADR', 'I2CTXD', 'I2CRXD',
-               'TM2PS', 'TM3PS', 'TM4PS', 'ADCTIM', 'ADCEXCFG', 'T3T4PIN',
-               'MD0', 'MD1', 'MD2', 'MD3', 'MD4', 'MD5', 'ARCON', 'OPCON'],
+               'TM2PS', 'TM3PS', 'TM4PS', 'ADCTIM', 'ADCEXCFG', 'T3T4PIN', 'CMPEXCFG',
+               'MD0', 'MD1', 'MD2', 'MD3', 'MD4', 'MD5', 'ARCON', 'OPCON',
+               'USBCON', 'USBADR', 'USBDAT', 'USBCLK'],
     bitAlias: {
       IT0: ['TCON', 0], IE0: ['TCON', 1], IT1: ['TCON', 2], IE1: ['TCON', 3],
       TR0: ['TCON', 4], TF0: ['TCON', 5], TR1: ['TCON', 6], TF1: ['TCON', 7],
@@ -9764,14 +9777,25 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     sfrReset: {
       P0M1: 0xFF, P1M1: 0xFF, P2M1: 0xFF, P3M1: 0xFC,
       P4M1: 0xFF, P5M1: 0xFF, P6M1: 0xFF, P7M1: 0xFF,
-      ADCTIM: 0x2A
+      ADCTIM: 0x2A, CMPEXCFG: 0x00, USBCON: 0x00, USBADR: 0x00, USBDAT: 0x00,
+      USBCLK: 0x20
     },
     wdt: { reg: 'WDT_CONTR', flagBit: 0x80, enBit: 0x20, clrBit: 0x10, idlBit: 0x08,
            psMask: 0x07, countHz: 12 * 32768 },
     iap: { data: 'IAP_DATA', addrh: 'IAP_ADDRH', addrl: 'IAP_ADDRL', cmd: 'IAP_CMD',
            trig: 'IAP_TRIG', contr: 'IAP_CONTR', tps: 'IAP_TPS', size: 1024, page: 512 },
     cmp: { cr1: 'CMPCR1', cr2: 'CMPCR2', vec: 21, plusPin: 'P3.7', minusPin: 'P3.6',
-           outPins: ['P3.4', 'P4.1'], outSwitchBit: 0x08, refMillivolt: 1190 },
+           outPins: ['P3.4', 'P4.1'], outSwitchBit: 0x08, refMillivolt: 1190,
+           extReg: 'CMPEXCFG', plusPins: ['P3.7', 'P5.0', 'P5.1'] },
+    clockOutReg: 'INTCLKO',
+    clockOut: {
+      T0: { bit: 0x01, pin: 'P3.5' },
+      T1: { bit: 0x02, pin: 'P3.4' },
+      T2: { bit: 0x04, pin: 'P3.0' },
+      T3: { bit: 0x01, reg: 'T4T3M', pin: 'P0.5', altPin: 'P0.1', altReg: 'T3T4PIN', altBit: 0x01 },
+      T4: { bit: 0x10, reg: 'T4T3M', pin: 'P0.7', altPin: 'P0.3', altReg: 'T3T4PIN', altBit: 0x01 }
+    },
+    usb: { con: 'USBCON', adr: 'USBADR', dat: 'USBDAT', clk: 'USBCLK', vec: 24 },
     i2c: { cfg: 'I2CCFG', mscr: 'I2CMSCR', msst: 'I2CMSST', txd: 'I2CTXD', rxd: 'I2CRXD',
            switchReg: 'P_SW2', switchMask: 0x30, switchShift: 4,
            pinGroups: [
@@ -9821,7 +9845,7 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
       0xFCF0: 'MD3', 0xFCF1: 'MD2', 0xFCF2: 'MD1', 0xFCF3: 'MD0',
       0xFCF4: 'MD5', 0xFCF5: 'MD4', 0xFCF6: 'ARCON', 0xFCF7: 'OPCON',
       0xFEA2: 'TM2PS', 0xFEA3: 'TM3PS', 0xFEA4: 'TM4PS',
-      0xFEA8: 'ADCTIM', 0xFEAC: 'T3T4PIN', 0xFEAD: 'ADCEXCFG'
+      0xFEA8: 'ADCTIM', 0xFEAC: 'T3T4PIN', 0xFEAD: 'ADCEXCFG', 0xFEAE: 'CMPEXCFG'
     },
     vecList: [0, 1, 2, 3, 4, 5, 6, 8, 9, 12, 17, 18, 19, 20, 21, 24, 26, 27]
   };
@@ -10083,6 +10107,12 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     /* STC8H 的 MDU16：MD0~MD5 六个字节 + ARCON 模式 + OPCON 控制/标志。 */
     this.mdu16 = this.core.mdu16
       ? { md: [0, 0, 0, 0, 0, 0], arcon: 0, opcon: 0, ops: 0, last: null }
+      : null;
+    /* STC8H8K64U 的 USB 从机控制器：SIE 寄存器通过 USBADR/USBDAT 间址访问。
+       regs 按手册偏移存 0x00~0x3F；只建模基础寄存器，不模拟总线收发。 */
+    this.usb = this.core.usb
+      ? { regs: new Uint8Array(64), attached: false, addr: 0, frame: 0, lastMs: 0,
+          reads: 0, writes: 0, resets: 0 }
       : null;
     this.resetBy = null;               /* 'watchdog' / 'software'：本次运行为何被复位 */
     this.ast = ast || new Parser(tokenize(preprocess(source))).parseProgram();
@@ -10529,20 +10559,30 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
   VM.prototype.clockOutReg = function () {
     return this.core.clockOutReg || 'INT_CLKO';
   };
+  VM.prototype.clockOutPin = function (co) {
+    if (!co) return null;
+    if (co.altPin && co.altReg && (this.sfr[co.altReg] & co.altBit)) return co.altPin;
+    return co.pin;
+  };
+  VM.prototype.clockOutOn = function (nm) {
+    var co = this.core.clockOut && this.core.clockOut[nm];
+    if (!co) return false;
+    return !!(this.sfr[co.reg || this.clockOutReg()] & co.bit);
+  };
   VM.prototype.clockOutInfo = function (nm) {
     var co = this.core.clockOut && this.core.clockOut[nm];
     if (!co) return null;
-    var enabled = !!(this.sfr[this.clockOutReg()] & co.bit);
+    var enabled = this.clockOutOn(nm);
     var tm = this.timers[nm];
     var running = !!(tm && tm.on);
     /* 溢出周期不是整个 16 位 span：T0 模式 2 / T2 自动重装都从 init 数到 span。 */
     var overflow = running ? Math.max(1, this.timerSpan(nm) - (tm.init || 0)) : 1;
     var hz = enabled && running
       ? 1e6 * this.timerCountsPerUs(nm) / overflow / 2 : 0;
-    return { name: nm, pin: co.pin, on: enabled && running, hz: hz };
+    return { name: nm, pin: this.clockOutPin(co), on: enabled && running, hz: hz };
   };
   VM.prototype.clockOutSnapshot = function () {
-    var out = [], names = ['T0', 'T1', 'T2'];
+    var out = [], names = this.core.timerOrder || [];
     for (var i = 0; i < names.length; i++) {
       var info = this.clockOutInfo(names[i]);
       if (info) out.push(info);
@@ -10576,8 +10616,8 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
   };
   VM.prototype.toggleClockOutput = function (nm) {
     var co = this.core.clockOut && this.core.clockOut[nm];
-    if (!co || !(this.sfr[this.clockOutReg()] & co.bit)) return;
-    this.toggleOutputPin(co.pin);
+    if (!co || !this.clockOutOn(nm)) return;
+    this.toggleOutputPin(this.clockOutPin(co));
   };
   /* 每条语句执行前检查一次：溢出就置 TF 标志，开了中断就去执行中断服务函数 */
   VM.prototype.serviceTimers = function* () {
@@ -10592,8 +10632,7 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
       var span = this.timerSpan(nm);
       var cpu = this.timerCountsPerUs(nm);
       var extMode = this.timerIsCounter(nm);
-      var clockOn = !!(this.core.clockOut && this.core.clockOut[nm]
-        && (this.sfr[this.clockOutReg()] & this.core.clockOut[nm].bit));
+      var clockOn = this.clockOutOn(nm);
       /* 一次服务要把欠下的溢出补齐：Delay 按 1ms 切片，100µs 的定时器
          在该毫秒里欠了 10 次中断，只补一次会变成 1kHz（波形、计数都错）。
          STC15 开 1T 后同一个 100 计数只花 8.3µs，1ms 里欠 120 次，上限要给够；
@@ -12127,6 +12166,13 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
       }
       return;
     }
+    /* STC8H8K64U USB：USBCON 控制连接/复位，USBADR/USBDAT 间址访问 SIE 寄存器 */
+    if (this.usb && this.core.usb) {
+      if (name === 'USBCON') { this.writeUsbCon(val); return; }
+      if (name === 'USBADR') { this.writeUsbAdr(val); return; }
+      if (name === 'USBDAT') { this.writeUsbDat(val); return; }
+      if (name === 'USBCLK') { this.sfr.USBCLK = val & 0xFF; return; }
+    }
     /* 喂狗：写 CLR_WDT=1 清计数，硬件随后自动清这一位 */
     if (name === 'WDT_CONTR' && this.core.wdt) {
       var wc = this.core.wdt;
@@ -12207,6 +12253,8 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
         var cinv = (this.sfr.CMPCR2 & 0x80) ? 1 : 0;
         this.writeCmpOut(cinv ? ((this.sfr.CMPCR1 & 1) ? 0 : 1) : (this.sfr.CMPCR1 & 1));
       }
+      this.afterPinSwitch();
+    } else if (name === 'T3T4PIN') {
       this.afterPinSwitch();
     } else if (/^P[4-7]$/.test(name)) {
       /* P4~P7 没有进 ports 表，写字节时补一次端口回调和边沿检查 */
@@ -12653,14 +12701,34 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     }
   };
   /* ---------------- 比较器 ---------------- */
+  VM.prototype.cmpInputs = function () {
+    var c = this.core.cmp, s = this.sfr;
+    if (c.extReg) {
+      /* STC8H8K64U B 版：CMPEXCFG.CMPPS[1:0] 选正端（P3.7/P5.0/P5.1/ADC），
+         CMPNS 选负端（0=P3.6，1=内部 1.19V REF），不再看 CMPCR1 的 PIS/NIS。 */
+      var ex = s[c.extReg] || 0, ps = ex & 0x03, ns = (ex >> 2) & 1;
+      return {
+        plusSel: ps, minusSel: ns, ext: ex,
+        plusSrc: ps < 3 ? c.plusPins[ps] : 'ADC',
+        minusSrc: ns ? 'REF' : c.minusPin
+      };
+    }
+    var v = s[c.cr1] || 0;
+    return {
+      plusSel: (v & 0x08) ? 3 : 0, minusSel: (v & 0x04) ? 1 : 0, ext: 0,
+      plusSrc: (v & 0x08) ? 'ADC' : c.plusPin,
+      minusSrc: (v & 0x04) ? c.minusPin : 'REF'
+    };
+  };
   VM.prototype.cmpMillivolt = function (plus) {
-    var c = this.core.cmp, v = this.sfr[c.cr1] || 0;
+    var c = this.core.cmp, s = this.sfr, inp = this.cmpInputs();
     if (plus) {
-      if (!(v & 0x08)) return this.rawPin(c.plusPin) ? 5000 : 0;   /* PIS=0：P3.7 */
-      var ch = (this.sfr.ADC_CONTR || 0) & 0x0F;                   /* PIS=1：ADC 通道 */
+      if (inp.plusSrc !== 'ADC') return this.rawPin(inp.plusSrc) ? 5000 : 0;
+      var ch = (s.ADC_CONTR || 0) & 0x0F;              /* ADC 通道 */
       return this.adcRawOf ? Math.round(this.adcRawOf(ch) * 5000 / 4095) : 0;
     }
-    return (v & 0x04) ? (this.rawPin(c.minusPin) ? 5000 : 0) : c.refMillivolt;
+    return inp.minusSrc === 'REF' ? c.refMillivolt
+      : (this.rawPin(inp.minusSrc) ? 5000 : 0);
   };
   VM.prototype.cmpResult = function () {
     return this.cmpMillivolt(true) > this.cmpMillivolt(false) ? 1 : 0;
@@ -12711,10 +12779,15 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     var c = this.core.cmp;
     if (!c) return null;
     var v = this.sfr[c.cr1] || 0;
+    var inp = this.cmpInputs();
     return {
       enabled: !!(v & 0x80),
       plusMv: this.cmpMillivolt(true),
       minusMv: this.cmpMillivolt(false),
+      plusSrc: inp.plusSrc,
+      minusSrc: inp.minusSrc,
+      ext: inp.ext,
+      hysteresisMv: c.extReg ? ((inp.ext >> 6) & 3) * 10 : 0,
       result: v & 0x01,
       outPin: (this.sfr.P_SW2 & c.outSwitchBit) ? c.outPins[1] : c.outPins[0],
       output: !!(v & 0x02),
@@ -13282,8 +13355,10 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
       ch.duty = d;
       ch.mode = mode;
       ch.enabled = !!(en || nen);
-      ch.on = !!(cr1 & 0x01) && !!(regs[0x1D] & 0x80) && ((en && ep) || (nen && eneg));
-      ch.out = ch.on ? (en && ep ? levelP : (nen && eneg ? (!levelP ^ npol) : false)) : false;
+      ch.oeP = !!(en && ep);
+      ch.oeN = !!(key === 'a' && nen && eneg);
+      ch.on = !!(cr1 & 0x01) && !!(regs[0x1D] & 0x80) && (ch.oeP || ch.oeN);
+      ch.out = ch.on ? (ch.oeP ? levelP : (!levelP ^ npol)) : false;
       out.ch.push(ch);
     }
     return out;
@@ -13414,6 +13489,92 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     };
   };
 
+  /* ---------------- STC8H8K64U USB 从机（基础寄存器模型） ----------------
+     USBCON：ENUSB(bit7) 使能，USBRST(bit6) 写 1 复位 SIE 并自动清零，
+     PUEN(bit4) 使能 D+ 上拉；ENUSB+PUEN 同时为 1 视为已接入主机，置 INTRUSB.RSTIF。
+     SIE 寄存器用 USBADR（bit7 BUSY、bit6 AUTORD、低 6 位偏移）间接寻址：
+     写 USBADR=offset|0x80 把寄存器读进 USBDAT；写 USBADR=offset 再写 USBDAT 写入。
+     偏移按 STC8H 手册：FADDR 00h、POWER 01h、INTRIN1 02h、INTROUT1 04h、
+     INTRUSB 06h、INTRIN1E 07h、INTROUT1E 09h、INTRUSBE 0Bh、FRAMEn 0Ch~0Dh、
+     INDEX 0Eh、INMAXP 10h。只提供寄存器与连接状态，不模拟枚举与数据收发。 */
+  VM.prototype.writeUsbCon = function (val) {
+    var s = this.sfr, u = this.usb;
+    if (!u) return;
+    val &= 0xFF;
+    if (val & 0x40) {                 /* USBRST：复位 SIE，位自动清零 */
+      u.regs.fill(0);
+      u.addr = 0; u.frame = 0; u.lastMs = 0;
+      u.attached = false; u.resets++;
+      val &= ~0x40;
+    }
+    s.USBCON = val;
+    var attach = !!(val & 0x80) && !!(val & 0x10);
+    if (attach && !u.attached) {
+      u.attached = true; u.addr = 0;
+      u.lastMs = Math.floor(this.vtime * 1000);
+      u.regs[6] = (u.regs[6] | 0x04) & 0xFF;   /* INTRUSB.RSTIF：主机总线复位 */
+    } else if (!attach && u.attached) {
+      u.attached = false; u.addr = 0; u.regs[0] = 0;
+    }
+  };
+  VM.prototype.usbSIEByte = function (off) {
+    var u = this.usb;
+    if (off === 0x0C) return u.frame & 0xFF;
+    if (off === 0x0D) return (u.frame >> 8) & 0x07;
+    return u.regs[off] & 0xFF;
+  };
+  VM.prototype.writeUsbAdr = function (val) {
+    var s = this.sfr, u = this.usb;
+    if (!u) return;
+    var raw = val & 0xFF;
+    var target = raw & 0x3F;
+    if (raw & 0x80) {                 /* 读命令：BUSY 瞬时完成，结果放 USBDAT */
+      s.USBDAT = this.usbSIEByte(target);
+      u.reads++;
+      s.USBADR = raw & 0x40;          /* BUSY 自动清零，AUTORD 保留 */
+    } else {
+      s.USBADR = raw & 0x7F;
+    }
+  };
+  VM.prototype.writeUsbDat = function (val) {
+    var s = this.sfr, u = this.usb;
+    if (!u) return;
+    val &= 0xFF;
+    var target = (s.USBADR || 0) & 0x3F;
+    s.USBDAT = val;
+    if (target === 0x00) {            /* FADDR：bit7 UPDATE 写完自动清，低 7 位是地址 */
+      u.addr = val & 0x7F;
+      u.regs[0] = val & 0x7F;
+    } else if (target === 0x02 || target === 0x04 || target === 0x06) {
+      u.regs[target] = (u.regs[target] & ~val) & 0xFF;   /* 标志位写 1 清零 */
+    } else if (target === 0x0C || target === 0x0D) {
+      /* FRAMEn 只读，忽略写入 */
+    } else if (target < 64) {
+      u.regs[target] = val;
+    }
+    u.writes++;
+    if (s.USBADR & 0x40) s.USBADR = 0x40 | ((target + 1) & 0x3F);   /* AUTORD 自动递增 */
+  };
+  VM.prototype.usbInfo = function () {
+    var c = this.core.usb, u = this.usb, s = this.sfr;
+    if (!c || !u) return null;
+    var con = s.USBCON || 0, adr = s.USBADR || 0;
+    return {
+      enabled: !!(con & 0x80), pullup: !!(con & 0x10), attached: u.attached,
+      con: con, clk: s.USBCLK || 0, adr: adr, dat: s.USBDAT || 0,
+      target: adr & 0x3F, autoRead: !!(adr & 0x40),
+      faddr: u.addr, power: u.regs[1] || 0,
+      intrIn: u.regs[2] || 0, intrOut: u.regs[4] || 0, intrUsb: u.regs[6] || 0,
+      intrInE: u.regs[7] || 0, intrOutE: u.regs[9] || 0, intrUsbE: u.regs[0x0B] || 0,
+      pendingIn: (u.regs[2] & u.regs[7]) || 0,
+      pendingOut: (u.regs[4] & u.regs[9]) || 0,
+      pendingUsb: (u.regs[6] & u.regs[0x0B]) || 0,
+      frame: u.frame & 0x7FF, index: u.regs[0x0E] || 0,
+      inmaxp: u.regs[0x10] || 0,
+      reads: u.reads, writes: u.writes, resets: u.resets, vec: c.vec
+    };
+  };
+
   /* 同一根引脚被两个外设同时使能：真芯片上后使能的会吃掉引脚，
      仿真里两边各写各的、看起来“都对”，所以单独查一遍。 */
   VM.prototype.pinConflicts = function () {
@@ -13449,10 +13610,40 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
         if (this.pwm.ch[pi].cr & 0x80) add(this.pwmPinOf(pi), 'PWM' + pi + ' 输出');
       }
     }
+    /* STC8H 高级 PWM：PWMA 的 P/N 与 PWMB 的 P 输出脚（按 ENO/CCER 使能位） */
+    if (c.pwmAdv && this.pwmAdv) {
+      var pai = this.pwmAdvInfo();
+      for (var ai = 0; ai < pai.ch.length; ai++) {
+        var ach = pai.ch[ai];
+        if (ach.oeP) add(ach.pin, 'PWM' + ach.n + ' 输出');
+        if (ach.oeN) add(ach.pinN, 'PWM' + ach.n + 'N 互补输出');
+      }
+    }
+    /* STC8H 扩展串口 3 / 4 */
+    if (c.uart3 && (this.sfr.S3CON & 0x10)) {
+      var p3 = this.uart34Pins(3) || c.uart3.pins;
+      add(p3[0], '串口3 接收'); add(p3[1], '串口3 发送');
+    }
+    if (c.uart4 && (this.sfr.S4CON & 0x10)) {
+      var p4 = this.uart34Pins(4) || c.uart4.pins;
+      add(p4[0], '串口4 接收'); add(p4[1], '串口4 发送');
+    }
+    /* 硬件 I2C：ENI2C=1 时当前引脚组的 SCL/SDA 被占用 */
+    if (c.i2c && this.i2c && ((this.sfr[c.i2c.cfg] || 0) & 0x80)) {
+      var ip = this.i2cInfo();
+      if (ip && ip.pins) { add(ip.pins.scl, 'I2C SCL'); add(ip.pins.sda, 'I2C SDA'); }
+    }
     if (c.clockOut) {
-      var iko = this.sfr[c.clockOutReg] || 0;
       for (var k in c.clockOut) {
-        if (iko & c.clockOut[k].bit) add(c.clockOut[k].pin, k + ' 时钟输出');
+        if (this.clockOutOn(k)) add(this.clockOutPin(c.clockOut[k]), k + ' 时钟输出');
+      }
+    }
+    /* STC8H B 版比较器 4P2N：使能后 CMP+ / CMP- 占用的引脚也算被占用 */
+    if (c.cmp && c.cmp.extReg && this.cmpInfo) {
+      var cmpIn = this.cmpInfo();
+      if (cmpIn.enabled) {
+        if (cmpIn.plusSrc && cmpIn.plusSrc !== 'ADC' && cmpIn.plusSrc !== 'REF') add(cmpIn.plusSrc, '比较器 CMP+');
+        if (cmpIn.minusSrc && cmpIn.minusSrc !== 'REF') add(cmpIn.minusSrc, '比较器 CMP-');
       }
     }
     var ci = c.cmp ? this.cmpInfo() : null;
@@ -13546,6 +13737,13 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     var us = (costUs === undefined) ? 5 : costUs;
     /* 看门狗按虚拟微秒计数，进中断也要照数（真芯片不会因为进 ISR 就停狗） */
     if (this.core.wdt) this.serviceWdt(us);
+    if (this.usb && this.usb.attached) {
+      var usbMs = Math.floor(this.vtime * 1000);
+      if (usbMs > this.usb.lastMs) {
+        this.usb.frame = (this.usb.frame + (usbMs - this.usb.lastMs)) & 0x7FF;
+        this.usb.lastMs = usbMs;
+      }
+    }
     if (this.hw && this.hw.service) this.hw.service(this);   /* 单总线等“按语句数计时”的器件 */
     if (this.pwmAdv) {
       var pdt = (this.vtime - (this._pwmAdvLastV || 0)) * 1000;
@@ -28763,7 +28961,8 @@ void main(void)
     ['T3H', 0xD4], ['T3L', 0xD5], ['T2H', 0xD6], ['T2L', 0xD7],
     ['ADCCFG', 0xDE], ['P7M1', 0xE1], ['P7M0', 0xE2],
     ['CMPCR1', 0xE6], ['CMPCR2', 0xE7], ['P6', 0xE8], ['AUXINTIF', 0xEF],
-    ['B', 0xF0], ['IAP_TPS', 0xF5], ['P7', 0xF8]
+    ['B', 0xF0], ['IAP_TPS', 0xF5], ['P7', 0xF8],
+    ['USBCON', 0xF4], ['USBDAT', 0xEC], ['USBCLK', 0xDC], ['USBADR', 0xFC]
   ];
 
   var STC8H_C51_BITS = [
@@ -28783,10 +28982,10 @@ void main(void)
     ['ET2', '0x04'], ['ESPI', '0x02'], ['ES2', '0x01'],
     ['T2IF', '0x01'], ['T3IF', '0x02'], ['T4IF', '0x04'],
     ['T0CLKO', '0x01'], ['T1CLKO', '0x02'], ['T2CLKO', '0x04'],
-    ['T3CLKO', '0x08'], ['T4CLKO', '0x80'],
+    ['T3CLKO', '0x01'], ['T4CLKO', '0x10'], ['T3T4SEL', '0x01'],
     ['T3R', '0x08'], ['T3_C_T', '0x04'], ['T3x12', '0x02'],
     ['T4R', '0x80'], ['T4_C_T', '0x40'], ['T4x12', '0x20'],
-    ['EAXFR', '0x80'],
+    ['EAXFR', '0x80'], ['ENUSB', '0x80'], ['USBRST', '0x40'], ['PUEN', '0x10'],
     ['ADC_POWER', '0x80'], ['ADC_START', '0x40'], ['ADC_FLAG', '0x20']
   ];
 
@@ -28798,7 +28997,7 @@ void main(void)
     ['I2CCFG', 0xFE80], ['I2CMSCR', 0xFE81], ['I2CMSST', 0xFE82], ['I2CSLST', 0xFE83],
     ['I2CSLADR', 0xFE85], ['I2CTXD', 0xFE86], ['I2CRXD', 0xFE87],
     ['TM2PS', 0xFEA2], ['TM3PS', 0xFEA3], ['TM4PS', 0xFEA4],
-    ['ADCTIM', 0xFEA8], ['T3T4PIN', 0xFEAC], ['ADCEXCFG', 0xFEAD],
+    ['ADCTIM', 0xFEA8], ['T3T4PIN', 0xFEAC], ['ADCEXCFG', 0xFEAD], ['CMPEXCFG', 0xFEAE],
     ['MD3', 0xFCF0], ['MD2', 0xFCF1], ['MD1', 0xFCF2], ['MD0', 0xFCF3],
     ['MD5', 0xFCF4], ['MD4', 0xFCF5], ['ARCON', 0xFCF6], ['OPCON', 0xFCF7],
     /* 高级 PWM：PWMA 0xFEC0 起，PWMB 0xFEE0 起 */
@@ -28823,7 +29022,7 @@ void main(void)
   function stc8hC51Header() {
     var out = '/* MCU 实验台导出：STC8H8K64U 的 C51 寄存器头。\n'
       + '   覆盖 P0～P7、端口模式、T0～T4、UART1～4、SPI、I2C、ADC、\n'
-      + '   PWMA/PWMB、MDU16、看门狗、IAP/EEPROM 与比较器。\n'
+      + '   PWMA/PWMB、MDU16、USB 基础 SFR、看门狗、IAP/EEPROM 与比较器（含 CMPEXCFG）。\n'
       + '   地址按芯片资料整理；访问 0xFC00 起的 XFR 前先 P_SW2 |= 0x80。 */\n'
       + '#ifndef C51LAB_STC8H8K64U_H\n'
       + '#define C51LAB_STC8H8K64U_H\n\n'
@@ -29324,15 +29523,18 @@ void main(void)
         ['SPSTAT', 0xCD], ['SPCTL', 0xCE], ['SPDAT', 0xCF],
         ['IAP_DATA', 0xC2], ['IAP_ADDRH', 0xC3], ['IAP_ADDRL', 0xC4],
         ['IAP_CMD', 0xC5], ['IAP_TRIG', 0xC6], ['IAP_CONTR', 0xC7], ['IAP_TPS', 0xF5],
-        ['CMPCR1', 0xE6], ['CMPCR2', 0xE7]
+        ['CMPCR1', 0xE6], ['CMPCR2', 0xE7],
+        ['USBCON', 0xF4], ['USBDAT', 0xEC], ['USBCLK', 0xDC], ['USBADR', 0xFC]
       ],
       aliases: [['T0L', 'TL0'], ['T0H', 'TH0'], ['T1L', 'TL1'], ['T1H', 'TH1']],
       macros: [['ET3', '0x20'], ['ET4', '0x40'], ['ES3', '0x08'], ['ES4', '0x10'],
         ['ET2', '0x04'], ['ESPI', '0x02'], ['ES2', '0x01'],
         ['T2IF', '0x01'], ['T3IF', '0x02'], ['T4IF', '0x04'],
+        ['T3CLKO', '0x01'], ['T4CLKO', '0x10'], ['T3T4SEL', '0x01'],
         ['T3R', '0x08'], ['T3_C_T', '0x04'], ['T3x12', '0x02'],
         ['T4R', '0x80'], ['T4_C_T', '0x40'], ['T4x12', '0x20'],
-        ['EAXFR', '0x80'], ['ADC_POWER', '0x80'], ['ADC_START', '0x40'], ['ADC_FLAG', '0x20']],
+        ['EAXFR', '0x80'], ['ENUSB', '0x80'], ['USBRST', '0x40'], ['PUEN', '0x10'],
+        ['ADC_POWER', '0x80'], ['ADC_START', '0x40'], ['ADC_FLAG', '0x20']],
       xdataComment: '\n/* 扩展 SFR 区（0xFC00～0xFFFF）：__sfr __at 只支持 80H~FFH，\n'
         + '   这里用绝对地址的 __xdata 指针宏代替；访问前先 P_SW2 |= 0x80（EAXFR=1）。 */\n',
       xdataMacros: [
@@ -29351,6 +29553,7 @@ void main(void)
         ['TM2PS', 'unsigned char', 0xFEA2], ['TM3PS', 'unsigned char', 0xFEA3],
         ['TM4PS', 'unsigned char', 0xFEA4], ['ADCTIM', 'unsigned char', 0xFEA8],
         ['T3T4PIN', 'unsigned char', 0xFEAC], ['ADCEXCFG', 'unsigned char', 0xFEAD],
+        ['CMPEXCFG', 'unsigned char', 0xFEAE],
         ['MD3', 'unsigned char', 0xFCF0], ['MD2', 'unsigned char', 0xFCF1],
         ['MD1', 'unsigned char', 0xFCF2], ['MD0', 'unsigned char', 0xFCF3],
         ['MD5', 'unsigned char', 0xFCF4], ['MD4', 'unsigned char', 0xFCF5],
@@ -29655,7 +29858,7 @@ void main(void)
     } else if (chip.id === 'stc8h8k64u') {
       chipHeaderText = '## STC8H 芯片头\n\n'
         + '本包附带 `include/STC8H8K64U.H`，按芯片资料提供 STC8H 扩展 SFR'
-        + '（`P4`～`P7`、端口模式、T0～T4、`S2CON`～`S4CON`、SPI、ADC、IAP、比较器等）'
+        + '（`P4`～`P7`、端口模式、T0～T4 与时钟输出、`S2CON`～`S4CON`、SPI、ADC、IAP、USB 基础 SFR、比较器 `CMPEXCFG` 等）'
         + '以及时钟、IO 上拉、I2C、定时器预分频、ADC 时序和 MDU16 的 XFR 绝对地址宏。'
         + '标准 8051 SFR 来自 `<8051.h>`；访问 XFR 前需置 `P_SW2 |= 0x80`。'
         + '源码可直接 `#include <STC8H8K64U.H>`，不要重复声明同名 `sfr` / `sbit`。\n\n';
@@ -30276,6 +30479,12 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     '已发': 'Sent', '收发中': 'TX/RX',
     '片内 ADC': 'On-chip ADC',
     '比较器': 'Comparator',
+    '正端': 'CMP+', '负端': 'CMP−', '迟滞': 'Hysteresis',
+    '上拉': 'Pull-up',
+    'USB 从机 · 基础寄存器': 'USB device · Basic registers',
+    'ENUSB=0 · USBCON.ENUSB+PUEN 接入，USBADR/USBDAT 间址访问 SIE': 'ENUSB=0 · Set USBCON.ENUSB+PUEN to attach; access SIE through USBADR/USBDAT',
+    'T0/T1/T2 由 INTCLKO 使能；T3/T4 在 T4T3M，T3T4PIN=1 时切到 P0.1/P0.3': 'T0/T1/T2 are enabled by INTCLKO; T3/T4 live in T4T3M and move to P0.1/P0.3 when T3T4PIN=1',
+    '打开比较器 + T3 时钟输出 + USB 示例工程（STC8H）': 'Open Comparator + T3 clock output + USB example (STC8H)',
     '单总线': '1-Wire',
     '寄存器': 'Registers',
     '运行后显示 TMOD / TCON / IE 等寄存器的值和每一位': 'Run to show TMOD / TCON / IE register values and bits',
@@ -32117,12 +32326,19 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
           gTitle.textContent = chipExt.id === 'stc8h8k64u' ? 'STC8H 片内'
             : (chipExt.family === '8051' && /^stc8/.test(chipExt.id) ? 'STC8 片内' : 'STC15 / STC12 片内');
         }
-        /* STC8H 没有 PCA/CCP：把整组 PCA 相关卡片收起来，避免只剩空壳 */
+        /* STC8H 没有 PCA/CCP；时钟输出卡片按芯片是否配置 clockOut 单独决定显隐 */
         var hasPca = !!chipExt.pca;
-        ['dev-pca-card', 'dev-ccp-card', 'dev-softpwm-card', 'dev-clock-card'].forEach(function (cid) {
+        var hasClockOut = !!(chipExt.clockOut && Object.keys(chipExt.clockOut).length);
+        ['dev-pca-card', 'dev-ccp-card', 'dev-softpwm-card'].forEach(function (cid) {
           var cel = $(cid);
           if (cel && cel.hidden !== !hasPca) cel.hidden = !hasPca;
         });
+        var clockCard = $('dev-clock-card');
+        if (clockCard && clockCard.hidden !== !(hasPca || hasClockOut)) {
+          clockCard.hidden = !(hasPca || hasClockOut);
+        }
+        var clockNote = $('clock-note');
+        if (clockNote) clockNote.hidden = chipExt.id !== 'stc8h8k64u';
         var pcaCount = chipExt.pca ? chipExt.pca.modules.length : 0;
         var anyPwm = false;
         var ccpPins = vm && vm.pcaPins ? vm.pcaPins() : ['P1.1', 'P1.0', 'P3.7'];
@@ -32284,10 +32500,20 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
               if (!cmp || !cmp.enabled) cmpN.textContent = 'CMPEN=0 · 未启用';
               else {
                 var mvText = function (mv) { return mv >= 1000 ? (mv / 1000).toFixed(2) + 'V' : mv + 'mV'; };
-                cmpN.textContent = 'CMP+ ' + mvText(cmp.plusMv) + (cmp.result ? ' > ' : ' < ')
-                  + 'CMP- ' + mvText(cmp.minusMv)
+                cmpN.textContent = 'CMP+ ' + (cmp.plusSrc ? cmp.plusSrc + ' ' : '') + mvText(cmp.plusMv)
+                  + (cmp.result ? ' > ' : ' < ') + 'CMP- ' + (cmp.minusSrc ? cmp.minusSrc + ' ' : '')
+                  + mvText(cmp.minusMv)
                   + (cmp.output ? ' · 出 ' + cmp.outPin : ' · 只读 CMPRES');
               }
+            }
+            var cmpExtRow = $('cmp-ext-row');
+            var cmpHasExt = !!(chipExt.cmp && chipExt.cmp.extReg);
+            if (cmpExtRow) cmpExtRow.hidden = !cmpHasExt;
+            if (cmpHasExt) {
+              var cpS = $('cmp-plus-src'), cmS = $('cmp-minus-src'), chS = $('cmp-hyst');
+              if (cpS) cpS.textContent = cmp ? cmp.plusSrc : '—';
+              if (cmS) cmS.textContent = cmp ? cmp.minusSrc : '—';
+              if (chS) chS.textContent = cmp ? (cmp.hysteresisMv + ' mV') : '—';
             }
             var l5 = $('l5-out');
             if (l5) {
@@ -32338,6 +32564,44 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
             if (u34Out) {
               u34Out.textContent = !anyU34Tx ? '未发' : (anyU34 ? '收发中' : '已发');
               if (u34Out.classList) u34Out.classList.toggle('is-idle', !anyU34Tx);
+            }
+          }
+        }
+
+        /* STC8H USB 从机基础寄存器：USBCON/USBADR/USBDAT 与 SIE 摘要 */
+        var usbCard = $('dev-usb-card');
+        if (usbCard) {
+          var hasUsb = !!chipExt.usb;
+          if (usbCard.hidden !== !hasUsb) usbCard.hidden = !hasUsb;
+          if (hasUsb) {
+            var usb = vm && vm.usbInfo ? vm.usbInfo() : null;
+            var usbOut = $('usb-out');
+            var usbPill = !usb ? '未连接' : (usb.attached ? '已接入' : (usb.enabled ? '已使能' : '停'));
+            if (usbOut) {
+              usbOut.textContent = usbPill;
+              if (usbOut.classList) usbOut.classList.toggle('is-idle', !(usb && usb.enabled));
+            }
+            var setTxt = function (id, val) { var el = $(id); if (el) el.textContent = val; };
+            if (usb) {
+              setTxt('usb-con', '0x' + hexPad(usb.con, 2));
+              setTxt('usb-pullup', usb.pullup ? '开' : '关');
+              setTxt('usb-faddr', '0x' + hexPad(usb.faddr, 2));
+              setTxt('usb-adr', '0x' + hexPad(usb.adr, 2));
+              setTxt('usb-dat', '0x' + hexPad(usb.dat, 2));
+              setTxt('usb-ie', 'INTRUSBE 0x' + hexPad(usb.intrUsbE, 2));
+              setTxt('usb-power', '0x' + hexPad(usb.power, 2));
+              setTxt('usb-intr', '0x' + hexPad(usb.intrUsb, 2));
+              setTxt('usb-frame', '0x' + hexPad(usb.frame & 0x7FF, 3));
+              setTxt('usb-inmaxp', '0x' + hexPad(usb.inmaxp, 2));
+              setTxt('usb-index', '0x' + hexPad(usb.index, 2));
+              setTxt('usb-pending', '挂起中断 0x' + hexPad(usb.pendingUsb, 2));
+              setTxt('usb-note', (usb.attached ? 'ENUSB+PUEN=1 · 已接入主机' : (usb.enabled ? 'ENUSB=1 · 等待 PUEN 上拉' : 'ENUSB=0 · 未使能'))
+                + ' · 读 ' + usb.reads + ' 次 · 写 ' + usb.writes + ' 次 · SIE 复位 ' + usb.resets + ' 次');
+            } else {
+              ['usb-con', 'usb-faddr', 'usb-adr', 'usb-dat', 'usb-power', 'usb-intr', 'usb-inmaxp', 'usb-index'].forEach(function (uid) { setTxt(uid, '—'); });
+              setTxt('usb-pullup', '关'); setTxt('usb-ie', 'INTRUSBE —'); setTxt('usb-frame', '—');
+              setTxt('usb-pending', '挂起中断 —');
+              setTxt('usb-note', 'ENUSB=0 · USBCON.ENUSB+PUEN 接入，USBADR/USBDAT 间址访问 SIE');
             }
           }
         }
@@ -32784,13 +33048,14 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
           ? '占空 ' + (sw.duty * 100).toFixed(1) + '%' : '占空 —';
         if (swHz) swHz.textContent = sw ? fmtHz(sw.hz) : '—';
 
-        /* 可编程时钟输出：T0/T1/T2 溢出二分频 + SysClkO 状态 */
+        /* 可编程时钟输出：T0~T4（溢出二分频）+ SysClkO 状态 */
         var clk = vm && vm.clockOutSnapshot ? vm.clockOutSnapshot() : [];
         var clkOut = $('clock-out'), anyClk = false;
         for (var ki = 0; ki < clk.length; ki++) {
           var ck = clk[ki];
           if (!ck) continue;
-          var suffix = ck.name === 'SYS' ? 's' : String(ki);
+          var suffix = ck.name === 'SYS' ? 's'
+            : (ck.name.charAt(0) === 'T' ? ck.name.slice(1) : String(ki));
           var ckPin = $('clock-p' + suffix), ckMode = $('clock-m' + suffix),
             ckVal = $('clock-v' + suffix);
           if (ckPin) ckPin.textContent = ck.pin;
@@ -32798,10 +33063,10 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
           if (ckVal) ckVal.textContent = ck.on ? fmtHz(ck.hz) : '—';
           if (ck.on) anyClk = true;
         }
-        /* 没有对应定时器的行收起来：STC12 只有 T0/T1，没有 T2 和 SysClkO */
-        for (var cri = 0; cri < 3; cri++) {
+        /* 没有对应定时器的行收起来：STC12 只有 T0/T1，STC8H 才有 T3/T4 */
+        for (var cri = 0; cri < 5; cri++) {
           var cr = $('clock-p' + cri);
-          var hasRow = !!clk[cri];
+          var hasRow = !!clk.some(function (c) { return c && c.name === 'T' + cri; });
           if (cr && cr.parentNode) cr.parentNode.hidden = !hasRow;
           if (!hasRow) {
             if (cr) cr.textContent = '—';
@@ -35966,6 +36231,7 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     { id: 'proj-epwm-demo', label: '打开增强型 PWM 示例工程（STC8）' },
       { id: 'proj-epwm-adc-demo', label: '打开 PWM 触发 ADC 示例工程（STC8）' },
       { id: 'proj-stc8h-demo', label: '打开高级 PWM + MDU 示例工程（STC8H）' },
+      { id: 'proj-stc8h-cmp-demo', label: '打开比较器 + T3 时钟输出 + USB 示例工程（STC8H）' },
       { id: 'proj-close', label: '关闭工程，回到空白工程' }
     ];
   }
@@ -36031,6 +36297,7 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     if (id === 'proj-i2c-demo') { openI2cDemo(); return; }
     if (id === 'proj-epwm-demo') { openEpwmDemo(); return; }
     if (id === 'proj-stc8h-demo') { openStc8hDemo(); return; }
+      if (id === 'proj-stc8h-cmp-demo') { openStc8hCmpDemo(); return; }
     if (id === 'proj-epwm-adc-demo') { openEpwmAdcDemo(); return; }
     if (id === 'proj-close') { closeProject(); return; }
     if (id === 'fs-save') {
@@ -39988,6 +40255,79 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     renderDebug();
     setPage('board');
     log('STC8H 示例已载入并开始运行：看右侧「高级 PWM · PWMA / PWMB」「MDU16 乘除法器」「串口 3 / 4」三张卡片。', 'dim');
+  }
+
+  /* STC8H8K64U 示例 2：B 版比较器（P3.7 对内部 1.19 V，CMPO 从 P3.4 输出）、
+     T3 时钟输出（P0.5，62.5 kHz）与 USB 接入/设地址（USBCON/USBADR/USBDAT）。 */
+  var STC8H_CMP_DEMO_CODE = [
+    '/* STC8H8K64U 示例：B 版比较器 4P2N（P3.7 对内部 1.19 V，CMPO 出 P3.4）、',
+    '   T3 溢出时钟输出 62.5 kHz（P0.5）、USB 接入并把设备地址设为 0x15。 */',
+    '#include <reg52.h>',
+    '',
+    'sfr P_SW2  = 0xBA;',
+    'sfr CMPCR1 = 0xE6;',
+    'sfr CMPCR2 = 0xE7;',
+    'sfr T3H    = 0xD4;',
+    'sfr T3L    = 0xD5;',
+    'sfr T4T3M  = 0xD1;',
+    'sfr USBCON = 0xF4;',
+    'sfr USBDAT = 0xEC;',
+    'sfr USBADR = 0xFC;',
+    'sfr USBCLK = 0xDC;',
+    '',
+    '#define CMPEXCFG (*(unsigned char volatile xdata *)0xFEAE)',
+    '#define TM3PS    (*(unsigned char volatile xdata *)0xFEA3)',
+    '',
+    'void main(void)',
+    '{',
+    '    P_SW2 = 0x80;               /* EAXFR=1：打开 XFR 访问 */',
+    '    TM3PS = 0x00;',
+    '',
+    '    /* B 版比较器：CMPPS=00 选 P3.7，CMPNS=1 选内部 1.19 V；CHYS=00 迟滞 0 mV */',
+    '    P3 = 0x80;                  /* P3.7 = 1 → CMP+ ≈ 5 V > 1.19 V */',
+    '    CMPEXCFG = 0x04;',
+    '    CMPCR2 = 0x40;              /* 输出不反相 */',
+    '    CMPCR1 = 0x82;              /* CMPEN=1、CMPOE=1 → CMPO 出 P3.4 */',
+    '',
+    '    /* T3：默认 12T，0xFFF0 起 16 个计数溢出（8 µs），二分频输出 62.5 kHz */',
+    '    T3H = 0xFF; T3L = 0xF0;',
+    '    T4T3M = 0x09;               /* T3R=1、T3CLKO=1 → P0.5 */',
+    '',
+    '    /* USB：48 MHz 时钟、ENUSB+PUEN 接入主机，再经 USBADR/USBDAT 写 FADDR */',
+    '    USBCLK = 0x20;',
+    '    USBCON = 0x90;              /* ENUSB=1、PUEN=1 */',
+    '    USBADR = 0x00;              /* FADDR */',
+    '    USBDAT = 0x95;              /* UPDATE=1，设备地址 0x15 */',
+    '',
+    '    while (1) {',
+    '    }',
+    '}'
+  ].join('\n');
+
+  function openStc8hCmpDemo() {
+    flushSave();
+    openBlankProject(true, 'stc8h8k64u');
+    project.name = 'STC8H 示例：比较器 B + T3 时钟 + USB';
+    var f = fileOf('main.c');
+    if (f) { f.content = STC8H_CMP_DEMO_CODE; f.dirty = false; }
+    setCodeValue(STC8H_CMP_DEMO_CODE);
+    histReset('main.c', STC8H_CMP_DEMO_CODE);
+    refreshGutter();
+    paintCode();
+    saveProject();
+    buildLine('STC8H 示例：B 版比较器 P3.7 对 1.19 V（CMPO 出 P3.4）、T3 输出 62.5 kHz 到 P0.5、USB 设地址 0x15。', 'dim');
+    state = 'stopped';
+    if (!build()) {
+      setPage('code');
+      return;
+    }
+    state = 'running';
+    pausedAtBp = false;
+    setStatus('running', '运行中');
+    updateButtons();
+    renderDebug();
+    setPage('board');
+    log('STC8H 示例已载入并开始运行：看右侧「看门狗 · EEPROM · 比较器」「可编程时钟输出」「USB 从机 · 基础寄存器」三张卡片。', 'dim');
   }
 
   /* ETADC 示例：PWM 计数器走到 TADC 时硬件自己发 ADC 启动，软件只管读结果，

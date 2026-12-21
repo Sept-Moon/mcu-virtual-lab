@@ -523,6 +523,15 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <div class="dev-meta"><span>看门狗 <b id="wdt-state">关</b></span><span id="wdt-note">PS=000 · 32.8 ms</span></div>
               <div class="dev-meta"><span>EEPROM <b id="iap-state">—</b></span><span id="iap-note">IAP 未启用</span></div>
               <div class="dev-meta"><span>比较器 <b id="cmp-state">—</b></span><span id="cmp-note">CMP+ P3.7 · CMP- 1.344V</span></div>
+              <div class="dev-meta" id="cmp-ext-row" hidden><span>正端 <b id="cmp-plus-src">P3.7</b></span><span>负端 <b id="cmp-minus-src">P3.6</b></span><span>迟滞 <b id="cmp-hyst">0 mV</b></span></div>
+            </div>
+            <div class="dev-card" id="dev-usb-card" hidden>
+              <div class="dev-head"><b>USB 从机 · 基础寄存器</b><span id="usb-out" class="dev-pill is-idle">未连接</span></div>
+              <div class="dev-meta"><span>USBCON <b id="usb-con">0x00</b></span><span>上拉 <b id="usb-pullup">关</b></span><span>地址 <b id="usb-faddr">0x00</b></span></div>
+              <div class="dev-meta"><span>USBADR <b id="usb-adr">0x00</b></span><span>USBDAT <b id="usb-dat">0x00</b></span><span id="usb-ie">INTRUSBE 0x00</span></div>
+              <div class="dev-meta"><span>POWER <b id="usb-power">0x00</b></span><span>INTRUSB <b id="usb-intr">0x00</b></span><span>FRAME <b id="usb-frame">0</b></span></div>
+              <div class="dev-meta"><span>INMAXP <b id="usb-inmaxp">0x00</b></span><span>INDEX <b id="usb-index">0x00</b></span><span id="usb-pending">挂起中断 0x00</span></div>
+              <div class="dev-note" id="usb-note">ENUSB=0 · USBCON.ENUSB+PUEN 接入，USBADR/USBDAT 间址访问 SIE</div>
             </div>
             <div class="dev-card" id="dev-mdu-card" hidden>
               <div class="dev-head"><b>MDU16 乘除法器</b><span id="mdu-out" class="dev-pill is-idle">停</span></div>
@@ -646,7 +655,10 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <div class="dev-ccp-row"><span>T0</span><b id="clock-p0">P3.5</b><em id="clock-m0">—</em><b id="clock-v0">—</b></div>
               <div class="dev-ccp-row"><span>T1</span><b id="clock-p1">P3.4</b><em id="clock-m1">—</em><b id="clock-v1">—</b></div>
               <div class="dev-ccp-row"><span>T2</span><b id="clock-p2">P3.0</b><em id="clock-m2">—</em><b id="clock-v2">—</b></div>
+              <div class="dev-ccp-row" hidden><span>T3</span><b id="clock-p3">P0.5</b><em id="clock-m3">—</em><b id="clock-v3">—</b></div>
+              <div class="dev-ccp-row" hidden><span>T4</span><b id="clock-p4">P0.7</b><em id="clock-m4">—</em><b id="clock-v4">—</b></div>
               <div class="dev-ccp-row"><span>Sys</span><b id="clock-ps">P5.4</b><em id="clock-ms">—</em><b id="clock-vs">—</b></div>
+              <div class="dev-note" id="clock-note" hidden>T0/T1/T2 由 INTCLKO 使能；T3/T4 在 T4T3M，T3T4PIN=1 时切到 P0.1/P0.3</div>
             </div>
             <div class="dev-card" id="dev-t2-card" hidden>
               <div class="dev-head"><b>定时器 T2 · 外部计数</b><span id="t2-out" class="dev-pill is-idle">停</span></div>

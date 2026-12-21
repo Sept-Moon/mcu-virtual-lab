@@ -1,5 +1,38 @@
 # 更新记录
 
+## 2.3.40 — 2026-12-21（STC8H8K64U 补齐：比较器 B 版 · T3/T4 时钟输出 · USB 基础寄存器 · 引脚冲突检查）
+
+把第六颗芯片从预览继续补齐：B 版 4P2N 比较器、T0～T4 可编程时钟输出（接入外部引脚波形与板级卡片）、USB 从机基础寄存器/连接状态面板与第二套示例工程；`pinConflicts` 同步覆盖高级 PWM、UART3/4、硬件 I2C、时钟输出与比较器 B 的物理脚。
+
+### 内核与外设（`src/vm.js`）
+
+- 时钟输出：STC8H 核表 `clockOut` 扩为 T0～T4 五项（T0 `INTCLKO.0`→P3.5、T1 `.1`→P3.4、T2 `.2`→P3.0、T3 `T4T3M.0`→P0.5、T4 `T4T3M.4`→P0.7）；T3/T4 受 `T3T4PIN` 控制切到 P0.1/P0.3，写该寄存器后立即改道；新增 `clockOutPin()/clockOutOn()` 统一解析脚位与使能，`serviceTimers` 按溢出率 ÷ 2 逐拍翻转引脚，`clockOutSnapshot` 按 `core.timerOrder` 输出五行。
+- 比较器 B 版 4P2N：新增 XFR 别名 `CMPEXCFG`（0xFEAE）与复位值；`CMPPS[1:0]` 选 CMP+（P3.7 / P5.0 / P5.1 / ADC）、`CMPNS` 选 CMP-（P3.6 / 内部 1.190 V REF）、`CHYS[7:6]` 选 0/10/20/30 mV 迟滞；`cmpInputs()` 解析输入源，`cmpMillovolt` 与 `cmpInfo()` 改用新模型并返回输入源、迟滞与摘要；STC8H 不再按 `CMPCR1.PIS/NIS` 选输入。
+- USB 从机基础模型：`USBCON`(0xF4)、`USBADR`(0xFC)、`USBDAT`(0xEC)、`USBCLK`(0xDC，复位 0x20) 入 SFR 表；`USBCON.ENUSB+PUEN` 接入置 `INTRUSB.RSTIF`、撤下断开并清 FADDR；`USBRST` 复位 SIE；`USBADR.7=1` 读 SIE 并自清 BUSY，AUTORD 自动递增；`USBDAT` 写入 `FADDR`（bit7 自清）、写 1 清 `INTRIN1/INTROUT1/INTRUSB` 标志、其余入寄存器；11 位 `FRAME` 随虚拟毫秒推进；`usbInfo()` 向界面输出完整摘要。
+- 引脚冲突：`pwmAdvGroupInfo` 每通道补 `oeP/oeN`，按 PWMA/PWMB 三组引脚报 `PWMn 输出`/`PWMnN 互补输出`；UART3/4 报 `串口3/4 接收/发送`；硬件 I2C 报 `I2C SCL/SDA`；时钟输出统一报 `Tn 时钟输出`；B 版比较器启用时占用 `CMP+`/`CMP-` 物理脚。
+
+### 导出（`src/toolchain-export.js`）
+
+- 修正 2.3.39 遗留错误：C51 头 `T3CLKO/T4CLKO` 掩码改为 `0x01/0x10`（原误写成与 T3R/T4R 重复的 `0x08/0x80`），补 `T3T4SEL`、`ENUSB`、`USBRST`、`PUEN`。
+- C51 / SDCC 头补 `USBCON/USBADR/USBDAT/USBCLK` 与 XFR `CMPEXCFG 0xFEAE`；导出头注释同步写明 USB 基础 SFR 与比较器扩展配置。
+
+### 板级 UI 与示例
+
+- 「可编程时钟输出」卡片新增 T3/T4 两行（仅 STC8H 显示）与说明行（INTCLKO / T4T3M / T3T4PIN），STC8H 下与既有 T0～T2 一起显示；切回 STC8A 时 T3/T4 行收起但卡片保留。
+- 比较器卡片新增「正端 / 负端 / 迟滞」一行（仅 B 版芯片显示），摘要行写明 `CMP+ P3.7 5.00V > CMP- REF 1.19V · 出 P3.4`。
+- 新增「USB 从机 · 基础寄存器」卡片（仅 STC8H 显示）：接入状态、USBCON、上拉、地址、USBADR/USBDAT、POWER、INTRUSB、FRAME、INMAXP、INDEX、挂起中断与读写/复位计数。
+- 工程菜单新增「打开比较器 + T3 时钟输出 + USB 示例工程（STC8H）」：P3.7 对内部 1.19 V、CMPO 出 P3.4、T3 输出 62.5 kHz 到 P0.5、USBCON=0x90 接入主机并设地址 0x15。
+
+### 测试、文档与版本
+
+- `test-chip8h.js` 扩至 135 条：比较器段改写为 B 版，新增时钟输出、USB 基础寄存器、引脚冲突与导出头断言。
+- `tools/check-chip8h-ui.js` 扩至 30 条：新增 T3/T4 与 USB 卡片显隐、比较器 B 字段、第二套示例运行结果与切回 STC8A 的回归断言；重新生成 3 张旧截图并新增 `stc8h-cmp-usb.png`、`stc8h-clock.png`。
+- `docs/chips/stc8h8k64u.md`、README / README.en、`docs/chip-architecture.md` 同步 2.3.40 口径与剩余边界；`package.json` / `package-lock.json` 升 `2.3.40`，`sw.js` 缓存升 `c51lab-v90`。
+
+### 已知边界
+
+- USB 只做基础寄存器与连接/复位/帧号状态，不做枚举、端点 CSR0/COUNT0/OUTMAXP 与数据收发，USB 中断只进入挂起摘要，不派发到 ISR；`IAP_TPS` 不影响模拟耗时；EAXFR 对按名访问的 XFR 别名仍保持宽松。
+
 ## 2.3.39 — 2026-12-21（第六颗芯片 STC8H8K64U：T3/T4 · UART3/4 · 高级 PWM PWMA/PWMB · MDU16 · 15+1 路 ADC）
 
 这一版新增第六颗可切换预览芯片 **STC8H8K64U**（24 MHz、纯 1T、64 KB Flash / 256 B IRAM / 8 KB XRAM、LQFP64）：内核接入 P0～P7、T0～T4、UART1～4、SPI 与硬件 I2C 四组引脚、15+1 路 12 位 ADC（通道 15 内部 1.190 V 基准）、高级 PWM PWMA/PWMB 各 4 通道（互补 N、死区 DTR、MOE、引脚组切换、中断 26/27）、MDU16 硬件乘除法器、看门狗、IAP/EEPROM 与模拟比较器；C51 / SDCC 头文件、板级卡片、示例工程与浏览器验收一并补齐。

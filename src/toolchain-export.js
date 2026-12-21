@@ -312,7 +312,8 @@
     ['T3H', 0xD4], ['T3L', 0xD5], ['T2H', 0xD6], ['T2L', 0xD7],
     ['ADCCFG', 0xDE], ['P7M1', 0xE1], ['P7M0', 0xE2],
     ['CMPCR1', 0xE6], ['CMPCR2', 0xE7], ['P6', 0xE8], ['AUXINTIF', 0xEF],
-    ['B', 0xF0], ['IAP_TPS', 0xF5], ['P7', 0xF8]
+    ['B', 0xF0], ['IAP_TPS', 0xF5], ['P7', 0xF8],
+    ['USBCON', 0xF4], ['USBDAT', 0xEC], ['USBCLK', 0xDC], ['USBADR', 0xFC]
   ];
 
   var STC8H_C51_BITS = [
@@ -332,10 +333,10 @@
     ['ET2', '0x04'], ['ESPI', '0x02'], ['ES2', '0x01'],
     ['T2IF', '0x01'], ['T3IF', '0x02'], ['T4IF', '0x04'],
     ['T0CLKO', '0x01'], ['T1CLKO', '0x02'], ['T2CLKO', '0x04'],
-    ['T3CLKO', '0x08'], ['T4CLKO', '0x80'],
+    ['T3CLKO', '0x01'], ['T4CLKO', '0x10'], ['T3T4SEL', '0x01'],
     ['T3R', '0x08'], ['T3_C_T', '0x04'], ['T3x12', '0x02'],
     ['T4R', '0x80'], ['T4_C_T', '0x40'], ['T4x12', '0x20'],
-    ['EAXFR', '0x80'],
+    ['EAXFR', '0x80'], ['ENUSB', '0x80'], ['USBRST', '0x40'], ['PUEN', '0x10'],
     ['ADC_POWER', '0x80'], ['ADC_START', '0x40'], ['ADC_FLAG', '0x20']
   ];
 
@@ -347,7 +348,7 @@
     ['I2CCFG', 0xFE80], ['I2CMSCR', 0xFE81], ['I2CMSST', 0xFE82], ['I2CSLST', 0xFE83],
     ['I2CSLADR', 0xFE85], ['I2CTXD', 0xFE86], ['I2CRXD', 0xFE87],
     ['TM2PS', 0xFEA2], ['TM3PS', 0xFEA3], ['TM4PS', 0xFEA4],
-    ['ADCTIM', 0xFEA8], ['T3T4PIN', 0xFEAC], ['ADCEXCFG', 0xFEAD],
+    ['ADCTIM', 0xFEA8], ['T3T4PIN', 0xFEAC], ['ADCEXCFG', 0xFEAD], ['CMPEXCFG', 0xFEAE],
     ['MD3', 0xFCF0], ['MD2', 0xFCF1], ['MD1', 0xFCF2], ['MD0', 0xFCF3],
     ['MD5', 0xFCF4], ['MD4', 0xFCF5], ['ARCON', 0xFCF6], ['OPCON', 0xFCF7],
     /* 高级 PWM：PWMA 0xFEC0 起，PWMB 0xFEE0 起 */
@@ -372,7 +373,7 @@
   function stc8hC51Header() {
     var out = '/* MCU 实验台导出：STC8H8K64U 的 C51 寄存器头。\n'
       + '   覆盖 P0～P7、端口模式、T0～T4、UART1～4、SPI、I2C、ADC、\n'
-      + '   PWMA/PWMB、MDU16、看门狗、IAP/EEPROM 与比较器。\n'
+      + '   PWMA/PWMB、MDU16、USB 基础 SFR、看门狗、IAP/EEPROM 与比较器（含 CMPEXCFG）。\n'
       + '   地址按芯片资料整理；访问 0xFC00 起的 XFR 前先 P_SW2 |= 0x80。 */\n'
       + '#ifndef C51LAB_STC8H8K64U_H\n'
       + '#define C51LAB_STC8H8K64U_H\n\n'
@@ -873,15 +874,18 @@
         ['SPSTAT', 0xCD], ['SPCTL', 0xCE], ['SPDAT', 0xCF],
         ['IAP_DATA', 0xC2], ['IAP_ADDRH', 0xC3], ['IAP_ADDRL', 0xC4],
         ['IAP_CMD', 0xC5], ['IAP_TRIG', 0xC6], ['IAP_CONTR', 0xC7], ['IAP_TPS', 0xF5],
-        ['CMPCR1', 0xE6], ['CMPCR2', 0xE7]
+        ['CMPCR1', 0xE6], ['CMPCR2', 0xE7],
+        ['USBCON', 0xF4], ['USBDAT', 0xEC], ['USBCLK', 0xDC], ['USBADR', 0xFC]
       ],
       aliases: [['T0L', 'TL0'], ['T0H', 'TH0'], ['T1L', 'TL1'], ['T1H', 'TH1']],
       macros: [['ET3', '0x20'], ['ET4', '0x40'], ['ES3', '0x08'], ['ES4', '0x10'],
         ['ET2', '0x04'], ['ESPI', '0x02'], ['ES2', '0x01'],
         ['T2IF', '0x01'], ['T3IF', '0x02'], ['T4IF', '0x04'],
+        ['T3CLKO', '0x01'], ['T4CLKO', '0x10'], ['T3T4SEL', '0x01'],
         ['T3R', '0x08'], ['T3_C_T', '0x04'], ['T3x12', '0x02'],
         ['T4R', '0x80'], ['T4_C_T', '0x40'], ['T4x12', '0x20'],
-        ['EAXFR', '0x80'], ['ADC_POWER', '0x80'], ['ADC_START', '0x40'], ['ADC_FLAG', '0x20']],
+        ['EAXFR', '0x80'], ['ENUSB', '0x80'], ['USBRST', '0x40'], ['PUEN', '0x10'],
+        ['ADC_POWER', '0x80'], ['ADC_START', '0x40'], ['ADC_FLAG', '0x20']],
       xdataComment: '\n/* 扩展 SFR 区（0xFC00～0xFFFF）：__sfr __at 只支持 80H~FFH，\n'
         + '   这里用绝对地址的 __xdata 指针宏代替；访问前先 P_SW2 |= 0x80（EAXFR=1）。 */\n',
       xdataMacros: [
@@ -900,6 +904,7 @@
         ['TM2PS', 'unsigned char', 0xFEA2], ['TM3PS', 'unsigned char', 0xFEA3],
         ['TM4PS', 'unsigned char', 0xFEA4], ['ADCTIM', 'unsigned char', 0xFEA8],
         ['T3T4PIN', 'unsigned char', 0xFEAC], ['ADCEXCFG', 'unsigned char', 0xFEAD],
+        ['CMPEXCFG', 'unsigned char', 0xFEAE],
         ['MD3', 'unsigned char', 0xFCF0], ['MD2', 'unsigned char', 0xFCF1],
         ['MD1', 'unsigned char', 0xFCF2], ['MD0', 'unsigned char', 0xFCF3],
         ['MD5', 'unsigned char', 0xFCF4], ['MD4', 'unsigned char', 0xFCF5],
@@ -1204,7 +1209,7 @@
     } else if (chip.id === 'stc8h8k64u') {
       chipHeaderText = '## STC8H 芯片头\n\n'
         + '本包附带 `include/STC8H8K64U.H`，按芯片资料提供 STC8H 扩展 SFR'
-        + '（`P4`～`P7`、端口模式、T0～T4、`S2CON`～`S4CON`、SPI、ADC、IAP、比较器等）'
+        + '（`P4`～`P7`、端口模式、T0～T4 与时钟输出、`S2CON`～`S4CON`、SPI、ADC、IAP、USB 基础 SFR、比较器 `CMPEXCFG` 等）'
         + '以及时钟、IO 上拉、I2C、定时器预分频、ADC 时序和 MDU16 的 XFR 绝对地址宏。'
         + '标准 8051 SFR 来自 `<8051.h>`；访问 XFR 前需置 `P_SW2 |= 0x80`。'
         + '源码可直接 `#include <STC8H8K64U.H>`，不要重复声明同名 `sfr` / `sbit`。\n\n';
