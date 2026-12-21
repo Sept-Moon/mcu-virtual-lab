@@ -69,11 +69,16 @@
     return kind + '输出 · ' + speed;
   }
 
-  function tim2Pins(vm) {
+  function timerPins(vm) {
     var map = {};
-    for (var i = 0; i < 4; i++) {
-      var info = vm.tim2Channel(i);
-      map[info.port + info.pin] = { ch: i, enabled: info.enabled, duty: info.duty };
+    for (var id = 2; id <= 4; id++) {
+      for (var i = 0; i < 4; i++) {
+        var info = vm.timChannel ? vm.timChannel(id, i) : (id === 2 && vm.tim2Channel ? vm.tim2Channel(i) : null);
+        if (!info) continue;
+        map[info.port + info.pin] = {
+          timer: id, ch: i, enabled: info.enabled, duty: info.duty
+        };
+      }
     }
     return map;
   }
@@ -326,10 +331,12 @@
       for (var k = 1; k <= 3; k++) {
         setText('ba-u' + k + '-baud', '—');
         setText('ba-u' + k + '-tx', '0 B');
+        setText('ba-u' + k + '-rx', '收 0 B');
       }
       var rows0 = document.querySelectorAll('#board-arm .ba-uart-row');
       for (var r0 = 0; r0 < rows0.length; r0++) rows0[r0].classList.remove('on');
       paintEe(null);
+      renderTimers(null);
       return;
     }
 
@@ -373,6 +380,7 @@
       if (u.enabled) portsOn++;
       setText('ba-u' + n + '-baud', u.baud ? Math.round(u.baud) + ' 8N1' : '—');
       setText('ba-u' + n + '-tx', u.txCount + ' B');
+      setText('ba-u' + n + '-rx', '收 ' + u.rxCount + ' B');
       if (n === 1) setText('ba-baud', fmtBaud(u.baud));
       if (n === 2) setText('ba-baud2', fmtBaud(u.baud));
       if (n === 3) setText('ba-baud3', fmtBaud(u.baud));
@@ -384,7 +392,40 @@
     }
     var udot = $('ba-uart-dot');
     if (udot) udot.className = 'ba-dot' + (portsOn ? ' on' : '');
-    setText('ba-uart-tag', portsOn ? portsOn + ' 路使能' : '仅发送');
+    setText('ba-uart-tag', portsOn ? portsOn + ' 路使能' : '未使能');
+    renderTimers(vm);
+  }
+
+  /* TIM2 / TIM3 / TIM4 三颗定时器的频率、更新次数与四路通道占空比 */
+  function renderTimers(vm) {
+    var running = 0;
+    for (var id = 2; id <= 4; id++) {
+      var info = vm && vm.timerInfo ? vm.timerInfo(id) : null;
+      if (info && info.running) running++;
+      var tag = $('ba-t' + id + '-tag');
+      if (tag) {
+        var state = !info || !info.clock ? '未使能' : (!info.supported ? '不支持' : (info.running ? '运行中' : '已暂停'));
+        tag.textContent = state;
+        tag.classList.toggle('on', !!(info && info.running));
+      }
+      var f = info && info.freq ? info.freq : 0;
+      setText('ba-t' + id + '-freq', f
+        ? (f >= 1000 ? (f / 1000).toFixed(2).replace(/\.?0+$/, '') + ' kHz' : f.toFixed(1) + ' Hz')
+        : '—');
+      setText('ba-t' + id + '-up', info ? String(info.updates) : '0');
+      for (var i = 0; i < 4; i++) {
+        var ch = info ? info.channels[i] : null;
+        setText('ba-t' + id + '-p' + i, ch ? 'P' + ch.port + ch.pin : '—');
+        var duty = '—';
+        if (ch && ch.enabled && info.running && ch.duty >= 0) duty = Math.round(ch.duty * 100) + '%';
+        setText('ba-t' + id + '-d' + i, duty);
+        var cell = $('ba-t' + id + '-c' + i);
+        if (cell) cell.classList.toggle('on', !!(ch && ch.enabled && info.running));
+      }
+    }
+    var dot = $('ba-tim-dot');
+    if (dot) dot.className = 'ba-dot' + (running ? ' on' : '');
+    setText('ba-tim-tag', running ? running + ' 路运行' : '未使能');
   }
 
   /* 按键状态一律从内核读，点击区只是把手势转成 press/release */
@@ -435,7 +476,7 @@
   function renderPins() {
     var vm = currentVm;
     if (!vm || !cells) return;
-    var map = tim2Pins(vm);
+    var map = timerPins(vm);
     var adc = vm.adcInfo();
     var adcKey = adc.enabled && adc.port !== null ? adc.port + adc.pin : '';
     var idr = {
@@ -445,10 +486,12 @@
     };
     var i2c = vm.i2cInfo ? vm.i2cInfo() : null;
     var i2cOn = i2c && i2c.enabled;
-    var uartTx = {};
+    var uartRole = {};
     for (var un = 1; un <= 3; un++) {
       var ui = vm.usartInfo ? vm.usartInfo(un) : null;
-      if (ui && ui.enabled) uartTx[ui.pins.tx[0] + ui.pins.tx[1]] = un;
+      if (!ui) continue;
+      if (ui.txEnabled) uartRole[ui.pins.tx[0] + ui.pins.tx[1]] = 'tx';
+      if (ui.rxEnabled) uartRole[ui.pins.rx[0] + ui.pins.rx[1]] = 'rx';
     }
     for (var i = 0; i < cells.length; i++) {
       var cell = cells[i];
@@ -469,7 +512,9 @@
       cell.classList.toggle('ana', sampling);
       cell.classList.toggle('spi', !!spi && !sampling);
       cell.classList.toggle('i2c', isI2c);
-      cell.classList.toggle('uart', !!uartTx[key]);
+      var ur = uartRole[key];
+      cell.classList.toggle('uart', ur === 'tx');
+      cell.classList.toggle('uart-rx', ur === 'rx');
       bar.className = 'ba-pin-bar' + (sampling ? ' adc' : '');
       if (sampling) {
         bar.style.height = (adc.mv / 33).toFixed(1) + '%';
@@ -497,11 +542,11 @@
         text += ' · ' + (((idr >> pin) & 1) ? '高' : '低');
       }
     }
-    var pw = tim2Pins(vm)[port + pin];
+    var pw = timerPins(vm)[port + pin];
     if (pw && pw.enabled) {
       text += pw.duty >= 0
-        ? ' · TIM2_CH' + (pw.ch + 1) + ' 占空比 ' + (pw.duty * 100).toFixed(1) + '%'
-        : ' · TIM2_CH' + (pw.ch + 1) + ' 非 PWM';
+        ? ' · TIM' + pw.timer + '_CH' + (pw.ch + 1) + ' 占空比 ' + (pw.duty * 100).toFixed(1) + '%'
+        : ' · TIM' + pw.timer + '_CH' + (pw.ch + 1) + ' 非 PWM';
     }
     var lines = vm.extiInfo();
     for (var i = 0; i < lines.length; i++) {
@@ -525,8 +570,12 @@
     }
     for (var un = 1; un <= 3; un++) {
       var ui = vm.usartInfo ? vm.usartInfo(un) : null;
-      if (ui && ui.enabled && ui.pins.tx[0] === port && ui.pins.tx[1] === pin) {
+      if (!ui) continue;
+      if (ui.txEnabled && ui.pins.tx[0] === port && ui.pins.tx[1] === pin) {
         text += ' · ' + ui.name + '_TX';
+      }
+      if (ui.rxEnabled && ui.pins.rx[0] === port && ui.pins.rx[1] === pin) {
+        text += ' · ' + ui.name + '_RX';
       }
     }
     box.textContent = text;
@@ -557,7 +606,7 @@
     if (!vm) {
       if (cells) {
         for (var i = 0; i < cells.length; i++) {
-          cells[i].classList.remove('hi', 'ana', 'spi', 'sel');
+          cells[i].classList.remove('hi', 'ana', 'spi', 'sel', 'i2c', 'uart', 'uart-rx');
           cells[i].classList.add('off');
           cells[i].lastChild.style.height = '0';
         }

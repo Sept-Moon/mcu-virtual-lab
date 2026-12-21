@@ -1,6 +1,6 @@
 # 投放文案包（Launch Kit）
 
-给外宣（Show HN / Reddit / V2EX / 知乎 / B 站 / awesome-list PR）准备的现成文案，复制粘贴即可；数字和功能以仓库 README 为准（2.3.30，五颗芯片、33 讲例程、MIT）。
+给外宣（Show HN / Reddit / V2EX / 知乎 / B 站 / awesome-list PR）准备的现成文案，复制粘贴即可；数字和功能以仓库 README 为准（2.3.31，五颗芯片、33 讲例程、MIT）。
 
 - 在线体验：https://sept-moon.github.io/mcu-virtual-lab/
 - 仓库：https://github.com/Sept-Moon/mcu-virtual-lab
@@ -32,7 +32,7 @@ What you can do in one page:
 - Write C51 in a CodeMirror 6 editor, compile & run in-browser with a small interpreter (no toolchain install)
 - Watch a vector 8051 dev board: LEDs, 7-seg, 8x8 matrix, LCD1602/12864, keypad, buzzer, EEPROM, DS18B20, IR, servo-ish motor...
 - Measure pin timing like a logic analyzer (P2.x lanes, UART TX bit lanes, A/B cursors, PNG/CSV export, zoomable overview)
-- 5 switchable chips: STC89C52RC, STC15F2K60S2, STC12C5A60S2, STC8A8K64S4A12, and STM32F103C8T6 (Thumb core, GPIO/TIM2/EXTI/ADC1/SPI1/USART1–3/I2C1 + AT24C02, MDK-ARM export, load real hex)
+- 5 switchable chips: STC89C52RC, STC15F2K60S2, STC12C5A60S2, STC8A8K64S4A12, and STM32F103C8T6 (Thumb core, GPIO/TIM2–4/EXTI/ADC1/SPI1/USART1–3 TX+RX/I2C1 + AT24C02, MDK-ARM export, load real hex)
 - 33 built-in lessons with one-click "load & run → check measured values"
 - Export .uvproj / SDCC projects; the desktop app can compile STM32 projects to real hex with a slim bundled toolchain and load it into virtual Flash
 

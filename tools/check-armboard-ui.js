@@ -369,6 +369,85 @@ async function overlays(page) {
   const u2PinDetail = await page.evaluate(() => document.getElementById('ba-detail').textContent);
   ok(/USART2_TX/.test(u2PinDetail), '点 PA2 显示 USART2_TX', u2PinDetail);
 
+  /* 7.8 TIM3/4 示例：三颗定时器卡片、四路占空比、引脚详情 */
+  await page.evaluate(() => document.querySelector('[data-ba-demo="tim34"]').click());
+  await sleep(1200);
+  const timUi = await page.evaluate(() => ({
+    timTag: document.getElementById('ba-tim-tag').textContent,
+    tag3: document.getElementById('ba-t3-tag').textContent,
+    tag4: document.getElementById('ba-t4-tag').textContent,
+    freq3: document.getElementById('ba-t3-freq').textContent,
+    freq4: document.getElementById('ba-t4-freq').textContent,
+    up3: Number(document.getElementById('ba-t3-up').textContent),
+    up4: Number(document.getElementById('ba-t4-up').textContent),
+    p30: document.getElementById('ba-t3-p0').textContent,
+    p31: document.getElementById('ba-t3-p1').textContent,
+    p42: document.getElementById('ba-t4-p2').textContent,
+    p43: document.getElementById('ba-t4-p3').textContent,
+    d30: document.getElementById('ba-t3-d0').textContent,
+    d31: document.getElementById('ba-t3-d1').textContent,
+    d42: document.getElementById('ba-t4-d2').textContent,
+    d43: document.getElementById('ba-t4-d3').textContent,
+    onChs: document.querySelectorAll('#board-arm .ba-tim-chs span.on').length,
+    tag2: document.getElementById('ba-t2-tag').textContent,
+    log: document.getElementById('ba-log').textContent
+  }));
+  ok(timUi.timTag === '2 路运行' && timUi.tag3 === '运行中' && timUi.tag4 === '运行中' && timUi.tag2 === '未使能',
+    '定时器卡片显示 TIM3/TIM4 运行、TIM2 未使能', JSON.stringify(timUi).slice(0, 160));
+  ok(/1 kHz/.test(timUi.freq3) && /500/.test(timUi.freq4) && timUi.up3 > 0 && timUi.up4 > 0,
+    'TIM3 1 kHz / TIM4 500 Hz，更新计数在走', timUi.freq3 + ' / ' + timUi.freq4);
+  ok(timUi.p30 === 'PA6' && timUi.p31 === 'PA7' && timUi.p42 === 'PB8' && timUi.p43 === 'PB9',
+    'TIM3 引脚 PA6/PA7，TIM4 引脚 PB8/PB9', JSON.stringify([timUi.p30, timUi.p31, timUi.p42, timUi.p43]));
+  ok(timUi.d30 === '20%' && timUi.d31 === '60%' && timUi.d42 === '50%' && timUi.d43 === '75%' && timUi.onChs === 4,
+    '四路占空比 20% / 60% / 50% / 75% 且通道高亮', JSON.stringify([timUi.d30, timUi.d31, timUi.d42, timUi.d43]));
+
+  await page.evaluate(() => document.querySelector('#ba-pins [data-pin="A6"]').click());
+  await sleep(120);
+  const t3PinDetail = await page.evaluate(() => document.getElementById('ba-detail').textContent);
+  ok(/TIM3_CH1/.test(t3PinDetail) && /20\.0%/.test(t3PinDetail), '点 PA6 显示 TIM3_CH1 占空比 20.0%', t3PinDetail);
+  await page.evaluate(() => document.querySelector('#ba-pins [data-pin="B8"]').click());
+  await sleep(120);
+  const t4PinDetail = await page.evaluate(() => document.getElementById('ba-detail').textContent);
+  ok(/TIM4_CH3/.test(t4PinDetail) && /50\.0%/.test(t4PinDetail), '点 PB8 显示 TIM4_CH3 占空比 50.0%', t4PinDetail);
+
+  /* 7.9 USART1 RX 回显示例：RXNE 中断、注入文本、回显计数与引脚角色 */
+  await page.evaluate(() => document.querySelector('[data-ba-demo="uartrx"]').click());
+  await sleep(800);
+  let rxUi = await page.evaluate(() => ({
+    b1: document.getElementById('ba-u1-baud').textContent,
+    onRows: document.querySelectorAll('#board-arm .ba-uart-row.on').length,
+    tag: document.getElementById('ba-uart-tag').textContent,
+    rx1: document.getElementById('ba-u1-rx').textContent,
+    tx1: document.getElementById('ba-u1-tx').textContent,
+    log: document.getElementById('ba-log').textContent
+  }));
+  ok(/115200/.test(rxUi.b1) && rxUi.onRows === 1 && /1 路/.test(rxUi.tag),
+    'RX 示例只开 USART1，波特率 115200', JSON.stringify(rxUi).slice(0, 160));
+  ok(/RX echo ready/.test(rxUi.log) && rxUi.rx1 === '收 0 B' && rxUi.tx1 === '15 B',
+    'RX 示例上电输出 ready，RX 计数 0 B', rxUi.log.slice(-80));
+  await page.evaluate(() => document.querySelector('#ba-pins [data-pin="A10"]').click());
+  await sleep(120);
+  const a10Detail = await page.evaluate(() => document.getElementById('ba-detail').textContent);
+  ok(/USART1_RX/.test(a10Detail), '点 PA10 显示 USART1_RX', a10Detail);
+
+  await page.evaluate(() => {
+    document.getElementById('ba-urx-text').value = 'Hi';
+    document.getElementById('ba-urx-send').click();
+  });
+  await sleep(500);
+  rxUi = await page.evaluate(() => ({
+    rx1: document.getElementById('ba-u1-rx').textContent,
+    tx1: document.getElementById('ba-u1-tx').textContent,
+    tx: document.getElementById('ba-tx').textContent,
+    log: document.getElementById('ba-log').textContent,
+    hint: document.getElementById('ba-log').textContent.split('\n')[0],
+    irq: document.getElementById('ba-irq').textContent
+  }));
+  ok(rxUi.rx1 === '收 2 B' && rxUi.tx1 === '17 B' && rxUi.tx === '17 B',
+    '注入 Hi 后 USART1 收 2 B、发 17 B', JSON.stringify(rxUi).slice(0, 160));
+  ok(/RX echo ready/.test(rxUi.log) && /\nHi\s*$/.test(rxUi.log) && Number(rxUi.irq) >= 2,
+    '固件逐字节回显 Hi，进入 2 次中断', rxUi.log.slice(-100));
+
   /* 8. 从自绘菜单切回 8051：板子整块还原，也不弹东西 */
   await switchChipByMenu(page, 'stc15f2k60s2');
   s = await page.evaluate(() => ({

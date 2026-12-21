@@ -1160,6 +1160,8 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
           <button type="button" data-ba-demo="spi">SPI1 主机</button>
           <button type="button" data-ba-demo="i2c">I2C 读写 24C02</button>
           <button type="button" data-ba-demo="uart2">USART2/3 双串口</button>
+          <button type="button" data-ba-demo="tim34">TIM3/4 PWM</button>
+          <button type="button" data-ba-demo="uartrx">USART1 RX 回显</button>
         </div>
         <div class="ba-periph">
           <section class="ba-card" aria-label="I2C1 与 AT24C02">
@@ -1185,14 +1187,57 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
           <section class="ba-card" aria-label="USART1、USART2、USART3 串口">
             <div class="ba-card-h">
               <span class="ba-card-t"><i class="ba-dot" id="ba-uart-dot"></i>串口 USART1 / 2 / 3</span>
-              <span class="ba-chip-tag" id="ba-uart-tag">仅发送</span>
+              <span class="ba-chip-tag" id="ba-uart-tag">未使能</span>
             </div>
             <div class="ba-uarts">
-              <div class="ba-uart-row" data-ba-uart="1"><b>USART1</b><span>PA9 · 72 MHz</span><i id="ba-u1-baud">—</i><em id="ba-u1-tx">0 B</em></div>
-              <div class="ba-uart-row" data-ba-uart="2"><b>USART2</b><span>PA2 · 36 MHz</span><i id="ba-u2-baud">—</i><em id="ba-u2-tx">0 B</em></div>
-              <div class="ba-uart-row" data-ba-uart="3"><b>USART3</b><span>PB10 · 36 MHz</span><i id="ba-u3-baud">—</i><em id="ba-u3-tx">0 B</em></div>
+              <div class="ba-uart-row" data-ba-uart="1"><b>USART1</b><span>PA9 · 72 MHz</span><i id="ba-u1-baud">—</i><em id="ba-u1-tx">0 B</em><em class="ba-u-rx" id="ba-u1-rx">收 0 B</em></div>
+              <div class="ba-uart-row" data-ba-uart="2"><b>USART2</b><span>PA2 · 36 MHz</span><i id="ba-u2-baud">—</i><em id="ba-u2-tx">0 B</em><em class="ba-u-rx" id="ba-u2-rx">收 0 B</em></div>
+              <div class="ba-uart-row" data-ba-uart="3"><b>USART3</b><span>PB10 · 36 MHz</span><i id="ba-u3-baud">—</i><em id="ba-u3-tx">0 B</em><em class="ba-u-rx" id="ba-u3-rx">收 0 B</em></div>
             </div>
-            <p class="ba-uart-note">每路独立计数；只建模发送（TX），输出按 [USARTn] 分端口显示。</p>
+            <div class="ba-uart-rx">
+              <span>RX 注入</span>
+              <input id="ba-urx-text" type="text" maxlength="16" value="Hi" aria-label="向 USART1 RX 注入文本">
+              <button type="button" id="ba-urx-send" class="ba-mini-btn">注入</button>
+            </div>
+            <p class="ba-uart-note">三路串口支持发送与接收；TX / RX 分开计数，RX 可注入字节，日志按端口前缀显示。</p>
+          </section>
+          <section class="ba-card ba-card-wide" aria-label="定时器 TIM2、TIM3、TIM4">
+            <div class="ba-card-h">
+              <span class="ba-card-t"><i class="ba-dot" id="ba-tim-dot"></i>定时器 TIM2 / 3 / 4</span>
+              <span class="ba-chip-tag" id="ba-tim-tag">未使能</span>
+            </div>
+            <div class="ba-timers">
+              <div class="ba-tim" data-ba-tim="2">
+                <div class="ba-tim-h"><b>TIM2</b><span id="ba-t2-tag">未使能</span></div>
+                <div class="ba-tim-meta"><span>频率 <b id="ba-t2-freq">—</b></span><span>更新 <b id="ba-t2-up">0</b></span></div>
+                <div class="ba-tim-chs">
+                  <span id="ba-t2-c0"><b>CH1</b><i id="ba-t2-p0">PA0</i><em id="ba-t2-d0">—</em></span>
+                  <span id="ba-t2-c1"><b>CH2</b><i id="ba-t2-p1">PA1</i><em id="ba-t2-d1">—</em></span>
+                  <span id="ba-t2-c2"><b>CH3</b><i id="ba-t2-p2">PA2</i><em id="ba-t2-d2">—</em></span>
+                  <span id="ba-t2-c3"><b>CH4</b><i id="ba-t2-p3">PA3</i><em id="ba-t2-d3">—</em></span>
+                </div>
+              </div>
+              <div class="ba-tim" data-ba-tim="3">
+                <div class="ba-tim-h"><b>TIM3</b><span id="ba-t3-tag">未使能</span></div>
+                <div class="ba-tim-meta"><span>频率 <b id="ba-t3-freq">—</b></span><span>更新 <b id="ba-t3-up">0</b></span></div>
+                <div class="ba-tim-chs">
+                  <span id="ba-t3-c0"><b>CH1</b><i id="ba-t3-p0">PA6</i><em id="ba-t3-d0">—</em></span>
+                  <span id="ba-t3-c1"><b>CH2</b><i id="ba-t3-p1">PA7</i><em id="ba-t3-d1">—</em></span>
+                  <span id="ba-t3-c2"><b>CH3</b><i id="ba-t3-p2">PB0</i><em id="ba-t3-d2">—</em></span>
+                  <span id="ba-t3-c3"><b>CH4</b><i id="ba-t3-p3">PB1</i><em id="ba-t3-d3">—</em></span>
+                </div>
+              </div>
+              <div class="ba-tim" data-ba-tim="4">
+                <div class="ba-tim-h"><b>TIM4</b><span id="ba-t4-tag">未使能</span></div>
+                <div class="ba-tim-meta"><span>频率 <b id="ba-t4-freq">—</b></span><span>更新 <b id="ba-t4-up">0</b></span></div>
+                <div class="ba-tim-chs">
+                  <span id="ba-t4-c0"><b>CH1</b><i id="ba-t4-p0">PB6</i><em id="ba-t4-d0">—</em></span>
+                  <span id="ba-t4-c1"><b>CH2</b><i id="ba-t4-p1">PB7</i><em id="ba-t4-d1">—</em></span>
+                  <span id="ba-t4-c2"><b>CH3</b><i id="ba-t4-p2">PB8</i><em id="ba-t4-d2">—</em></span>
+                  <span id="ba-t4-c3"><b>CH4</b><i id="ba-t4-p3">PB9</i><em id="ba-t4-d3">—</em></span>
+                </div>
+              </div>
+            </div>
           </section>
         </div>
         <div class="ba-fw" id="ba-fw" hidden>

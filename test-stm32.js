@@ -252,6 +252,35 @@ function withVectors(reset, handler15) {
   ok(near(uv.usartBaud(2), 115200, 0.002) && near(uv.usartBaud(3), 115200, 0.002),
     'USART2/3 在 36 MHz PCLK1、BRR=0x138 下约 115200');
 
+  const t34Pkg = demo.buildTim34();
+  const tv = new STM32F103();
+  tv.load(t34Pkg.flash);
+  tv.run(200000);
+  ok(tv.cpu.error === null && tv.board.faults.length === 0, 'TIM3/4 示例固件执行无错误、无告警');
+  ok(tv.timFreq(3) === 1000 && tv.timFreq(4) === 500, 'TIM3 1 kHz / TIM4 500 Hz');
+  ok(near(tv.timDuty(3, 0), 0.2, 1e-9) && near(tv.timDuty(3, 1), 0.6, 1e-9) &&
+    near(tv.timDuty(4, 2), 0.5, 1e-9) && near(tv.timDuty(4, 3), 0.75, 1e-9),
+    'TIM3 20% / 60%，TIM4 50% / 75%');
+  ok(tv.board.pwm[4].driven && tv.board.pwm[5].driven && tv.board.pwm[10].driven && tv.board.pwm[11].driven,
+    'TIM3/TIM4 四路都真正驱动引脚');
+  ok(tv.cpu.read32(0x20000000) >= 3 && tv.cpu.read32(0x20000004) >= 2,
+    'TIM3/4 更新中断累计到各自 SRAM 计数');
+  ok(tv.inHandler === false, 'TIM3/4 示例中断返回线程模式');
+
+  const rxPkg = demo.buildUartRx();
+  const rv = new STM32F103();
+  rv.load(rxPkg.flash);
+  rv.run(2000);
+  const rprompt = rv.board.tx.map(function (x) { return String.fromCharCode(x.byte); }).join('');
+  ok(rv.cpu.error === null && rv.board.faults.length === 0, 'USART1 RX 示例固件执行无错误、无告警');
+  ok(rprompt === 'RX echo ready\r\n', 'RX 示例上电先输出 ready 提示');
+  ok(rv.injectUsartRx(1, 'Hi') === 2, '向 USART1 RX 注入 2 字节');
+  rv.run(200);
+  const rtext = rv.board.tx.map(function (x) { return String.fromCharCode(x.byte); }).join('');
+  ok(rtext === 'RX echo ready\r\nHi', 'RX 示例把注入的 Hi 原样回显');
+  ok(rv.usartRxCount(1) === 2 && rv.cpu.read32(0x20000000) === 2 && rv.inHandler === false,
+    'RXNE 中断逐字节回显 2 次并返回线程模式');
+
   const y = demo.buildSystick();
   const s = new STM32F103();
   s.load(y.flash);
@@ -476,6 +505,126 @@ function withVectors(reset, handler15) {
   ok(st.interrupts === 1, 'NVIC 使能后进入 TIM2 中断（异常 44）');
   ok(st.activeException === 44, '当前异常号是 44');
   ok(st.inHandler === true, '处于处理模式');
+}
+
+/* ---------- TIM3 / TIM4 ---------- */
+{
+  const T3 = 0x40000400;
+  const T4 = 0x40000800;
+  const st = new STM32F103();
+
+  /* 时钟门控：APB1ENR.TIM3EN / TIM4EN 未置位时寄存器不可访问 */
+  st.write32(T3 + 0x28, 71);
+  ok(st.read32(T3 + 0x28) === 0, 'TIM3 时钟未开时写 PSC 被丢弃、读回 0');
+  st.write32(T4 + 0x28, 71);
+  ok(st.read32(T4 + 0x28) === 0, 'TIM4 时钟未开时写 PSC 被丢弃、读回 0');
+
+  st.write32(0x40021000, 0x01010000);
+  st.write32(0x40021004, (7 << 18) | (1 << 16) | (0x4 << 8) | 2);
+  st.write32(0x40021018, (1 << 2) | (1 << 3));       /* IOPAEN | IOPBEN */
+  st.write32(0x4002101C, (1 << 1) | (1 << 2));       /* TIM3EN | TIM4EN */
+  ok(st.timOn(3) && st.timOn(4), 'APB1ENR bit1/bit2 打开 TIM3/TIM4 时钟');
+  ok(st.timClock(3) === 72000000 && st.timClock(4) === 72000000,
+    'APB1 二分频时 TIM3/TIM4 时钟 72 MHz');
+  st.write32(0x40010800, 0xBB444444);                /* PA6/PA7 复用推挽 */
+  st.write32(0x40010C04, 0x444444BB);                /* PB8/PB9 复用推挽 */
+
+  /* TIM3：1 kHz，CH1 20%、CH2 60% */
+  st.write32(T3 + 0x28, 71);
+  st.write32(T3 + 0x2C, 999);
+  st.write32(T3 + 0x34, 200);
+  st.write32(T3 + 0x38, 600);
+  st.write32(T3 + 0x18, 0x6868);
+  st.write32(T3 + 0x20, 0x0011);
+  st.write32(T3 + 0x14, 1);
+  st.write32(T3 + 0x0C, 1);                          /* UIE */
+  st.write32(T3 + 0x00, 0x0081);
+  ok(st.timFreq(3) === 1000, 'TIM3 PSC=71、ARR=999 时频率 1 kHz');
+  st.advance(72000 * 3);
+  ok(st.tim3.updates === 3, 'TIM3 满 3 个周期产生 3 次更新');
+  ok(near(st.timDuty(3, 0), 0.2, 1e-9) && near(st.timDuty(3, 1), 0.6, 1e-9),
+    'TIM3 CH1/CH2 占空比 20% / 60%');
+  ok(st.board.pwm[4].driven && st.board.pwm[4].port === 'A' && st.board.pwm[4].pin === 6 &&
+    st.board.pwm[5].driven && st.board.pwm[5].pin === 7,
+    'TIM3 默认 CH1/CH2 驱动 PA6/PA7');
+  ok(st.board.pwm[4].edges.length >= 6, 'TIM3 CH1 记录到足够画出波形的边沿');
+  ok((st.read32(T3 + 0x10) & 0x07) === 0x07, 'TIM3 更新与 CC1/CC2 匹配置位');
+  ok(st.pendingTim3 === true && st.interrupts === 0, 'TIM3 UIE 挂起中断，NVIC 未使能不进入');
+
+  /* TIM3 重映射：部分 → PB4/PB5；完全 → PC6/PC7 */
+  st.write32(0x40010004, 2 << 10);
+  st.advance(72);
+  ok(st.board.pwm[4].port === 'B' && st.board.pwm[4].pin === 4 &&
+    st.board.pwm[5].port === 'B' && st.board.pwm[5].pin === 5,
+    'TIM3 部分重映射后 CH1/CH2 落到 PB4/PB5');
+  ok(st.board.pwm[4].driven === false, 'PB4/PB5 未配复用输出时 CH1 不驱动');
+  st.write32(0x40010004, 3 << 10);
+  st.advance(72);
+  ok(st.board.pwm[4].port === 'C' && st.board.pwm[4].pin === 6 &&
+    st.board.pwm[5].port === 'C' && st.board.pwm[5].pin === 7,
+    'TIM3 完全重映射后 CH1/CH2 落到 PC6/PC7');
+  st.write32(0x40010004, 0);
+  st.advance(72);
+  ok(st.board.pwm[4].port === 'A' && st.board.pwm[4].pin === 6, '清除重映射后回到 PA6/PA7');
+
+  /* TIM4：500 Hz，CH3 50%、CH4 75% */
+  st.write32(T4 + 0x28, 71);
+  st.write32(T4 + 0x2C, 1999);
+  st.write32(T4 + 0x3C, 1000);
+  st.write32(T4 + 0x40, 1500);
+  st.write32(T4 + 0x1C, 0x6868);
+  st.write32(T4 + 0x20, 0x1100);
+  st.write32(T4 + 0x14, 1);
+  st.write32(T4 + 0x0C, 1);
+  st.write32(T4 + 0x00, 0x0081);
+  ok(st.timFreq(4) === 500, 'TIM4 PSC=71、ARR=1999 时频率 500 Hz');
+  st.advance(144000 * 2);
+  ok(st.tim4.updates >= 2, 'TIM4 满 2 个周期产生 ≥2 次更新');
+  ok(near(st.timDuty(4, 2), 0.5, 1e-9) && near(st.timDuty(4, 3), 0.75, 1e-9),
+    'TIM4 CH3/CH4 占空比 50% / 75%');
+  ok(st.board.pwm[10].driven && st.board.pwm[10].port === 'B' && st.board.pwm[10].pin === 8 &&
+    st.board.pwm[11].driven && st.board.pwm[11].pin === 9,
+    'TIM4 固定 CH3/CH4 驱动 PB8/PB9');
+  ok(st.pendingTim4 === true, 'TIM4 UIE 挂起中断');
+
+  /* 未建模模式：TIM3 DIR=1 必须停表并记账 */
+  st.write32(T3 + 0x00, 0x0011);
+  ok(st.tim3.unsupported === true && st.timRunning(3) === false, 'TIM3 DIR=1 停表并标记未建模');
+  ok(st.board.faults.some(f => f.indexOf('TIM3 尚未建模') >= 0 && f.indexOf('向下计数') >= 0),
+    'TIM3 告警写明 TIM3 与原因');
+  st.write32(T3 + 0x00, 0x0000);
+  ok(st.tim3.unsupported === false, 'TIM3 清掉 DIR 后恢复可运行');
+}
+
+/* ---------- TIM3 / TIM4 更新中断 ---------- */
+{
+  const cases = [[3, 0x40000400, 45, 29, 72000], [4, 0x40000800, 46, 30, 144000]];
+  cases.forEach(function (c) {
+    const num = c[0], base = c[1], exc = c[2], irq = c[3], period = c[4];
+    const st = new STM32F103();
+    const buf = blank();
+    const h = 0x08000200 + (num - 3) * 0x20;
+    putWord(buf, FLASH_BASE, 0x20005000);
+    putWord(buf, FLASH_BASE + 4, 0x08000101);
+    putWord(buf, FLASH_BASE + exc * 4, h + 1);
+    putCode(buf, h, [0x4770]);
+    st.load(buf);
+    st.write32(0x40021000, 0x01010000);
+    st.write32(0x40021004, (7 << 18) | (1 << 16) | (0x4 << 8) | 2);
+    st.write32(0x4002101C, 1 << (num - 2));
+    st.write32(base + 0x28, 71);
+    st.write32(base + 0x2C, num === 3 ? 999 : 1999);
+    st.write32(base + 0x14, 1);
+    st.write32(base + 0x0C, 1);
+    st.write32(base + 0x00, 0x0081);
+    st.advance(period);
+    ok(st.interrupts === 0, 'TIM' + num + ' NVIC 未使能时不进中断');
+    ok((num === 3 ? st.pendingTim3 : st.pendingTim4) === true, 'TIM' + num + ' 更新中断挂起');
+    st.write32(0xE000E100, 1 << irq);
+    st.advance(period);
+    ok(st.interrupts === 1 && st.activeException === exc && st.inHandler === true,
+      'TIM' + num + ' NVIC 使能后进异常 ' + exc + '（IRQ ' + irq + '）');
+  });
 }
 
 /* ---------- EXTI（M2 第二步） ---------- */
@@ -1239,6 +1388,83 @@ const SPI_CR1_562K = 0x374;
     '复位清空三路串口发送记录');
 }
 
+/* ---------- USART 接收与中断 ---------- */
+{
+  const RCC = 0x40021000;
+  const U1 = 0x40013800;
+  const st = new STM32F103();
+  st.write32(RCC + 0x18, 1 << 14);                   /* USART1EN */
+  st.write32(U1 + 0x0C, 0x2008);                     /* UE | TE：还没开 RE */
+  ok(st.usartInfo(1).enabled && st.usartInfo(1).txEnabled && !st.usartInfo(1).rxEnabled,
+    '只开 UE/TE 时串口可用但接收未使能');
+  ok(st.injectUsartRx(1, 'A') === 0 && (st.read32(U1) & 0x20) === 0,
+    '未开 RE 时注入被丢弃、RXNE 不置位');
+
+  st.write32(U1 + 0x0C, 0x200C);                     /* UE | TE | RE */
+  ok(st.usartRxEnabled(1) && st.usartInfo(1).rxEnabled && st.usartInfo(1).txEnabled,
+    'CR1.RE 打开接收，收发状态分别可读');
+  ok(st.injectUsartRx(1, 'AB') === 2, '向 USART1 注入字符串 AB，入队 2 字节');
+  ok((st.read32(U1) & 0x20) !== 0 && st.usartInfo(1).rxPending === 2 && st.usartRxCount(1) === 2,
+    'RXNE 置位，队列 2 字节，接收计数 2');
+  ok(st.read32(U1 + 0x04) === 0x41, '读 DR 取出 A');
+  ok((st.read32(U1) & 0x20) !== 0, '队列还有 B 时 RXNE 保持置位');
+  ok(st.read32(U1 + 0x04) === 0x42, '再次读 DR 取出 B');
+  ok((st.read32(U1) & 0x20) === 0, '队列清空后 RXNE 清零');
+  ok(st.board.usartRx[1].length === 2 && st.board.rxAll.length === 2 && st.board.rxAll[0].port === 1,
+    'board.usartRx / rxAll 记录接收字节与端口');
+
+  st.write32(U1 + 0x0C, 0x202C);                     /* UE | TE | RE | RXNEIE */
+  ok(st.injectUsartRx(1, 0x5A) === 1 && st.usartIrqPending(1) === true,
+    'RXNEIE 打开后注入字节触发 USART1 中断请求');
+
+  /* 三路各自进入自己的异常：53 / 54 / 55（IRQ 37 / 38 / 39，都在 NVIC_ISER1） */
+  const kern = require('./src/stm32f103.js');
+  [1, 2, 3].forEach(function (n) {
+    const s = new STM32F103();
+    const buf = blank();
+    const exc = kern.USART_EXCEPTION[n];
+    const irq = kern.USART_IRQN[n];
+    putWord(buf, FLASH_BASE, 0x20005000);
+    putWord(buf, FLASH_BASE + 4, 0x08000101);
+    putWord(buf, FLASH_BASE + exc * 4, 0x08000201);
+    putCode(buf, 0x08000200, [0x4770]);
+    s.load(buf);
+    if (n === 1) {
+      s.write32(RCC + 0x18, 1 << 14);
+    } else {
+      s.write32(RCC + 0x1C, 1 << (15 + n));
+    }
+    const base = n === 1 ? U1 : (n === 2 ? 0x40004400 : 0x40004800);
+    s.write32(base + 0x08, n === 1 ? 0x271 : 0x138);
+    s.write32(base + 0x0C, 0x202C);
+    ok(s.injectUsartRx(n, 'Q') === 1 && s.usartIrqPending(n) === true,
+      'USART' + n + ' 注入后请求中断（IRQ ' + irq + '）');
+    s.advance(4);
+    ok(s.interrupts === 0, 'USART' + n + ' NVIC 未使能时不进中断');
+    s.write32(0xE000E104, 1 << (irq - 32));
+    s.advance(4);
+    ok(s.interrupts === 1 && s.activeException === exc && s.inHandler === true,
+      'USART' + n + ' 进入异常 ' + exc + '（IRQ ' + irq + '）');
+  });
+
+  /* 队列上限 64 字节：第 65 字节置 ORE，读 DR 清 ORE */
+  const so = new STM32F103();
+  so.write32(RCC + 0x1C, 1 << 17);
+  so.write32(0x40004400 + 0x0C, 0x200C);
+  const many = [];
+  for (let i = 0; i < 65; i++) many.push(0x41);
+  ok(so.injectUsartRx(2, many) === 64, 'USART2 单次注入 65 字节只收前 64 字节');
+  ok((so.readUsart(2, 0) & 0x08) !== 0 && so.usartInfo(2).overrun === 1 && so.usartInfo(2).rxPending === 64,
+    '队列满后置 ORE，溢出计数 1，队列保持 64');
+  so.readUsart(2, 0x04);
+  ok((so.readUsart(2, 0) & 0x08) === 0, '读 DR 清 ORE');
+
+  /* 复位清空接收队列与计数 */
+  st.reset();
+  ok(st.usartRxCount(1) === 0 && st.board.usartRx[1].length === 0 && st.board.rxAll.length === 0 &&
+    st.pendingUsart[1] === false, '复位清空三路接收队列、计数与挂起标志');
+}
+
 /* ---------- MDK-ARM 工程导出 ---------- */
 {
   const exp = require('./src/stm32-export.js');
@@ -1260,7 +1486,7 @@ const SPI_CR1_562K = 0x374;
   }
 
   const ids = exp.demoIds;
-  ok(ids.join(',') === 'blink,uart,systick,pwm,exti,adc,spi,i2c,uart2', '九个示例都能导出：' + ids.join(','));
+  ok(ids.join(',') === 'blink,uart,systick,pwm,exti,adc,spi,i2c,uart2,tim34,uartrx', '十一个示例都能导出：' + ids.join(','));
 
   const spi = exp.build('spi');
   ok(spi.base === 'stm32f103c8-spi', '工程名带示例后缀：' + spi.base);
@@ -1293,7 +1519,7 @@ const SPI_CR1_562K = 0x374;
   /* 头文件里的基址要和内核模型导出的常量一致，避免导出代码和仿真对不上 */
   const kern = require('./src/stm32f103.js');
   [['RCC', 'RCC_BASE'], ['GPIOA', 'GPIOA_BASE'], ['ADC1', 'ADC1_BASE'],
-   ['TIM2', 'TIM2_BASE'], ['EXTI', 'EXTI_BASE'], ['SPI1', 'SPI1_BASE'],
+   ['TIM2', 'TIM2_BASE'], ['TIM3', 'TIM3_BASE'], ['TIM4', 'TIM4_BASE'], ['EXTI', 'EXTI_BASE'], ['SPI1', 'SPI1_BASE'],
    ['USART2', 'USART2_BASE'], ['USART3', 'USART3_BASE'], ['I2C1', 'I2C1_BASE']].forEach(function (pair) {
     const addr = kern[pair[1]];
     if (typeof addr !== 'number') return;
@@ -1304,8 +1530,11 @@ const SPI_CR1_562K = 0x374;
   const st = spi.files[4].content;
   ok((st.match(/\bDCD\b/g) || []).length === 59, '启动文件向量表 59 项（16 系统 + 43 外设）');
   ok(st.indexOf('__initial_sp') > 0 && st.indexOf('Reset_Handler') > 0, '向量表首两项是栈顶和复位入口');
-  ok(st.indexOf('DCD     TIM2_IRQHandler') > 0 && st.indexOf('DCD     SPI1_IRQHandler') > 0,
-    'TIM2 / SPI1 向量就位');
+  ok(st.indexOf('DCD     TIM2_IRQHandler') > 0 && st.indexOf('DCD     TIM3_IRQHandler') > 0 &&
+    st.indexOf('DCD     TIM4_IRQHandler') > 0 && st.indexOf('DCD     SPI1_IRQHandler') > 0,
+    'TIM2 / TIM3 / TIM4 / SPI1 向量就位');
+  ok(st.indexOf('DCD     USART1_IRQHandler') > 0 && st.indexOf('DCD     USART2_IRQHandler') > 0 &&
+    st.indexOf('DCD     USART3_IRQHandler') > 0, 'USART1/2/3 向量就位');
   ok(st.indexOf('DCD     EXTI0_IRQHandler') > 0, 'EXTI0 向量就位');
   ok(st.indexOf('IMPORT  SystemInit') > 0 && st.indexOf('IMPORT  __main') > 0, '复位后先 SystemInit 再 __main');
   ok(st.indexOf('DCD     SysTick_Handler') > 0, 'SysTick 向量就位');
@@ -1377,6 +1606,29 @@ const SPI_CR1_562K = 0x374;
     'USART2/3 导出配 PA2 与 PB10 复用推挽');
   ok(u23Main.indexOf('USART2->BRR = 0x138;') > 0 && u23Main.indexOf('USART3->BRR = 0x138;') > 0,
     'USART2/3 导出 BRR=0x138（36 MHz / 115200）');
+
+  const t34Main = exp.build('tim34').files[1].content;
+  ok(t34Main.indexOf('RCC_APB1ENR_TIM3EN | RCC_APB1ENR_TIM4EN') > 0, 'TIM3/4 导出同时开两路时钟');
+  ok(t34Main.indexOf('GPIOA_CRL_TIM3_12_AF') > 0 && t34Main.indexOf('GPIOB_CRH_TIM4_34_AF') > 0,
+    'TIM3/4 导出配 PA6/PA7 与 PB8/PB9 复用推挽');
+  ok(t34Main.indexOf('TIM3->PSC = 71;') > 0 && t34Main.indexOf('TIM3->ARR = 999;') > 0 &&
+    t34Main.indexOf('TIM4->ARR = 1999;') > 0, 'TIM3 1 kHz / TIM4 500 Hz');
+  ok(t34Main.indexOf('TIM3->CCR1 = 200;') > 0 && t34Main.indexOf('TIM3->CCR2 = 600;') > 0 &&
+    t34Main.indexOf('TIM4->CCR3 = 1000;') > 0 && t34Main.indexOf('TIM4->CCR4 = 1500;') > 0,
+    'TIM3 20%/60%，TIM4 50%/75%');
+  ok(t34Main.indexOf('TIM_CCMR1_OC12_PWM1') > 0 && t34Main.indexOf('TIM_CCER_CC12E') > 0 &&
+    t34Main.indexOf('TIM_CCMR2_OC34_PWM1') > 0 && t34Main.indexOf('TIM_CCER_CC34E') > 0,
+    'TIM3/4 通道模式与使能位对应');
+  ok(t34Main.indexOf('1UL << TIM3_IRQn') > 0 && t34Main.indexOf('1UL << TIM4_IRQn') > 0 &&
+    t34Main.indexOf('TIM3_IRQHandler') > 0 && t34Main.indexOf('TIM4_IRQHandler') > 0,
+    'TIM3/4 打开中断并给出中断处理函数');
+
+  const urxMain = exp.build('uartrx').files[1].content;
+  ok(urxMain.indexOf('USART_CR1_UE | USART_CR1_TE | USART_CR1_RE | USART_CR1_RXNEIE') > 0,
+    'USART1 RX 导出开 UE/TE/RE/RXNEIE');
+  ok(urxMain.indexOf('NVIC_ISER1 = 1UL << (USART1_IRQn - 32);') > 0, 'USART1 RX 导出使能 ISER1 对应位');
+  ok(urxMain.indexOf('USART1_IRQHandler') > 0 && urxMain.indexOf('USART1->DR = b;') > 0,
+    'USART1 RX 导出读 DR 并原样回显');
 
   /* 说明文档：不许出现厂商名（器件型号和工程格式必填字段之外） */
   ids.forEach(function (id) {
@@ -1520,9 +1772,9 @@ const SPI_CR1_562K = 0x374;
 {
   const st = new STM32F103();
   let threw = null;
-  try { st.read32(0x40000400); } catch (e) { threw = e; }
-  ok(threw instanceof ArmError, '访问未建模的 TIM3 抛 ArmError');
-  ok(threw && threw.addr === 0x40000400, '错误里带外设地址');
+  try { st.read32(0x40012C00); } catch (e) { threw = e; }
+  ok(threw instanceof ArmError, '访问未建模的 TIM1 抛 ArmError');
+  ok(threw && threw.addr === 0x40012C00, '错误里带外设地址');
 
   let flashThrew = null;
   try { st.cpu.write32(FLASH_BASE, 0); } catch (e) { flashThrew = e; }

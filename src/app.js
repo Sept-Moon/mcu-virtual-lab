@@ -12541,8 +12541,34 @@
     var eeClear = $('ba-ee-clear');
     if (eeWrite) eeWrite.onclick = armBoardEeWrite;
     if (eeClear) eeClear.onclick = armBoardEeClear;
+    var urxBtn = $('ba-urx-send');
+    var urxInput = $('ba-urx-text');
+    if (urxBtn) urxBtn.onclick = armBoardInjectRx;
+    if (urxInput) urxInput.onkeydown = function (ev) {
+      if (ev && ev.key === 'Enter') { ev.preventDefault(); armBoardInjectRx(); }
+    };
 
     return true;
+  }
+
+  /* 串口卡片里的 RX 测试：把输入文本注入 USART1 接收队列，是否回显由固件决定 */
+  function armBoardInjectRx() {
+    if (!armBoard.vm) return;
+    var input = $('ba-urx-text');
+    var text = input ? input.value : '';
+    if (!text) {
+      armBoard.hint = 'RX 注入：先输入要发给 USART1 的文本。';
+      armBoardRender();
+      return;
+    }
+    var n = armBoard.vm.injectUsartRx(1, text);
+    if (!n) {
+      armBoard.hint = 'RX 注入：USART1 还没打开接收（UE+RE），先点「USART1 RX 回显」示例。';
+      armBoardRender();
+      return;
+    }
+    armBoard.hint = '已向 USART1 RX 注入 ' + n + ' 字节：' + text + '（等待固件回显）。';
+    armBoardRender();
   }
 
   /* I2C 卡片里的 EEPROM 直接编辑：只改存储单元，不走总线时序 */
@@ -12707,6 +12733,12 @@
     } else if (name === 'uart2') {
       pkg = window.STM32DEMO.buildUart2();
       armBoard.hint = '示例：USART2（PA2）与 USART3（PB10）115200 8N1 各发一行。';
+    } else if (name === 'tim34') {
+      pkg = window.STM32DEMO.buildTim34();
+      armBoard.hint = '示例：TIM3（PA6/PA7）1 kHz · 20% / 60%；TIM4（PB8/PB9）500 Hz · 50% / 75%。';
+    } else if (name === 'uartrx') {
+      pkg = window.STM32DEMO.buildUartRx();
+      armBoard.hint = '示例：USART1 115200 8N1 打开 RXNE 中断；在「RX 注入」里输入文本，看它原样回显。';
     } else {
       name = 'blink';
       pkg = window.STM32DEMO.buildBlink();

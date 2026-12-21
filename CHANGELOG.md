@@ -1,5 +1,36 @@
 # 更新记录
 
+## 2.3.31 — 2026-12-21（STM32 TIM3/TIM4 四路 PWM、USART1–3 接收与 RX 回显）
+
+这一版继续扩 STM32F103C8T6 的外设：把通用定时器从 TIM2 扩到 TIM3/TIM4（IRQ 29/30），给 USART1/2/3 补上接收队列与 RXNE 中断（IRQ 37/38/39），内置示例从 9 个增至 11 个。
+
+### STM32 芯片模型
+
+- 定时器逻辑重构为 TIM2/TIM3/TIM4 共用的通用实现，保留原有 `tim2*` 接口与行为；新增 `TIM3_BASE 0x40000400`、`TIM4_BASE 0x40000800`、`TIM3_IRQN 29 / 异常 45`、`TIM4_IRQN 30 / 异常 46`。
+- TIM3 支持 4 通道 PWM、更新/比较中断与 `AFIO_MAPR` bit11:10 重映射（00 PA6/PA7/PB0/PB1、10 PB4/PB5/PB0/PB1、11 PC6–PC9）；TIM4 固定 PB6–PB9。未建模的输入捕获/向下计数/中央对齐/从模式仍停表并写 `board.faults`。
+- USART1/2/3 新增 64 字节接收队列：`injectUsartRx(n, data)` 注入字符串/字节，置 SR.RXNE；读 DR 弹出字节并清 RXNE，读 DR 清 ORE；CR1.RXNEIE 使能后按 IRQ 37/38/39 进入异常 53/54/55；`usartInfo` 增加 `txEnabled/rxEnabled/rxCount/rxPending/overrun`，并新增 `usartIrqPending(n)` 与 `usartRxCount(n)`。
+- 中断优先级按异常号排序：TIM2 → TIM3 → TIM4 → SPI1 → USART1 → USART2 → USART3 → EXTI15_10。
+
+### 示例固件与工程导出
+
+- 新增 `buildTim34()`：TIM3（PA6/PA7）1 kHz、20%/60%，TIM4（PB8/PB9）500 Hz、50%/75%，两路更新中断分别累计到 `0x20000000` / `0x20000004`。
+- 新增 `buildUartRx()`：USART1 115200 8N1，UE|TE|RE|RXNEIE，上电输出 `RX echo ready`，进入异常 53 读 DR 后原样写回 DR。
+- `src/stm32-export.js` 寄存器头补 TIM3/TIM4 基址与时钟使能位、PA6/PA7 与 PB8/PB9 复用宏、TIM 通道宏、USART RE/RXNEIE 与 TIM3/TIM4/USART1–3 IRQn；新增 `tim34`、`uartrx` 两个 C 示例，导出示例总数为 11。
+
+### 板级界面
+
+- 新增「定时器 TIM2 / 3 / 4」卡片：三颗定时器并排显示状态（未使能 / 运行中 / 已暂停 / 不支持）、频率、更新次数与四路通道引脚/占空比，通道使能并运行时高亮；引脚详情可读出 `TIM3_CH1 占空比 20.0%`、`TIM4_CH3 占空比 50.0%` 等角色。
+- 串口卡片升级为收发视图：每行追加接收计数 `收 N B`；新增「RX 注入」输入框与「注入」按钮（向 USART1 RX 注入文本，回车也可发送），RX 引脚焊盘用绿色描边区分，引脚详情补 `USARTn_RX`。
+- 新增 `TIM3/4 PWM` 与 `USART1 RX 回显` 示例按钮；`i18n` 补英文词条与「N 路运行 / N 路使能 / 收 N B」动态规则。
+
+### 验收
+
+- `python build.py`：`index.html` 1998.6 KB、`hardware.html` 809.8 KB；`npm run lint` 通过。
+- `node test-stm32.js`：**583 通过 / 0 失败**（新增 TIM3/4 时钟门控、PWM、重映射、异常 45/46；USART 接收队列、ORE、异常 53/54/55；示例与导出断言）。
+- `node tools/check-armboard-ui.js`：**57 项全部通过**（新增 TIM3/4 卡片与引脚详情、USART1 RX 回显与注入）。
+- 完整 `npm test` 15 套 Node 回归全过；`npm run test:wording`、`node tools/check-i18n-ui.js` 通过。
+- `sw.js` 缓存版本 `c51lab-v81`。
+
 ## 2.3.30 — 2026-12-21（STM32 USART2/3 发送、I2C1 主机 + 板载 AT24C02）
 
 这一版扩 STM32F103C8T6 的外设广度：补上 USART2/USART3 发送与 I2C1 主机，板载 AT24C02 变成可看、可写、可清空的 256 字节网格；内置示例从 7 个增至 9 个，寄存器头与导出工程同步更新。

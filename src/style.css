@@ -5056,6 +5056,7 @@ button.ba-pad-cell { cursor: pointer; }
   border-radius: var(--r-sm);
   background: rgba(var(--fg-rgb), var(--fill));
 }
+.ba-card-wide { grid-column: 1 / -1; }
 .ba-card-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .ba-card-t {
   display: inline-flex;
@@ -5187,7 +5188,7 @@ button.ba-pad-cell { cursor: pointer; }
 .ba-uarts { display: flex; flex-direction: column; gap: 4px; }
 .ba-uart-row {
   display: grid;
-  grid-template-columns: 50px minmax(0, 1fr) auto auto;
+  grid-template-columns: 50px minmax(0, 1fr) auto auto auto;
   align-items: baseline;
   gap: 5px;
   padding: 4px 6px;
@@ -5204,9 +5205,68 @@ button.ba-pad-cell { cursor: pointer; }
 .ba-uart-row span { color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ba-uart-row i { font-style: normal; color: var(--muted); white-space: nowrap; }
 .ba-uart-row em { font-style: normal; color: var(--muted); text-align: right; white-space: nowrap; }
-.ba-uart-note { margin: 8px 2px 0; color: var(--faint); font-size: var(--fs-1); line-height: 1.55; }
+.ba-uart-row em.ba-u-rx { color: var(--faint); }
+.ba-uart-rx {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  font-size: var(--fs-1);
+  color: var(--faint);
+  white-space: nowrap;
+}
+.ba-uart-rx input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 3px 6px;
+  border: 1px solid rgba(var(--fg-rgb), var(--hair));
+  border-radius: var(--r-xs);
+  background: rgba(0, 0, 0, .18);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: var(--fs-1);
+}
+.ba-uart-rx input:focus { outline: 1.5px solid var(--accent); outline-offset: 0; }
+.ba-uart-note { margin: 4px 2px 0; color: var(--faint); font-size: var(--fs-1); line-height: 1.55; }
+.ba-timers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.ba-tim {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 1px solid rgba(var(--fg-rgb), var(--hair));
+  border-radius: var(--r-xs);
+  background: rgba(0, 0, 0, .12);
+}
+.ba-tim-h { display: flex; align-items: center; justify-content: space-between; gap: 4px; font-family: var(--mono); }
+.ba-tim-h b { color: var(--ink); font-size: var(--fs-1); letter-spacing: .03em; }
+.ba-tim-h span {
+  padding: 0 6px;
+  border: 1px solid rgba(var(--fg-rgb), var(--hair));
+  border-radius: var(--r-full);
+  font-size: var(--fs-1);
+  line-height: 1.5;
+  color: var(--faint);
+  white-space: nowrap;
+}
+.ba-tim-h span.on { border-color: rgba(63, 154, 214, .45); color: var(--accent); background: rgba(63, 154, 214, .1); }
+.ba-tim-meta { display: flex; justify-content: space-between; gap: 6px; font-size: var(--fs-1); color: var(--faint); white-space: nowrap; }
+.ba-tim-meta b { font-family: var(--mono); color: var(--muted); font-weight: 600; }
+.ba-tim-chs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 6px; }
+.ba-tim-chs span { display: flex; align-items: baseline; gap: 4px; min-width: 0; font-family: var(--mono); font-size: var(--fs-1); color: var(--faint); }
+.ba-tim-chs b { color: var(--faint); font-weight: 600; }
+.ba-tim-chs i { font-style: normal; color: var(--muted); }
+.ba-tim-chs em { margin-left: auto; font-style: normal; color: var(--muted); white-space: nowrap; }
+.ba-tim-chs span.on b, .ba-tim-chs span.on i { color: var(--ink); }
+.ba-tim-chs span.on em { color: var(--accent); }
 .ba-pad-cell.i2c .ba-pad { box-shadow: 0 0 0 1.5px rgba(63, 154, 214, .65), var(--sh-1); }
 .ba-pad-cell.uart .ba-pad { box-shadow: 0 0 0 1.5px rgba(233, 186, 96, .55), var(--sh-1); }
+.ba-pad-cell.uart-rx .ba-pad { box-shadow: 0 0 0 1.5px rgba(95, 209, 176, .6), var(--sh-1); }
 .ba-fw {
   display: flex;
   align-items: center;
@@ -5291,6 +5351,7 @@ body.arm-chip #circuit-arm-note { display: block; }
 }
 @media (max-width: 760px) {
   .ba-periph { grid-template-columns: minmax(0, 1fr); }
+  .ba-timers { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 620px) {
   .ba-pad-cell span { font-size: var(--fs-1); }

@@ -223,6 +223,8 @@
     '串口发送': 'Serial TX',
     'I2C 读写 24C02': 'I2C + 24C02',
     'USART2/3 双串口': 'USART2/3',
+    'TIM3/4 PWM': 'TIM3/4 PWM',
+    'USART1 RX 回显': 'USART1 RX Echo',
     '未使能': 'Disabled',
     '引脚': 'Pins',
     '速率': 'Speed',
@@ -235,6 +237,14 @@
     '串口 USART1 / 2 / 3': 'Serial USART1 / 2 / 3',
     '仅发送': 'TX only',
     '每路独立计数；只建模发送（TX），输出按 [USARTn] 分端口显示。': 'Each port counts separately; TX only, output is prefixed with [USARTn].',
+    'RX 注入': 'RX Inject',
+    '向 USART1 RX 注入文本': 'Text to inject into USART1 RX',
+    '注入': 'Inject',
+    '三路串口支持发送与接收；TX / RX 分开计数，RX 可注入字节，日志按端口前缀显示。': 'All three USARTs support TX and RX; TX/RX counted separately, RX accepts injected bytes, log prefixed per port.',
+    '定时器 TIM2 / 3 / 4': 'Timers TIM2 / 3 / 4',
+    '频率': 'Freq',
+    '更新': 'Updates',
+    '不支持': 'Unsupported',
     '空闲': 'Idle',
     '板载器件': 'On-board Devices',
     '时钟与采集': 'Clock & Sensing',
@@ -577,6 +587,9 @@
 
   /* 正则规则：处理带动态数字/开关状态的文案 */
   var RULES = [
+    [/^(\d+) 路使能$/, '$1 ports on'],
+    [/^(\d+) 路运行$/, '$1 running'],
+    [/^收 (\d+) B$/, 'RX $1 B'],
     [/^行 (\d+)，列 (\d+)$/, 'Ln $1, Col $2'],
     [/^(\d+) 条语句$/, '$1 statements'],
     [/^(\d+) 讲$/, '$1 lessons'],

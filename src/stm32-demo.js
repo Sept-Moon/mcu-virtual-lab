@@ -723,6 +723,145 @@
     };
   }
 
+  /* TIM3 + TIM4：TIM3 CH1/CH2（PA6/PA7）输出 20% / 60%，1 kHz；
+     TIM4 CH3/CH4（PB8/PB9）输出 50% / 75%，500 Hz；两路都开更新中断
+     （异常 45 / 46），处理函数清 UIF 并分别给 0x20000000 / 0x20000004 计数加一。 */
+  function buildTim34() {
+    var p = new Prog();
+    setupClock(p);
+    p.ldr(0, 0x40021018);       /* RCC_APB2ENR */
+    p.ldr(1, (1 << 2) | (1 << 3));   /* IOPAEN | IOPBEN */
+    p.str(1, 0);
+    p.ldr(0, 0x4002101C);       /* RCC_APB1ENR */
+    p.ldr(1, (1 << 1) | (1 << 2));   /* TIM3EN | TIM4EN */
+    p.str(1, 0);
+    p.ldr(0, 0x40010800);       /* GPIOA_CRL */
+    p.ldr(1, 0xBB444444);       /* PA6 / PA7 复用推挽 50 MHz */
+    p.str(1, 0);
+    p.ldr(0, 0x40010C04);       /* GPIOB_CRH */
+    p.ldr(1, 0x444444BB);       /* PB8 / PB9 复用推挽 50 MHz */
+    p.str(1, 0);
+
+    /* TIM3：72 MHz / 72 / 1000 = 1 kHz，CH1 20%、CH2 60% */
+    p.ldr(0, 0x40000400);
+    p.ldr(1, 71);
+    p.str(1, 0, 0x28);          /* PSC */
+    p.ldr(1, 999);
+    p.str(1, 0, 0x2C);          /* ARR */
+    p.ldr(1, 200);
+    p.str(1, 0, 0x34);          /* CCR1：20% */
+    p.ldr(1, 600);
+    p.str(1, 0, 0x38);          /* CCR2：60% */
+    p.ldr(1, 0x6868);
+    p.str(1, 0, 0x18);          /* CCMR1：CH1/CH2 PWM1 + 预装载 */
+    p.ldr(1, 0x0011);
+    p.str(1, 0, 0x20);          /* CCER：CC1E | CC2E */
+    p.ldr(1, 1);
+    p.str(1, 0, 0x14);          /* UG */
+    p.ldr(1, 1);
+    p.str(1, 0, 0x0C);          /* DIER：UIE */
+    p.ldr(1, 0x0081);
+    p.str(1, 0, 0x00);          /* CR1：CEN | ARPE */
+
+    /* TIM4：72 MHz / 72 / 2000 = 500 Hz，CH3 50%、CH4 75% */
+    p.ldr(0, 0x40000800);
+    p.ldr(1, 71);
+    p.str(1, 0, 0x28);
+    p.ldr(1, 1999);
+    p.str(1, 0, 0x2C);
+    p.ldr(1, 1000);
+    p.str(1, 0, 0x3C);          /* CCR3：50% */
+    p.ldr(1, 1500);
+    p.str(1, 0, 0x40);          /* CCR4：75% */
+    p.ldr(1, 0x6868);
+    p.str(1, 0, 0x1C);          /* CCMR2：CH3/CH4 PWM1 + 预装载 */
+    p.ldr(1, 0x1100);
+    p.str(1, 0, 0x20);          /* CCER：CC3E | CC4E */
+    p.ldr(1, 1);
+    p.str(1, 0, 0x14);          /* UG */
+    p.ldr(1, 1);
+    p.str(1, 0, 0x0C);          /* DIER：UIE */
+    p.ldr(1, 0x0081);
+    p.str(1, 0, 0x00);
+
+    p.ldr(0, 0xE000E100);       /* NVIC_ISER0 */
+    p.ldr(1, (1 << 29) | (1 << 30));   /* TIM3_IRQn | TIM4_IRQn */
+    p.str(1, 0);
+    p.label('loop');
+    p.b('loop');
+
+    var h3 = new Prog(HANDLER_BASE);
+    h3.ldr(0, 0x40000410);      /* TIM3_SR */
+    h3.movs(1, 0);
+    h3.str(1, 0, 0);
+    h3.ldr(0, 0x20000000);
+    h3.ldrReg(1, 0, 0);
+    h3.adds(1, 1);
+    h3.str(1, 0, 0);
+    h3.bx(14);
+
+    var h4 = new Prog(HANDLER_BASE + 0x40);
+    h4.ldr(0, 0x40000810);      /* TIM4_SR */
+    h4.movs(1, 0);
+    h4.str(1, 0, 0);
+    h4.ldr(0, 0x20000004);
+    h4.ldrReg(1, 0, 0);
+    h4.adds(1, 1);
+    h4.str(1, 0, 0);
+    h4.bx(14);
+
+    return {
+      name: 'TIM3/4',
+      flash: image(CODE_BASE, { 45: HANDLER_BASE, 46: HANDLER_BASE + 0x40 },
+        [chunk(CODE_BASE, p), chunk(HANDLER_BASE, h3), chunk(HANDLER_BASE + 0x40, h4)])
+    };
+  }
+
+  /* USART1 RX 中断回显：72 MHz、115200 8N1，UE | TE | RE | RXNEIE。
+     上电先发一行 ready；之后每收到一个字节进异常 53，读 DR 再写回 DR 原样回显，
+     并把回显次数累加到 0x20000000。板级面板向 USART1 RX 注入文本即可看到效果。 */
+  function buildUartRx() {
+    var p = new Prog();
+    setupClock(p);
+    p.ldr(0, 0x40021018);       /* RCC_APB2ENR */
+    p.ldr(1, (1 << 2) | (1 << 14));   /* IOPAEN | USART1EN */
+    p.str(1, 0);
+    p.ldr(0, 0x40010804);       /* GPIOA_CRH */
+    p.ldr(1, 0x444444B4);       /* PA9 复用推挽 50 MHz，PA10 浮空输入 */
+    p.str(1, 0);
+    p.ldr(0, 0x40013808);       /* BRR */
+    p.ldr(1, 0x271);            /* 72 MHz / 115200 */
+    p.str(1, 0);
+    p.ldr(0, 0x4001380C);       /* CR1 */
+    p.ldr(1, 0x202C);           /* UE | TE | RE | RXNEIE */
+    p.str(1, 0);
+    p.ldr(0, 0x40013804);       /* DR */
+    var text = 'RX echo ready\r\n';
+    for (var i = 0; i < text.length; i++) {
+      p.movs(1, text.charCodeAt(i));
+      p.str(1, 0);
+    }
+    p.ldr(0, 0xE000E104);       /* NVIC_ISER1：IRQ 32~63 */
+    p.ldr(1, 1 << (37 - 32));   /* USART1_IRQn = 37 → bit5 */
+    p.str(1, 0);
+    p.label('end');
+    p.b('end');
+
+    var h = new Prog(HANDLER_BASE);
+    h.ldr(0, 0x40013800);       /* USART1_BASE */
+    h.ldrReg(1, 0, 0x04);       /* 读 DR：取走接收字节并清 RXNE */
+    h.str(1, 0, 0x04);          /* 写 DR：原样回显 */
+    h.ldr(2, 0x20000000);
+    h.ldrReg(3, 2, 0);
+    h.adds(3, 1);
+    h.str(3, 2, 0);             /* 回显计数加一 */
+    h.bx(14);
+    return {
+      name: 'USART1 RX',
+      flash: image(CODE_BASE, { 53: HANDLER_BASE }, [chunk(CODE_BASE, p), chunk(HANDLER_BASE, h)])
+    };
+  }
+
   return {
     buildBlink: buildBlink,
     buildHello: buildHello,
@@ -732,6 +871,8 @@
     buildAdc: buildAdc,
     buildSpi: buildSpi,
     buildI2c: buildI2c,
-    buildUart2: buildUart2
+    buildUart2: buildUart2,
+    buildTim34: buildTim34,
+    buildUartRx: buildUartRx
   };
 });
