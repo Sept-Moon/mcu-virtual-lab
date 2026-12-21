@@ -1,6 +1,6 @@
 # 投放文案包（Launch Kit）
 
-给外宣（Show HN / Reddit / V2EX / 知乎 / B 站 / awesome-list PR）准备的现成文案，复制粘贴即可；数字和功能以仓库 README 为准（2.3.31，五颗芯片、33 讲例程、MIT）。
+给外宣（Show HN / Reddit / V2EX / 知乎 / B 站 / awesome-list PR）准备的现成文案，复制粘贴即可；数字和功能以仓库 README 为准（2.3.32，五颗芯片、33 讲例程、MIT）。
 
 - 在线体验：https://sept-moon.github.io/mcu-virtual-lab/
 - 仓库：https://github.com/Sept-Moon/mcu-virtual-lab

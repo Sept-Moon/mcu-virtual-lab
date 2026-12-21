@@ -1,5 +1,34 @@
 # 更新记录
 
+## 2.3.32 — 2026-12-21（STM32 板载 8 位数码管、无源蜂鸣器与 Thumb 移位进位修正）
+
+这一版把 STM32F103C8T6 板面上的 8 位七段数码管与无源蜂鸣器接进仿真：74HC595 + 74HC138 走真实 GPIO 时序点亮 8 位段码，PB15 翻转驱动蜂鸣器并按边沿估算频率；内置示例从 11 个增至 12 个。
+
+### STM32 芯片模型
+
+- `src/stm32f103.js` 新增板载显示模型：`SEG595_PINS`（SER=PB12、SRCLK=PB13、RCLK=PB14；位选 A/B/C=PA8/PA11/PA12）与 `BUZZER_PIN`（PB15）；`SRCLK` 上升沿移入一位、`RCLK` 上升沿锁进 74HC595 输出并写入 8 位显示缓冲，兼容先选位/先锁存两种扫描顺序；`displayInfo()` 返回 8 位段码字节、字符文本与锁存/移位计数。
+- 蜂鸣器模型记录 PB15 边沿时刻，`buzzerInfo()` 按最近 12 个边沿估算方波频率，超过 50 ms 无新边沿判为停止；GPIO 写入与 `advance()` 都会采样，仅状态变化时推进。
+- 修正 `src/arm.js` Thumb 移位立即数指令（LSLS/LSRS/ASRS）未更新进位标志 C 的问题——此前 `LSLS` 移出的位无法被 `BCC/BHS` 等条件分支使用。
+
+### 示例固件与工程导出
+
+- `src/stm32-demo.js` 新增 `buildDisplay()`：配置 PA8/PA11/PA12 与 PB12~PB15 推挽输出，用 74HC138 位选 + 74HC595 串行移入/锁存显示 `12345678`，随后主循环翻转 PB15 输出约 1 kHz 方波；`Prog` 增加 `BCC` 条件分支支持。
+- `src/stm32-export.js` 寄存器头补 `GPIOA_CRH_DIGIT_SEL`（0x44433443）与 `GPIOB_CRH_DISPLAY_BUZZ`（0x33334444），新增 `display` C 示例（共阴段码表、595 串行/锁存时序与 0.5 ms 延时），导出示例总数 12。
+
+### 板级界面
+
+- 板面 8 位数码管 56 段与 8 个小数点改为可点亮（`gen_arm_board.py` 输出 `class="ba-seg" data-digit/data-seg`），示例运行时逐段点亮显示 `12345678`；蜂鸣器旁新增 SVG 声波脉冲，鸣响时脉冲循环（`prefers-reduced-motion` 下静止显示）。
+- 新增「板载数码管 · 蜂鸣器」卡片：左侧大号等宽读数显示数码管字符，右侧显示蜂鸣器状态与估算频率；板载状态条同步增加「数码管 / 蜂鸣器」读数；引脚详情补 `74HC595_SER/SRCLK/RCLK`、`74HC138_A/B/C` 与 `BUZZER` 接线角色。
+- 新增 `数码管 + 蜂鸣` 示例按钮；`i18n` 补英文词条与「鸣响 / 鸣响 1 kHz」动态规则。
+
+### 验收
+
+- `python build.py`：`index.html` 2017.8 KB、`hardware.html` 810.4 KB；`npm run lint` 通过。
+- `node test-stm32.js`：**608 通过 / 0 失败**（新增显示缓冲/锁存顺序、蜂鸣器边沿与频率、示例与导出断言）。
+- `node tools/check-armboard-ui.js`：**64 项全部通过**（新增 37 段点亮、数码管/蜂鸣器卡片、声波脉冲与引脚角色）。
+- 完整 `npm test` 15 套 Node 回归全过；`npm run test:wording`、`node tools/check-i18n-ui.js` 通过。
+- `sw.js` 缓存版本 `c51lab-v82`。
+
 ## 2.3.31 — 2026-12-21（STM32 TIM3/TIM4 四路 PWM、USART1–3 接收与 RX 回显）
 
 这一版继续扩 STM32F103C8T6 的外设：把通用定时器从 TIM2 扩到 TIM3/TIM4（IRQ 29/30），给 USART1/2/3 补上接收队列与 RXNE 中断（IRQ 37/38/39），内置示例从 9 个增至 11 个。

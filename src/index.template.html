@@ -978,6 +978,11 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                               <text x="175" y="514" text-anchor="middle" font-size="6.2" fill="#e8f2ff"
                                     fill-opacity=".8" font-family="monospace">BUZZER</text>
                             </g>
+                            <g id="ba-buzz-wave" class="ba-buzz-wave" aria-hidden="true" fill="none"
+                               stroke="#ffc46b" stroke-width="2" stroke-linecap="round">
+                              <path d="M 199 444 A 36 36 0 0 1 199 496"/>
+                              <path d="M 211 435 A 49 49 0 0 1 211 505"/>
+                            </g>
               
                             <!-- RTC 纽扣电池 -->
                             <g filter="url(#bsh)">
@@ -1132,6 +1137,8 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <span class="ba-part"><i>USART2</i><b id="ba-baud2">—</b></span>
               <span class="ba-part"><i>USART3</i><b id="ba-baud3">—</b></span>
               <span class="ba-part"><i>AT24C02</i><b id="ba-i2c-part">74 FF</b></span>
+              <span class="ba-part"><i>数码管</i><b id="ba-seg-part">—</b></span>
+              <span class="ba-part"><i>蜂鸣器</i><b id="ba-buzz-part">停止</b></span>
             </div>
             <div class="ba-tree">
               <i>时钟树</i>
@@ -1162,6 +1169,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
           <button type="button" data-ba-demo="uart2">USART2/3 双串口</button>
           <button type="button" data-ba-demo="tim34">TIM3/4 PWM</button>
           <button type="button" data-ba-demo="uartrx">USART1 RX 回显</button>
+          <button type="button" data-ba-demo="display">数码管 + 蜂鸣</button>
         </div>
         <div class="ba-periph">
           <section class="ba-card" aria-label="I2C1 与 AT24C02">
@@ -1200,6 +1208,24 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <button type="button" id="ba-urx-send" class="ba-mini-btn">注入</button>
             </div>
             <p class="ba-uart-note">三路串口支持发送与接收；TX / RX 分开计数，RX 可注入字节，日志按端口前缀显示。</p>
+          </section>
+          <section class="ba-card ba-card-wide" aria-label="板载数码管与蜂鸣器">
+            <div class="ba-card-h">
+              <span class="ba-card-t"><i class="ba-dot" id="ba-disp-dot"></i>板载数码管 · 蜂鸣器</span>
+              <span class="ba-chip-tag" id="ba-disp-tag">未点亮</span>
+            </div>
+            <div class="ba-disp-row">
+              <div class="ba-disp-cell" id="ba-disp-cell">
+                <i>8 位七段数码管</i>
+                <b id="ba-seg-text">—</b>
+                <span>74HC595 段选 · 74HC138 位选 · PB12–14 / PA8·11·12</span>
+              </div>
+              <div class="ba-disp-cell buzz" id="ba-buzz-cell">
+                <i>无源蜂鸣器</i>
+                <b id="ba-buzz-state">停止</b>
+                <span>PB15 翻转驱动 · 最近边沿估算频率</span>
+              </div>
+            </div>
           </section>
           <section class="ba-card ba-card-wide" aria-label="定时器 TIM2、TIM3、TIM4">
             <div class="ba-card-h">

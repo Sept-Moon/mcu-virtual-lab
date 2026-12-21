@@ -41,10 +41,18 @@
     padKeys: [['A', 0], ['B', 8], ['B', 9], ['B', 10]]
   };
   var PAD_KEY_NAMES = ['K1', 'K2', 'K3', 'K4'];
+  /* 板载显示/发声器件的固定接线：引脚详情里直接标出用途，和内核 SEG595_PINS / BUZZER_PIN 一致 */
+  var DEVICE_PIN_ROLES = {
+    A8: '74HC138_A', A11: '74HC138_B', A12: '74HC138_C',
+    B12: '74HC595_SER', B13: '74HC595_SRCLK', B14: '74HC595_RCLK', B15: 'BUZZER'
+  };
 
   var cells = null;
   var keyCells = [];
   var eeCells = [];
+  var segCells = null;
+  var dotCells = null;
+  var buzzWave = null;
   var eeSelected = 0;
   var eeSnap = '';
   var selected = '';
@@ -337,6 +345,7 @@
       for (var r0 = 0; r0 < rows0.length; r0++) rows0[r0].classList.remove('on');
       paintEe(null);
       renderTimers(null);
+      renderBoardDevices(null);
       return;
     }
 
@@ -394,6 +403,79 @@
     if (udot) udot.className = 'ba-dot' + (portsOn ? ' on' : '');
     setText('ba-uart-tag', portsOn ? portsOn + ' 路使能' : '未使能');
     renderTimers(vm);
+    renderBoardDevices(vm);
+  }
+
+  function boardParts() {
+    if (segCells) return;
+    var host = $('board-arm');
+    if (!host) return;
+    segCells = host.querySelectorAll('.ba-seg');
+    dotCells = host.querySelectorAll('.ba-seg-dot');
+    buzzWave = $('ba-buzz-wave');
+  }
+
+  function fmtTone(f) {
+    if (!f) return '';
+    return f >= 1000
+      ? (f / 1000).toFixed(2).replace(/\.?0+$/, '') + ' kHz'
+      : Math.round(f) + ' Hz';
+  }
+
+  /* 板面 8 位七段数码管 + 蜂鸣器：段码/位选从内核显示缓冲来，蜂鸣器看边沿估算的频率 */
+  function renderBoardDevices(vm) {
+    boardParts();
+    var info = vm && vm.displayInfo ? vm.displayInfo() : null;
+    var seg = info ? info.segments : null;
+    var i;
+    if (segCells) {
+      for (i = 0; i < segCells.length; i++) {
+        var cell = segCells[i];
+        var dg = Number(cell.getAttribute('data-digit'));
+        var sb = Number(cell.getAttribute('data-seg'));
+        var on = !!(seg && (seg[dg] & (1 << sb)));
+        if (on !== cell._on) {
+          cell._on = on;
+          cell.classList.toggle('on', on);
+        }
+      }
+    }
+    if (dotCells) {
+      for (i = 0; i < dotCells.length; i++) {
+        var dc = dotCells[i];
+        var dd = Number(dc.getAttribute('data-digit'));
+        var don = !!(seg && (seg[dd] & 0x80));
+        if (don !== dc._on) {
+          dc._on = don;
+          dc.classList.toggle('on', don);
+        }
+      }
+    }
+    var lit = info ? info.lit : 0;
+    var dispText = info && lit ? (info.text.trim() || '—') : '—';
+    setText('ba-seg-text', dispText);
+    setText('ba-seg-part', dispText);
+    var dispCell = $('ba-disp-cell');
+    if (dispCell) dispCell.classList.toggle('lit', lit > 0);
+
+    var bz = vm && vm.buzzerInfo ? vm.buzzerInfo() : null;
+    var active = !!(bz && bz.active);
+    var tone = bz ? fmtTone(bz.freq) : '';
+    var buzzText = active ? ('鸣响' + (tone ? ' ' + tone : '')) : '停止';
+    setText('ba-buzz-state', buzzText);
+    setText('ba-buzz-part', active ? (tone || '鸣响') : '停止');
+    var buzzCell = $('ba-buzz-cell');
+    if (buzzCell) buzzCell.classList.toggle('on', active);
+    if (buzzWave) buzzWave.classList.toggle('on', active);
+
+    var showing = !!(info && info.writes > 0);
+    var tag = $('ba-disp-tag');
+    if (tag) {
+      tag.textContent = showing ? '显示中' : (active ? '鸣响' : '未点亮');
+      tag.classList.toggle('on', showing || active);
+    }
+    var dot = $('ba-disp-dot');
+    if (dot) dot.className = 'ba-dot' + ((showing || active) ? ' on' : '');
   }
 
   /* TIM2 / TIM3 / TIM4 三颗定时器的频率、更新次数与四路通道占空比 */
@@ -563,6 +645,7 @@
     }
     var role = spiRoleOf(vm, port, pin);
     if (role) text += ' · ' + role;
+    if (DEVICE_PIN_ROLES[selected]) text += ' · ' + DEVICE_PIN_ROLES[selected];
     var i2c = vm.i2cInfo ? vm.i2cInfo() : null;
     if (i2c && i2c.enabled) {
       if (i2c.pins.scl[0] === port && i2c.pins.scl[1] === pin) text += ' · I2C1_SCL → AT24C02';

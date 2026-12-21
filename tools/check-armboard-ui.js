@@ -448,6 +448,46 @@ async function overlays(page) {
   ok(/RX echo ready/.test(rxUi.log) && /\nHi\s*$/.test(rxUi.log) && Number(rxUi.irq) >= 2,
     '固件逐字节回显 Hi，进入 2 次中断', rxUi.log.slice(-100));
 
+  /* 7.10 数码管 + 蜂鸣器示例：板面 8 位段码点亮、状态卡读数、PB15 约 1 kHz 与引脚角色 */
+  await page.evaluate(() => document.querySelector('[data-ba-demo="display"]').click());
+  await sleep(1200);
+  const dispUi = await page.evaluate(() => ({
+    text: document.getElementById('ba-seg-text').textContent,
+    part: document.getElementById('ba-seg-part').textContent,
+    litSegs: document.querySelectorAll('#board-arm .ba-seg.on').length,
+    totalSegs: document.querySelectorAll('#board-arm .ba-seg').length,
+    dots: document.querySelectorAll('#board-arm .ba-seg-dot.on').length,
+    buzz: document.getElementById('ba-buzz-state').textContent,
+    buzzPart: document.getElementById('ba-buzz-part').textContent,
+    buzzCellOn: document.getElementById('ba-buzz-cell').classList.contains('on'),
+    waveOn: document.getElementById('ba-buzz-wave').classList.contains('on'),
+    dispCellLit: document.getElementById('ba-disp-cell').classList.contains('lit'),
+    tag: document.getElementById('ba-disp-tag').textContent,
+    dotOn: document.getElementById('ba-disp-dot').classList.contains('on'),
+    log: document.getElementById('ba-log').textContent
+  }));
+  ok(dispUi.totalSegs === 56 && dispUi.litSegs === 37 && dispUi.dots === 0,
+    '8 位共 56 段，12345678 正好点亮 37 段、无小数点', JSON.stringify(dispUi).slice(0, 180));
+  ok(dispUi.text === '12345678' && dispUi.part === '12345678' && dispUi.dispCellLit === true,
+    '数码管读数卡与板载状态条都显示 12345678', dispUi.text + ' / ' + dispUi.part);
+  ok(/鸣响/.test(dispUi.buzz) && /1 kHz/.test(dispUi.buzz) && dispUi.buzzPart === '1 kHz',
+    '蜂鸣器状态显示鸣响约 1 kHz', dispUi.buzz + ' / ' + dispUi.buzzPart);
+  ok(dispUi.buzzCellOn && dispUi.waveOn && dispUi.tag === '显示中' && dispUi.dotOn,
+    '蜂鸣器卡片高亮、SVG 声波动画开启、标题标签显示中', JSON.stringify([dispUi.buzzCellOn, dispUi.waveOn, dispUi.tag, dispUi.dotOn]));
+
+  await page.evaluate(() => document.querySelector('#ba-pins [data-pin="B12"]').click());
+  await sleep(120);
+  const b12Detail = await page.evaluate(() => document.getElementById('ba-detail').textContent);
+  ok(/74HC595_SER/.test(b12Detail), '点 PB12 显示 74HC595_SER', b12Detail);
+  await page.evaluate(() => document.querySelector('#ba-pins [data-pin="A8"]').click());
+  await sleep(120);
+  const a8Detail = await page.evaluate(() => document.getElementById('ba-detail').textContent);
+  ok(/74HC138_A/.test(a8Detail), '点 PA8 显示 74HC138_A', a8Detail);
+  await page.evaluate(() => document.querySelector('#ba-pins [data-pin="B15"]').click());
+  await sleep(120);
+  const b15Detail = await page.evaluate(() => document.getElementById('ba-detail').textContent);
+  ok(/BUZZER/.test(b15Detail), '点 PB15 显示 BUZZER', b15Detail);
+
   /* 8. 从自绘菜单切回 8051：板子整块还原，也不弹东西 */
   await switchChipByMenu(page, 'stc15f2k60s2');
   s = await page.evaluate(() => ({

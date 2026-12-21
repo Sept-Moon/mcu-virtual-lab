@@ -101,6 +101,22 @@
   var HSE_HZ = 8000000;
   var HSI_HZ = 8000000;
 
+  /* 板载显示与发声器件的固定接线（板面丝印见 src/arm-geom.json 与 index.template.html）：
+     74HC595：SER=PB12、SRCLK=PB13、RCLK=PB14；74HC138 位选：A=PA8、B=PA11、C=PA12；
+     无源蜂鸣器：PB15（高电平驱动，MCU 翻转频率决定音调）。 */
+  var SEG595_PINS = {
+    ser: ['B', 12], srclk: ['B', 13], rclk: ['B', 14],
+    a: ['A', 8], b: ['A', 11], c: ['A', 12]
+  };
+  var BUZZER_PIN = ['B', 15];
+  /* 共阴数码管段码：bit0~6 = a~g，bit7 = dp */
+  var SEG_CHARS = {
+    '0': 0x3F, '1': 0x06, '2': 0x5B, '3': 0x4F, '4': 0x66,
+    '5': 0x6D, '6': 0x7D, '7': 0x07, '8': 0x7F, '9': 0x6F,
+    'A': 0x77, 'b': 0x7C, 'C': 0x39, 'd': 0x5E, 'E': 0x79, 'F': 0x71,
+    'H': 0x76, 'L': 0x38, 'P': 0x73, 'U': 0x3E, '-': 0x40, ' ': 0x00
+  };
+
   function inRange(addr, base, size) {
     return addr >= base && addr < base + size;
   }
@@ -121,6 +137,8 @@
     this.padKeys = o.padKeys || [['A', 0], ['B', 8], ['B', 9], ['B', 10]];
     this.keyPort = o.keyPort || this.padKeys[0][0];
     this.keyPin = o.keyPin === undefined ? this.padKeys[0][1] : o.keyPin;
+    this.segPins = o.segPins || SEG595_PINS;
+    this.buzzerPin = o.buzzerPin || BUZZER_PIN;
 
     var self = this;
     this.cpu = new ARM.ThumbCore({
@@ -250,6 +268,14 @@
     this.pendingTim2 = false;
     this.pendingTim3 = false;
     this.pendingTim4 = false;
+    /* 8 位七段数码管：74HC595 串入并出（段码锁存）+ 74HC138 三位位选。
+       显示缓冲保存每一位最近锁存到的段码，MCU 逐位扫描时肉眼看到的是整屏。 */
+    this.display = {
+      shift: 0, latch: 0, digit: 0, seg: new Uint8Array(8),
+      ser: 0, clk: 0, rclk: 0, shifts: 0, latches: 0, digitChanges: 0
+    };
+    /* 无源蜂鸣器：只记 PB15 的翻转边沿与最近 12 个边沿时刻，用来估算音调与判断是否仍在鸣响 */
+    this.buzzer = { level: 0, edges: 0, lastEdge: null, recent: [] };
     this.tickTime = null;
     /* board.pwm 索引：TIM2 CH1~4 = 0~3，TIM3 CH1~4 = 4~7，TIM4 CH1~4 = 8~11 */
     this.board.pwm = [];
@@ -580,6 +606,7 @@
     }
     g.odr &= 0xFFFF;
     this.updateLed();
+    this.tickBoard();
     this.extiSample();
   };
 
@@ -595,6 +622,90 @@
       ? (this.afLevel[this.ledPort] & bit) !== 0
       : (g.odr & bit) !== 0;
     this.board.led = this.ledActiveLow ? !high : high;
+  };
+
+  /* 采样板载显示与蜂鸣器引脚。GPIO 写入和每个指令周期都会调用；
+     只在电平真的变化时推进状态，所以重复调用没有副作用。 */
+  STM32F103.prototype.tickBoard = function () {
+    var d = this.display;
+    if (!d) return;
+    var w = this.segPins;
+    var ser = this.driveLevel(w.ser[0], w.ser[1]);
+    var clk = this.driveLevel(w.srclk[0], w.srclk[1]);
+    var rclk = this.driveLevel(w.rclk[0], w.rclk[1]);
+    var digit = (this.driveLevel(w.a[0], w.a[1]) ? 1 : 0) |
+      (this.driveLevel(w.b[0], w.b[1]) ? 2 : 0) |
+      (this.driveLevel(w.c[0], w.c[1]) ? 4 : 0);
+    /* 74HC595 在 SRCLK 上升沿移入一位（先移高位），RCLK 上升沿把移位寄存器锁进输出 */
+    if (clk && !d.clk) {
+      d.shift = ((d.shift << 1) | ser) & 0xFF;
+      d.shifts++;
+    }
+    if (rclk && !d.rclk) {
+      d.latch = d.shift;
+      d.seg[digit] = d.latch;
+      d.latches++;
+    }
+    /* 位选切换时先把当前锁存值记到新位：兼容「先送段码再选位」和「先选位再送段码」两种顺序 */
+    if (digit !== d.digit) {
+      d.digit = digit;
+      d.seg[digit] = d.latch;
+      d.digitChanges++;
+    }
+    d.ser = ser; d.clk = clk; d.rclk = rclk;
+
+    var b = this.buzzer;
+    var lvl = this.driveLevel(this.buzzerPin[0], this.buzzerPin[1]);
+    if (lvl !== b.level) {
+      b.level = lvl;
+      b.edges++;
+      b.recent.push(this.cycles);
+      if (b.recent.length > 12) b.recent.shift();
+      b.lastEdge = this.cycles;
+    }
+  };
+
+  STM32F103.prototype.displayInfo = function () {
+    var d = this.display;
+    var segments = [];
+    var chars = [];
+    var lit = 0;
+    var i, k;
+    for (i = 0; i < d.seg.length; i++) {
+      segments.push(d.seg[i]);
+      var s = d.seg[i] & 0x7F;
+      var ch = ' ';
+      for (k in SEG_CHARS) {
+        if (Object.prototype.hasOwnProperty.call(SEG_CHARS, k) && SEG_CHARS[k] === s) { ch = k; break; }
+      }
+      if (s !== 0 && ch === ' ') ch = '?';
+      chars.push(ch);
+      if (d.seg[i] !== 0) lit++;
+    }
+    return {
+      segments: segments,
+      text: chars.join(''),
+      lit: lit,
+      writes: d.latches,
+      shifts: d.shifts,
+      digit: d.digit
+    };
+  };
+
+  STM32F103.prototype.buzzerInfo = function () {
+    var b = this.buzzer;
+    var hz = this.hclk();
+    var active = false;
+    var freq = 0;
+    if (b.edges > 0 && b.lastEdge !== null && hz > 0 && this.cycles - b.lastEdge <= hz * 0.05) {
+      active = true;
+    }
+    if (b.recent.length >= 2) {
+      var first = b.recent[0];
+      var last = b.recent[b.recent.length - 1];
+      if (last > first && hz > 0) freq = (b.recent.length - 1) * hz / (2 * (last - first));
+    }
+    return { active: active, freq: Math.round(freq), edges: b.edges, level: b.level };
   };
 
   /* 复用推挽输出：MODE≠00 且 CNF=10 */
@@ -2224,6 +2335,7 @@
     this.tickTim(4, cycles);
     this.tickAdc(cycles);
     this.tickSpi(cycles);
+    this.tickBoard();
     this.checkInterrupt();
   };
 
@@ -2396,6 +2508,9 @@
     EXTI_IRQ: EXTI_IRQ,
     SYSTICK_BASE: SYSTICK_BASE,
     HSE_HZ: HSE_HZ,
-    HSI_HZ: HSI_HZ
+    HSI_HZ: HSI_HZ,
+    SEG595_PINS: SEG595_PINS,
+    BUZZER_PIN: BUZZER_PIN,
+    SEG_CHARS: SEG_CHARS
   };
 });

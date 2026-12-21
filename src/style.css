@@ -4958,6 +4958,28 @@ button.ba-pad-cell { cursor: pointer; }
   border-color: #bfe4ff;
   box-shadow: var(--sh-1);
 }
+/* 8 位七段数码管：未点亮段压暗，点亮段覆写为亮红；蜂鸣器声波脉冲 */
+.ba-art .ba-seg { fill: #454840; transition: fill .05s linear; }
+.ba-art .ba-seg.on { fill: #ff5b4c; }
+.ba-art .ba-seg-dot { fill: #55584f; transition: fill .05s linear; }
+.ba-art .ba-seg-dot.on { fill: #ff5b4c; }
+.ba-buzz-wave {
+  opacity: 0;
+  transform-origin: 175px 470px;
+  pointer-events: none;
+  transition: opacity .15s;
+}
+.ba-buzz-wave.on {
+  opacity: 1;
+  animation: ba-buzz-ring .7s ease-out infinite;
+}
+@keyframes ba-buzz-ring {
+  0% { transform: scale(.86); opacity: .95; }
+  100% { transform: scale(1.18); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ba-buzz-wave.on { animation: none; opacity: .85; }
+}
 /* 20 个键面（16 矩阵 + 4 独立）的点击区：透明、压在 SVG 的白帽上 */
 .ba-keys { position: absolute; inset: 0; pointer-events: none; }
 .ba-kcell {
@@ -5092,6 +5114,44 @@ button.ba-pad-cell { cursor: pointer; }
   white-space: nowrap;
 }
 .ba-chip-tag.on { border-color: rgba(63, 154, 214, .45); color: var(--accent); background: rgba(63, 154, 214, .1); }
+/* 板载显示与蜂鸣器卡片：左边数码管读数，右边蜂鸣器状态 */
+.ba-disp-row { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 10px; }
+.ba-disp-cell {
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid rgba(var(--fg-rgb), var(--hair));
+  border-radius: var(--r-xs);
+  background: rgba(0, 0, 0, .16);
+}
+.ba-disp-cell i { display: block; font-style: normal; font-size: var(--fs-1); letter-spacing: .04em; color: var(--faint); }
+.ba-disp-cell b {
+  display: block;
+  margin: 4px 0 3px;
+  font-family: var(--mono);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: .12em;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ba-disp-cell span {
+  display: block;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ba-disp-cell.lit b { color: #ffd27a; text-shadow: 0 0 14px rgba(233, 186, 96, .38); }
+.ba-disp-cell.buzz b { font-size: 18px; letter-spacing: .02em; }
+.ba-disp-cell.buzz.on b { color: var(--accent); }
+@media (max-width: 560px) {
+  .ba-disp-row { grid-template-columns: 1fr; }
+}
 .ba-i2c-meta {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

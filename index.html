@@ -4983,6 +4983,28 @@ button.ba-pad-cell { cursor: pointer; }
   border-color: #bfe4ff;
   box-shadow: var(--sh-1);
 }
+/* 8 位七段数码管：未点亮段压暗，点亮段覆写为亮红；蜂鸣器声波脉冲 */
+.ba-art .ba-seg { fill: #454840; transition: fill .05s linear; }
+.ba-art .ba-seg.on { fill: #ff5b4c; }
+.ba-art .ba-seg-dot { fill: #55584f; transition: fill .05s linear; }
+.ba-art .ba-seg-dot.on { fill: #ff5b4c; }
+.ba-buzz-wave {
+  opacity: 0;
+  transform-origin: 175px 470px;
+  pointer-events: none;
+  transition: opacity .15s;
+}
+.ba-buzz-wave.on {
+  opacity: 1;
+  animation: ba-buzz-ring .7s ease-out infinite;
+}
+@keyframes ba-buzz-ring {
+  0% { transform: scale(.86); opacity: .95; }
+  100% { transform: scale(1.18); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ba-buzz-wave.on { animation: none; opacity: .85; }
+}
 /* 20 个键面（16 矩阵 + 4 独立）的点击区：透明、压在 SVG 的白帽上 */
 .ba-keys { position: absolute; inset: 0; pointer-events: none; }
 .ba-kcell {
@@ -5117,6 +5139,44 @@ button.ba-pad-cell { cursor: pointer; }
   white-space: nowrap;
 }
 .ba-chip-tag.on { border-color: rgba(63, 154, 214, .45); color: var(--accent); background: rgba(63, 154, 214, .1); }
+/* 板载显示与蜂鸣器卡片：左边数码管读数，右边蜂鸣器状态 */
+.ba-disp-row { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 10px; }
+.ba-disp-cell {
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid rgba(var(--fg-rgb), var(--hair));
+  border-radius: var(--r-xs);
+  background: rgba(0, 0, 0, .16);
+}
+.ba-disp-cell i { display: block; font-style: normal; font-size: var(--fs-1); letter-spacing: .04em; color: var(--faint); }
+.ba-disp-cell b {
+  display: block;
+  margin: 4px 0 3px;
+  font-family: var(--mono);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: .12em;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ba-disp-cell span {
+  display: block;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ba-disp-cell.lit b { color: #ffd27a; text-shadow: 0 0 14px rgba(233, 186, 96, .38); }
+.ba-disp-cell.buzz b { font-size: 18px; letter-spacing: .02em; }
+.ba-disp-cell.buzz.on b { color: var(--accent); }
+@media (max-width: 560px) {
+  .ba-disp-row { grid-template-columns: 1fr; }
+}
 .ba-i2c-meta {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -6300,99 +6360,99 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
 </g>
 <g transform="translate(47.5,0)">
 <g fill="#5c6057">
-<polygon points="12.24,43.00 30.80,43.00 34.28,46.48 30.80,49.96 12.24,49.96 8.76,46.48"/>
-<polygon points="31.96,46.48 35.44,49.96 35.44,68.52 31.96,72.00 28.48,68.52 28.48,49.96"/>
-<polygon points="31.96,74.32 35.44,77.80 35.44,96.36 31.96,99.84 28.48,96.36 28.48,77.80"/>
-<polygon points="12.24,94.04 30.80,94.04 34.28,97.52 30.80,101.00 12.24,101.00 8.76,97.52"/>
-<polygon points="11.08,74.32 14.56,77.80 14.56,96.36 11.08,99.84 7.60,96.36 7.60,77.80"/>
-<polygon points="11.08,46.48 14.56,49.96 14.56,68.52 11.08,72.00 7.60,68.52 7.60,49.96"/>
-<polygon points="12.24,68.52 30.80,68.52 34.28,72.00 30.80,75.48 12.24,75.48 8.76,72.00"/>
+<polygon class="ba-seg" data-digit="0" data-seg="0" points="12.24,43.00 30.80,43.00 34.28,46.48 30.80,49.96 12.24,49.96 8.76,46.48"/>
+<polygon class="ba-seg" data-digit="0" data-seg="1" points="31.96,46.48 35.44,49.96 35.44,68.52 31.96,72.00 28.48,68.52 28.48,49.96"/>
+<polygon class="ba-seg" data-digit="0" data-seg="2" points="31.96,74.32 35.44,77.80 35.44,96.36 31.96,99.84 28.48,96.36 28.48,77.80"/>
+<polygon class="ba-seg" data-digit="0" data-seg="3" points="12.24,94.04 30.80,94.04 34.28,97.52 30.80,101.00 12.24,101.00 8.76,97.52"/>
+<polygon class="ba-seg" data-digit="0" data-seg="4" points="11.08,74.32 14.56,77.80 14.56,96.36 11.08,99.84 7.60,96.36 7.60,77.80"/>
+<polygon class="ba-seg" data-digit="0" data-seg="5" points="11.08,46.48 14.56,49.96 14.56,68.52 11.08,72.00 7.60,68.52 7.60,49.96"/>
+<polygon class="ba-seg" data-digit="0" data-seg="6" points="12.24,68.52 30.80,68.52 34.28,72.00 30.80,75.48 12.24,75.48 8.76,72.00"/>
 </g>
-<circle cx="38" cy="97" r="2.2" fill="#a9ac9f"/>
+<circle class="ba-seg-dot" data-digit="0" cx="38" cy="97" r="2.2" fill="#a9ac9f"/>
 </g>
 <g transform="translate(90.5,0)">
 <g fill="#5c6057">
-<polygon points="12.24,43.00 30.80,43.00 34.28,46.48 30.80,49.96 12.24,49.96 8.76,46.48"/>
-<polygon points="31.96,46.48 35.44,49.96 35.44,68.52 31.96,72.00 28.48,68.52 28.48,49.96"/>
-<polygon points="31.96,74.32 35.44,77.80 35.44,96.36 31.96,99.84 28.48,96.36 28.48,77.80"/>
-<polygon points="12.24,94.04 30.80,94.04 34.28,97.52 30.80,101.00 12.24,101.00 8.76,97.52"/>
-<polygon points="11.08,74.32 14.56,77.80 14.56,96.36 11.08,99.84 7.60,96.36 7.60,77.80"/>
-<polygon points="11.08,46.48 14.56,49.96 14.56,68.52 11.08,72.00 7.60,68.52 7.60,49.96"/>
-<polygon points="12.24,68.52 30.80,68.52 34.28,72.00 30.80,75.48 12.24,75.48 8.76,72.00"/>
+<polygon class="ba-seg" data-digit="1" data-seg="0" points="12.24,43.00 30.80,43.00 34.28,46.48 30.80,49.96 12.24,49.96 8.76,46.48"/>
+<polygon class="ba-seg" data-digit="1" data-seg="1" points="31.96,46.48 35.44,49.96 35.44,68.52 31.96,72.00 28.48,68.52 28.48,49.96"/>
+<polygon class="ba-seg" data-digit="1" data-seg="2" points="31.96,74.32 35.44,77.80 35.44,96.36 31.96,99.84 28.48,96.36 28.48,77.80"/>
+<polygon class="ba-seg" data-digit="1" data-seg="3" points="12.24,94.04 30.80,94.04 34.28,97.52 30.80,101.00 12.24,101.00 8.76,97.52"/>
+<polygon class="ba-seg" data-digit="1" data-seg="4" points="11.08,74.32 14.56,77.80 14.56,96.36 11.08,99.84 7.60,96.36 7.60,77.80"/>
+<polygon class="ba-seg" data-digit="1" data-seg="5" points="11.08,46.48 14.56,49.96 14.56,68.52 11.08,72.00 7.60,68.52 7.60,49.96"/>
+<polygon class="ba-seg" data-digit="1" data-seg="6" points="12.24,68.52 30.80,68.52 34.28,72.00 30.80,75.48 12.24,75.48 8.76,72.00"/>
 </g>
-<circle cx="38" cy="97" r="2.2" fill="#a9ac9f"/>
+<circle class="ba-seg-dot" data-digit="1" cx="38" cy="97" r="2.2" fill="#a9ac9f"/>
 </g>
 <g transform="translate(133.5,0)">
 <g fill="#5c6057">
-<polygon points="12.24,43.00 30.80,43.00 34.28,46.48 30.80,49.96 12.24,49.96 8.76,46.48"/>
-<polygon points="31.96,46.48 35.44,49.96 35.44,68.52 31.96,72.00 28.48,68.52 28.48,49.96"/>
-<polygon points="31.96,74.32 35.44,77.80 35.44,96.36 31.96,99.84 28.48,96.36 28.48,77.80"/>
-<polygon points="12.24,94.04 30.80,94.04 34.28,97.52 30.80,101.00 12.24,101.00 8.76,97.52"/>
-<polygon points="11.08,74.32 14.56,77.80 14.56,96.36 11.08,99.84 7.60,96.36 7.60,77.80"/>
-<polygon points="11.08,46.48 14.56,49.96 14.56,68.52 11.08,72.00 7.60,68.52 7.60,49.96"/>
-<polygon points="12.24,68.52 30.80,68.52 34.28,72.00 30.80,75.48 12.24,75.48 8.76,72.00"/>
+<polygon class="ba-seg" data-digit="2" data-seg="0" points="12.24,43.00 30.80,43.00 34.28,46.48 30.80,49.96 12.24,49.96 8.76,46.48"/>
+<polygon class="ba-seg" data-digit="2" data-seg="1" points="31.96,46.48 35.44,49.96 35.44,68.52 31.96,72.00 28.48,68.52 28.48,49.96"/>
+<polygon class="ba-seg" data-digit="2" data-seg="2" points="31.96,74.32 35.44,77.80 35.44,96.36 31.96,99.84 28.48,96.36 28.48,77.80"/>
+<polygon class="ba-seg" data-digit="2" data-seg="3" points="12.24,94.04 30.80,94.04 34.28,97.52 30.80,101.00 12.24,101.00 8.76,97.52"/>
+<polygon class="ba-seg" data-digit="2" data-seg="4" points="11.08,74.32 14.56,77.80 14.56,96.36 11.08,99.84 7.60,96.36 7.60,77.80"/>
+<polygon class="ba-seg" data-digit="2" data-seg="5" points="11.08,46.48 14.56,49.96 14.56,68.52 11.08,72.00 7.60,68.52 7.60,49.96"/>
+<polygon class="ba-seg" data-digit="2" data-seg="6" points="12.24,68.52 30.80,68.52 34.28,72.00 30.80,75.48 12.24,75.48 8.76,72.00"/>
 </g>
-<circle cx="38" cy="97" r="2.2" fill="#a9ac9f"/>
+<circle class="ba-seg-dot" data-digit="2" cx="38" cy="97" r="2.2" fill="#a9ac9f"/>
 </g>
 <g transform="translate(176.5,0)">
 <g fill="#5c6057">
-<polygon points="12.24,43.00 30.80,43.00 34.28,46.48 30.80,49.96 12.24,49.96 8.76,46.48"/>
-<polygon points="31.96,46.48 35.44,49.96 35.44,68.52 31.96,72.00 28.48,68.52 28.48,49.96"/>
-<polygon points="31.96,74.32 35.44,77.80 35.44,96.36 31.96,99.84 28.48,96.36 28.48,77.80"/>
-<polygon points="12.24,94.04 30.80,94.04 34.28,97.52 30.80,101.00 12.24,101.00 8.76,97.52"/>
-<polygon points="11.08,74.32 14.56,77.80 14.56,96.36 11.08,99.84 7.60,96.36 7.60,77.80"/>
-<polygon points="11.08,46.48 14.56,49.96 14.56,68.52 11.08,72.00 7.60,68.52 7.60,49.96"/>
-<polygon points="12.24,68.52 30.80,68.52 34.28,72.00 30.80,75.48 12.24,75.48 8.76,72.00"/>
+<polygon class="ba-seg" data-digit="3" data-seg="0" points="12.24,43.00 30.80,43.00 34.28,46.48 30.80,49.96 12.24,49.96 8.76,46.48"/>
+<polygon class="ba-seg" data-digit="3" data-seg="1" points="31.96,46.48 35.44,49.96 35.44,68.52 31.96,72.00 28.48,68.52 28.48,49.96"/>
+<polygon class="ba-seg" data-digit="3" data-seg="2" points="31.96,74.32 35.44,77.80 35.44,96.36 31.96,99.84 28.48,96.36 28.48,77.80"/>
+<polygon class="ba-seg" data-digit="3" data-seg="3" points="12.24,94.04 30.80,94.04 34.28,97.52 30.80,101.00 12.24,101.00 8.76,97.52"/>
+<polygon class="ba-seg" data-digit="3" data-seg="4" points="11.08,74.32 14.56,77.80 14.56,96.36 11.08,99.84 7.60,96.36 7.60,77.80"/>
+<polygon class="ba-seg" data-digit="3" data-seg="5" points="11.08,46.48 14.56,49.96 14.56,68.52 11.08,72.00 7.60,68.52 7.60,49.96"/>
+<polygon class="ba-seg" data-digit="3" data-seg="6" points="12.24,68.52 30.80,68.52 34.28,72.00 30.80,75.48 12.24,75.48 8.76,72.00"/>
 </g>
-<circle cx="38" cy="97" r="2.2" fill="#a9ac9f"/>
+<circle class="ba-seg-dot" data-digit="3" cx="38" cy="97" r="2.2" fill="#a9ac9f"/>
 </g>
 <g transform="translate(219.5,0)">
 <g fill="#5c6057">
-<polygon points="12.24,43.00 30.80,43.00 34.28,46.48 30.80,49.96 12.24,49.96 8.76,46.48"/>
-<polygon points="31.96,46.48 35.44,49.96 35.44,68.52 31.96,72.00 28.48,68.52 28.48,49.96"/>
-<polygon points="31.96,74.32 35.44,77.80 35.44,96.36 31.96,99.84 28.48,96.36 28.48,77.80"/>
-<polygon points="12.24,94.04 30.80,94.04 34.28,97.52 30.80,101.00 12.24,101.00 8.76,97.52"/>
-<polygon points="11.08,74.32 14.56,77.80 14.56,96.36 11.08,99.84 7.60,96.36 7.60,77.80"/>
-<polygon points="11.08,46.48 14.56,49.96 14.56,68.52 11.08,72.00 7.60,68.52 7.60,49.96"/>
-<polygon points="12.24,68.52 30.80,68.52 34.28,72.00 30.80,75.48 12.24,75.48 8.76,72.00"/>
+<polygon class="ba-seg" data-digit="4" data-seg="0" points="12.24,43.00 30.80,43.00 34.28,46.48 30.80,49.96 12.24,49.96 8.76,46.48"/>
+<polygon class="ba-seg" data-digit="4" data-seg="1" points="31.96,46.48 35.44,49.96 35.44,68.52 31.96,72.00 28.48,68.52 28.48,49.96"/>
+<polygon class="ba-seg" data-digit="4" data-seg="2" points="31.96,74.32 35.44,77.80 35.44,96.36 31.96,99.84 28.48,96.36 28.48,77.80"/>
+<polygon class="ba-seg" data-digit="4" data-seg="3" points="12.24,94.04 30.80,94.04 34.28,97.52 30.80,101.00 12.24,101.00 8.76,97.52"/>
+<polygon class="ba-seg" data-digit="4" data-seg="4" points="11.08,74.32 14.56,77.80 14.56,96.36 11.08,99.84 7.60,96.36 7.60,77.80"/>
+<polygon class="ba-seg" data-digit="4" data-seg="5" points="11.08,46.48 14.56,49.96 14.56,68.52 11.08,72.00 7.60,68.52 7.60,49.96"/>
+<polygon class="ba-seg" data-digit="4" data-seg="6" points="12.24,68.52 30.80,68.52 34.28,72.00 30.80,75.48 12.24,75.48 8.76,72.00"/>
 </g>
-<circle cx="38" cy="97" r="2.2" fill="#a9ac9f"/>
+<circle class="ba-seg-dot" data-digit="4" cx="38" cy="97" r="2.2" fill="#a9ac9f"/>
 </g>
 <g transform="translate(262.5,0)">
 <g fill="#5c6057">
-<polygon points="12.24,43.00 30.80,43.00 34.28,46.48 30.80,49.96 12.24,49.96 8.76,46.48"/>
-<polygon points="31.96,46.48 35.44,49.96 35.44,68.52 31.96,72.00 28.48,68.52 28.48,49.96"/>
-<polygon points="31.96,74.32 35.44,77.80 35.44,96.36 31.96,99.84 28.48,96.36 28.48,77.80"/>
-<polygon points="12.24,94.04 30.80,94.04 34.28,97.52 30.80,101.00 12.24,101.00 8.76,97.52"/>
-<polygon points="11.08,74.32 14.56,77.80 14.56,96.36 11.08,99.84 7.60,96.36 7.60,77.80"/>
-<polygon points="11.08,46.48 14.56,49.96 14.56,68.52 11.08,72.00 7.60,68.52 7.60,49.96"/>
-<polygon points="12.24,68.52 30.80,68.52 34.28,72.00 30.80,75.48 12.24,75.48 8.76,72.00"/>
+<polygon class="ba-seg" data-digit="5" data-seg="0" points="12.24,43.00 30.80,43.00 34.28,46.48 30.80,49.96 12.24,49.96 8.76,46.48"/>
+<polygon class="ba-seg" data-digit="5" data-seg="1" points="31.96,46.48 35.44,49.96 35.44,68.52 31.96,72.00 28.48,68.52 28.48,49.96"/>
+<polygon class="ba-seg" data-digit="5" data-seg="2" points="31.96,74.32 35.44,77.80 35.44,96.36 31.96,99.84 28.48,96.36 28.48,77.80"/>
+<polygon class="ba-seg" data-digit="5" data-seg="3" points="12.24,94.04 30.80,94.04 34.28,97.52 30.80,101.00 12.24,101.00 8.76,97.52"/>
+<polygon class="ba-seg" data-digit="5" data-seg="4" points="11.08,74.32 14.56,77.80 14.56,96.36 11.08,99.84 7.60,96.36 7.60,77.80"/>
+<polygon class="ba-seg" data-digit="5" data-seg="5" points="11.08,46.48 14.56,49.96 14.56,68.52 11.08,72.00 7.60,68.52 7.60,49.96"/>
+<polygon class="ba-seg" data-digit="5" data-seg="6" points="12.24,68.52 30.80,68.52 34.28,72.00 30.80,75.48 12.24,75.48 8.76,72.00"/>
 </g>
-<circle cx="38" cy="97" r="2.2" fill="#a9ac9f"/>
+<circle class="ba-seg-dot" data-digit="5" cx="38" cy="97" r="2.2" fill="#a9ac9f"/>
 </g>
 <g transform="translate(305.5,0)">
 <g fill="#5c6057">
-<polygon points="12.24,43.00 30.80,43.00 34.28,46.48 30.80,49.96 12.24,49.96 8.76,46.48"/>
-<polygon points="31.96,46.48 35.44,49.96 35.44,68.52 31.96,72.00 28.48,68.52 28.48,49.96"/>
-<polygon points="31.96,74.32 35.44,77.80 35.44,96.36 31.96,99.84 28.48,96.36 28.48,77.80"/>
-<polygon points="12.24,94.04 30.80,94.04 34.28,97.52 30.80,101.00 12.24,101.00 8.76,97.52"/>
-<polygon points="11.08,74.32 14.56,77.80 14.56,96.36 11.08,99.84 7.60,96.36 7.60,77.80"/>
-<polygon points="11.08,46.48 14.56,49.96 14.56,68.52 11.08,72.00 7.60,68.52 7.60,49.96"/>
-<polygon points="12.24,68.52 30.80,68.52 34.28,72.00 30.80,75.48 12.24,75.48 8.76,72.00"/>
+<polygon class="ba-seg" data-digit="6" data-seg="0" points="12.24,43.00 30.80,43.00 34.28,46.48 30.80,49.96 12.24,49.96 8.76,46.48"/>
+<polygon class="ba-seg" data-digit="6" data-seg="1" points="31.96,46.48 35.44,49.96 35.44,68.52 31.96,72.00 28.48,68.52 28.48,49.96"/>
+<polygon class="ba-seg" data-digit="6" data-seg="2" points="31.96,74.32 35.44,77.80 35.44,96.36 31.96,99.84 28.48,96.36 28.48,77.80"/>
+<polygon class="ba-seg" data-digit="6" data-seg="3" points="12.24,94.04 30.80,94.04 34.28,97.52 30.80,101.00 12.24,101.00 8.76,97.52"/>
+<polygon class="ba-seg" data-digit="6" data-seg="4" points="11.08,74.32 14.56,77.80 14.56,96.36 11.08,99.84 7.60,96.36 7.60,77.80"/>
+<polygon class="ba-seg" data-digit="6" data-seg="5" points="11.08,46.48 14.56,49.96 14.56,68.52 11.08,72.00 7.60,68.52 7.60,49.96"/>
+<polygon class="ba-seg" data-digit="6" data-seg="6" points="12.24,68.52 30.80,68.52 34.28,72.00 30.80,75.48 12.24,75.48 8.76,72.00"/>
 </g>
-<circle cx="38" cy="97" r="2.2" fill="#a9ac9f"/>
+<circle class="ba-seg-dot" data-digit="6" cx="38" cy="97" r="2.2" fill="#a9ac9f"/>
 </g>
 <g transform="translate(348.5,0)">
 <g fill="#5c6057">
-<polygon points="12.24,43.00 30.80,43.00 34.28,46.48 30.80,49.96 12.24,49.96 8.76,46.48"/>
-<polygon points="31.96,46.48 35.44,49.96 35.44,68.52 31.96,72.00 28.48,68.52 28.48,49.96"/>
-<polygon points="31.96,74.32 35.44,77.80 35.44,96.36 31.96,99.84 28.48,96.36 28.48,77.80"/>
-<polygon points="12.24,94.04 30.80,94.04 34.28,97.52 30.80,101.00 12.24,101.00 8.76,97.52"/>
-<polygon points="11.08,74.32 14.56,77.80 14.56,96.36 11.08,99.84 7.60,96.36 7.60,77.80"/>
-<polygon points="11.08,46.48 14.56,49.96 14.56,68.52 11.08,72.00 7.60,68.52 7.60,49.96"/>
-<polygon points="12.24,68.52 30.80,68.52 34.28,72.00 30.80,75.48 12.24,75.48 8.76,72.00"/>
+<polygon class="ba-seg" data-digit="7" data-seg="0" points="12.24,43.00 30.80,43.00 34.28,46.48 30.80,49.96 12.24,49.96 8.76,46.48"/>
+<polygon class="ba-seg" data-digit="7" data-seg="1" points="31.96,46.48 35.44,49.96 35.44,68.52 31.96,72.00 28.48,68.52 28.48,49.96"/>
+<polygon class="ba-seg" data-digit="7" data-seg="2" points="31.96,74.32 35.44,77.80 35.44,96.36 31.96,99.84 28.48,96.36 28.48,77.80"/>
+<polygon class="ba-seg" data-digit="7" data-seg="3" points="12.24,94.04 30.80,94.04 34.28,97.52 30.80,101.00 12.24,101.00 8.76,97.52"/>
+<polygon class="ba-seg" data-digit="7" data-seg="4" points="11.08,74.32 14.56,77.80 14.56,96.36 11.08,99.84 7.60,96.36 7.60,77.80"/>
+<polygon class="ba-seg" data-digit="7" data-seg="5" points="11.08,46.48 14.56,49.96 14.56,68.52 11.08,72.00 7.60,68.52 7.60,49.96"/>
+<polygon class="ba-seg" data-digit="7" data-seg="6" points="12.24,68.52 30.80,68.52 34.28,72.00 30.80,75.48 12.24,75.48 8.76,72.00"/>
 </g>
-<circle cx="38" cy="97" r="2.2" fill="#a9ac9f"/>
+<circle class="ba-seg-dot" data-digit="7" cx="38" cy="97" r="2.2" fill="#a9ac9f"/>
 </g>
 <text x="69.5" y="110" text-anchor="middle" font-size="4.8" fill="#b7cfec" font-family="monospace">1</text>
 <text x="112.5" y="110" text-anchor="middle" font-size="4.8" fill="#b7cfec" font-family="monospace">2</text>
@@ -6601,6 +6661,11 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                               <circle cx="175" cy="470" r="4" fill="#0d1014"/>
                               <text x="175" y="514" text-anchor="middle" font-size="6.2" fill="#e8f2ff"
                                     fill-opacity=".8" font-family="monospace">BUZZER</text>
+                            </g>
+                            <g id="ba-buzz-wave" class="ba-buzz-wave" aria-hidden="true" fill="none"
+                               stroke="#ffc46b" stroke-width="2" stroke-linecap="round">
+                              <path d="M 199 444 A 36 36 0 0 1 199 496"/>
+                              <path d="M 211 435 A 49 49 0 0 1 211 505"/>
                             </g>
               
                             <!-- RTC 纽扣电池 -->
@@ -7017,6 +7082,8 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <span class="ba-part"><i>USART2</i><b id="ba-baud2">—</b></span>
               <span class="ba-part"><i>USART3</i><b id="ba-baud3">—</b></span>
               <span class="ba-part"><i>AT24C02</i><b id="ba-i2c-part">74 FF</b></span>
+              <span class="ba-part"><i>数码管</i><b id="ba-seg-part">—</b></span>
+              <span class="ba-part"><i>蜂鸣器</i><b id="ba-buzz-part">停止</b></span>
             </div>
             <div class="ba-tree">
               <i>时钟树</i>
@@ -7047,6 +7114,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
           <button type="button" data-ba-demo="uart2">USART2/3 双串口</button>
           <button type="button" data-ba-demo="tim34">TIM3/4 PWM</button>
           <button type="button" data-ba-demo="uartrx">USART1 RX 回显</button>
+          <button type="button" data-ba-demo="display">数码管 + 蜂鸣</button>
         </div>
         <div class="ba-periph">
           <section class="ba-card" aria-label="I2C1 与 AT24C02">
@@ -7085,6 +7153,24 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <button type="button" id="ba-urx-send" class="ba-mini-btn">注入</button>
             </div>
             <p class="ba-uart-note">三路串口支持发送与接收；TX / RX 分开计数，RX 可注入字节，日志按端口前缀显示。</p>
+          </section>
+          <section class="ba-card ba-card-wide" aria-label="板载数码管与蜂鸣器">
+            <div class="ba-card-h">
+              <span class="ba-card-t"><i class="ba-dot" id="ba-disp-dot"></i>板载数码管 · 蜂鸣器</span>
+              <span class="ba-chip-tag" id="ba-disp-tag">未点亮</span>
+            </div>
+            <div class="ba-disp-row">
+              <div class="ba-disp-cell" id="ba-disp-cell">
+                <i>8 位七段数码管</i>
+                <b id="ba-seg-text">—</b>
+                <span>74HC595 段选 · 74HC138 位选 · PB12–14 / PA8·11·12</span>
+              </div>
+              <div class="ba-disp-cell buzz" id="ba-buzz-cell">
+                <i>无源蜂鸣器</i>
+                <b id="ba-buzz-state">停止</b>
+                <span>PB15 翻转驱动 · 最近边沿估算频率</span>
+              </div>
+            </div>
           </section>
           <section class="ba-card ba-card-wide" aria-label="定时器 TIM2、TIM3、TIM4">
             <div class="ba-card-h">
@@ -12931,6 +13017,7 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
       res = this.shiftValue(val, shift, amount);
       this.set(rd, res.value);
       this.setNZ(res.value);
+      this.c = res.carry;
       return 1;
     }
 
@@ -13771,6 +13858,22 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
   var HSE_HZ = 8000000;
   var HSI_HZ = 8000000;
 
+  /* 板载显示与发声器件的固定接线（板面丝印见 src/arm-geom.json 与 index.template.html）：
+     74HC595：SER=PB12、SRCLK=PB13、RCLK=PB14；74HC138 位选：A=PA8、B=PA11、C=PA12；
+     无源蜂鸣器：PB15（高电平驱动，MCU 翻转频率决定音调）。 */
+  var SEG595_PINS = {
+    ser: ['B', 12], srclk: ['B', 13], rclk: ['B', 14],
+    a: ['A', 8], b: ['A', 11], c: ['A', 12]
+  };
+  var BUZZER_PIN = ['B', 15];
+  /* 共阴数码管段码：bit0~6 = a~g，bit7 = dp */
+  var SEG_CHARS = {
+    '0': 0x3F, '1': 0x06, '2': 0x5B, '3': 0x4F, '4': 0x66,
+    '5': 0x6D, '6': 0x7D, '7': 0x07, '8': 0x7F, '9': 0x6F,
+    'A': 0x77, 'b': 0x7C, 'C': 0x39, 'd': 0x5E, 'E': 0x79, 'F': 0x71,
+    'H': 0x76, 'L': 0x38, 'P': 0x73, 'U': 0x3E, '-': 0x40, ' ': 0x00
+  };
+
   function inRange(addr, base, size) {
     return addr >= base && addr < base + size;
   }
@@ -13791,6 +13894,8 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     this.padKeys = o.padKeys || [['A', 0], ['B', 8], ['B', 9], ['B', 10]];
     this.keyPort = o.keyPort || this.padKeys[0][0];
     this.keyPin = o.keyPin === undefined ? this.padKeys[0][1] : o.keyPin;
+    this.segPins = o.segPins || SEG595_PINS;
+    this.buzzerPin = o.buzzerPin || BUZZER_PIN;
 
     var self = this;
     this.cpu = new ARM.ThumbCore({
@@ -13920,6 +14025,14 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     this.pendingTim2 = false;
     this.pendingTim3 = false;
     this.pendingTim4 = false;
+    /* 8 位七段数码管：74HC595 串入并出（段码锁存）+ 74HC138 三位位选。
+       显示缓冲保存每一位最近锁存到的段码，MCU 逐位扫描时肉眼看到的是整屏。 */
+    this.display = {
+      shift: 0, latch: 0, digit: 0, seg: new Uint8Array(8),
+      ser: 0, clk: 0, rclk: 0, shifts: 0, latches: 0, digitChanges: 0
+    };
+    /* 无源蜂鸣器：只记 PB15 的翻转边沿与最近 12 个边沿时刻，用来估算音调与判断是否仍在鸣响 */
+    this.buzzer = { level: 0, edges: 0, lastEdge: null, recent: [] };
     this.tickTime = null;
     /* board.pwm 索引：TIM2 CH1~4 = 0~3，TIM3 CH1~4 = 4~7，TIM4 CH1~4 = 8~11 */
     this.board.pwm = [];
@@ -14250,6 +14363,7 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     }
     g.odr &= 0xFFFF;
     this.updateLed();
+    this.tickBoard();
     this.extiSample();
   };
 
@@ -14265,6 +14379,90 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
       ? (this.afLevel[this.ledPort] & bit) !== 0
       : (g.odr & bit) !== 0;
     this.board.led = this.ledActiveLow ? !high : high;
+  };
+
+  /* 采样板载显示与蜂鸣器引脚。GPIO 写入和每个指令周期都会调用；
+     只在电平真的变化时推进状态，所以重复调用没有副作用。 */
+  STM32F103.prototype.tickBoard = function () {
+    var d = this.display;
+    if (!d) return;
+    var w = this.segPins;
+    var ser = this.driveLevel(w.ser[0], w.ser[1]);
+    var clk = this.driveLevel(w.srclk[0], w.srclk[1]);
+    var rclk = this.driveLevel(w.rclk[0], w.rclk[1]);
+    var digit = (this.driveLevel(w.a[0], w.a[1]) ? 1 : 0) |
+      (this.driveLevel(w.b[0], w.b[1]) ? 2 : 0) |
+      (this.driveLevel(w.c[0], w.c[1]) ? 4 : 0);
+    /* 74HC595 在 SRCLK 上升沿移入一位（先移高位），RCLK 上升沿把移位寄存器锁进输出 */
+    if (clk && !d.clk) {
+      d.shift = ((d.shift << 1) | ser) & 0xFF;
+      d.shifts++;
+    }
+    if (rclk && !d.rclk) {
+      d.latch = d.shift;
+      d.seg[digit] = d.latch;
+      d.latches++;
+    }
+    /* 位选切换时先把当前锁存值记到新位：兼容「先送段码再选位」和「先选位再送段码」两种顺序 */
+    if (digit !== d.digit) {
+      d.digit = digit;
+      d.seg[digit] = d.latch;
+      d.digitChanges++;
+    }
+    d.ser = ser; d.clk = clk; d.rclk = rclk;
+
+    var b = this.buzzer;
+    var lvl = this.driveLevel(this.buzzerPin[0], this.buzzerPin[1]);
+    if (lvl !== b.level) {
+      b.level = lvl;
+      b.edges++;
+      b.recent.push(this.cycles);
+      if (b.recent.length > 12) b.recent.shift();
+      b.lastEdge = this.cycles;
+    }
+  };
+
+  STM32F103.prototype.displayInfo = function () {
+    var d = this.display;
+    var segments = [];
+    var chars = [];
+    var lit = 0;
+    var i, k;
+    for (i = 0; i < d.seg.length; i++) {
+      segments.push(d.seg[i]);
+      var s = d.seg[i] & 0x7F;
+      var ch = ' ';
+      for (k in SEG_CHARS) {
+        if (Object.prototype.hasOwnProperty.call(SEG_CHARS, k) && SEG_CHARS[k] === s) { ch = k; break; }
+      }
+      if (s !== 0 && ch === ' ') ch = '?';
+      chars.push(ch);
+      if (d.seg[i] !== 0) lit++;
+    }
+    return {
+      segments: segments,
+      text: chars.join(''),
+      lit: lit,
+      writes: d.latches,
+      shifts: d.shifts,
+      digit: d.digit
+    };
+  };
+
+  STM32F103.prototype.buzzerInfo = function () {
+    var b = this.buzzer;
+    var hz = this.hclk();
+    var active = false;
+    var freq = 0;
+    if (b.edges > 0 && b.lastEdge !== null && hz > 0 && this.cycles - b.lastEdge <= hz * 0.05) {
+      active = true;
+    }
+    if (b.recent.length >= 2) {
+      var first = b.recent[0];
+      var last = b.recent[b.recent.length - 1];
+      if (last > first && hz > 0) freq = (b.recent.length - 1) * hz / (2 * (last - first));
+    }
+    return { active: active, freq: Math.round(freq), edges: b.edges, level: b.level };
   };
 
   /* 复用推挽输出：MODE≠00 且 CNF=10 */
@@ -15894,6 +16092,7 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     this.tickTim(4, cycles);
     this.tickAdc(cycles);
     this.tickSpi(cycles);
+    this.tickBoard();
     this.checkInterrupt();
   };
 
@@ -16066,7 +16265,10 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     EXTI_IRQ: EXTI_IRQ,
     SYSTICK_BASE: SYSTICK_BASE,
     HSE_HZ: HSE_HZ,
-    HSI_HZ: HSI_HZ
+    HSI_HZ: HSI_HZ,
+    SEG595_PINS: SEG595_PINS,
+    BUZZER_PIN: BUZZER_PIN,
+    SEG_CHARS: SEG_CHARS
   };
 });
 /* ==========================================================================
@@ -16155,6 +16357,11 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     this.items.push({ k: 'bne', label: label });
   };
 
+  /* BCC（BLO，无符号小于 / 进位清零） */
+  Prog.prototype.bcc = function (label) {
+    this.items.push({ k: 'bcc', label: label });
+  };
+
   Prog.prototype.assemble = function () {
     var addr = this.base;
     var i, it;
@@ -16194,8 +16401,8 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
         if (half < -2048 || half > 2047) throw new Error('B 超出范围');
         words.push(0xE000 | (half & 0x7FF));
       } else {
-        if (half < -256 || half > 255) throw new Error('BNE 超出范围');
-        words.push(0xD100 | (half & 0xFF));
+        if (half < -256 || half > 255) throw new Error('条件分支超出范围：' + it.label);
+        words.push((it.k === 'bcc' ? 0xD300 : 0xD100) | (half & 0xFF));
       }
     }
     var total = litStart + lits.length * 4;
@@ -16933,6 +17140,77 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     };
   }
 
+  /* 74HC595 + 74HC138 扫描数码管 + 无源蜂鸣器：
+     PA8/PA11/PA12 = 74HC138 的 A/B/C 位选，PB12/PB13/PB14 = 74HC595 的 SER/SRCLK/RCLK，
+     PB15 翻转驱动蜂鸣器。先把 8 位段码（1~8）逐位串行移入并锁存，
+     然后进入死循环：PB15 高/低各延时约 0.5 ms（约 1 kHz 方波）。 */
+  function buildDisplay() {
+    var p = new Prog();
+    setupClock(p);
+    p.ldr(0, 0x40021018);       /* RCC_APB2ENR */
+    p.ldr(1, (1 << 2) | (1 << 3));   /* IOPAEN | IOPBEN */
+    p.str(1, 0);
+    p.ldr(0, 0x40010804);       /* GPIOA_CRH：PA8/PA11/PA12 推挽输出 50 MHz */
+    p.ldr(1, 0x44433443);
+    p.str(1, 0);
+    p.ldr(0, 0x40010C04);       /* GPIOB_CRH：PB12~PB15 推挽输出 50 MHz */
+    p.ldr(1, 0x33334444);
+    p.str(1, 0);
+
+    p.ldr(7, 0x40010C10);       /* r7 = GPIOB_BSRR */
+    p.ldr(4, 0x4001080C);       /* r4 = GPIOA_ODR（位选输出） */
+    var codes = [0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F];   /* 1~8 的共阴段码 */
+    for (var i = 0; i < 8; i++) {
+      var sel = ((i & 1) ? (1 << 8) : 0) | ((i & 2) ? (1 << 11) : 0) | ((i & 4) ? (1 << 12) : 0);
+      p.ldr(1, sel);
+      p.str(1, 4, 0);           /* A0/A1/A2 → 选中第 i 位 */
+      p.movs(5, codes[i]);
+      p.lsls(5, 5, 24);         /* 段码挪到高 8 位：之后每次左移 1 位，最高位进进位 */
+      p.movs(6, 8);
+      var tag = 'd' + i;
+      p.label(tag + 'bit');
+      p.lsls(5, 5, 1);          /* 最高位移进进位标志，相当于先送 bit7 */
+      p.bcc(tag + 'zero');
+      p.ldr(1, 1 << 12);        /* SER=1 */
+      p.str(1, 7, 0);
+      p.b(tag + 'ds');
+      p.label(tag + 'zero');
+      p.ldr(1, 1 << (12 + 16)); /* SER=0 */
+      p.str(1, 7, 0);
+      p.label(tag + 'ds');
+      p.ldr(1, 1 << 13);        /* SRCLK 上升沿移入 */
+      p.str(1, 7, 0);
+      p.ldr(1, 1 << (13 + 16));
+      p.str(1, 7, 0);
+      p.subs(6, 1);
+      p.bne(tag + 'bit');
+      p.ldr(1, 1 << 14);        /* RCLK 上升沿锁存到段输出 */
+      p.str(1, 7, 0);
+      p.ldr(1, 1 << (14 + 16));
+      p.str(1, 7, 0);
+    }
+
+    p.label('buzz');            /* 主循环：PB15 方波，半周期 9000 × 4 = 36000 周期 ≈ 0.5 ms */
+    p.ldr(1, 1 << 15);
+    p.str(1, 7, 0);
+    p.ldr(3, 9000);
+    p.label('buzzhi');
+    p.subs(3, 1);
+    p.bne('buzzhi');
+    p.ldr(1, 1 << (15 + 16));
+    p.str(1, 7, 0);
+    p.ldr(3, 9000);
+    p.label('buzzlo');
+    p.subs(3, 1);
+    p.bne('buzzlo');
+    p.b('buzz');
+
+    return {
+      name: '数码管/蜂鸣器',
+      flash: image(CODE_BASE, {}, [chunk(CODE_BASE, p)])
+    };
+  }
+
   return {
     buildBlink: buildBlink,
     buildHello: buildHello,
@@ -16944,7 +17222,8 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     buildI2c: buildI2c,
     buildUart2: buildUart2,
     buildTim34: buildTim34,
-    buildUartRx: buildUartRx
+    buildUartRx: buildUartRx,
+    buildDisplay: buildDisplay
   };
 });
 /* 把预览面板里的示例固件导出成一份 ARM 集成环境能打开的工程包：
@@ -17100,6 +17379,8 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     '#define GPIOB_CRL_I2C1_OD       0xFF444444UL   /* PB6(SCL)/PB7(SDA) 复用开漏 50 MHz */',
     '#define GPIOA_CRH_USART1_AF     0x444444B4UL   /* PA9(TX) 复用推挽 50 MHz */',
     '#define GPIOC_CRH_LED_PP        0x44244444UL   /* PC13 推挽输出 2 MHz */',
+    '#define GPIOA_CRH_DIGIT_SEL     0x44433443UL   /* PA8/PA11/PA12(74HC138 A/B/C) 推挽输出 50 MHz */',
+    '#define GPIOB_CRH_DISPLAY_BUZZ  0x33334444UL   /* PB12~PB15(74HC595 + 蜂鸣器) 推挽输出 50 MHz */',
     '',
     '/* GPIO_BSRR */',
     '#define GPIO_BSRR_BS13      0x00002000UL',
@@ -17884,7 +18165,62 @@ function demoTim34() {
     };
   }
 
-  var DEMOS = [demoBlink(), demoHello(), demoSystick(), demoPwm(), demoExti(), demoAdc(), demoSpi(), demoI2c(), demoUart2(), demoTim34(), demoUartRx()];
+  function demoDisplay() {
+    return {
+      id: 'display',
+      title: '74HC595 数码管 + 蜂鸣器',
+      devices: 'RCC / GPIO（74HC595 + 74HC138 + 无源蜂鸣器）',
+      body: [
+        '/* 共阴段码 1~8：bit0~6 = a~g，bit7 = dp */',
+        'static const uint8_t seg_code[8] = { 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F };',
+        '',
+        'static void half_ms(void)',
+        '{',
+        '    volatile uint32_t n = 9000;         /* 约 0.5 ms（72 MHz） */',
+        '    while (n--) { }',
+        '}',
+        '',
+        'static void board_init(void)',
+        '{',
+        '    RCC->APB2ENR |= RCC_APB2ENR_IOPAEN | RCC_APB2ENR_IOPBEN;',
+        '    GPIOA->CRH = GPIOA_CRH_DIGIT_SEL;       /* PA8/PA11/PA12 → 74HC138 A/B/C */',
+        '    GPIOB->CRH = GPIOB_CRH_DISPLAY_BUZZ;    /* PB12/PB13/PB14 → 595，PB15 → 蜂鸣器 */',
+        '}',
+        '',
+        'static void digit_show(uint8_t idx, uint8_t code)',
+        '{',
+        '    uint8_t i;',
+        '    GPIOA->ODR = ((idx & 1UL) ? (1UL << 8) : 0UL) |',
+        '                 ((idx & 2UL) ? (1UL << 11) : 0UL) |',
+        '                 ((idx & 4UL) ? (1UL << 12) : 0UL);',
+        '    for (i = 0; i < 8; i++) {',
+        '        if (code & (0x80U >> i)) GPIOB->BSRR = 1UL << 12;        /* SER=1 */',
+        '        else GPIOB->BSRR = 1UL << (12 + 16);                      /* SER=0 */',
+        '        GPIOB->BSRR = 1UL << 13;                                  /* SRCLK 上升沿 */',
+        '        GPIOB->BSRR = 1UL << (13 + 16);',
+        '    }',
+        '    GPIOB->BSRR = 1UL << 14;                                      /* RCLK 锁存 */',
+        '    GPIOB->BSRR = 1UL << (14 + 16);',
+        '}',
+        '',
+        'int main(void)',
+        '{',
+        '    uint8_t i;',
+        '    clock_72mhz();',
+        '    board_init();',
+        '    for (i = 0; i < 8; i++) digit_show(i, seg_code[i]);',
+        '    for (;;) {',
+        '        GPIOB->BSRR = 1UL << 15;              /* PB15 输出方波，约 1 kHz */',
+        '        half_ms();',
+        '        GPIOB->BSRR = 1UL << (15 + 16);',
+        '        half_ms();',
+        '    }',
+        '}'
+      ]
+    };
+  }
+
+  var DEMOS = [demoBlink(), demoHello(), demoSystick(), demoPwm(), demoExti(), demoAdc(), demoSpi(), demoI2c(), demoUart2(), demoTim34(), demoUartRx(), demoDisplay()];
 
   function demoById(id) {
     var key = String(id || '').toLowerCase();
@@ -18605,10 +18941,18 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
     padKeys: [['A', 0], ['B', 8], ['B', 9], ['B', 10]]
   };
   var PAD_KEY_NAMES = ['K1', 'K2', 'K3', 'K4'];
+  /* 板载显示/发声器件的固定接线：引脚详情里直接标出用途，和内核 SEG595_PINS / BUZZER_PIN 一致 */
+  var DEVICE_PIN_ROLES = {
+    A8: '74HC138_A', A11: '74HC138_B', A12: '74HC138_C',
+    B12: '74HC595_SER', B13: '74HC595_SRCLK', B14: '74HC595_RCLK', B15: 'BUZZER'
+  };
 
   var cells = null;
   var keyCells = [];
   var eeCells = [];
+  var segCells = null;
+  var dotCells = null;
+  var buzzWave = null;
   var eeSelected = 0;
   var eeSnap = '';
   var selected = '';
@@ -18901,6 +19245,7 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
       for (var r0 = 0; r0 < rows0.length; r0++) rows0[r0].classList.remove('on');
       paintEe(null);
       renderTimers(null);
+      renderBoardDevices(null);
       return;
     }
 
@@ -18958,6 +19303,79 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
     if (udot) udot.className = 'ba-dot' + (portsOn ? ' on' : '');
     setText('ba-uart-tag', portsOn ? portsOn + ' 路使能' : '未使能');
     renderTimers(vm);
+    renderBoardDevices(vm);
+  }
+
+  function boardParts() {
+    if (segCells) return;
+    var host = $('board-arm');
+    if (!host) return;
+    segCells = host.querySelectorAll('.ba-seg');
+    dotCells = host.querySelectorAll('.ba-seg-dot');
+    buzzWave = $('ba-buzz-wave');
+  }
+
+  function fmtTone(f) {
+    if (!f) return '';
+    return f >= 1000
+      ? (f / 1000).toFixed(2).replace(/\.?0+$/, '') + ' kHz'
+      : Math.round(f) + ' Hz';
+  }
+
+  /* 板面 8 位七段数码管 + 蜂鸣器：段码/位选从内核显示缓冲来，蜂鸣器看边沿估算的频率 */
+  function renderBoardDevices(vm) {
+    boardParts();
+    var info = vm && vm.displayInfo ? vm.displayInfo() : null;
+    var seg = info ? info.segments : null;
+    var i;
+    if (segCells) {
+      for (i = 0; i < segCells.length; i++) {
+        var cell = segCells[i];
+        var dg = Number(cell.getAttribute('data-digit'));
+        var sb = Number(cell.getAttribute('data-seg'));
+        var on = !!(seg && (seg[dg] & (1 << sb)));
+        if (on !== cell._on) {
+          cell._on = on;
+          cell.classList.toggle('on', on);
+        }
+      }
+    }
+    if (dotCells) {
+      for (i = 0; i < dotCells.length; i++) {
+        var dc = dotCells[i];
+        var dd = Number(dc.getAttribute('data-digit'));
+        var don = !!(seg && (seg[dd] & 0x80));
+        if (don !== dc._on) {
+          dc._on = don;
+          dc.classList.toggle('on', don);
+        }
+      }
+    }
+    var lit = info ? info.lit : 0;
+    var dispText = info && lit ? (info.text.trim() || '—') : '—';
+    setText('ba-seg-text', dispText);
+    setText('ba-seg-part', dispText);
+    var dispCell = $('ba-disp-cell');
+    if (dispCell) dispCell.classList.toggle('lit', lit > 0);
+
+    var bz = vm && vm.buzzerInfo ? vm.buzzerInfo() : null;
+    var active = !!(bz && bz.active);
+    var tone = bz ? fmtTone(bz.freq) : '';
+    var buzzText = active ? ('鸣响' + (tone ? ' ' + tone : '')) : '停止';
+    setText('ba-buzz-state', buzzText);
+    setText('ba-buzz-part', active ? (tone || '鸣响') : '停止');
+    var buzzCell = $('ba-buzz-cell');
+    if (buzzCell) buzzCell.classList.toggle('on', active);
+    if (buzzWave) buzzWave.classList.toggle('on', active);
+
+    var showing = !!(info && info.writes > 0);
+    var tag = $('ba-disp-tag');
+    if (tag) {
+      tag.textContent = showing ? '显示中' : (active ? '鸣响' : '未点亮');
+      tag.classList.toggle('on', showing || active);
+    }
+    var dot = $('ba-disp-dot');
+    if (dot) dot.className = 'ba-dot' + ((showing || active) ? ' on' : '');
   }
 
   /* TIM2 / TIM3 / TIM4 三颗定时器的频率、更新次数与四路通道占空比 */
@@ -19127,6 +19545,7 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
     }
     var role = spiRoleOf(vm, port, pin);
     if (role) text += ' · ' + role;
+    if (DEVICE_PIN_ROLES[selected]) text += ' · ' + DEVICE_PIN_ROLES[selected];
     var i2c = vm.i2cInfo ? vm.i2cInfo() : null;
     if (i2c && i2c.enabled) {
       if (i2c.pins.scl[0] === port && i2c.pins.scl[1] === pin) text += ' · I2C1_SCL → AT24C02';
@@ -25136,6 +25555,16 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     'USART2/3 双串口': 'USART2/3',
     'TIM3/4 PWM': 'TIM3/4 PWM',
     'USART1 RX 回显': 'USART1 RX Echo',
+    '数码管 + 蜂鸣': '7-seg + Buzzer',
+    '板载数码管 · 蜂鸣器': 'On-board 7-seg · Buzzer',
+    '8 位七段数码管': '8-digit 7-seg display',
+    '74HC595 段选 · 74HC138 位选 · PB12–14 / PA8·11·12': '74HC595 segments · 74HC138 digit select · PB12–14 / PA8·11·12',
+    '无源蜂鸣器': 'Passive buzzer',
+    'PB15 翻转驱动 · 最近边沿估算频率': 'Driven by PB15 toggling · frequency from recent edges',
+    '未点亮': 'Off',
+    '显示中': 'Showing',
+    '停止': 'Stopped',
+    '数码管': '7-seg',
     '未使能': 'Disabled',
     '引脚': 'Pins',
     '速率': 'Speed',
@@ -25501,6 +25930,8 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     [/^(\d+) 路使能$/, '$1 ports on'],
     [/^(\d+) 路运行$/, '$1 running'],
     [/^收 (\d+) B$/, 'RX $1 B'],
+    [/^鸣响$/, 'Beeping'],
+    [/^鸣响 (.+)$/, 'Beeping $1'],
     [/^行 (\d+)，列 (\d+)$/, 'Ln $1, Col $2'],
     [/^(\d+) 条语句$/, '$1 statements'],
     [/^(\d+) 讲$/, '$1 lessons'],
@@ -38457,6 +38888,9 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     } else if (name === 'uartrx') {
       pkg = window.STM32DEMO.buildUartRx();
       armBoard.hint = '示例：USART1 115200 8N1 打开 RXNE 中断；在「RX 注入」里输入文本，看它原样回显。';
+    } else if (name === 'display') {
+      pkg = window.STM32DEMO.buildDisplay();
+      armBoard.hint = '示例：74HC595 + 74HC138 扫描显示 12345678；PB15 翻转驱动蜂鸣器约 1 kHz。';
     } else {
       name = 'blink';
       pkg = window.STM32DEMO.buildBlink();

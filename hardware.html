@@ -1392,7 +1392,7 @@ window.addEventListener('message', function (e) {
   </div>
   <div class="head-right">
     <span class="head-note">电阻电容电感 · 二极管三极管 · 电路定理</span>
-    <span class="build-tag" id="build-tag">构建 12-21 13:39</span>
+    <span class="build-tag" id="build-tag">构建 12-21 14:02</span>
   </div>
 </header>
 
@@ -17063,6 +17063,16 @@ window.addEventListener('message', function (e) {
     'USART2/3 双串口': 'USART2/3',
     'TIM3/4 PWM': 'TIM3/4 PWM',
     'USART1 RX 回显': 'USART1 RX Echo',
+    '数码管 + 蜂鸣': '7-seg + Buzzer',
+    '板载数码管 · 蜂鸣器': 'On-board 7-seg · Buzzer',
+    '8 位七段数码管': '8-digit 7-seg display',
+    '74HC595 段选 · 74HC138 位选 · PB12–14 / PA8·11·12': '74HC595 segments · 74HC138 digit select · PB12–14 / PA8·11·12',
+    '无源蜂鸣器': 'Passive buzzer',
+    'PB15 翻转驱动 · 最近边沿估算频率': 'Driven by PB15 toggling · frequency from recent edges',
+    '未点亮': 'Off',
+    '显示中': 'Showing',
+    '停止': 'Stopped',
+    '数码管': '7-seg',
     '未使能': 'Disabled',
     '引脚': 'Pins',
     '速率': 'Speed',
@@ -17428,6 +17438,8 @@ window.addEventListener('message', function (e) {
     [/^(\d+) 路使能$/, '$1 ports on'],
     [/^(\d+) 路运行$/, '$1 running'],
     [/^收 (\d+) B$/, 'RX $1 B'],
+    [/^鸣响$/, 'Beeping'],
+    [/^鸣响 (.+)$/, 'Beeping $1'],
     [/^行 (\d+)，列 (\d+)$/, 'Ln $1, Col $2'],
     [/^(\d+) 条语句$/, '$1 statements'],
     [/^(\d+) 讲$/, '$1 lessons'],

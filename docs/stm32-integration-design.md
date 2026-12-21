@@ -1,6 +1,6 @@
 # STM32F103C8T6 接入设计（预览版）
 
-> 状态：M0–M3 已完成并作为第 5 颗正式芯片接入主界面（`project.chipId`、工程保存、开发板整块切换、MDK-ARM 导出、固件导入/桌面编译闭环）。2.3.30 在外设广度上补了 **USART2/3 发送** 与 **I2C1 主机 + 板载 AT24C02**（491 项内核回归 + 46 项验收，示例 9 个）；2.3.31 继续补 **TIM3/TIM4 四路 PWM** 与 **USART1–3 接收/RXNE 中断**（583 项内核回归 + 57 项验收，示例 11 个）。下文保留各阶段的接入与验收口径；导出只产出工程包，不烧写。
+> 状态：M0–M3 已完成并作为第 5 颗正式芯片接入主界面（`project.chipId`、工程保存、开发板整块切换、MDK-ARM 导出、固件导入/桌面编译闭环）。2.3.30 在外设广度上补了 **USART2/3 发送** 与 **I2C1 主机 + 板载 AT24C02**（491 项内核回归 + 46 项验收，示例 9 个）；2.3.31 继续补 **TIM3/TIM4 四路 PWM** 与 **USART1–3 接收/RXNE 中断**（583 项内核回归 + 57 项验收，示例 11 个）；2.3.32 接通 **74HC595 + 74HC138 8 位数码管** 与 **PB15 无源蜂鸣器**（608 项内核回归 + 64 项验收，示例 12 个），并修正 Thumb 移位立即数指令的进位标志。下文保留各阶段的接入与验收口径；导出只产出工程包，不烧写。
 > 目标芯片：STM32F103C8T6（Cortex-M3，72 MHz，64 KB Flash，20 KB SRAM）。
 > 本文只描述接入方案与验收口径，不代表当前版本已支持 STM32。
 
@@ -83,6 +83,7 @@
 | I2C1 + AT24C02（2.3.30） | `I2C1_BASE 0x40005400`、CR1（PE/START/STOP/ACK/SWRST）、CR2（FREQ）、OAR1/2、DR、SR1（SB/ADDR/BTF/RxNE/TxE/AF）、SR2（MSL/BUSY/TRA）、CCR、TRISE、FLTR；默认 PB6/PB7 复用开漏，`AFIO_MAPR` bit1 重映射 PB8/PB9；板载 AT24C02 地址 0x50，256 字节 EEPROM | 写 CR1 的 START/STOP 自清；START→SB、地址阶段写 DR 发 A0/A1、收到匹配地址置 ADDR、写 SR1 后读 SR2 清 ADDR；写周期 1 ms（按 HCLK 换算）内寻址/错误地址回 NACK 并置 AF；支持重复 START 读回、读 DR 清 RxNE 并按 ACK 预取下一字节；`i2cEepromWrite/i2cEepromClear` 供面板手动写入与清空，EEPROM 复位保持；`i2cInfo` 给 UI 读数 |
 | USART 接收（2.3.31） | 三路 USART 共用 64 字节接收队列；CR1.RE、RXNEIE，SR.RXNE/ORE；`injectUsartRx(n, data)` 注入字符串/字节数组/单字节；IRQ 37/38/39 → 异常 53/54/55 | 未开 UE/RE 时注入被丢弃；注入置 RXNE，读 DR 弹出字节，队列空清 RXNE，读 DR 清 ORE；队列满 64 字节后置 ORE 并计溢出；`usartInfo` 给出 `rxCount/rxPending/txEnabled/rxEnabled/overrun` |
 | TIM3 / TIM4（2.3.31） | 与 TIM2 共用寄存器模型；`TIM3_BASE 0x40000400`（APB1ENR bit1，IRQ 29/异常 45）、`TIM4_BASE 0x40000800`（bit2，IRQ 30/异常 46）；TIM3 引脚重映射由 `AFIO_MAPR` bit11:10 控制（PA6/PA7/PB0/PB1 → PB4/PB5/PB0/PB1 → PC6–PC9），TIM4 固定 PB6–PB9 | 4 通道 PWM、8 种输出比较模式、PSC/ARR/CCR 影子寄存器、UIF/CCxIF、UIE/CCxIE 中断与 NVIC 进入异常 45/46；TIM3 支持部分/完全重映射；未建模模式（输入捕获、向下计数、中央对齐、从模式）停表并写 `board.faults` |
+| 板载显示与蜂鸣器（2.3.32） | 74HC595：SER=PB12、SRCLK=PB13、RCLK=PB14；74HC138 位选：A=PA8、B=PA11、C=PA12；无源蜂鸣器：PB15。`SRCLK` 上升沿移入、`RCLK` 上升沿锁存到 8 位显示缓冲，`displayInfo()` 给出段码字节与字符文本；`buzzerInfo()` 按 PB15 最近 12 个边沿估算频率，50 ms 无新边沿判停 | 段码 bit0~6=a~g、bit7=dp；兼容先选位/先锁存两种扫描顺序；蜂鸣器只做视觉脉冲与频率读数，不输出音频；GPIO 写入与每周期 `advance()` 采样，仅电平变化时推进；复位清显示缓冲与边沿 |
 
 ### 2.3 板级描述（M1）
 
@@ -109,7 +110,7 @@
 - 板级全貌见 [stm32-preview.png](screenshots/stm32-preview.png)，PWM 态（三路占空比条 + PA1 详情）见 [stm32-board-pwm.png](screenshots/stm32-board-pwm.png)
 - 引脚数据全部读内核：`gpioClockOn`、`pinMode`（CRL/CRH 的 MODEy/CNFy）、`readGpio`（IDR，含复用输出与上/下拉/按键语义）、`tim2Channel`（重映射后的真实 port/pin）、`extiInfo`（使能的 EXTI 线与 IRQ）
 - 右侧六格状态：系统时钟、内核周期、虚拟时间、中断次数、USART1 发送字节、运行状态
-- 十一个内置示例固件（`src/stm32-demo.js` 手写 Thumb 机器码）：点灯、串口 `Hello STM32`、SysTick 1 ms 计数、TIM2 PWM、EXTI 按键中断、ADC 采样、SPI1 主机交替发字节、I2C 读写 24C02（写 0x10=0x5A，重复 START 读回并点灯）、USART2/3 双串口（PA2/PB10 各发一行 115200 8N1）、TIM3/TIM4 四路 PWM（TIM3 PA6/PA7 1 kHz 20%/60%，TIM4 PB8/PB9 500 Hz 50%/75%，更新中断分别计数）、USART1 RX 回显（115200 8N1，RXNE 中断读 DR 原样写回，异常 53）
+- 十二个内置示例固件（`src/stm32-demo.js` 手写 Thumb 机器码）：点灯、串口 `Hello STM32`、SysTick 1 ms 计数、TIM2 PWM、EXTI 按键中断、ADC 采样、SPI1 主机交替发字节、I2C 读写 24C02（写 0x10=0x5A，重复 START 读回并点灯）、USART2/3 双串口（PA2/PB10 各发一行 115200 8N1）、TIM3/TIM4 四路 PWM（TIM3 PA6/PA7 1 kHz 20%/60%，TIM4 PB8/PB9 500 Hz 50%/75%，更新中断分别计数）、USART1 RX 回显（115200 8N1，RXNE 中断读 DR 原样写回，异常 53）、数码管/蜂鸣器（74HC595+74HC138 点亮 `12345678`，PB15 翻转输出约 1 kHz 方波）
 - TIM2 PWM 卡片：频率读数、更新事件计数、三路波形 canvas、PA1/PA2/PA3 占空比、PA1 占空比滑杆（直接写 `TIM2_CCR2`，影子寄存器下个周期生效）；TIM2 没使能时滑杆禁用、读数让位给「—」
 - EXTI 卡片：按 `extiInfo()` 列出使能的线（引脚、单/双沿、IRQ 与异常号、PR 或「已开」），头部给置挂起次数与上/下沿计数、NVIC 已进的中断次数；「软件触发」按钮走 `extiTrigger()`（等价 SWIER 写 1），按住 PA0 按键则真的进异常 22
 - 引脚详情在 EXTI 源引脚上补「EXTI0 双边沿 → IRQ 6」，避免只看到上拉输入猜不到中断归属
@@ -120,7 +121,8 @@
 - I2C1 · AT24C02 卡片（2.3.30）：头部状态灯与状态胶囊（未使能 / 空闲 / 寻址中 / 发送中 / 接收中 / 写周期 / NACK 停机 / 时钟关），元信息显示 SCK/SDA 引脚（重映射时标「重映射」）、速率（标准 / 快速）、总线上次模式与写/读/NACK 计数；下方 16×16 EEPROM 网格，行标 00–F0，非 `FF` 单元高亮、最近访问与选中格描边，底部给最近访问摘要和地址/值输入框（十六进制）与「写入 / 清空」按钮，调用 `i2cEepromWrite/i2cEepromClear` 后立即重绘
 - 串口 USART1/2/3 卡片（2.3.30–2.3.31）：三行分别显示引脚、时钟域（72 MHz / 36 MHz）、波特率与 8N1、已发字节数与接收计数「收 N B」，使能的端口整行高亮，头部按使能路数显示「1 路使能 / 2 路使能」；下方「RX 注入」输入框与「注入」按钮向 USART1 接收队列注入文本（回车等价）；日志区在两路以上或 USART2/3 有输出时按 `[USART2]` / `[USART3]` 前缀分端口显示，否则保持 USART1 纯文本
 - 定时器卡片（2.3.31）：TIM2 / TIM3 / TIM4 三栏并排，各栏给状态胶囊（未使能 / 运行中 / 已暂停 / 不支持）、频率、更新次数与四路通道引脚/占空比；通道使能且定时器运行时高亮并显示占比，引脚详情补 `TIMx_CHn 占空比` 读数
-- 外设卡片实貌：[stm32-tim34.png](screenshots/stm32-tim34.png)（TIM3/TIM4 四路 PWM：TIM3 1 kHz 20%/60%、TIM4 500 Hz 50%/75%）、[stm32-uartrx.png](screenshots/stm32-uartrx.png)（USART1 RX 回显：注入 Hi 后收 2 B、发 17 B）、[stm32-i2c.png](screenshots/stm32-i2c.png)、[stm32-usart23.png](screenshots/stm32-usart23.png)
+- 板载数码管 · 蜂鸣器卡片（2.3.32）：左侧大号等宽读数显示 8 位数码管字符，右侧显示蜂鸣器「停止 / 鸣响 N kHz」并估算频率；板面 56 段与小数点逐段点亮，蜂鸣器旁 SVG 声波脉冲随鸣响循环；板载状态条增加「数码管 / 蜂鸣器」读数，引脚详情补 `74HC595_SER/SRCLK/RCLK`、`74HC138_A/B/C` 与 `BUZZER`
+- 外设卡片实貌：[stm32-display.png](screenshots/stm32-display.png)（数码管显示 12345678 + 蜂鸣器 1 kHz）、[stm32-tim34.png](screenshots/stm32-tim34.png)（TIM3/TIM4 四路 PWM：TIM3 1 kHz 20%/60%、TIM4 500 Hz 50%/75%）、[stm32-uartrx.png](screenshots/stm32-uartrx.png)（USART1 RX 回显：注入 Hi 后收 2 B、发 17 B）、[stm32-i2c.png](screenshots/stm32-i2c.png)、[stm32-usart23.png](screenshots/stm32-usart23.png)
 - 用 `requestAnimationFrame` 每帧推进 2 ms 虚拟时间，不追真实 72 MHz，保证不同机器上节奏一致
 - 面板底部一行：左边说明「不改当前工程、只含已建模外设、可载入固件、示例可导出」，右边五个按钮「载入固件 / 导出工程 / 运行 / 复位 / 关闭」；「载入固件」见 §2.6，「导出工程」按当前示例生成 zip，按钮当场换成「已导出 n 个文件」再复原，同时写一条日志
 - 关闭面板即停帧、置暂停；重新打开会复位并自动运行当前示例
@@ -135,7 +137,7 @@
 - 启动文件 59 项向量（16 系统 + 43 外设，含 11～15 号保留位），默认中断是死循环，`main.c` 里同名函数即接管；复位流程是 `SystemInit` → `__main`
 - 每个示例的 `main.c` 都按面板上跑的那套参数写：PWM 是 PSC 71 / ARR 999 / CCR 250·500·750，ADC 是 ADCPRE /6 + 通道 4 + 55.5 周期 + 连续转换，SPI 是 /128 分频 + SSM/SSI + TXE→RXNE 轮询
 - 不导出未建模外设（DMA、低功耗、从机 SPI 等），避免「导出能编译、仿真不认」；本工具不烧写，说明里写清
-- 未做真编译验证：本机只有 51 的编译器，没有 ARM 工具链，导出包是否能编过要在装了 ARM 编译器的环境里再确认；离线只补了两项：下载到的 zip 用 `zipfile` 验过 CRC，各示例的 `main.c` 与 `system_stm32f103.c` 用预处理器加语法解析器跑过一遍，都通过；2.3.30 起示例增至九个（新增 `demoI2c()` 与 `demoUart2()`），2.3.31 增至十一个（新增 `demoTim34()` 与 `demoUartRx()`）
+- 未做真编译验证：本机只有 51 的编译器，没有 ARM 工具链，导出包是否能编过要在装了 ARM 编译器的环境里再确认；离线只补了两项：下载到的 zip 用 `zipfile` 验过 CRC，各示例的 `main.c` 与 `system_stm32f103.c` 用预处理器加语法解析器跑过一遍，都通过；2.3.30 起示例增至九个（新增 `demoI2c()` 与 `demoUart2()`），2.3.31 增至十一个（新增 `demoTim34()` 与 `demoUartRx()`），2.3.32 增至十二个（新增 `demoDisplay()`）
 
 ### 2.6 固件装载（M3，已完成）
 
@@ -166,7 +168,8 @@
 | M3 固件导入闭环（已完成） | 指令集扩到能跑真实产物（32 位立即数展开、`MOVW/MOVT`、`UBFX/SBFX`、IT 块、`ADD Rd,SP` 修正）；芯片补 `FLASH` 接口与 `RCC` 就绪位；新增 `src/stm32-firmware.js`（hex/bin 解析、向量表与 SP 校验、整片重写后复位）；面板「载入固件」+ 状态条 | `node test-stm32.js` 424 项、`node tools/check-stm32-ui.js` 146 项全过：7 套真实产物各跑 2 万步零错误，PC13 亮、串口出 `Hello STM32`、TIM2 起更新、ADC 出码值、SPI 出帧；坏镜像被拒且旧镜像继续跑；外部固件下导出被拒、复位走重载、清除回示例 |
 | 2.3.30 外设广度（已完成） | USART2/3 发送与独立计数；I2C1 主机状态机 + 板载 AT24C02 256 字节 EEPROM；新增 `I2C 读写 24C02` 与 `USART2/3 双串口` 示例、寄存器头宏与 C 示例；板级 EEPROM 网格与三路串口卡片 | `node test-stm32.js` 491 项、`node tools/check-armboard-ui.js` 46 项全过：100 kHz 从 CCR 算出、1 ms 写周期内 NACK、重复 START 读回 0x5A、错误地址 NACK、复位保持与手动写/清空；USART2/3 队列隔离、各 18 B、日志分端口前缀；I2C 示例点灯、PA2 详情 `USART2_TX` |
 | 2.3.31 外设广度（已完成） | TIM3/TIM4 通用定时器（4 通道 PWM、更新/比较中断 45/46、TIM3 重映射、TIM4 固定引脚）；USART1/2/3 接收队列、RXNE 中断（异常 53/54/55）、读取清标志与 ORE 溢出；新增 `TIM3/4 PWM`、`USART1 RX 回显` 示例、寄存器头宏与 C 示例；板级定时器卡片、串口 RX 计数与注入框 | `node test-stm32.js` 583 项、`node tools/check-armboard-ui.js` 57 项全过：TIM3 1 kHz 20%/60%、TIM4 500 Hz 50%/75%、部分/完全重映射、异常 45/46；注入 Hi 后示例逐字节回显、收 2 B 发 17 B、异常 53 进 2 次；PA6/PB8 引脚详情与 PA10 `USART1_RX`；RX 队列 64 字节上限与 ORE |
-| 后续（未定） | 板载 74HC595 数码管/蜂鸣器/DS18B20/DHT11/RTC 等器件联调；STC12/15/8 已列缺口；第 6 颗新芯片候选（STC8H8K64U 优先） | — |
+| 2.3.32 板载显示与发声（已完成） | 74HC595+74HC138 8 位七段数码管（段码缓冲、两种扫描顺序、板面 56 段点亮）、PB15 无源蜂鸣器（边沿计数、频率估算、50 ms 停振判停、SVG 声波脉冲）、`displayInfo()/buzzerInfo()`、`buildDisplay()` 示例与 `display` C 导出；修正 Thumb 移位立即数进位标志 | `node test-stm32.js` 608 项、`node tools/check-armboard-ui.js` 64 项全过：示例显示 `12345678`（37 段点亮）、PB15 约 1 kHz、复位清空；595 串入/锁存与两种扫描顺序；引脚 `74HC595_SER` / `74HC138_A` / `BUZZER`；导出头宏与 C 示例自洽 |
+| 后续（未定） | 8×8 点阵、DS18B20/DHT11、RTC 等板载器件联调；STC12/15/8 已列缺口；第 6 颗新芯片候选（STC8H8K64U 优先） | — |
 
 ## 4. 风险与边界
 
@@ -176,7 +179,7 @@
 - **命名与商标**：界面只出现芯片型号与工程格式，不出现厂商 Logo、IDE 品牌名；导出文件格式说明按功能性事实描述。
 - **不破坏现有路径**：所有 STM32 代码放在独立模块，8051 的 `vm.js`、板级、测试不改行为；切芯只多一个分支。
 - **SPI 只做帧级**：逐位不驱动 SCK/MOSI 引脚电平（面板 2 ms 才渲染一次，只看噪声），改用位流条呈现最近一帧；MISO 用「虚拟从机把 MOSI 回环」代替真实从机，读回的必然是刚发出去的字节，面板与文档都写明，不能当成接了一颗真 Flash；从机模式、半双工、只收、硬件 CRC、I2S 一律写 `board.faults`，不静默。
-- **I2C / 串口 / 定时器边界（2.3.30–2.3.31）**：I2C1 只建模主机（不支持从机、SMBus、10 位地址、总线仲裁、时钟延展），EEPROM 写周期按固定 1 ms 忙等、不模拟页写滚动与真实器件 ACK 轮询；AT24C02 是板载 256 字节存储模型，不对应外部真实芯片。USART 接收只通过 `injectUsartRx` 入队，不模拟逐位采样时序、帧错误/噪声与 TXE/TC 中断，DMA 未建模。TIM1/输入捕获/向下计数/中央对齐/从模式/编码器/DMA 未建模；TIM3 完全重映射引脚在 48 脚封装未引出，仅寄存器层可读。
+- **I2C / 串口 / 定时器边界（2.3.30–2.3.31）**：I2C1 只建模主机（不支持从机、SMBus、10 位地址、总线仲裁、时钟延展），EEPROM 写周期按固定 1 ms 忙等、不模拟页写滚动与真实器件 ACK 轮询；AT24C02 是板载 256 字节存储模型，不对应外部真实芯片。USART 接收只通过 `injectUsartRx` 入队，不模拟逐位采样时序、帧错误/噪声与 TXE/TC 中断，DMA 未建模。TIM1/输入捕获/向下计数/中央对齐/从模式/编码器/DMA 未建模；TIM3 完全重映射引脚在 48 脚封装未引出，仅寄存器层可读。板载数码管仅支持共阴段码且共享一组 138/595；8×8 点阵、DS18B20/DHT11、RTC 尚未建模；蜂鸣器只做板面视觉与频率读数，不出声。
 - **导出包已经真编译过**：7 套导出工程用 arm-none-eabi 工具链在裸机配置下编出了 `.hex`（572～752 B），装回虚拟核各跑 2 万步无错，产物留在 `docs/firmware/` 当样本与夹具。但 `.uvprojx` 本身没在 IDE 里打开过——工程文件字段按格式要求填，能不能被 IDE 认要在装了该 IDE 的环境复核；导出包也不含烧写器和器件包。
 - **装载只认裸机镜像**：要求 `0x08000000` 起有完整向量表、SP 在 SRAM 区间、Reset 的 bit0 为 1。带 bootloader 偏移、做了重定位、或镜像分片跨过 64 KB 的固件会被拒绝——这是刻意的，宁可拒绝也不跑半截。
 
@@ -189,6 +192,7 @@
 5. ～～固件导入闭环：`.hex` / `.bin` 装进虚拟 Flash 运行，产物可回灌～～（已完成，见 §2.6）
 6. ～～USART2/3 发送与 I2C1 主机 + 板载 AT24C02～～（已完成，见 §3 2.3.30 行）
 7. ～～TIM3/TIM4 四路 PWM 与 USART1–3 接收/RXNE 中断～～（已完成，见 §3 2.3.31 行）
-8. 后续：板载器件联调（74HC595 数码管/蜂鸣器/DS18B20/DHT11/RTC）、STC12/15/8 已知缺口与第 6 颗新芯片（STC8H8K64U 优先）
+8. ～～74HC595+74HC138 8 位数码管与 PB15 无源蜂鸣器～～（已完成，见 §3 2.3.32 行）
+9. 后续：板载器件联调（8×8 点阵、DS18B20/DHT11、RTC）、STC12/15/8 已知缺口与第 6 颗新芯片（STC8H8K64U 优先）
 
 TIM2 未建模项（向下计数、中央对齐、从模式、输入捕获）一律写 `board.faults` 并停表，不静默算错。

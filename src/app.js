@@ -12739,6 +12739,9 @@
     } else if (name === 'uartrx') {
       pkg = window.STM32DEMO.buildUartRx();
       armBoard.hint = '示例：USART1 115200 8N1 打开 RXNE 中断；在「RX 注入」里输入文本，看它原样回显。';
+    } else if (name === 'display') {
+      pkg = window.STM32DEMO.buildDisplay();
+      armBoard.hint = '示例：74HC595 + 74HC138 扫描显示 12345678；PB15 翻转驱动蜂鸣器约 1 kHz。';
     } else {
       name = 'blink';
       pkg = window.STM32DEMO.buildBlink();

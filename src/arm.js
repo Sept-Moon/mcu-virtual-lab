@@ -248,6 +248,7 @@
       res = this.shiftValue(val, shift, amount);
       this.set(rd, res.value);
       this.setNZ(res.value);
+      this.c = res.carry;
       return 1;
     }
 

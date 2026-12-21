@@ -84,6 +84,11 @@
     this.items.push({ k: 'bne', label: label });
   };
 
+  /* BCC（BLO，无符号小于 / 进位清零） */
+  Prog.prototype.bcc = function (label) {
+    this.items.push({ k: 'bcc', label: label });
+  };
+
   Prog.prototype.assemble = function () {
     var addr = this.base;
     var i, it;
@@ -123,8 +128,8 @@
         if (half < -2048 || half > 2047) throw new Error('B 超出范围');
         words.push(0xE000 | (half & 0x7FF));
       } else {
-        if (half < -256 || half > 255) throw new Error('BNE 超出范围');
-        words.push(0xD100 | (half & 0xFF));
+        if (half < -256 || half > 255) throw new Error('条件分支超出范围：' + it.label);
+        words.push((it.k === 'bcc' ? 0xD300 : 0xD100) | (half & 0xFF));
       }
     }
     var total = litStart + lits.length * 4;
@@ -862,6 +867,77 @@
     };
   }
 
+  /* 74HC595 + 74HC138 扫描数码管 + 无源蜂鸣器：
+     PA8/PA11/PA12 = 74HC138 的 A/B/C 位选，PB12/PB13/PB14 = 74HC595 的 SER/SRCLK/RCLK，
+     PB15 翻转驱动蜂鸣器。先把 8 位段码（1~8）逐位串行移入并锁存，
+     然后进入死循环：PB15 高/低各延时约 0.5 ms（约 1 kHz 方波）。 */
+  function buildDisplay() {
+    var p = new Prog();
+    setupClock(p);
+    p.ldr(0, 0x40021018);       /* RCC_APB2ENR */
+    p.ldr(1, (1 << 2) | (1 << 3));   /* IOPAEN | IOPBEN */
+    p.str(1, 0);
+    p.ldr(0, 0x40010804);       /* GPIOA_CRH：PA8/PA11/PA12 推挽输出 50 MHz */
+    p.ldr(1, 0x44433443);
+    p.str(1, 0);
+    p.ldr(0, 0x40010C04);       /* GPIOB_CRH：PB12~PB15 推挽输出 50 MHz */
+    p.ldr(1, 0x33334444);
+    p.str(1, 0);
+
+    p.ldr(7, 0x40010C10);       /* r7 = GPIOB_BSRR */
+    p.ldr(4, 0x4001080C);       /* r4 = GPIOA_ODR（位选输出） */
+    var codes = [0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F];   /* 1~8 的共阴段码 */
+    for (var i = 0; i < 8; i++) {
+      var sel = ((i & 1) ? (1 << 8) : 0) | ((i & 2) ? (1 << 11) : 0) | ((i & 4) ? (1 << 12) : 0);
+      p.ldr(1, sel);
+      p.str(1, 4, 0);           /* A0/A1/A2 → 选中第 i 位 */
+      p.movs(5, codes[i]);
+      p.lsls(5, 5, 24);         /* 段码挪到高 8 位：之后每次左移 1 位，最高位进进位 */
+      p.movs(6, 8);
+      var tag = 'd' + i;
+      p.label(tag + 'bit');
+      p.lsls(5, 5, 1);          /* 最高位移进进位标志，相当于先送 bit7 */
+      p.bcc(tag + 'zero');
+      p.ldr(1, 1 << 12);        /* SER=1 */
+      p.str(1, 7, 0);
+      p.b(tag + 'ds');
+      p.label(tag + 'zero');
+      p.ldr(1, 1 << (12 + 16)); /* SER=0 */
+      p.str(1, 7, 0);
+      p.label(tag + 'ds');
+      p.ldr(1, 1 << 13);        /* SRCLK 上升沿移入 */
+      p.str(1, 7, 0);
+      p.ldr(1, 1 << (13 + 16));
+      p.str(1, 7, 0);
+      p.subs(6, 1);
+      p.bne(tag + 'bit');
+      p.ldr(1, 1 << 14);        /* RCLK 上升沿锁存到段输出 */
+      p.str(1, 7, 0);
+      p.ldr(1, 1 << (14 + 16));
+      p.str(1, 7, 0);
+    }
+
+    p.label('buzz');            /* 主循环：PB15 方波，半周期 9000 × 4 = 36000 周期 ≈ 0.5 ms */
+    p.ldr(1, 1 << 15);
+    p.str(1, 7, 0);
+    p.ldr(3, 9000);
+    p.label('buzzhi');
+    p.subs(3, 1);
+    p.bne('buzzhi');
+    p.ldr(1, 1 << (15 + 16));
+    p.str(1, 7, 0);
+    p.ldr(3, 9000);
+    p.label('buzzlo');
+    p.subs(3, 1);
+    p.bne('buzzlo');
+    p.b('buzz');
+
+    return {
+      name: '数码管/蜂鸣器',
+      flash: image(CODE_BASE, {}, [chunk(CODE_BASE, p)])
+    };
+  }
+
   return {
     buildBlink: buildBlink,
     buildHello: buildHello,
@@ -873,6 +949,7 @@
     buildI2c: buildI2c,
     buildUart2: buildUart2,
     buildTim34: buildTim34,
-    buildUartRx: buildUartRx
+    buildUartRx: buildUartRx,
+    buildDisplay: buildDisplay
   };
 });

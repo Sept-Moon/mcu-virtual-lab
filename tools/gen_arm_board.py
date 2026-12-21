@@ -165,11 +165,12 @@ def digits_frag(g):
     for i in range(d['n']):
         out.append('<g transform="translate(%s,0)">' % _n(d['x0'] + i * d['step']))
         out.append('<g fill="#5c6057">')
-        for pts in d['polys']:
-            out.append('<polygon points="%s"/>' % pts)
+        for si, pts in enumerate(d['polys']):
+            out.append('<polygon class="ba-seg" data-digit="%d" data-seg="%d" points="%s"/>'
+                       % (i, si, pts))
         out.append('</g>')
-        out.append('<circle cx="%s" cy="%s" r="2.2" fill="#a9ac9f"/>'
-                   % (_n(d['dot'][0]), _n(d['dot'][1])))
+        out.append('<circle class="ba-seg-dot" data-digit="%d" cx="%s" cy="%s" r="2.2" fill="#a9ac9f"/>'
+                   % (i, _n(d['dot'][0]), _n(d['dot'][1])))
         out.append('</g>')
     for i in range(d['n']):
         out.append('<text x="%s" y="%s" text-anchor="middle" font-size="4.6" fill="#b7cfec" '

@@ -151,6 +151,8 @@
     '#define GPIOB_CRL_I2C1_OD       0xFF444444UL   /* PB6(SCL)/PB7(SDA) 复用开漏 50 MHz */',
     '#define GPIOA_CRH_USART1_AF     0x444444B4UL   /* PA9(TX) 复用推挽 50 MHz */',
     '#define GPIOC_CRH_LED_PP        0x44244444UL   /* PC13 推挽输出 2 MHz */',
+    '#define GPIOA_CRH_DIGIT_SEL     0x44433443UL   /* PA8/PA11/PA12(74HC138 A/B/C) 推挽输出 50 MHz */',
+    '#define GPIOB_CRH_DISPLAY_BUZZ  0x33334444UL   /* PB12~PB15(74HC595 + 蜂鸣器) 推挽输出 50 MHz */',
     '',
     '/* GPIO_BSRR */',
     '#define GPIO_BSRR_BS13      0x00002000UL',
@@ -935,7 +937,62 @@ function demoTim34() {
     };
   }
 
-  var DEMOS = [demoBlink(), demoHello(), demoSystick(), demoPwm(), demoExti(), demoAdc(), demoSpi(), demoI2c(), demoUart2(), demoTim34(), demoUartRx()];
+  function demoDisplay() {
+    return {
+      id: 'display',
+      title: '74HC595 数码管 + 蜂鸣器',
+      devices: 'RCC / GPIO（74HC595 + 74HC138 + 无源蜂鸣器）',
+      body: [
+        '/* 共阴段码 1~8：bit0~6 = a~g，bit7 = dp */',
+        'static const uint8_t seg_code[8] = { 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F };',
+        '',
+        'static void half_ms(void)',
+        '{',
+        '    volatile uint32_t n = 9000;         /* 约 0.5 ms（72 MHz） */',
+        '    while (n--) { }',
+        '}',
+        '',
+        'static void board_init(void)',
+        '{',
+        '    RCC->APB2ENR |= RCC_APB2ENR_IOPAEN | RCC_APB2ENR_IOPBEN;',
+        '    GPIOA->CRH = GPIOA_CRH_DIGIT_SEL;       /* PA8/PA11/PA12 → 74HC138 A/B/C */',
+        '    GPIOB->CRH = GPIOB_CRH_DISPLAY_BUZZ;    /* PB12/PB13/PB14 → 595，PB15 → 蜂鸣器 */',
+        '}',
+        '',
+        'static void digit_show(uint8_t idx, uint8_t code)',
+        '{',
+        '    uint8_t i;',
+        '    GPIOA->ODR = ((idx & 1UL) ? (1UL << 8) : 0UL) |',
+        '                 ((idx & 2UL) ? (1UL << 11) : 0UL) |',
+        '                 ((idx & 4UL) ? (1UL << 12) : 0UL);',
+        '    for (i = 0; i < 8; i++) {',
+        '        if (code & (0x80U >> i)) GPIOB->BSRR = 1UL << 12;        /* SER=1 */',
+        '        else GPIOB->BSRR = 1UL << (12 + 16);                      /* SER=0 */',
+        '        GPIOB->BSRR = 1UL << 13;                                  /* SRCLK 上升沿 */',
+        '        GPIOB->BSRR = 1UL << (13 + 16);',
+        '    }',
+        '    GPIOB->BSRR = 1UL << 14;                                      /* RCLK 锁存 */',
+        '    GPIOB->BSRR = 1UL << (14 + 16);',
+        '}',
+        '',
+        'int main(void)',
+        '{',
+        '    uint8_t i;',
+        '    clock_72mhz();',
+        '    board_init();',
+        '    for (i = 0; i < 8; i++) digit_show(i, seg_code[i]);',
+        '    for (;;) {',
+        '        GPIOB->BSRR = 1UL << 15;              /* PB15 输出方波，约 1 kHz */',
+        '        half_ms();',
+        '        GPIOB->BSRR = 1UL << (15 + 16);',
+        '        half_ms();',
+        '    }',
+        '}'
+      ]
+    };
+  }
+
+  var DEMOS = [demoBlink(), demoHello(), demoSystick(), demoPwm(), demoExti(), demoAdc(), demoSpi(), demoI2c(), demoUart2(), demoTim34(), demoUartRx(), demoDisplay()];
 
   function demoById(id) {
     var key = String(id || '').toLowerCase();

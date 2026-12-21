@@ -281,6 +281,22 @@ function withVectors(reset, handler15) {
   ok(rv.usartRxCount(1) === 2 && rv.cpu.read32(0x20000000) === 2 && rv.inHandler === false,
     'RXNE 中断逐字节回显 2 次并返回线程模式');
 
+  /* 74HC595 + 74HC138 数码管与蜂鸣器示例 */
+  const dispPkg = demo.buildDisplay();
+  const dv = new STM32F103();
+  dv.load(dispPkg.flash);
+  dv.run(1600);
+  const dInfo = dv.displayInfo();
+  ok(dv.cpu.error === null && dv.board.faults.length === 0, '数码管/蜂鸣器示例固件执行无错误、无告警');
+  ok(dInfo.text === '12345678' && dInfo.lit === 8, '数码管显示缓冲拼出 12345678');
+  ok(dInfo.segments.join(',') === '6,91,79,102,109,125,7,127', '8 位段码依次是 1~8 的共阴编码');
+  ok(dInfo.writes === 8 && dInfo.shifts === 64, '74HC595 移入 64 位、锁存 8 次（每位 8 段）');
+  ok(dv.buzzerInfo().active && dv.buzzerInfo().edges >= 1, '数码管写完后进入 PB15 蜂鸣器循环');
+  dv.run(100000);
+  const bInfo = dv.buzzerInfo();
+  ok(bInfo.active && bInfo.freq >= 950 && bInfo.freq <= 1050 && bInfo.edges >= 4,
+    'PB15 方波频率约 1 kHz，实测 ' + bInfo.freq + ' Hz / ' + bInfo.edges + ' 个边沿');
+
   const y = demo.buildSystick();
   const s = new STM32F103();
   s.load(y.flash);
@@ -1465,6 +1481,66 @@ const SPI_CR1_562K = 0x374;
     st.pendingUsart[1] === false, '复位清空三路接收队列、计数与挂起标志');
 }
 
+/* ---------- 板载数码管（74HC595 + 74HC138）与蜂鸣器 ---------- */
+{
+  const sv = new STM32F103();
+  ok(sv.displayInfo().text.trim() === '' && sv.displayInfo().lit === 0 &&
+    sv.buzzerInfo().edges === 0 && sv.buzzerInfo().active === false,
+    '复位后数码管全灭、蜂鸣器无翻转');
+  /* 开 GPIOA/GPIOB 时钟并配成推挽输出 */
+  sv.write32(0x40021018, (1 << 2) | (1 << 3));
+  sv.write32(0x40010804, 0x44433443);
+  sv.write32(0x40010C04, 0x33334444);
+
+  function segBit(level) {
+    sv.write32(0x40010C10, level ? (1 << 12) : (1 << (12 + 16)));   /* PB12 SER */
+    sv.write32(0x40010C10, 1 << 13);                                 /* PB13 SRCLK↑ */
+    sv.write32(0x40010C10, 1 << (13 + 16));
+  }
+  function segLatch() {
+    sv.write32(0x40010C10, 1 << 14);                                 /* PB14 RCLK↑ */
+    sv.write32(0x40010C10, 1 << (14 + 16));
+  }
+  function shiftByte(v) {
+    for (let i = 7; i >= 0; i--) segBit((v >> i) & 1);
+  }
+  sv.write32(0x4001080C, (1 << 8) | (1 << 12));   /* A=1、C=1 → 选中第 5 位（编号 6） */
+  shiftByte(0x86);                                /* 段码 b+c=0x06 加小数点 bit7 */
+  segLatch();
+  let di = sv.displayInfo();
+  ok(di.segments[5] === 0x86 && di.digit === 5 && di.writes === 1 && di.shifts === 8,
+    '595 先串入 0x86 再锁存，写入第 6 位；位选 5 = A+C');
+  ok(di.text.charAt(5) === '1', '段码低 7 位 0x06 对应字符 1，bit7 作小数点单独处理');
+
+  /* 先锁存再换位选：新位沿用当前锁存值（兼容另一种扫描顺序） */
+  sv.write32(0x4001080C, 0);                      /* A=B=C=0 → 第 1 位（编号 0） */
+  ok(sv.displayInfo().segments[0] === 0x86, '先锁存后换位选：第 1 位也拿到 0x86');
+  shiftByte(0x3F);
+  segLatch();
+  di = sv.displayInfo();
+  ok(di.segments[0] === 0x3F && di.text.charAt(0) === '0', '换位选后再锁存 0x3F：第 1 位显示 0');
+
+  /* 蜂鸣器：8 MHz 默认时钟下每 4000 周期翻转一次 = 1 kHz；停手 60 ms 后判为停止 */
+  const bz = new STM32F103();
+  bz.write32(0x40021018, 1 << 3);
+  bz.write32(0x40010C04, 0x33334444);
+  for (let i = 0; i < 4; i++) {
+    bz.write32(0x40010C10, 1 << 15);
+    bz.advance(4000);
+    bz.write32(0x40010C10, 1 << (15 + 16));
+    bz.advance(4000);
+  }
+  const bi = bz.buzzerInfo();
+  ok(bi.edges === 8 && bi.freq === 1000 && bi.active === true,
+    'PB15 翻转 8 次，边沿估算 1 kHz，状态鸣响');
+  bz.advance(Math.round(bz.hclk() * 0.06));
+  ok(bz.buzzerInfo().active === false, '超过 50 ms 没有新边沿后蜂鸣器判为停止');
+
+  sv.reset();
+  ok(sv.displayInfo().lit === 0 && sv.buzzerInfo().edges === 0 && sv.buzzerInfo().active === false,
+    '复位清空显示缓冲与蜂鸣器边沿');
+}
+
 /* ---------- MDK-ARM 工程导出 ---------- */
 {
   const exp = require('./src/stm32-export.js');
@@ -1486,7 +1562,7 @@ const SPI_CR1_562K = 0x374;
   }
 
   const ids = exp.demoIds;
-  ok(ids.join(',') === 'blink,uart,systick,pwm,exti,adc,spi,i2c,uart2,tim34,uartrx', '十一个示例都能导出：' + ids.join(','));
+  ok(ids.join(',') === 'blink,uart,systick,pwm,exti,adc,spi,i2c,uart2,tim34,uartrx,display', '十二个示例都能导出：' + ids.join(','));
 
   const spi = exp.build('spi');
   ok(spi.base === 'stm32f103c8-spi', '工程名带示例后缀：' + spi.base);
@@ -1629,6 +1705,15 @@ const SPI_CR1_562K = 0x374;
   ok(urxMain.indexOf('NVIC_ISER1 = 1UL << (USART1_IRQn - 32);') > 0, 'USART1 RX 导出使能 ISER1 对应位');
   ok(urxMain.indexOf('USART1_IRQHandler') > 0 && urxMain.indexOf('USART1->DR = b;') > 0,
     'USART1 RX 导出读 DR 并原样回显');
+
+  const dispMain = exp.build('display').files[1].content;
+  ok(dispMain.indexOf('GPIOA_CRH_DIGIT_SEL') > 0 && dispMain.indexOf('GPIOB_CRH_DISPLAY_BUZZ') > 0,
+    '数码管/蜂鸣器导出配置 PA8/11/12 与 PB12~15 推挽输出');
+  ok(dispMain.indexOf('static const uint8_t seg_code[8] = { 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F };') > 0,
+    '数码管导出带 1~8 的共阴段码表');
+  ok(dispMain.indexOf('GPIOB->BSRR = 1UL << 12;') > 0 && dispMain.indexOf('GPIOB->BSRR = 1UL << 13;') > 0 &&
+    dispMain.indexOf('GPIOB->BSRR = 1UL << 14;') > 0 && dispMain.indexOf('GPIOB->BSRR = 1UL << 15;') > 0,
+    '数码管导出按 595 串行/移位/锁存与 PB15 蜂鸣器时序写 BSRR');
 
   /* 说明文档：不许出现厂商名（器件型号和工程格式必填字段之外） */
   ids.forEach(function (id) {
