@@ -549,6 +549,180 @@
     };
   }
 
+  /* 轮询 I2C_SR1 的某一位直到置 1；r0 必须固定为 I2C1 基址，只用 r1 作临时寄存器 */
+  function waitI2cBit(p, tag, bit) {
+    p.label(tag + 'w');
+    p.ldrReg(1, 0, 0x14);
+    p.lsrs(1, 1, bit);
+    p.lsls(1, 1, 31);
+    p.cmp(1, 0);
+    p.bne(tag + 'x');
+    p.b(tag + 'w');
+    p.label(tag + 'x');
+  }
+
+  /* USART2 + USART3：36 MHz PCLK1、115200 8N1（BRR=0x138）。
+     PA2 复用推挽发 USART2，PB10 复用推挽发 USART3，各发一行启动信息。 */
+  function buildUart2() {
+    var p = new Prog();
+    setupClock(p);
+    p.ldr(0, 0x40021018);       /* RCC_APB2ENR */
+    p.ldr(1, (1 << 0) | (1 << 2) | (1 << 3));   /* AFIOEN | IOPAEN | IOPBEN */
+    p.str(1, 0);
+    p.ldr(0, 0x4002101C);       /* RCC_APB1ENR */
+    p.ldr(1, (1 << 17) | (1 << 18));            /* USART2EN | USART3EN */
+    p.str(1, 0);
+
+    p.ldr(0, 0x40010800);       /* GPIOA_CRL */
+    p.ldr(1, 0x44444B44);       /* PA2 复用推挽 50 MHz（USART2_TX），PA3 浮空输入 */
+    p.str(1, 0);
+    p.ldr(0, 0x40010C04);       /* GPIOB_CRH */
+    p.ldr(1, 0x44444B44);       /* PB10 复用推挽 50 MHz（USART3_TX），PB11 浮空输入 */
+    p.str(1, 0);
+
+    /* USART2：36 MHz / 115200 → 0x138 */
+    p.ldr(0, 0x40004408);
+    p.ldr(1, 0x138);
+    p.str(1, 0);
+    p.ldr(0, 0x4000440C);
+    p.ldr(1, 0x2008);           /* UE | TE */
+    p.str(1, 0);
+    p.ldr(0, 0x40004404);
+    var text2 = 'USART2 OK 115200\r\n';
+    for (var i = 0; i < text2.length; i++) {
+      p.movs(1, text2.charCodeAt(i));
+      p.str(1, 0);
+    }
+
+    /* USART3：同一组时钟与波特率 */
+    p.ldr(0, 0x40004808);
+    p.ldr(1, 0x138);
+    p.str(1, 0);
+    p.ldr(0, 0x4000480C);
+    p.ldr(1, 0x2008);
+    p.str(1, 0);
+    p.ldr(0, 0x40004804);
+    var text3 = 'USART3 OK 115200\r\n';
+    for (var j = 0; j < text3.length; j++) {
+      p.movs(1, text3.charCodeAt(j));
+      p.str(1, 0);
+    }
+    p.label('end');
+    p.b('end');
+    return {
+      name: 'USART2/3',
+      flash: image(CODE_BASE, {}, [chunk(CODE_BASE, p)])
+    };
+  }
+
+  /* I2C1 + 板载 AT24C02：PB6=SCL、PB7=SDA 复用开漏，100 kHz 标准模式。
+     流程：START→0xA0→字地址 0x10→写 0x5A→STOP → 等 1 ms 写周期 →
+     读回：START→0xA0→0x10→重复 START→0xA1→读 1 字节（NACK）→STOP。
+     读回值存 0x20000000；与 0x5A 一致则点亮 PC13（低电平点亮），不一致保持灭。 */
+  function buildI2c() {
+    var p = new Prog();
+    setupClock(p);
+    p.ldr(0, 0x40021018);       /* RCC_APB2ENR */
+    p.ldr(1, (1 << 0) | (1 << 3) | (1 << 4));   /* AFIOEN | IOPBEN | IOPCEN */
+    p.str(1, 0);
+    p.ldr(0, 0x4002101C);       /* RCC_APB1ENR */
+    p.ldr(1, 1 << 21);          /* I2C1EN */
+    p.str(1, 0);
+
+    p.ldr(0, 0x40010C00);       /* GPIOB_CRL */
+    p.ldr(1, 0xFF444444);       /* PB6/PB7 复用开漏 50 MHz，其余浮空输入 */
+    p.str(1, 0);
+    p.ldr(0, 0x40011004);       /* GPIOC_CRH */
+    p.ldr(1, 0x44244444);       /* PC13 推挽输出 2 MHz，驱动 LED */
+    p.str(1, 0);
+
+    p.ldr(0, 0x40005400);       /* r0 固定为 I2C1 基址 */
+    p.ldr(1, 0x24);             /* CR2.FREQ = 36（36 MHz） */
+    p.str(1, 0, 0x04);
+    p.ldr(1, 180);              /* CCR = 180 → 36 MHz / (2×180) = 100 kHz */
+    p.str(1, 0, 0x1C);
+    p.ldr(1, 37);               /* TRISE = 36 + 1 */
+    p.str(1, 0, 0x20);
+    p.ldr(1, 0x0401);           /* CR1：PE | ACK */
+    p.str(1, 0, 0x00);
+
+    /* ---- 写：0x10 ← 0x5A ---- */
+    p.ldr(1, 0x0501);           /* PE | ACK | START */
+    p.str(1, 0, 0x00);
+    waitI2cBit(p, 'sb1', 0);    /* SB */
+    p.ldr(1, 0xA0);             /* 写地址 0x50<<1 */
+    p.str(1, 0, 0x10);
+    waitI2cBit(p, 'ad1', 1);    /* ADDR */
+    p.ldrReg(1, 0, 0x14);       /* 读 SR1 再读 SR2 清 ADDR */
+    p.ldrReg(1, 0, 0x18);
+    p.ldr(1, 0x10);             /* 字地址 */
+    p.str(1, 0, 0x10);
+    waitI2cBit(p, 'tx1', 7);    /* TxE */
+    p.ldr(1, 0x5A);             /* 数据 */
+    p.str(1, 0, 0x10);
+    waitI2cBit(p, 'bt1', 2);    /* BTF：字节写完 */
+    p.ldr(1, 0x0601);           /* PE | ACK | STOP */
+    p.str(1, 0, 0x00);
+    p.ldr(1, 0x0401);           /* 恢复 PE | ACK，准备读 */
+    p.str(1, 0, 0x00);
+
+    /* 等 1 ms 写周期：72 MHz 下约 26000×3 周期 */
+    p.ldr(3, 26000);
+    p.label('wdelay');
+    p.subs(3, 1);
+    p.bne('wdelay');
+
+    /* ---- 读回：0x10 → 1 字节 ---- */
+    p.ldr(1, 0x0501);
+    p.str(1, 0, 0x00);
+    waitI2cBit(p, 'sb2', 0);
+    p.ldr(1, 0xA0);
+    p.str(1, 0, 0x10);
+    waitI2cBit(p, 'ad2', 1);
+    p.ldrReg(1, 0, 0x14);
+    p.ldrReg(1, 0, 0x18);
+    p.ldr(1, 0x10);
+    p.str(1, 0, 0x10);
+    waitI2cBit(p, 'tx2', 7);
+
+    p.ldr(1, 0x0501);           /* 重复 START */
+    p.str(1, 0, 0x00);
+    waitI2cBit(p, 'sb3', 0);
+    p.ldr(1, 0xA1);             /* 读地址 0x50<<1 | 1 */
+    p.str(1, 0, 0x10);
+    waitI2cBit(p, 'ad3', 1);
+    p.ldrReg(1, 0, 0x14);
+    p.ldrReg(1, 0, 0x18);
+
+    p.ldr(1, 0x0001);           /* 清 ACK：最后一字节回 NACK */
+    p.str(1, 0, 0x00);
+    p.ldrReg(2, 0, 0x10);       /* 读 DR → r2 */
+    p.ldr(1, 0x0201);           /* PE | STOP */
+    p.str(1, 0, 0x00);
+
+    p.ldr(5, 0x20000000);
+    p.str(2, 5, 0);             /* 读回值存 0x20000000，界面可查 */
+
+    p.ldr(1, 0x5A);
+    p.eors(2, 1);               /* 相等则 Z=1 */
+    p.cmp(2, 0);
+    p.bne('fail');
+    p.ldr(3, 0x40011010);       /* 成功：PC13 低电平点亮 LED */
+    p.ldr(4, 1 << 29);
+    p.str(4, 3, 0);
+    p.b('end');
+    p.label('fail');
+    p.ldr(3, 0x40011010);       /* 失败：PC13 高电平灭灯 */
+    p.ldr(4, 1 << 13);
+    p.str(4, 3, 0);
+    p.label('end');
+    p.b('end');
+    return {
+      name: 'I2C',
+      flash: image(CODE_BASE, {}, [chunk(CODE_BASE, p)])
+    };
+  }
+
   return {
     buildBlink: buildBlink,
     buildHello: buildHello,
@@ -556,6 +730,8 @@
     buildPwm: buildPwm,
     buildExti: buildExti,
     buildAdc: buildAdc,
-    buildSpi: buildSpi
+    buildSpi: buildSpi,
+    buildI2c: buildI2c,
+    buildUart2: buildUart2
   };
 });

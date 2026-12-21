@@ -12537,7 +12537,36 @@
       };
     }
 
+    var eeWrite = $('ba-ee-write');
+    var eeClear = $('ba-ee-clear');
+    if (eeWrite) eeWrite.onclick = armBoardEeWrite;
+    if (eeClear) eeClear.onclick = armBoardEeClear;
+
     return true;
+  }
+
+  /* I2C 卡片里的 EEPROM 直接编辑：只改存储单元，不走总线时序 */
+  function armBoardEeWrite() {
+    if (!armBoard.vm) return;
+    var addrEl = $('ba-ee-addr');
+    var valEl = $('ba-ee-val');
+    var addr = parseInt(addrEl ? addrEl.value : '', 16);
+    var val = parseInt(valEl ? valEl.value : '', 16);
+    if (isNaN(addr) || addr < 0 || addr > 255 || isNaN(val) || val < 0 || val > 255) {
+      armBoard.hint = 'EEPROM 写入：地址与数值都填 00–FF 的十六进制数。';
+      armBoardRender();
+      return;
+    }
+    armBoard.vm.i2cEepromWrite(addr, val);
+    if (addrEl) addrEl.value = addr.toString(16).toUpperCase().padStart(2, '0');
+    if (valEl) valEl.value = val.toString(16).toUpperCase().padStart(2, '0');
+    armBoardRender();
+  }
+
+  function armBoardEeClear() {
+    if (!armBoard.vm) return;
+    armBoard.vm.i2cEepromClear();
+    armBoardRender();
   }
 
   /* 按键统一入口：matrix 键传 {kind:'matrix',row,col}，独立键传 {kind:'pad',port,pin} */
@@ -12672,6 +12701,12 @@
     } else if (name === 'spi') {
       pkg = window.STM32DEMO.buildSpi();
       armBoard.hint = '示例：SPI1 主机 · 模式 0 · 8 位，SCK = 562.5 kHz，收发 0xA5 / 0x5A。';
+    } else if (name === 'i2c') {
+      pkg = window.STM32DEMO.buildI2c();
+      armBoard.hint = '示例：I2C1 100 kHz（PB6/PB7），向 AT24C02 地址 0x10 写 0x5A 再读回，一致点亮 PC13。';
+    } else if (name === 'uart2') {
+      pkg = window.STM32DEMO.buildUart2();
+      armBoard.hint = '示例：USART2（PA2）与 USART3（PB10）115200 8N1 各发一行。';
     } else {
       name = 'blink';
       pkg = window.STM32DEMO.buildBlink();

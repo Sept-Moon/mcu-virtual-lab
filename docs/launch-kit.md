@@ -1,6 +1,6 @@
 # 投放文案包（Launch Kit）
 
-给外宣（Show HN / Reddit / V2EX / 知乎 / B 站 / awesome-list PR）准备的现成文案，复制粘贴即可；数字和功能以仓库 README 为准（2.3.29，五颗芯片、33 讲例程、MIT）。
+给外宣（Show HN / Reddit / V2EX / 知乎 / B 站 / awesome-list PR）准备的现成文案，复制粘贴即可；数字和功能以仓库 README 为准（2.3.30，五颗芯片、33 讲例程、MIT）。
 
 - 在线体验：https://sept-moon.github.io/mcu-virtual-lab/
 - 仓库：https://github.com/Sept-Moon/mcu-virtual-lab
@@ -32,11 +32,11 @@ What you can do in one page:
 - Write C51 in a CodeMirror 6 editor, compile & run in-browser with a small interpreter (no toolchain install)
 - Watch a vector 8051 dev board: LEDs, 7-seg, 8x8 matrix, LCD1602/12864, keypad, buzzer, EEPROM, DS18B20, IR, servo-ish motor...
 - Measure pin timing like a logic analyzer (P2.x lanes, UART TX bit lanes, A/B cursors, PNG/CSV export, zoomable overview)
-- 5 switchable chips: STC89C52RC, STC15F2K60S2, STC12C5A60S2, STC8A8K64S4A12, and STM32F103C8T6 (Thumb core, GPIO/TIM2/EXTI/ADC1/SPI1, MDK-ARM export, load real hex)
-- 32 built-in lessons with one-click "load & run → check measured values"
+- 5 switchable chips: STC89C52RC, STC15F2K60S2, STC12C5A60S2, STC8A8K64S4A12, and STM32F103C8T6 (Thumb core, GPIO/TIM2/EXTI/ADC1/SPI1/USART1–3/I2C1 + AT24C02, MDK-ARM export, load real hex)
+- 33 built-in lessons with one-click "load & run → check measured values"
 - Export .uvproj / SDCC projects; the desktop app can compile STM32 projects to real hex with a slim bundled toolchain and load it into virtual Flash
 
-Caveats: teaching-grade, not cycle-accurate; UI & lessons are in Chinese for now (English UI is on the roadmap); flashing a real board is still done with vendor tools.
+Caveats: teaching-grade, not cycle-accurate; UI switches between Chinese and English, while lesson bodies stay in Chinese; flashing a real board is still done with vendor tools.
 
 It's MIT-licensed. I'd love feedback on what to prioritize (English UI? more chips? deeper peripherals?).
 
@@ -46,7 +46,7 @@ Source: https://github.com/Sept-Moon/mcu-virtual-lab
 
 ## 2. Reddit r/embedded
 
-**Title**: `I made a browser-based 8051/STM32 virtual dev board with waveform timing and 32 lessons (MIT, open source)`
+**Title**: `I made a browser-based 8051/STM32 virtual dev board with waveform timing and 33 lessons (MIT, open source)`
 
 **Body**:
 
@@ -60,12 +60,12 @@ Why I made it: when learning 8051/STM32 the feedback loop is slow — install a 
 - Virtual boards (8051 board with LEDs, 7-seg, matrix, keypad, LCD, 24C02, DS18B20, IR, NRF24L01 loopback; plus a separate STM32 dev board view)
 - Logic-analyzer style timing view: pin lanes, UART TX bit lanes at the configured baud rate, A/B cursors, zoom, PNG/CSV export
 - Export .uvproj / SDCC projects; MDK-ARM export for STM32; desktop app can compile STM32 to hex with a bundled slim arm-none-eabi-gcc and load it into the virtual Flash
-- 32 lessons (in Chinese) with auto "load & run + judge by measured port/display/UART values"
+- 33 lessons (in Chinese) with auto "load & run + judge by measured port/display/UART values"
 
 Honest limits: it's teaching-grade, not cycle-accurate; per-statement timing model; UI is Chinese; web build doesn't emit hex.
 
 MIT licensed. Demo: https://sept-moon.github.io/mcu-virtual-lab/ · Source: https://github.com/Sept-Moon/mcu-virtual-lab
-Would love to hear what would make this actually useful to you (or your students): English UI, more STM32 peripherals, a headless/NPM core, etc.
+Would love to hear what would make this actually useful to you (or your students): more STM32 peripherals, a headless/NPM core, etc.
 ```
 
 ## 3. V2EX（节点：分享创造）
@@ -129,14 +129,14 @@ Adds McuLab (https://github.com/Sept-Moon/mcu-virtual-lab), an MIT-licensed, pur
 
 - 5 chips: STC89C52RC, STC15F2K60S2, STC12C5A60S2, STC8A8K64S4A12, STM32F103C8T6
 - Vector dev boards + logic-analyzer timing view (pin lanes, UART TX bit lanes, A/B cursors)
-- 32 built-in lessons; export .uvproj / SDCC / MDK-ARM projects; desktop app compiles STM32 to hex
+- 33 built-in lessons; export .uvproj / SDCC / MDK-ARM projects; desktop app compiles STM32 to hex
 - Live demo: https://sept-moon.github.io/mcu-virtual-lab/
 ```
 
 **表格里的一行**：
 
 ```
-- [McuLab](https://github.com/Sept-Moon/mcu-virtual-lab) — 8051/STM32 virtual dev boards and IDE in the browser; offline single-file frontend + Windows desktop app, 32 lessons, timing view.
+- [McuLab](https://github.com/Sept-Moon/mcu-virtual-lab) — 8051/STM32 virtual dev boards and IDE in the browser; offline single-file frontend + Windows desktop app, 33 lessons, timing view.
 ```
 
 **中文一行（中文列表）**：

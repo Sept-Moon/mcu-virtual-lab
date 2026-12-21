@@ -1,5 +1,35 @@
 # 更新记录
 
+## 2.3.30 — 2026-12-21（STM32 USART2/3 发送、I2C1 主机 + 板载 AT24C02）
+
+这一版扩 STM32F103C8T6 的外设广度：补上 USART2/USART3 发送与 I2C1 主机，板载 AT24C02 变成可看、可写、可清空的 256 字节网格；内置示例从 7 个增至 9 个，寄存器头与导出工程同步更新。
+
+### STM32 芯片模型
+
+- `src/stm32f103.js` 新增 `USART2_BASE 0x40004400`、`USART3_BASE 0x40004800`、`I2C1_BASE 0x40005400`、`I2C1_EV_IRQN 31`、`I2C1_ER_IRQN 32`、`I2C_EEPROM_ADDR 0x50`；`USART_INFO` 记录 USART1（PA9/PA10，APB2）、USART2（PA2/PA3，APB1）、USART3（PB10/PB11，APB1）三路引脚与门控位。
+- 三路串口共用读写路径、各自独立队列：USART2/3 按 `PCLK1` 算波特率，写 DR 进对应 `board.usartTx[n]`，同时写入带 `{port,byte,cycles}` 的 `board.txAll`；USART1 兼容字段 `board.tx` 保持不变，复位清空三路队列。
+- I2C1 主机状态机按寄存器语义实现：CR1（PE/START/STOP/ACK/SWRST，START/STOP 自清）、SR1（SB/ADDR/BTF/RxNE/TxE/AF）、SR2（MSL/BUSY/TRA）、CCR/TRISE；地址 `0x50`，默认 PB6/PB7 复用开漏，`AFIO_MAPR` bit1 重映射到 PB8/PB9；支持标准/快速速率换算、重复 START 读回、读 DR 自动预取下一字节、错误地址/1 ms 写周期忙等回 NACK 并置 AF；写 CR2 的 DMA/中断位或 CR1 的 POS 位在 `board.faults` 记告警。
+- 板载 AT24C02 为 256 字节 EEPROM（初始全 `0xFF`，复位保持）；新增 `i2cEepromRead/i2cEepromWrite/i2cEepromClear`、`i2cInfo/usartInfo` 供板级面板与测试使用。
+
+### 示例固件与工程导出
+
+- `src/stm32-demo.js` 新增 `buildI2c()`（PB6/PB7 复用开漏，100 kHz，写 `0x10←0x5A` → 重复 START 读回 → 一致点亮 PC13）与 `buildUart2()`（PA2/PB10 复用推挽，USART2/3 均 115200 8N1，各发一行）。
+- `src/stm32-export.js` 寄存器头补 USART2/3、I2C1 基址、时钟使能位、GPIO 复用宏与 I2C 位宏；新增 `i2c`、`uart2` 两个 C 示例，示例总数 9 个（`blink, uart, systick, pwm, exti, adc, spi, i2c, uart2`）。
+
+### 板级界面
+
+- STM32 开发板新增两张外设卡片：**I2C1 · AT24C02** 显示状态灯/状态胶囊、引脚（含重映射标注）、速率、上次模式、写/读/NACK 计数，并给出 16×16 EEPROM 网格（非 `FF` 高亮、最近访问与选中描边），底部可输入十六进制地址/值手动写入或一键清空；**串口 USART1 / 2 / 3** 按端口显示引脚、时钟域、波特率、8N1 与发送字节数，使能行高亮，头部按路数显示「1 路使能 / 2 路使能」。
+- 引脚焊盘补 I2C（蓝）与 UART（琥珀）角色高亮，点开详情分别显示 `I2C1_SCL/SDA → AT24C02` 与 `USARTn_TX`；日志在多端口输出时按 `[USART2]` / `[USART3]` 前缀分端口显示；`i18n` 同步新增英文词条。
+- 新增 `I2C 读写 24C02` 与 `USART2/3 双串口` 示例按钮。
+
+### 验收
+
+- `python build.py`：`index.html` 1969.6 KB、`hardware.html` 809.1 KB；`npm run lint` 通过。
+- `node test-stm32.js`：**491 通过 / 0 失败**（新增 I2C1/AT24C02、USART2/3、导出示例与 C 源码断言）。
+- `node tools/check-armboard-ui.js`：**46 项全部通过**（新增 I2C 示例、EEPROM 手动写/清空、PB6 引脚详情、USART2/3 示例、PA2 引脚详情）。
+- 完整 `npm test` 15 套 Node 回归全过（含 `test-arm-toolchain.js` 38 项）；`npm run test:wording`、`node tools/check-i18n-ui.js` 通过。
+- `sw.js` 缓存版本 `c51lab-v80`。
+
 ## 2.3.29 — 2026-12-20（LCD12864 图形模式、C51 语义补齐、英文界面）
 
 这一版补三块能力：一块能画图的 12864 屏、一组更完整的 C51 语义，以及一套中英文界面切换；原有「报告」按钮保持直接导出 Markdown 的旧流程。

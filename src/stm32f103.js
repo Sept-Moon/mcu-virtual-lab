@@ -2,8 +2,8 @@
  * STM32F103C8T6 芯片模型（预览版 M1）
  *
  * 依赖 src/arm.js 的 ThumbCore，通过 periph 接口接收外设访问。
- * 已建模：RCC 时钟树、GPIOA/B/C、SysTick、NVIC 最小异常、USART1 发送、TIM2（计数/PWM/更新中断）、EXTI 外部中断、ADC1（规则通道）、SPI1（主机帧级收发）。
- * 未建模：TIM1/3/4、CAN、USB、DMA、ADC 注入通道、SPI 从机/半双工/CRC/I2S、位带、低功耗。
+ * 已建模：RCC 时钟树、GPIOA/B/C、SysTick、NVIC 最小异常、USART1/2/3 发送、TIM2（计数/PWM/更新中断）、EXTI 外部中断、ADC1（规则通道）、SPI1（主机帧级收发）、I2C1 主机 + 板载 AT24C02。
+ * 未建模：TIM1/3/4、CAN、USB、DMA、ADC 注入通道、SPI 从机/半双工/CRC/I2S、I2C 从机/SMBus/10 位地址、位带、低功耗。
  * 未建模的外设地址一律抛 ArmError，不静默返回 0。
  * ========================================================================== */
 (function (root, factory) {
@@ -19,6 +19,17 @@
   var EXTI_BASE = 0x40010400;
   var GPIO_BASE = { A: 0x40010800, B: 0x40010C00, C: 0x40011000 };
   var USART1_BASE = 0x40013800;
+  var USART2_BASE = 0x40004400;
+  var USART3_BASE = 0x40004800;
+  var USART_INFO = {
+    1: { name: 'USART1', tx: ['A', 9], rx: ['A', 10], apb: 2, enBit: 14 },
+    2: { name: 'USART2', tx: ['A', 2], rx: ['A', 3], apb: 1, enBit: 17 },
+    3: { name: 'USART3', tx: ['B', 10], rx: ['B', 11], apb: 1, enBit: 18 }
+  };
+  var I2C1_BASE = 0x40005400;
+  var I2C1_EV_IRQN = 31;
+  var I2C1_ER_IRQN = 32;
+  var I2C_EEPROM_ADDR = 0x50;
   var TIM2_BASE = 0x40000000;
   var ADC1_BASE = 0x40012400;
   var FLASH_R_BASE = 0x40022000;
@@ -106,9 +117,12 @@
       keys: {},
       matrix: [],
       tx: [],
+      usartTx: { 1: [], 2: [], 3: [] },
+      txAll: [],
       faults: [],
       pwm: []
     };
+    this.board.tx = this.board.usartTx[1];
     for (var mr = 0; mr < this.keyRows.length; mr++) {
       var mline = [];
       for (var mc = 0; mc < this.keyCols.length; mc++) mline.push(false);
@@ -134,7 +148,19 @@
       if (!Object.prototype.hasOwnProperty.call(GPIO_BASE, p)) continue;
       this.gpio[p] = { crl: 0x44444444, crh: 0x44444444, odr: 0, lckr: 0 };
     }
-    this.usart1 = { sr: 0x000000C0, dr: 0, brr: 0, cr1: 0, cr2: 0, cr3: 0 };
+    this.usarts = {};
+    for (var un = 1; un <= 3; un++) this.usarts[un] = { sr: 0x000000C0, dr: 0, brr: 0, cr1: 0, cr2: 0, cr3: 0 };
+    this.usart1 = this.usarts[1];
+    /* 板载 AT24C02 的 256 字节 EEPROM：掉电保留，复位只清总线状态 */
+    if (!this.eepromData) {
+      this.eepromData = new Uint8Array(256);
+      for (var ee = 0; ee < 256; ee++) this.eepromData[ee] = 0xFF;
+    }
+    this.i2c = {
+      cr1: 0, cr2: 0, oar1: 0, oar2: 0, dr: 0, sr1: 0, sr2: 0, ccr: 0, trise: 2, fltr: 0,
+      mode: 'idle', active: false, txNext: 'word', wordAddr: 0, addrPending: false, sr1AddrSeen: false,
+      writeUntil: 0, writes: 0, reads: 0, nacks: 0, events: 0, log: [], lastOp: null
+    };
     /* FLASH 接口：只模拟 ACR 的预取与等待周期，SR 恒为「不忙」。
        真实固件开 72 MHz 前都会写 LATENCY_2，不认这个寄存器就跑不下去。 */
     this.flashIf = { acr: 0x00000030, keyr: 0, sr: 0, cr: 0, ar: 0 };
@@ -203,6 +229,9 @@
     this.cycles = 0;
     this.board.led = false;
     this.board.tx.length = 0;
+    this.board.usartTx[2].length = 0;
+    this.board.usartTx[3].length = 0;
+    this.board.txAll.length = 0;
     this.board.faults.length = 0;
     this.cpu.reset();
   };
@@ -221,17 +250,20 @@
       return this.readGpio(port, addr - GPIO_BASE[port]);
     }
     if (inRange(addr, RCC_BASE, 0x400)) return this.readRcc(addr - RCC_BASE);
-    if (inRange(addr, USART1_BASE, 0x400)) return this.readUsart1(addr - USART1_BASE);
+    if (inRange(addr, USART1_BASE, 0x400)) return this.readUsart(1, addr - USART1_BASE);
+    if (inRange(addr, USART2_BASE, 0x400)) return this.readUsart(2, addr - USART2_BASE);
+    if (inRange(addr, USART3_BASE, 0x400)) return this.readUsart(3, addr - USART3_BASE);
     if (inRange(addr, TIM2_BASE, 0x400)) return this.readTim2(addr - TIM2_BASE);
     if (inRange(addr, AFIO_BASE, 0x400)) return this.readAfio(addr - AFIO_BASE);
     if (inRange(addr, EXTI_BASE, 0x400)) return this.readExti(addr - EXTI_BASE);
     if (inRange(addr, ADC1_BASE, 0x400)) return this.readAdc(addr - ADC1_BASE);
     if (inRange(addr, SPI1_BASE, 0x400)) return this.readSpi(addr - SPI1_BASE);
+    if (inRange(addr, I2C1_BASE, 0x400)) return this.readI2c(addr - I2C1_BASE);
     if (inRange(addr, SYSTICK_BASE, 0x10)) return this.readSystick(addr - SYSTICK_BASE);
     if (inRange(addr, NVIC_BASE, 0x300)) return this.readNvic(addr - NVIC_BASE);
     if (inRange(addr, SCB_BASE, 0x100)) return this.readScb(addr - SCB_BASE);
     if (inRange(addr, FLASH_R_BASE, 0x400)) return this.readFlashIf(addr - FLASH_R_BASE);
-    throw new ARM.ArmError('访问未建模外设（当前只有 RCC/AFIO/EXTI/GPIO/SysTick/NVIC/USART1/TIM2/ADC1/SPI1/FLASH 接口）', addr);
+    throw new ARM.ArmError('访问未建模外设（当前只有 RCC/AFIO/EXTI/GPIO/SysTick/NVIC/USART1-3/TIM2/ADC1/SPI1/I2C1/FLASH 接口）', addr);
   };
 
   STM32F103.prototype.write32 = function (addr, value) {
@@ -244,17 +276,20 @@
       return this.writeGpio(port, addr - GPIO_BASE[port], value);
     }
     if (inRange(addr, RCC_BASE, 0x400)) return this.writeRcc(addr - RCC_BASE, value);
-    if (inRange(addr, USART1_BASE, 0x400)) return this.writeUsart1(addr - USART1_BASE, value);
+    if (inRange(addr, USART1_BASE, 0x400)) return this.writeUsart(1, addr - USART1_BASE, value);
+    if (inRange(addr, USART2_BASE, 0x400)) return this.writeUsart(2, addr - USART2_BASE, value);
+    if (inRange(addr, USART3_BASE, 0x400)) return this.writeUsart(3, addr - USART3_BASE, value);
     if (inRange(addr, TIM2_BASE, 0x400)) return this.writeTim2(addr - TIM2_BASE, value);
     if (inRange(addr, AFIO_BASE, 0x400)) return this.writeAfio(addr - AFIO_BASE, value);
     if (inRange(addr, EXTI_BASE, 0x400)) return this.writeExti(addr - EXTI_BASE, value);
     if (inRange(addr, ADC1_BASE, 0x400)) return this.writeAdc(addr - ADC1_BASE, value);
     if (inRange(addr, SPI1_BASE, 0x400)) return this.writeSpi(addr - SPI1_BASE, value);
+    if (inRange(addr, I2C1_BASE, 0x400)) return this.writeI2c(addr - I2C1_BASE, value);
     if (inRange(addr, SYSTICK_BASE, 0x10)) return this.writeSystick(addr - SYSTICK_BASE, value);
     if (inRange(addr, NVIC_BASE, 0x300)) return this.writeNvic(addr - NVIC_BASE, value);
     if (inRange(addr, SCB_BASE, 0x100)) return this.writeScb(addr - SCB_BASE, value);
     if (inRange(addr, FLASH_R_BASE, 0x400)) return this.writeFlashIf(addr - FLASH_R_BASE, value);
-    throw new ARM.ArmError('访问未建模外设（当前只有 RCC/AFIO/EXTI/GPIO/SysTick/NVIC/USART1/TIM2/ADC1/SPI1/FLASH 接口）', addr);
+    throw new ARM.ArmError('访问未建模外设（当前只有 RCC/AFIO/EXTI/GPIO/SysTick/NVIC/USART1-3/TIM2/ADC1/SPI1/I2C1/FLASH 接口）', addr);
   };
 
   /* FLASH 接口：ACR 按位存（LATENCY 三位 + PRFTBE），SR 恒 0（不忙、无错误），
@@ -1121,53 +1156,367 @@
     return false;
   };
 
-  /* ---------- USART1 ---------- */
+  /* ---------- USART1 / USART2 / USART3（发送） ---------- */
 
-  STM32F103.prototype.usart1On = function () {
-    return (this.rcc.apb2enr & (1 << 14)) !== 0;
+  STM32F103.prototype.usartClockOn = function (n) {
+    var info = USART_INFO[n];
+    if (!info) return false;
+    if (info.apb === 2) return (this.rcc.apb2enr & (1 << info.enBit)) !== 0;
+    return (this.rcc.apb1enr & (1 << info.enBit)) !== 0;
   };
 
-  STM32F103.prototype.usart1Baud = function () {
-    var brr = this.usart1.brr;
+  STM32F103.prototype.usartOn = function (n) {
+    return this.usartClockOn(n);
+  };
+
+  STM32F103.prototype.usart1On = function () {
+    return this.usartClockOn(1);
+  };
+
+  STM32F103.prototype.usartBaud = function (n) {
+    var u = this.usarts[n];
+    if (!u) return 0;
+    var brr = u.brr;
     if (!brr) return 0;
     var mantissa = brr >>> 4;
     var fraction = brr & 0xF;
     var div = mantissa + fraction / 16;
     if (!div) return 0;
-    return this.pclk2() / (16 * div);
+    var pclk = n === 1 ? this.pclk2() : this.pclk1();
+    return pclk / (16 * div);
   };
 
-  STM32F103.prototype.readUsart1 = function (off) {
-    if (!this.usart1On()) return 0;
+  STM32F103.prototype.usart1Baud = function () {
+    return this.usartBaud(1);
+  };
+
+  STM32F103.prototype.usartTxCount = function (n) {
+    var q = this.board.usartTx && this.board.usartTx[n];
+    return q ? q.length : 0;
+  };
+
+  STM32F103.prototype.readUsart = function (n, off) {
+    if (!this.usartClockOn(n)) return 0;
+    var u = this.usarts[n];
     switch (off) {
-      case 0x00: return this.usart1.sr >>> 0;
-      case 0x04: return this.usart1.dr >>> 0;
-      case 0x08: return this.usart1.brr >>> 0;
-      case 0x0C: return this.usart1.cr1 >>> 0;
-      case 0x10: return this.usart1.cr2 >>> 0;
-      case 0x14: return this.usart1.cr3 >>> 0;
+      case 0x00: return u.sr >>> 0;
+      case 0x04: return u.dr >>> 0;
+      case 0x08: return u.brr >>> 0;
+      case 0x0C: return u.cr1 >>> 0;
+      case 0x10: return u.cr2 >>> 0;
+      case 0x14: return u.cr3 >>> 0;
       case 0x18: return 0;
       default: return 0;
     }
   };
 
-  STM32F103.prototype.writeUsart1 = function (off, value) {
-    if (!this.usart1On()) return;
+  STM32F103.prototype.writeUsart = function (n, off, value) {
+    if (!this.usartClockOn(n)) return;
+    var u = this.usarts[n];
     switch (off) {
-      case 0x00: this.usart1.sr = (this.usart1.sr & 0xC0) | (value & 0x3F); break;
+      case 0x00: u.sr = (u.sr & 0xC0) | (value & 0x3F); break;
       case 0x04:
-        this.usart1.dr = value & 0x1FF;
-        if ((this.usart1.cr1 & 0x2000) && (this.usart1.cr1 & 0x0008)) {
-          this.board.tx.push({ byte: value & 0xFF, cycles: this.cycles });
-          this.usart1.sr |= 0x40;
+        u.dr = value & 0x1FF;
+        if ((u.cr1 & 0x2000) && (u.cr1 & 0x0008)) {
+          var item = { byte: value & 0xFF, cycles: this.cycles };
+          this.board.usartTx[n].push(item);
+          this.board.txAll.push({ port: n, byte: item.byte, cycles: item.cycles });
+          u.sr |= 0x40;
         }
         break;
-      case 0x08: this.usart1.brr = value & 0xFFFF; break;
-      case 0x0C: this.usart1.cr1 = value & 0x3FFF; break;
-      case 0x10: this.usart1.cr2 = value & 0x3FFF; break;
-      case 0x14: this.usart1.cr3 = value & 0x07FF; break;
+      case 0x08: u.brr = value & 0xFFFF; break;
+      case 0x0C: u.cr1 = value & 0x3FFF; break;
+      case 0x10: u.cr2 = value & 0x3FFF; break;
+      case 0x14: u.cr3 = value & 0x07FF; break;
       default: break;
     }
+  };
+
+  /* 给界面/测试用的串口快照：三个口的时钟、波特率、引脚与已发字节数 */
+  STM32F103.prototype.usartInfo = function (n) {
+    var info = USART_INFO[n];
+    var u = this.usarts[n];
+    return {
+      port: n,
+      name: info.name,
+      clock: this.usartClockOn(n),
+      enabled: this.usartClockOn(n) && (u.cr1 & 0x2000) !== 0 && (u.cr1 & 0x0008) !== 0,
+      baud: this.usartBaud(n),
+      tx: ['P' + info.tx[0] + info.tx[1], 'P' + info.rx[0] + info.rx[1]],
+      pins: { tx: info.tx, rx: info.rx },
+      txCount: this.usartTxCount(n),
+      bytes: this.board.usartTx[n].slice(-8)
+    };
+  };
+
+  /* ---------- I2C1 主机 + 板载 AT24C02 ----------
+     语义对齐 RM0008：CR1 的 PE/START/STOP/ACK，SR1 的 SB/ADDR/BTF/RxNE/TxE/AF，
+     SR2 的 MSL/BUSY/TRA；读写 SR1→SR2 清 ADDR，读/写 DR 清 RxNE/TxE。
+     虚拟板上固定挂一颗 AT24C02（7 位地址 0x50，256 字节），支持：
+       · 写：START → 0xA0 → 字地址 → 数据（可连写，地址自动 +1）→ STOP
+       · 读：START → 0xA0 → 字地址 → 重复 START → 0xA1 → 读 1..N 字节 → STOP
+     写入后 1 ms 写周期内再寻址会收到 NACK（AF=1），与真 EEPROM 的忙状态一致。
+     未建模：从机模式、10 位地址、SMBus、DMA、中断与逐位 SCL/SDA 电平。 */
+
+  STM32F103.prototype.i2cClockOn = function () {
+    return (this.rcc.apb1enr & (1 << 21)) !== 0;
+  };
+
+  STM32F103.prototype.i2cFault = function (msg) {
+    if (this.board.faults.indexOf(msg) < 0) this.board.faults.push(msg);
+  };
+
+  /* AFIO_MAPR bit1 = I2C1_REMAP：0 → PB6/PB7，1 → PB8/PB9 */
+  STM32F103.prototype.i2cPins = function () {
+    return (this.afio.mapr & 2)
+      ? { scl: ['B', 8], sda: ['B', 9], remap: true }
+      : { scl: ['B', 6], sda: ['B', 7], remap: false };
+  };
+
+  STM32F103.prototype.i2cSpeedHz = function () {
+    var i = this.i2c;
+    var ccr = i.ccr & 0x0FFF;
+    if (!ccr) return 0;
+    var pclk = this.pclk1();
+    if (i.ccr & 0x8000) {
+      var duty = (i.ccr >>> 14) & 1;
+      return pclk / (ccr * (duty ? 25 : 3));
+    }
+    return pclk / (2 * ccr);
+  };
+
+  STM32F103.prototype.i2cUpdateSr2 = function () {
+    var i = this.i2c;
+    var v = 0;
+    if (i.active) v |= 0x0001;                       /* MSL */
+    if (i.active) v |= 0x0002;                       /* BUSY */
+    if (i.mode === 'addr' || i.mode === 'tx') v |= 0x0004;  /* TRA */
+    i.sr2 = v;
+  };
+
+  STM32F103.prototype.i2cLog = function (entry) {
+    var i = this.i2c;
+    i.events++;
+    i.lastOp = entry;
+    i.log.push(entry);
+    if (i.log.length > 24) i.log.shift();
+  };
+
+  STM32F103.prototype.i2cStart = function () {
+    var i = this.i2c;
+    i.active = true;
+    i.mode = 'addr';
+    i.addrPending = false;
+    i.sr1AddrSeen = false;
+    i.sr1 &= ~(0x0002 | 0x0004 | 0x0040 | 0x0080 | 0x0400);   /* 清 ADDR/BTF/RxNE/TxE/AF */
+    i.sr1 |= 0x0001;                                 /* SB：起始条件已发出 */
+    this.i2cUpdateSr2();
+  };
+
+  STM32F103.prototype.i2cStop = function () {
+    var i = this.i2c;
+    i.active = false;
+    i.mode = 'idle';
+    i.addrPending = false;
+    i.sr1AddrSeen = false;
+    i.sr1 &= ~(0x0001 | 0x0002);                     /* 清 SB/ADDR，保留 RXNE 供读走末字节 */
+    this.i2cUpdateSr2();
+  };
+
+  STM32F103.prototype.i2cNack = function () {
+    var i = this.i2c;
+    i.sr1 &= ~0x0001;                                /* 清 SB */
+    i.sr1 |= 0x0400;                                 /* AF：无应答 */
+    i.mode = 'err';
+    i.nacks++;
+    this.i2cUpdateSr2();
+  };
+
+  STM32F103.prototype.i2cWriteDr = function (value) {
+    var i = this.i2c;
+    var byte = value & 0xFF;
+    if (i.mode === 'addr') {
+      var addr7 = byte >>> 1;
+      var rw = byte & 1;
+      var busyUntil = this.cycles < i.writeUntil;
+      if (addr7 !== I2C_EEPROM_ADDR || busyUntil) {
+        this.i2cNack();
+        this.i2cLog({ kind: rw ? 'nack-r' : 'nack-w', addr: addr7, value: byte, cycles: this.cycles });
+        return;
+      }
+      i.sr1 &= ~0x0001;
+      i.sr1 |= 0x0002;                               /* ADDR：地址已发完并收到 ACK */
+      i.addrPending = true;
+      i.sr1AddrSeen = false;
+      if (rw) {
+        i.mode = 'rx';
+        i.dr = this.eepromData[i.wordAddr];
+        i.wordAddr = (i.wordAddr + 1) & 0xFF;
+        i.sr1 |= 0x0040;                             /* RxNE：首字节已到 */
+        i.reads++;
+        this.i2cLog({ kind: 'read', addr: i.wordAddr === 0 ? 0xFF : (i.wordAddr - 1) & 0xFF, value: i.dr, cycles: this.cycles });
+      } else {
+        i.mode = 'tx';
+        i.txNext = 'word';
+        i.sr1 |= 0x0080;                             /* TxE：可以写第一个数据字节 */
+        i.sr1 &= ~0x0004;
+      }
+      this.i2cUpdateSr2();
+      return;
+    }
+    if (i.mode === 'tx') {
+      if (i.txNext === 'word') {
+        i.wordAddr = byte;
+        i.txNext = 'data';
+        i.sr1 |= 0x0080 | 0x0004;
+        this.i2cLog({ kind: 'word', addr: byte, value: null, cycles: this.cycles });
+      } else {
+        var at = i.wordAddr;
+        this.eepromData[at] = byte;
+        i.wordAddr = (at + 1) & 0xFF;
+        i.writes++;
+        i.writeUntil = this.cycles + Math.round(this.hclk() * 0.001);  /* 教学用 1 ms 写周期 */
+        i.sr1 |= 0x0080 | 0x0004;                    /* TxE + BTF：字节已被从机接收 */
+        this.i2cLog({ kind: 'write', addr: at, value: byte, cycles: this.cycles });
+      }
+      this.i2cUpdateSr2();
+    }
+  };
+
+  STM32F103.prototype.readI2c = function (off) {
+    if (!this.i2cClockOn()) return 0;
+    var i = this.i2c;
+    switch (off) {
+      case 0x00: return i.cr1 >>> 0;
+      case 0x04: return i.cr2 >>> 0;
+      case 0x08: return i.oar1 >>> 0;
+      case 0x0C: return i.oar2 >>> 0;
+      case 0x10: {
+        var data = i.dr & 0xFF;
+        if (i.sr1 & 0x0040) {
+          i.sr1 &= ~(0x0040 | 0x0004);               /* 读 DR 清 RxNE 与 BTF */
+          /* ACK=1 且还在主机接收态：硬件继续把下一字节搬进 DR */
+          if ((i.cr1 & 0x0400) && i.active && i.mode === 'rx') {
+            var at = i.wordAddr;
+            i.dr = this.eepromData[at];
+            i.wordAddr = (at + 1) & 0xFF;
+            i.sr1 |= 0x0040;
+            i.reads++;
+            this.i2cLog({ kind: 'read', addr: at, value: i.dr, cycles: this.cycles });
+          }
+        }
+        return data >>> 0;
+      }
+      case 0x14:
+        i.sr1AddrSeen = (i.sr1 & 0x0002) !== 0;
+        return i.sr1 >>> 0;
+      case 0x18:
+        if (i.sr1AddrSeen) {
+          i.sr1 &= ~0x0002;                          /* 读 SR1 再读 SR2 清 ADDR */
+          i.sr1AddrSeen = false;
+          i.addrPending = false;
+        }
+        this.i2cUpdateSr2();
+        return i.sr2 >>> 0;
+      case 0x1C: return i.ccr >>> 0;
+      case 0x20: return i.trise >>> 0;
+      case 0x24: return i.fltr >>> 0;
+      default: return 0;
+    }
+  };
+
+  STM32F103.prototype.writeI2c = function (off, value) {
+    if (!this.i2cClockOn()) return;
+    var i = this.i2c;
+    value = value >>> 0;
+    switch (off) {
+      case 0x00: {
+        var pe = (value & 1) !== 0;
+        var start = (value & 0x0100) !== 0;
+        var stop = (value & 0x0200) !== 0;
+        if (value & 0x8000) {                        /* SWRST：清总线状态机 */
+          i.active = false;
+          i.mode = 'idle';
+          i.sr1 = 0;
+          i.sr2 = 0;
+          i.addrPending = false;
+        }
+        i.cr1 = value & 0x7FFF & ~0x0300;            /* START/STOP 由硬件自清，不常驻 */
+        if (value & 0x0800) this.i2cFault('I2C POS 应答位未建模（只做单字节轮询）');
+        if (!pe) {
+          i.active = false;
+          i.mode = 'idle';
+          i.sr1 = 0;
+          this.i2cUpdateSr2();
+          return;
+        }
+        if (start) this.i2cStart();
+        if (stop) this.i2cStop();
+        return;
+      }
+      case 0x04:
+        i.cr2 = value & 0x0000FFFF;
+        if (value & 0x00000800) this.i2cFault('I2C DMA 未建模（请用轮询收写 DR）');
+        if (value & 0x00000700) this.i2cFault('I2C 中断未建模（请用轮询 SR1/SR2）');
+        return;
+      case 0x08: i.oar1 = value & 0xFFFF; return;
+      case 0x0C: i.oar2 = value & 0xFFFF; return;
+      case 0x10: this.i2cWriteDr(value); return;
+      case 0x1C: i.ccr = value & 0xFFFF; return;
+      case 0x20: i.trise = value & 0x3F; return;
+      case 0x24: i.fltr = value & 0x0FFF; return;
+      default: return;
+    }
+  };
+
+  /* 板级直接读写 EEPROM 存储单元（界面编辑/清空用，不走总线时序） */
+  STM32F103.prototype.i2cEepromRead = function (addr) {
+    addr = addr & 0xFF;
+    return this.eepromData[addr];
+  };
+
+  STM32F103.prototype.i2cEepromWrite = function (addr, value) {
+    addr = addr & 0xFF;
+    value = value & 0xFF;
+    this.eepromData[addr] = value;
+    this.i2cLog({ kind: 'manual', addr: addr, value: value, cycles: this.cycles });
+    return value;
+  };
+
+  STM32F103.prototype.i2cEepromClear = function () {
+    for (var k = 0; k < 256; k++) this.eepromData[k] = 0xFF;
+    this.i2cLog({ kind: 'clear', addr: 0, value: null, cycles: this.cycles });
+  };
+
+  /* 给界面用的只读快照 */
+  STM32F103.prototype.i2cInfo = function () {
+    var i = this.i2c;
+    var pins = this.i2cPins();
+    return {
+      clock: this.i2cClockOn(),
+      enabled: this.i2cClockOn() && (i.cr1 & 1) !== 0,
+      pins: pins,
+      scl: 'P' + pins.scl[0] + pins.scl[1],
+      sda: 'P' + pins.sda[0] + pins.sda[1],
+      remap: pins.remap,
+      speedHz: this.i2cSpeedHz(),
+      standard: (i.ccr & 0x8000) === 0,
+      mode: i.mode,
+      busy: (i.sr2 & 0x0002) !== 0,
+      msl: (i.sr2 & 0x0001) !== 0,
+      tra: (i.sr2 & 0x0004) !== 0,
+      sr1: i.sr1,
+      sr2: i.sr2,
+      wordAddr: i.wordAddr,
+      writeBusy: this.cycles < i.writeUntil,
+      address: I2C_EEPROM_ADDR,
+      writes: i.writes,
+      reads: i.reads,
+      nacks: i.nacks,
+      events: i.events,
+      lastOp: i.lastOp,
+      log: i.log.slice(-8)
+    };
   };
 
   /* ---------- SysTick ---------- */
@@ -1778,6 +2127,12 @@
     RCC_BASE: RCC_BASE,
     GPIO_BASE: GPIO_BASE,
     USART1_BASE: USART1_BASE,
+    USART2_BASE: USART2_BASE,
+    USART3_BASE: USART3_BASE,
+    I2C1_BASE: I2C1_BASE,
+    I2C1_EV_IRQN: I2C1_EV_IRQN,
+    I2C1_ER_IRQN: I2C1_ER_IRQN,
+    I2C_EEPROM_ADDR: I2C_EEPROM_ADDR,
     TIM2_BASE: TIM2_BASE,
     EXTI_BASE: EXTI_BASE,
     ADC1_BASE: ADC1_BASE,

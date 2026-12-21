@@ -5064,6 +5064,174 @@ button.ba-pad-cell { cursor: pointer; }
 }
 .ba-demos button:hover { border-color: rgba(var(--fg-rgb), var(--hair)); color: var(--ink); }
 .ba-demos button.on { border-color: var(--accent); color: var(--accent); background: rgba(63, 154, 214, .1); }
+/* STM32 外设卡片：I2C1 + AT24C02 EEPROM 网格、USART1/2/3 状态 */
+.ba-periph {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 10px;
+  align-items: stretch;
+}
+.ba-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid rgba(var(--fg-rgb), var(--hair));
+  border-radius: var(--r-sm);
+  background: rgba(var(--fg-rgb), var(--fill));
+}
+.ba-card-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ba-card-t {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: var(--fs-1);
+  font-weight: 700;
+  letter-spacing: .02em;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.ba-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: var(--r-full);
+  background: var(--faint);
+  opacity: .5;
+  transition: background .15s, box-shadow .15s, opacity .15s;
+}
+.ba-dot.on { background: var(--accent); opacity: 1; box-shadow: 0 0 0 3px rgba(63, 154, 214, .16); }
+.ba-dot.busy { background: #e9ba60; opacity: 1; box-shadow: 0 0 0 3px rgba(233, 186, 96, .18); }
+.ba-chip-tag {
+  flex: none;
+  padding: 1px 7px;
+  border: 1px solid rgba(var(--fg-rgb), var(--hair));
+  border-radius: var(--r-full);
+  font-size: var(--fs-1);
+  line-height: 1.5;
+  color: var(--faint);
+  white-space: nowrap;
+}
+.ba-chip-tag.on { border-color: rgba(63, 154, 214, .45); color: var(--accent); background: rgba(63, 154, 214, .1); }
+.ba-i2c-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 10px;
+}
+.ba-i2c-meta span { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; min-width: 0; }
+.ba-i2c-meta i { flex: none; font-style: normal; font-size: var(--fs-1); color: var(--faint); }
+.ba-i2c-meta b {
+  min-width: 0;
+  font-family: var(--mono);
+  font-size: var(--fs-1);
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ba-ee {
+  display: grid;
+  grid-template-columns: 24px repeat(16, minmax(0, 1fr));
+  gap: 2px;
+  padding: 6px 4px;
+  border: 1px solid rgba(var(--fg-rgb), var(--hair));
+  border-radius: var(--r-xs);
+  background: rgba(0, 0, 0, .16);
+  overflow-x: auto;
+}
+.ba-ee-r {
+  padding-right: 2px;
+  font-family: var(--mono);
+  font-size: 8px;
+  line-height: 15px;
+  text-align: right;
+  color: var(--faint);
+  user-select: none;
+}
+.ba-ee-c {
+  min-width: 15px;
+  margin: 0;
+  padding: 0;
+  height: 15px;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: rgba(var(--fg-rgb), .035);
+  color: var(--faint);
+  font-family: var(--mono);
+  font-size: 8.5px;
+  font-weight: 600;
+  line-height: 13px;
+  letter-spacing: -.02em;
+  text-align: center;
+  cursor: pointer;
+  transition: background .1s, color .1s, border-color .1s;
+}
+.ba-ee-c:hover { border-color: rgba(var(--fg-rgb), var(--hair)); color: var(--ink); }
+.ba-ee-c.nz { color: var(--accent); background: rgba(63, 154, 214, .13); }
+.ba-ee-c.sel { border-color: var(--accent); color: var(--ink); }
+.ba-ee-c.hit { background: var(--accent); color: #fff; border-color: var(--accent); }
+.ba-ee-edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  font-size: var(--fs-1);
+  color: var(--faint);
+}
+.ba-ee-last { flex: 1 1 100%; font-family: var(--mono); font-size: var(--fs-1); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ba-ee-field { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.ba-ee-field input {
+  width: 30px;
+  padding: 2px 3px;
+  border: 1px solid rgba(var(--fg-rgb), var(--hair));
+  border-radius: var(--r-xs);
+  background: rgba(0, 0, 0, .18);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: var(--fs-1);
+  text-align: center;
+  text-transform: uppercase;
+}
+.ba-ee-field input:focus { outline: 1.5px solid var(--accent); outline-offset: 0; }
+.ba-mini-btn {
+  margin: 0;
+  padding: 2px 7px;
+  border: 1px solid rgba(var(--fg-rgb), var(--hair));
+  border-radius: var(--r-xs);
+  background: rgba(var(--fg-rgb), var(--fill));
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--fs-1);
+  cursor: pointer;
+}
+.ba-mini-btn:hover { color: var(--ink); border-color: var(--accent); }
+.ba-uarts { display: flex; flex-direction: column; gap: 4px; }
+.ba-uart-row {
+  display: grid;
+  grid-template-columns: 50px minmax(0, 1fr) auto auto;
+  align-items: baseline;
+  gap: 5px;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--r-xs);
+  background: rgba(var(--fg-rgb), .03);
+  font-family: var(--mono);
+  font-size: var(--fs-1);
+  color: var(--muted);
+  transition: border-color .15s, background .15s;
+}
+.ba-uart-row.on { border-color: rgba(63, 154, 214, .32); background: rgba(63, 154, 214, .08); }
+.ba-uart-row b { color: var(--ink); font-weight: 700; }
+.ba-uart-row span { color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ba-uart-row i { font-style: normal; color: var(--muted); white-space: nowrap; }
+.ba-uart-row em { font-style: normal; color: var(--muted); text-align: right; white-space: nowrap; }
+.ba-uart-note { margin: 8px 2px 0; color: var(--faint); font-size: var(--fs-1); line-height: 1.55; }
+.ba-pad-cell.i2c .ba-pad { box-shadow: 0 0 0 1.5px rgba(63, 154, 214, .65), var(--sh-1); }
+.ba-pad-cell.uart .ba-pad { box-shadow: 0 0 0 1.5px rgba(233, 186, 96, .55), var(--sh-1); }
 .ba-fw {
   display: flex;
   align-items: center;
@@ -5145,6 +5313,9 @@ body.arm-chip #circuit-arm-note { display: block; }
 @media (max-width: 900px) {
   #board-arm { inset: 8px 8px 6px; }
   .ba-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .ba-periph { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 620px) {
   .ba-pad-cell span { font-size: var(--fs-1); }
@@ -5618,7 +5789,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
           <button id="dev-toggle" class="ghost" type="button">收起</button>
         </div>
         <div class="panel-b dev-body">
-          <p id="board-arm-note" class="arm-note" hidden>板载 8 位数码管、点阵屏、4×4 键盘、24C02 与传感器座。可交互引脚：PA0–PA15、PB0–PB15、PC13–PC15、SWD、电源。数码管、矩阵键盘、LCD 与 DS1302 的驱动模型只挂在 8051 实验板上。</p>
+          <p id="board-arm-note" class="arm-note" hidden>板载 8 位数码管、点阵屏、4×4 键盘、24C02 与传感器座。可交互引脚：PA0–PA15、PB0–PB15、PC13–PC15、SWD、电源。已建模 I2C1 + 板载 AT24C02 与 USART1/2/3 发送；数码管、矩阵键盘、LCD 与 DS1302 的驱动模型只挂在 8051 实验板上，STM32 下仅作板面展示。</p>
           <div class="dev-group">
             <div class="dev-group-h">时钟与采集</div>
             <div class="dev-card">
@@ -6782,6 +6953,9 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <span class="ba-part"><i>PC13 LED</i><b id="ba-led-state">熄灭</b></span>
               <span class="ba-part"><i>按键</i><b id="ba-key-state">未按下</b></span>
               <span class="ba-part"><i>USART1</i><b id="ba-baud">—</b></span>
+              <span class="ba-part"><i>USART2</i><b id="ba-baud2">—</b></span>
+              <span class="ba-part"><i>USART3</i><b id="ba-baud3">—</b></span>
+              <span class="ba-part"><i>AT24C02</i><b id="ba-i2c-part">74 FF</b></span>
             </div>
             <div class="ba-tree">
               <i>时钟树</i>
@@ -6797,7 +6971,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
           <div><i>内核周期</i><b id="ba-cycles">0</b></div>
           <div><i>虚拟时间</i><b id="ba-time">0.00 ms</b></div>
           <div><i>中断次数</i><b id="ba-irq">0</b></div>
-          <div><i>USART1 发送</i><b id="ba-tx">0 B</b></div>
+          <div><i>串口发送</i><b id="ba-tx">0 B</b></div>
           <div><i>运行状态</i><b id="ba-state">已暂停</b></div>
         </div>
         <div class="ba-demos" role="group" aria-label="示例固件">
@@ -6808,6 +6982,42 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
           <button type="button" data-ba-demo="exti">EXTI 按键</button>
           <button type="button" data-ba-demo="adc">ADC 采样</button>
           <button type="button" data-ba-demo="spi">SPI1 主机</button>
+          <button type="button" data-ba-demo="i2c">I2C 读写 24C02</button>
+          <button type="button" data-ba-demo="uart2">USART2/3 双串口</button>
+        </div>
+        <div class="ba-periph">
+          <section class="ba-card" aria-label="I2C1 与 AT24C02">
+            <div class="ba-card-h">
+              <span class="ba-card-t"><i class="ba-dot" id="ba-i2c-dot"></i>I2C1 · AT24C02</span>
+              <span class="ba-chip-tag" id="ba-i2c-tag">未使能</span>
+            </div>
+            <div class="ba-i2c-meta">
+              <span><i>引脚</i><b id="ba-i2c-pins">PB6 / PB7</b></span>
+              <span><i>速率</i><b id="ba-i2c-speed">—</b></span>
+              <span><i>总线</i><b id="ba-i2c-mode">空闲</b></span>
+              <span><i>写 / 读 / NACK</i><b id="ba-i2c-cnt">0 / 0 / 0</b></span>
+            </div>
+            <div class="ba-ee" id="ba-ee" role="grid" aria-label="AT24C02 EEPROM 256 字节"></div>
+            <div class="ba-ee-edit">
+              <span class="ba-ee-last" id="ba-ee-last">最近访问：—</span>
+              <label class="ba-ee-field">地址 <input id="ba-ee-addr" type="text" inputmode="text" maxlength="4" value="00" aria-label="EEPROM 地址（十六进制）"></label>
+              <label class="ba-ee-field">值 <input id="ba-ee-val" type="text" inputmode="text" maxlength="2" value="FF" aria-label="EEPROM 数值（十六进制）"></label>
+              <button type="button" id="ba-ee-write" class="ba-mini-btn">写入</button>
+              <button type="button" id="ba-ee-clear" class="ba-mini-btn">清空</button>
+            </div>
+          </section>
+          <section class="ba-card" aria-label="USART1、USART2、USART3 串口">
+            <div class="ba-card-h">
+              <span class="ba-card-t"><i class="ba-dot" id="ba-uart-dot"></i>串口 USART1 / 2 / 3</span>
+              <span class="ba-chip-tag" id="ba-uart-tag">仅发送</span>
+            </div>
+            <div class="ba-uarts">
+              <div class="ba-uart-row" data-ba-uart="1"><b>USART1</b><span>PA9 · 72 MHz</span><i id="ba-u1-baud">—</i><em id="ba-u1-tx">0 B</em></div>
+              <div class="ba-uart-row" data-ba-uart="2"><b>USART2</b><span>PA2 · 36 MHz</span><i id="ba-u2-baud">—</i><em id="ba-u2-tx">0 B</em></div>
+              <div class="ba-uart-row" data-ba-uart="3"><b>USART3</b><span>PB10 · 36 MHz</span><i id="ba-u3-baud">—</i><em id="ba-u3-tx">0 B</em></div>
+            </div>
+            <p class="ba-uart-note">每路独立计数；只建模发送（TX），输出按 [USARTn] 分端口显示。</p>
+          </section>
         </div>
         <div class="ba-fw" id="ba-fw" hidden>
           <span class="ba-fw-k">外部固件</span>
@@ -13356,8 +13566,8 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
  * STM32F103C8T6 芯片模型（预览版 M1）
  *
  * 依赖 src/arm.js 的 ThumbCore，通过 periph 接口接收外设访问。
- * 已建模：RCC 时钟树、GPIOA/B/C、SysTick、NVIC 最小异常、USART1 发送、TIM2（计数/PWM/更新中断）、EXTI 外部中断、ADC1（规则通道）、SPI1（主机帧级收发）。
- * 未建模：TIM1/3/4、CAN、USB、DMA、ADC 注入通道、SPI 从机/半双工/CRC/I2S、位带、低功耗。
+ * 已建模：RCC 时钟树、GPIOA/B/C、SysTick、NVIC 最小异常、USART1/2/3 发送、TIM2（计数/PWM/更新中断）、EXTI 外部中断、ADC1（规则通道）、SPI1（主机帧级收发）、I2C1 主机 + 板载 AT24C02。
+ * 未建模：TIM1/3/4、CAN、USB、DMA、ADC 注入通道、SPI 从机/半双工/CRC/I2S、I2C 从机/SMBus/10 位地址、位带、低功耗。
  * 未建模的外设地址一律抛 ArmError，不静默返回 0。
  * ========================================================================== */
 (function (root, factory) {
@@ -13373,6 +13583,17 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
   var EXTI_BASE = 0x40010400;
   var GPIO_BASE = { A: 0x40010800, B: 0x40010C00, C: 0x40011000 };
   var USART1_BASE = 0x40013800;
+  var USART2_BASE = 0x40004400;
+  var USART3_BASE = 0x40004800;
+  var USART_INFO = {
+    1: { name: 'USART1', tx: ['A', 9], rx: ['A', 10], apb: 2, enBit: 14 },
+    2: { name: 'USART2', tx: ['A', 2], rx: ['A', 3], apb: 1, enBit: 17 },
+    3: { name: 'USART3', tx: ['B', 10], rx: ['B', 11], apb: 1, enBit: 18 }
+  };
+  var I2C1_BASE = 0x40005400;
+  var I2C1_EV_IRQN = 31;
+  var I2C1_ER_IRQN = 32;
+  var I2C_EEPROM_ADDR = 0x50;
   var TIM2_BASE = 0x40000000;
   var ADC1_BASE = 0x40012400;
   var FLASH_R_BASE = 0x40022000;
@@ -13460,9 +13681,12 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
       keys: {},
       matrix: [],
       tx: [],
+      usartTx: { 1: [], 2: [], 3: [] },
+      txAll: [],
       faults: [],
       pwm: []
     };
+    this.board.tx = this.board.usartTx[1];
     for (var mr = 0; mr < this.keyRows.length; mr++) {
       var mline = [];
       for (var mc = 0; mc < this.keyCols.length; mc++) mline.push(false);
@@ -13488,7 +13712,19 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
       if (!Object.prototype.hasOwnProperty.call(GPIO_BASE, p)) continue;
       this.gpio[p] = { crl: 0x44444444, crh: 0x44444444, odr: 0, lckr: 0 };
     }
-    this.usart1 = { sr: 0x000000C0, dr: 0, brr: 0, cr1: 0, cr2: 0, cr3: 0 };
+    this.usarts = {};
+    for (var un = 1; un <= 3; un++) this.usarts[un] = { sr: 0x000000C0, dr: 0, brr: 0, cr1: 0, cr2: 0, cr3: 0 };
+    this.usart1 = this.usarts[1];
+    /* 板载 AT24C02 的 256 字节 EEPROM：掉电保留，复位只清总线状态 */
+    if (!this.eepromData) {
+      this.eepromData = new Uint8Array(256);
+      for (var ee = 0; ee < 256; ee++) this.eepromData[ee] = 0xFF;
+    }
+    this.i2c = {
+      cr1: 0, cr2: 0, oar1: 0, oar2: 0, dr: 0, sr1: 0, sr2: 0, ccr: 0, trise: 2, fltr: 0,
+      mode: 'idle', active: false, txNext: 'word', wordAddr: 0, addrPending: false, sr1AddrSeen: false,
+      writeUntil: 0, writes: 0, reads: 0, nacks: 0, events: 0, log: [], lastOp: null
+    };
     /* FLASH 接口：只模拟 ACR 的预取与等待周期，SR 恒为「不忙」。
        真实固件开 72 MHz 前都会写 LATENCY_2，不认这个寄存器就跑不下去。 */
     this.flashIf = { acr: 0x00000030, keyr: 0, sr: 0, cr: 0, ar: 0 };
@@ -13557,6 +13793,9 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     this.cycles = 0;
     this.board.led = false;
     this.board.tx.length = 0;
+    this.board.usartTx[2].length = 0;
+    this.board.usartTx[3].length = 0;
+    this.board.txAll.length = 0;
     this.board.faults.length = 0;
     this.cpu.reset();
   };
@@ -13575,17 +13814,20 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
       return this.readGpio(port, addr - GPIO_BASE[port]);
     }
     if (inRange(addr, RCC_BASE, 0x400)) return this.readRcc(addr - RCC_BASE);
-    if (inRange(addr, USART1_BASE, 0x400)) return this.readUsart1(addr - USART1_BASE);
+    if (inRange(addr, USART1_BASE, 0x400)) return this.readUsart(1, addr - USART1_BASE);
+    if (inRange(addr, USART2_BASE, 0x400)) return this.readUsart(2, addr - USART2_BASE);
+    if (inRange(addr, USART3_BASE, 0x400)) return this.readUsart(3, addr - USART3_BASE);
     if (inRange(addr, TIM2_BASE, 0x400)) return this.readTim2(addr - TIM2_BASE);
     if (inRange(addr, AFIO_BASE, 0x400)) return this.readAfio(addr - AFIO_BASE);
     if (inRange(addr, EXTI_BASE, 0x400)) return this.readExti(addr - EXTI_BASE);
     if (inRange(addr, ADC1_BASE, 0x400)) return this.readAdc(addr - ADC1_BASE);
     if (inRange(addr, SPI1_BASE, 0x400)) return this.readSpi(addr - SPI1_BASE);
+    if (inRange(addr, I2C1_BASE, 0x400)) return this.readI2c(addr - I2C1_BASE);
     if (inRange(addr, SYSTICK_BASE, 0x10)) return this.readSystick(addr - SYSTICK_BASE);
     if (inRange(addr, NVIC_BASE, 0x300)) return this.readNvic(addr - NVIC_BASE);
     if (inRange(addr, SCB_BASE, 0x100)) return this.readScb(addr - SCB_BASE);
     if (inRange(addr, FLASH_R_BASE, 0x400)) return this.readFlashIf(addr - FLASH_R_BASE);
-    throw new ARM.ArmError('访问未建模外设（当前只有 RCC/AFIO/EXTI/GPIO/SysTick/NVIC/USART1/TIM2/ADC1/SPI1/FLASH 接口）', addr);
+    throw new ARM.ArmError('访问未建模外设（当前只有 RCC/AFIO/EXTI/GPIO/SysTick/NVIC/USART1-3/TIM2/ADC1/SPI1/I2C1/FLASH 接口）', addr);
   };
 
   STM32F103.prototype.write32 = function (addr, value) {
@@ -13598,17 +13840,20 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
       return this.writeGpio(port, addr - GPIO_BASE[port], value);
     }
     if (inRange(addr, RCC_BASE, 0x400)) return this.writeRcc(addr - RCC_BASE, value);
-    if (inRange(addr, USART1_BASE, 0x400)) return this.writeUsart1(addr - USART1_BASE, value);
+    if (inRange(addr, USART1_BASE, 0x400)) return this.writeUsart(1, addr - USART1_BASE, value);
+    if (inRange(addr, USART2_BASE, 0x400)) return this.writeUsart(2, addr - USART2_BASE, value);
+    if (inRange(addr, USART3_BASE, 0x400)) return this.writeUsart(3, addr - USART3_BASE, value);
     if (inRange(addr, TIM2_BASE, 0x400)) return this.writeTim2(addr - TIM2_BASE, value);
     if (inRange(addr, AFIO_BASE, 0x400)) return this.writeAfio(addr - AFIO_BASE, value);
     if (inRange(addr, EXTI_BASE, 0x400)) return this.writeExti(addr - EXTI_BASE, value);
     if (inRange(addr, ADC1_BASE, 0x400)) return this.writeAdc(addr - ADC1_BASE, value);
     if (inRange(addr, SPI1_BASE, 0x400)) return this.writeSpi(addr - SPI1_BASE, value);
+    if (inRange(addr, I2C1_BASE, 0x400)) return this.writeI2c(addr - I2C1_BASE, value);
     if (inRange(addr, SYSTICK_BASE, 0x10)) return this.writeSystick(addr - SYSTICK_BASE, value);
     if (inRange(addr, NVIC_BASE, 0x300)) return this.writeNvic(addr - NVIC_BASE, value);
     if (inRange(addr, SCB_BASE, 0x100)) return this.writeScb(addr - SCB_BASE, value);
     if (inRange(addr, FLASH_R_BASE, 0x400)) return this.writeFlashIf(addr - FLASH_R_BASE, value);
-    throw new ARM.ArmError('访问未建模外设（当前只有 RCC/AFIO/EXTI/GPIO/SysTick/NVIC/USART1/TIM2/ADC1/SPI1/FLASH 接口）', addr);
+    throw new ARM.ArmError('访问未建模外设（当前只有 RCC/AFIO/EXTI/GPIO/SysTick/NVIC/USART1-3/TIM2/ADC1/SPI1/I2C1/FLASH 接口）', addr);
   };
 
   /* FLASH 接口：ACR 按位存（LATENCY 三位 + PRFTBE），SR 恒 0（不忙、无错误），
@@ -14475,53 +14720,367 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     return false;
   };
 
-  /* ---------- USART1 ---------- */
+  /* ---------- USART1 / USART2 / USART3（发送） ---------- */
 
-  STM32F103.prototype.usart1On = function () {
-    return (this.rcc.apb2enr & (1 << 14)) !== 0;
+  STM32F103.prototype.usartClockOn = function (n) {
+    var info = USART_INFO[n];
+    if (!info) return false;
+    if (info.apb === 2) return (this.rcc.apb2enr & (1 << info.enBit)) !== 0;
+    return (this.rcc.apb1enr & (1 << info.enBit)) !== 0;
   };
 
-  STM32F103.prototype.usart1Baud = function () {
-    var brr = this.usart1.brr;
+  STM32F103.prototype.usartOn = function (n) {
+    return this.usartClockOn(n);
+  };
+
+  STM32F103.prototype.usart1On = function () {
+    return this.usartClockOn(1);
+  };
+
+  STM32F103.prototype.usartBaud = function (n) {
+    var u = this.usarts[n];
+    if (!u) return 0;
+    var brr = u.brr;
     if (!brr) return 0;
     var mantissa = brr >>> 4;
     var fraction = brr & 0xF;
     var div = mantissa + fraction / 16;
     if (!div) return 0;
-    return this.pclk2() / (16 * div);
+    var pclk = n === 1 ? this.pclk2() : this.pclk1();
+    return pclk / (16 * div);
   };
 
-  STM32F103.prototype.readUsart1 = function (off) {
-    if (!this.usart1On()) return 0;
+  STM32F103.prototype.usart1Baud = function () {
+    return this.usartBaud(1);
+  };
+
+  STM32F103.prototype.usartTxCount = function (n) {
+    var q = this.board.usartTx && this.board.usartTx[n];
+    return q ? q.length : 0;
+  };
+
+  STM32F103.prototype.readUsart = function (n, off) {
+    if (!this.usartClockOn(n)) return 0;
+    var u = this.usarts[n];
     switch (off) {
-      case 0x00: return this.usart1.sr >>> 0;
-      case 0x04: return this.usart1.dr >>> 0;
-      case 0x08: return this.usart1.brr >>> 0;
-      case 0x0C: return this.usart1.cr1 >>> 0;
-      case 0x10: return this.usart1.cr2 >>> 0;
-      case 0x14: return this.usart1.cr3 >>> 0;
+      case 0x00: return u.sr >>> 0;
+      case 0x04: return u.dr >>> 0;
+      case 0x08: return u.brr >>> 0;
+      case 0x0C: return u.cr1 >>> 0;
+      case 0x10: return u.cr2 >>> 0;
+      case 0x14: return u.cr3 >>> 0;
       case 0x18: return 0;
       default: return 0;
     }
   };
 
-  STM32F103.prototype.writeUsart1 = function (off, value) {
-    if (!this.usart1On()) return;
+  STM32F103.prototype.writeUsart = function (n, off, value) {
+    if (!this.usartClockOn(n)) return;
+    var u = this.usarts[n];
     switch (off) {
-      case 0x00: this.usart1.sr = (this.usart1.sr & 0xC0) | (value & 0x3F); break;
+      case 0x00: u.sr = (u.sr & 0xC0) | (value & 0x3F); break;
       case 0x04:
-        this.usart1.dr = value & 0x1FF;
-        if ((this.usart1.cr1 & 0x2000) && (this.usart1.cr1 & 0x0008)) {
-          this.board.tx.push({ byte: value & 0xFF, cycles: this.cycles });
-          this.usart1.sr |= 0x40;
+        u.dr = value & 0x1FF;
+        if ((u.cr1 & 0x2000) && (u.cr1 & 0x0008)) {
+          var item = { byte: value & 0xFF, cycles: this.cycles };
+          this.board.usartTx[n].push(item);
+          this.board.txAll.push({ port: n, byte: item.byte, cycles: item.cycles });
+          u.sr |= 0x40;
         }
         break;
-      case 0x08: this.usart1.brr = value & 0xFFFF; break;
-      case 0x0C: this.usart1.cr1 = value & 0x3FFF; break;
-      case 0x10: this.usart1.cr2 = value & 0x3FFF; break;
-      case 0x14: this.usart1.cr3 = value & 0x07FF; break;
+      case 0x08: u.brr = value & 0xFFFF; break;
+      case 0x0C: u.cr1 = value & 0x3FFF; break;
+      case 0x10: u.cr2 = value & 0x3FFF; break;
+      case 0x14: u.cr3 = value & 0x07FF; break;
       default: break;
     }
+  };
+
+  /* 给界面/测试用的串口快照：三个口的时钟、波特率、引脚与已发字节数 */
+  STM32F103.prototype.usartInfo = function (n) {
+    var info = USART_INFO[n];
+    var u = this.usarts[n];
+    return {
+      port: n,
+      name: info.name,
+      clock: this.usartClockOn(n),
+      enabled: this.usartClockOn(n) && (u.cr1 & 0x2000) !== 0 && (u.cr1 & 0x0008) !== 0,
+      baud: this.usartBaud(n),
+      tx: ['P' + info.tx[0] + info.tx[1], 'P' + info.rx[0] + info.rx[1]],
+      pins: { tx: info.tx, rx: info.rx },
+      txCount: this.usartTxCount(n),
+      bytes: this.board.usartTx[n].slice(-8)
+    };
+  };
+
+  /* ---------- I2C1 主机 + 板载 AT24C02 ----------
+     语义对齐 RM0008：CR1 的 PE/START/STOP/ACK，SR1 的 SB/ADDR/BTF/RxNE/TxE/AF，
+     SR2 的 MSL/BUSY/TRA；读写 SR1→SR2 清 ADDR，读/写 DR 清 RxNE/TxE。
+     虚拟板上固定挂一颗 AT24C02（7 位地址 0x50，256 字节），支持：
+       · 写：START → 0xA0 → 字地址 → 数据（可连写，地址自动 +1）→ STOP
+       · 读：START → 0xA0 → 字地址 → 重复 START → 0xA1 → 读 1..N 字节 → STOP
+     写入后 1 ms 写周期内再寻址会收到 NACK（AF=1），与真 EEPROM 的忙状态一致。
+     未建模：从机模式、10 位地址、SMBus、DMA、中断与逐位 SCL/SDA 电平。 */
+
+  STM32F103.prototype.i2cClockOn = function () {
+    return (this.rcc.apb1enr & (1 << 21)) !== 0;
+  };
+
+  STM32F103.prototype.i2cFault = function (msg) {
+    if (this.board.faults.indexOf(msg) < 0) this.board.faults.push(msg);
+  };
+
+  /* AFIO_MAPR bit1 = I2C1_REMAP：0 → PB6/PB7，1 → PB8/PB9 */
+  STM32F103.prototype.i2cPins = function () {
+    return (this.afio.mapr & 2)
+      ? { scl: ['B', 8], sda: ['B', 9], remap: true }
+      : { scl: ['B', 6], sda: ['B', 7], remap: false };
+  };
+
+  STM32F103.prototype.i2cSpeedHz = function () {
+    var i = this.i2c;
+    var ccr = i.ccr & 0x0FFF;
+    if (!ccr) return 0;
+    var pclk = this.pclk1();
+    if (i.ccr & 0x8000) {
+      var duty = (i.ccr >>> 14) & 1;
+      return pclk / (ccr * (duty ? 25 : 3));
+    }
+    return pclk / (2 * ccr);
+  };
+
+  STM32F103.prototype.i2cUpdateSr2 = function () {
+    var i = this.i2c;
+    var v = 0;
+    if (i.active) v |= 0x0001;                       /* MSL */
+    if (i.active) v |= 0x0002;                       /* BUSY */
+    if (i.mode === 'addr' || i.mode === 'tx') v |= 0x0004;  /* TRA */
+    i.sr2 = v;
+  };
+
+  STM32F103.prototype.i2cLog = function (entry) {
+    var i = this.i2c;
+    i.events++;
+    i.lastOp = entry;
+    i.log.push(entry);
+    if (i.log.length > 24) i.log.shift();
+  };
+
+  STM32F103.prototype.i2cStart = function () {
+    var i = this.i2c;
+    i.active = true;
+    i.mode = 'addr';
+    i.addrPending = false;
+    i.sr1AddrSeen = false;
+    i.sr1 &= ~(0x0002 | 0x0004 | 0x0040 | 0x0080 | 0x0400);   /* 清 ADDR/BTF/RxNE/TxE/AF */
+    i.sr1 |= 0x0001;                                 /* SB：起始条件已发出 */
+    this.i2cUpdateSr2();
+  };
+
+  STM32F103.prototype.i2cStop = function () {
+    var i = this.i2c;
+    i.active = false;
+    i.mode = 'idle';
+    i.addrPending = false;
+    i.sr1AddrSeen = false;
+    i.sr1 &= ~(0x0001 | 0x0002);                     /* 清 SB/ADDR，保留 RXNE 供读走末字节 */
+    this.i2cUpdateSr2();
+  };
+
+  STM32F103.prototype.i2cNack = function () {
+    var i = this.i2c;
+    i.sr1 &= ~0x0001;                                /* 清 SB */
+    i.sr1 |= 0x0400;                                 /* AF：无应答 */
+    i.mode = 'err';
+    i.nacks++;
+    this.i2cUpdateSr2();
+  };
+
+  STM32F103.prototype.i2cWriteDr = function (value) {
+    var i = this.i2c;
+    var byte = value & 0xFF;
+    if (i.mode === 'addr') {
+      var addr7 = byte >>> 1;
+      var rw = byte & 1;
+      var busyUntil = this.cycles < i.writeUntil;
+      if (addr7 !== I2C_EEPROM_ADDR || busyUntil) {
+        this.i2cNack();
+        this.i2cLog({ kind: rw ? 'nack-r' : 'nack-w', addr: addr7, value: byte, cycles: this.cycles });
+        return;
+      }
+      i.sr1 &= ~0x0001;
+      i.sr1 |= 0x0002;                               /* ADDR：地址已发完并收到 ACK */
+      i.addrPending = true;
+      i.sr1AddrSeen = false;
+      if (rw) {
+        i.mode = 'rx';
+        i.dr = this.eepromData[i.wordAddr];
+        i.wordAddr = (i.wordAddr + 1) & 0xFF;
+        i.sr1 |= 0x0040;                             /* RxNE：首字节已到 */
+        i.reads++;
+        this.i2cLog({ kind: 'read', addr: i.wordAddr === 0 ? 0xFF : (i.wordAddr - 1) & 0xFF, value: i.dr, cycles: this.cycles });
+      } else {
+        i.mode = 'tx';
+        i.txNext = 'word';
+        i.sr1 |= 0x0080;                             /* TxE：可以写第一个数据字节 */
+        i.sr1 &= ~0x0004;
+      }
+      this.i2cUpdateSr2();
+      return;
+    }
+    if (i.mode === 'tx') {
+      if (i.txNext === 'word') {
+        i.wordAddr = byte;
+        i.txNext = 'data';
+        i.sr1 |= 0x0080 | 0x0004;
+        this.i2cLog({ kind: 'word', addr: byte, value: null, cycles: this.cycles });
+      } else {
+        var at = i.wordAddr;
+        this.eepromData[at] = byte;
+        i.wordAddr = (at + 1) & 0xFF;
+        i.writes++;
+        i.writeUntil = this.cycles + Math.round(this.hclk() * 0.001);  /* 教学用 1 ms 写周期 */
+        i.sr1 |= 0x0080 | 0x0004;                    /* TxE + BTF：字节已被从机接收 */
+        this.i2cLog({ kind: 'write', addr: at, value: byte, cycles: this.cycles });
+      }
+      this.i2cUpdateSr2();
+    }
+  };
+
+  STM32F103.prototype.readI2c = function (off) {
+    if (!this.i2cClockOn()) return 0;
+    var i = this.i2c;
+    switch (off) {
+      case 0x00: return i.cr1 >>> 0;
+      case 0x04: return i.cr2 >>> 0;
+      case 0x08: return i.oar1 >>> 0;
+      case 0x0C: return i.oar2 >>> 0;
+      case 0x10: {
+        var data = i.dr & 0xFF;
+        if (i.sr1 & 0x0040) {
+          i.sr1 &= ~(0x0040 | 0x0004);               /* 读 DR 清 RxNE 与 BTF */
+          /* ACK=1 且还在主机接收态：硬件继续把下一字节搬进 DR */
+          if ((i.cr1 & 0x0400) && i.active && i.mode === 'rx') {
+            var at = i.wordAddr;
+            i.dr = this.eepromData[at];
+            i.wordAddr = (at + 1) & 0xFF;
+            i.sr1 |= 0x0040;
+            i.reads++;
+            this.i2cLog({ kind: 'read', addr: at, value: i.dr, cycles: this.cycles });
+          }
+        }
+        return data >>> 0;
+      }
+      case 0x14:
+        i.sr1AddrSeen = (i.sr1 & 0x0002) !== 0;
+        return i.sr1 >>> 0;
+      case 0x18:
+        if (i.sr1AddrSeen) {
+          i.sr1 &= ~0x0002;                          /* 读 SR1 再读 SR2 清 ADDR */
+          i.sr1AddrSeen = false;
+          i.addrPending = false;
+        }
+        this.i2cUpdateSr2();
+        return i.sr2 >>> 0;
+      case 0x1C: return i.ccr >>> 0;
+      case 0x20: return i.trise >>> 0;
+      case 0x24: return i.fltr >>> 0;
+      default: return 0;
+    }
+  };
+
+  STM32F103.prototype.writeI2c = function (off, value) {
+    if (!this.i2cClockOn()) return;
+    var i = this.i2c;
+    value = value >>> 0;
+    switch (off) {
+      case 0x00: {
+        var pe = (value & 1) !== 0;
+        var start = (value & 0x0100) !== 0;
+        var stop = (value & 0x0200) !== 0;
+        if (value & 0x8000) {                        /* SWRST：清总线状态机 */
+          i.active = false;
+          i.mode = 'idle';
+          i.sr1 = 0;
+          i.sr2 = 0;
+          i.addrPending = false;
+        }
+        i.cr1 = value & 0x7FFF & ~0x0300;            /* START/STOP 由硬件自清，不常驻 */
+        if (value & 0x0800) this.i2cFault('I2C POS 应答位未建模（只做单字节轮询）');
+        if (!pe) {
+          i.active = false;
+          i.mode = 'idle';
+          i.sr1 = 0;
+          this.i2cUpdateSr2();
+          return;
+        }
+        if (start) this.i2cStart();
+        if (stop) this.i2cStop();
+        return;
+      }
+      case 0x04:
+        i.cr2 = value & 0x0000FFFF;
+        if (value & 0x00000800) this.i2cFault('I2C DMA 未建模（请用轮询收写 DR）');
+        if (value & 0x00000700) this.i2cFault('I2C 中断未建模（请用轮询 SR1/SR2）');
+        return;
+      case 0x08: i.oar1 = value & 0xFFFF; return;
+      case 0x0C: i.oar2 = value & 0xFFFF; return;
+      case 0x10: this.i2cWriteDr(value); return;
+      case 0x1C: i.ccr = value & 0xFFFF; return;
+      case 0x20: i.trise = value & 0x3F; return;
+      case 0x24: i.fltr = value & 0x0FFF; return;
+      default: return;
+    }
+  };
+
+  /* 板级直接读写 EEPROM 存储单元（界面编辑/清空用，不走总线时序） */
+  STM32F103.prototype.i2cEepromRead = function (addr) {
+    addr = addr & 0xFF;
+    return this.eepromData[addr];
+  };
+
+  STM32F103.prototype.i2cEepromWrite = function (addr, value) {
+    addr = addr & 0xFF;
+    value = value & 0xFF;
+    this.eepromData[addr] = value;
+    this.i2cLog({ kind: 'manual', addr: addr, value: value, cycles: this.cycles });
+    return value;
+  };
+
+  STM32F103.prototype.i2cEepromClear = function () {
+    for (var k = 0; k < 256; k++) this.eepromData[k] = 0xFF;
+    this.i2cLog({ kind: 'clear', addr: 0, value: null, cycles: this.cycles });
+  };
+
+  /* 给界面用的只读快照 */
+  STM32F103.prototype.i2cInfo = function () {
+    var i = this.i2c;
+    var pins = this.i2cPins();
+    return {
+      clock: this.i2cClockOn(),
+      enabled: this.i2cClockOn() && (i.cr1 & 1) !== 0,
+      pins: pins,
+      scl: 'P' + pins.scl[0] + pins.scl[1],
+      sda: 'P' + pins.sda[0] + pins.sda[1],
+      remap: pins.remap,
+      speedHz: this.i2cSpeedHz(),
+      standard: (i.ccr & 0x8000) === 0,
+      mode: i.mode,
+      busy: (i.sr2 & 0x0002) !== 0,
+      msl: (i.sr2 & 0x0001) !== 0,
+      tra: (i.sr2 & 0x0004) !== 0,
+      sr1: i.sr1,
+      sr2: i.sr2,
+      wordAddr: i.wordAddr,
+      writeBusy: this.cycles < i.writeUntil,
+      address: I2C_EEPROM_ADDR,
+      writes: i.writes,
+      reads: i.reads,
+      nacks: i.nacks,
+      events: i.events,
+      lastOp: i.lastOp,
+      log: i.log.slice(-8)
+    };
   };
 
   /* ---------- SysTick ---------- */
@@ -15132,6 +15691,12 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     RCC_BASE: RCC_BASE,
     GPIO_BASE: GPIO_BASE,
     USART1_BASE: USART1_BASE,
+    USART2_BASE: USART2_BASE,
+    USART3_BASE: USART3_BASE,
+    I2C1_BASE: I2C1_BASE,
+    I2C1_EV_IRQN: I2C1_EV_IRQN,
+    I2C1_ER_IRQN: I2C1_ER_IRQN,
+    I2C_EEPROM_ADDR: I2C_EEPROM_ADDR,
     TIM2_BASE: TIM2_BASE,
     EXTI_BASE: EXTI_BASE,
     ADC1_BASE: ADC1_BASE,
@@ -15703,6 +16268,180 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     };
   }
 
+  /* 轮询 I2C_SR1 的某一位直到置 1；r0 必须固定为 I2C1 基址，只用 r1 作临时寄存器 */
+  function waitI2cBit(p, tag, bit) {
+    p.label(tag + 'w');
+    p.ldrReg(1, 0, 0x14);
+    p.lsrs(1, 1, bit);
+    p.lsls(1, 1, 31);
+    p.cmp(1, 0);
+    p.bne(tag + 'x');
+    p.b(tag + 'w');
+    p.label(tag + 'x');
+  }
+
+  /* USART2 + USART3：36 MHz PCLK1、115200 8N1（BRR=0x138）。
+     PA2 复用推挽发 USART2，PB10 复用推挽发 USART3，各发一行启动信息。 */
+  function buildUart2() {
+    var p = new Prog();
+    setupClock(p);
+    p.ldr(0, 0x40021018);       /* RCC_APB2ENR */
+    p.ldr(1, (1 << 0) | (1 << 2) | (1 << 3));   /* AFIOEN | IOPAEN | IOPBEN */
+    p.str(1, 0);
+    p.ldr(0, 0x4002101C);       /* RCC_APB1ENR */
+    p.ldr(1, (1 << 17) | (1 << 18));            /* USART2EN | USART3EN */
+    p.str(1, 0);
+
+    p.ldr(0, 0x40010800);       /* GPIOA_CRL */
+    p.ldr(1, 0x44444B44);       /* PA2 复用推挽 50 MHz（USART2_TX），PA3 浮空输入 */
+    p.str(1, 0);
+    p.ldr(0, 0x40010C04);       /* GPIOB_CRH */
+    p.ldr(1, 0x44444B44);       /* PB10 复用推挽 50 MHz（USART3_TX），PB11 浮空输入 */
+    p.str(1, 0);
+
+    /* USART2：36 MHz / 115200 → 0x138 */
+    p.ldr(0, 0x40004408);
+    p.ldr(1, 0x138);
+    p.str(1, 0);
+    p.ldr(0, 0x4000440C);
+    p.ldr(1, 0x2008);           /* UE | TE */
+    p.str(1, 0);
+    p.ldr(0, 0x40004404);
+    var text2 = 'USART2 OK 115200\r\n';
+    for (var i = 0; i < text2.length; i++) {
+      p.movs(1, text2.charCodeAt(i));
+      p.str(1, 0);
+    }
+
+    /* USART3：同一组时钟与波特率 */
+    p.ldr(0, 0x40004808);
+    p.ldr(1, 0x138);
+    p.str(1, 0);
+    p.ldr(0, 0x4000480C);
+    p.ldr(1, 0x2008);
+    p.str(1, 0);
+    p.ldr(0, 0x40004804);
+    var text3 = 'USART3 OK 115200\r\n';
+    for (var j = 0; j < text3.length; j++) {
+      p.movs(1, text3.charCodeAt(j));
+      p.str(1, 0);
+    }
+    p.label('end');
+    p.b('end');
+    return {
+      name: 'USART2/3',
+      flash: image(CODE_BASE, {}, [chunk(CODE_BASE, p)])
+    };
+  }
+
+  /* I2C1 + 板载 AT24C02：PB6=SCL、PB7=SDA 复用开漏，100 kHz 标准模式。
+     流程：START→0xA0→字地址 0x10→写 0x5A→STOP → 等 1 ms 写周期 →
+     读回：START→0xA0→0x10→重复 START→0xA1→读 1 字节（NACK）→STOP。
+     读回值存 0x20000000；与 0x5A 一致则点亮 PC13（低电平点亮），不一致保持灭。 */
+  function buildI2c() {
+    var p = new Prog();
+    setupClock(p);
+    p.ldr(0, 0x40021018);       /* RCC_APB2ENR */
+    p.ldr(1, (1 << 0) | (1 << 3) | (1 << 4));   /* AFIOEN | IOPBEN | IOPCEN */
+    p.str(1, 0);
+    p.ldr(0, 0x4002101C);       /* RCC_APB1ENR */
+    p.ldr(1, 1 << 21);          /* I2C1EN */
+    p.str(1, 0);
+
+    p.ldr(0, 0x40010C00);       /* GPIOB_CRL */
+    p.ldr(1, 0xFF444444);       /* PB6/PB7 复用开漏 50 MHz，其余浮空输入 */
+    p.str(1, 0);
+    p.ldr(0, 0x40011004);       /* GPIOC_CRH */
+    p.ldr(1, 0x44244444);       /* PC13 推挽输出 2 MHz，驱动 LED */
+    p.str(1, 0);
+
+    p.ldr(0, 0x40005400);       /* r0 固定为 I2C1 基址 */
+    p.ldr(1, 0x24);             /* CR2.FREQ = 36（36 MHz） */
+    p.str(1, 0, 0x04);
+    p.ldr(1, 180);              /* CCR = 180 → 36 MHz / (2×180) = 100 kHz */
+    p.str(1, 0, 0x1C);
+    p.ldr(1, 37);               /* TRISE = 36 + 1 */
+    p.str(1, 0, 0x20);
+    p.ldr(1, 0x0401);           /* CR1：PE | ACK */
+    p.str(1, 0, 0x00);
+
+    /* ---- 写：0x10 ← 0x5A ---- */
+    p.ldr(1, 0x0501);           /* PE | ACK | START */
+    p.str(1, 0, 0x00);
+    waitI2cBit(p, 'sb1', 0);    /* SB */
+    p.ldr(1, 0xA0);             /* 写地址 0x50<<1 */
+    p.str(1, 0, 0x10);
+    waitI2cBit(p, 'ad1', 1);    /* ADDR */
+    p.ldrReg(1, 0, 0x14);       /* 读 SR1 再读 SR2 清 ADDR */
+    p.ldrReg(1, 0, 0x18);
+    p.ldr(1, 0x10);             /* 字地址 */
+    p.str(1, 0, 0x10);
+    waitI2cBit(p, 'tx1', 7);    /* TxE */
+    p.ldr(1, 0x5A);             /* 数据 */
+    p.str(1, 0, 0x10);
+    waitI2cBit(p, 'bt1', 2);    /* BTF：字节写完 */
+    p.ldr(1, 0x0601);           /* PE | ACK | STOP */
+    p.str(1, 0, 0x00);
+    p.ldr(1, 0x0401);           /* 恢复 PE | ACK，准备读 */
+    p.str(1, 0, 0x00);
+
+    /* 等 1 ms 写周期：72 MHz 下约 26000×3 周期 */
+    p.ldr(3, 26000);
+    p.label('wdelay');
+    p.subs(3, 1);
+    p.bne('wdelay');
+
+    /* ---- 读回：0x10 → 1 字节 ---- */
+    p.ldr(1, 0x0501);
+    p.str(1, 0, 0x00);
+    waitI2cBit(p, 'sb2', 0);
+    p.ldr(1, 0xA0);
+    p.str(1, 0, 0x10);
+    waitI2cBit(p, 'ad2', 1);
+    p.ldrReg(1, 0, 0x14);
+    p.ldrReg(1, 0, 0x18);
+    p.ldr(1, 0x10);
+    p.str(1, 0, 0x10);
+    waitI2cBit(p, 'tx2', 7);
+
+    p.ldr(1, 0x0501);           /* 重复 START */
+    p.str(1, 0, 0x00);
+    waitI2cBit(p, 'sb3', 0);
+    p.ldr(1, 0xA1);             /* 读地址 0x50<<1 | 1 */
+    p.str(1, 0, 0x10);
+    waitI2cBit(p, 'ad3', 1);
+    p.ldrReg(1, 0, 0x14);
+    p.ldrReg(1, 0, 0x18);
+
+    p.ldr(1, 0x0001);           /* 清 ACK：最后一字节回 NACK */
+    p.str(1, 0, 0x00);
+    p.ldrReg(2, 0, 0x10);       /* 读 DR → r2 */
+    p.ldr(1, 0x0201);           /* PE | STOP */
+    p.str(1, 0, 0x00);
+
+    p.ldr(5, 0x20000000);
+    p.str(2, 5, 0);             /* 读回值存 0x20000000，界面可查 */
+
+    p.ldr(1, 0x5A);
+    p.eors(2, 1);               /* 相等则 Z=1 */
+    p.cmp(2, 0);
+    p.bne('fail');
+    p.ldr(3, 0x40011010);       /* 成功：PC13 低电平点亮 LED */
+    p.ldr(4, 1 << 29);
+    p.str(4, 3, 0);
+    p.b('end');
+    p.label('fail');
+    p.ldr(3, 0x40011010);       /* 失败：PC13 高电平灭灯 */
+    p.ldr(4, 1 << 13);
+    p.str(4, 3, 0);
+    p.label('end');
+    p.b('end');
+    return {
+      name: 'I2C',
+      flash: image(CODE_BASE, {}, [chunk(CODE_BASE, p)])
+    };
+  }
+
   return {
     buildBlink: buildBlink,
     buildHello: buildHello,
@@ -15710,12 +16449,14 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     buildPwm: buildPwm,
     buildExti: buildExti,
     buildAdc: buildAdc,
-    buildSpi: buildSpi
+    buildSpi: buildSpi,
+    buildI2c: buildI2c,
+    buildUart2: buildUart2
   };
 });
 /* 把预览面板里的示例固件导出成一份 ARM 集成环境能打开的工程包：
    .uvprojx（uVision5 工程格式）+ main.c + 寄存器头 + 启动文件 + 说明。
-   只生成已建模外设（RCC / GPIO / SysTick / USART1 / TIM2 / EXTI / ADC1 / SPI1）的代码，
+   只生成已建模外设（RCC / GPIO / SysTick / USART1-3 / TIM2 / EXTI / ADC1 / SPI1 / I2C1）的代码，
    不引入任何厂商库，寄存器地址和位定义与 src/stm32f103.js 的内核保持一致。 */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -15728,7 +16469,7 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
   /* -------------- 寄存器头：结构与位定义 -------------- */
   var REGS_HEADER = [
     '/* stm32f103_regs.h — STM32F103C8 最小寄存器定义（手写，未引入厂商库）',
-    ' * 只覆盖本工程用到的外设：RCC / FLASH / GPIO / AFIO / EXTI / TIM2 / ADC1 / USART1 / SPI1 / SysTick / SCB。',
+    ' * 只覆盖本工程用到的外设：RCC / FLASH / GPIO / AFIO / EXTI / TIM2 / ADC1 / USART1-3 / SPI1 / I2C1 / SysTick / SCB。',
     ' * 地址与位定义跟着参考手册走，和虚拟开发板的内核模型是同一套。 */',
     '#ifndef STM32F103_REGS_H',
     '#define STM32F103_REGS_H',
@@ -15778,6 +16519,10 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     '} SPI_TypeDef;',
     '',
     'typedef struct {',
+    '    volatile uint32_t CR1, CR2, OAR1, OAR2, DR, SR1, SR2, CCR, TRISE, FLTR;',
+    '} I2C_TypeDef;',
+    '',
+    'typedef struct {',
     '    volatile uint32_t CTRL, LOAD, VAL, CALIB;',
     '} SysTick_TypeDef;',
     '',
@@ -15796,7 +16541,10 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     '#define TIM2     ((TIM_TypeDef *)   0x40000000UL)',
     '#define ADC1     ((ADC_TypeDef *)   0x40012400UL)',
     '#define USART1   ((USART_TypeDef *) 0x40013800UL)',
+    '#define USART2   ((USART_TypeDef *) 0x40004400UL)',
+    '#define USART3   ((USART_TypeDef *) 0x40004800UL)',
     '#define SPI1     ((SPI_TypeDef *)   0x40013000UL)',
+    '#define I2C1     ((I2C_TypeDef *)   0x40005400UL)',
     '#define SYSTICK  ((SysTick_TypeDef *) 0xE000E010UL)',
     '#define SCB      ((SCB_TypeDef *)   0xE000ED00UL)',
     '',
@@ -15829,6 +16577,9 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     '#define RCC_APB2ENR_SPI1EN   0x00001000UL',
     '#define RCC_APB2ENR_USART1EN 0x00004000UL',
     '#define RCC_APB1ENR_TIM2EN   0x00000001UL',
+    '#define RCC_APB1ENR_USART2EN 0x00020000UL',
+    '#define RCC_APB1ENR_USART3EN 0x00040000UL',
+    '#define RCC_APB1ENR_I2C1EN   0x00200000UL',
     '',
     '/* FLASH_ACR：72 MHz 要 2 个等待周期，并打开预取缓冲 */',
     '#define FLASH_ACR_LATENCY_2  0x00000002UL',
@@ -15845,6 +16596,9 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     '#define GPIOA_CRL_PWM_AF        0x4444BBB8UL   /* PA0 上拉输入，PA1~PA3 复用推挽 50 MHz */',
     '#define GPIOA_CRL_ADC_IN4       0x44404444UL   /* PA4 模拟输入，其余浮空 */',
     '#define GPIOA_CRL_SPI1_AF       0xB4B44444UL   /* PA5(SCK)/PA7(MOSI) 复用推挽 50 MHz，PA6 浮空 */',
+    '#define GPIOA_CRL_USART2_AF     0x44444B44UL   /* PA2(USART2_TX) 复用推挽 50 MHz，PA3 浮空 */',
+    '#define GPIOB_CRH_USART3_AF     0x44444B44UL   /* PB10(USART3_TX) 复用推挽 50 MHz，PB11 浮空 */',
+    '#define GPIOB_CRL_I2C1_OD       0xFF444444UL   /* PB6(SCL)/PB7(SDA) 复用开漏 50 MHz */',
     '#define GPIOA_CRH_USART1_AF     0x444444B4UL   /* PA9(TX) 复用推挽 50 MHz */',
     '#define GPIOC_CRH_LED_PP        0x44244444UL   /* PC13 推挽输出 2 MHz */',
     '',
@@ -15882,6 +16636,25 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     '#define USART_CR1_TE        0x00000008UL',
     '#define USART_SR_TXE        0x00000080UL',
     '#define USART_SR_RXNE       0x00000020UL',
+    '',
+    '/* I2C1 与板载 AT24C02（7 位地址 0x50） */',
+    '#define I2C_EEPROM_ADDR     0x50UL',
+    '#define I2C_CR1_PE          0x00000001UL',
+    '#define I2C_CR1_START       0x00000100UL',
+    '#define I2C_CR1_STOP        0x00000200UL',
+    '#define I2C_CR1_ACK         0x00000400UL',
+    '#define I2C_CR2_FREQ_36     0x00000024UL   /* PCLK1 = 36 MHz */',
+    '#define I2C_CCR_STD_100K    0x000000B4UL   /* 36 MHz / (2×180) = 100 kHz */',
+    '#define I2C_TRISE_36MHZ     0x00000025UL   /* 36 + 1 */',
+    '#define I2C_SR1_SB          0x00000001UL',
+    '#define I2C_SR1_ADDR        0x00000002UL',
+    '#define I2C_SR1_BTF         0x00000004UL',
+    '#define I2C_SR1_RXNE        0x00000040UL',
+    '#define I2C_SR1_TXE         0x00000080UL',
+    '#define I2C_SR1_AF          0x00000400UL',
+    '#define I2C_SR2_MSL         0x00000001UL',
+    '#define I2C_SR2_BUSY        0x00000002UL',
+    '#define I2C_SR2_TRA         0x00000004UL',
     '',
     '/* SPI */',
     '#define SPI_CR1_CPHA        0x00000001UL',
@@ -16361,7 +17134,143 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     };
   }
 
-  var DEMOS = [demoBlink(), demoHello(), demoSystick(), demoPwm(), demoExti(), demoAdc(), demoSpi()];
+  function demoI2c() {
+    return {
+      id: 'i2c',
+      title: 'I2C1 读写 AT24C02',
+      devices: 'RCC / GPIO / I2C1',
+      body: [
+        'static volatile uint32_t i2c_last;',
+        '',
+        '/* PB6=SCL、PB7=SDA 复用开漏；100 kHz 标准模式，挂板载 AT24C02（0x50） */',
+        'static void i2c1_init(void)',
+        '{',
+        '    RCC->APB2ENR |= RCC_APB2ENR_AFIOEN | RCC_APB2ENR_IOPBEN | RCC_APB2ENR_IOPCEN;',
+        '    RCC->APB1ENR |= RCC_APB1ENR_I2C1EN;',
+        '    GPIOB->CRL = GPIOB_CRL_I2C1_OD;',
+        '    GPIOC->CRH = GPIOC_CRH_LED_PP;',
+        '',
+        '    I2C1->CR2 = I2C_CR2_FREQ_36;',
+        '    I2C1->CCR = I2C_CCR_STD_100K;',
+        '    I2C1->TRISE = I2C_TRISE_36MHZ;',
+        '    I2C1->CR1 = I2C_CR1_PE | I2C_CR1_ACK;',
+        '}',
+        '',
+        'static void i2c1_write_reg(uint8_t addr, uint8_t value)',
+        '{',
+        '    I2C1->CR1 = I2C_CR1_PE | I2C_CR1_ACK | I2C_CR1_START;',
+        '    while (!(I2C1->SR1 & I2C_SR1_SB)) { }',
+        '    I2C1->DR = (uint8_t)(I2C_EEPROM_ADDR << 1);',
+        '    while (!(I2C1->SR1 & I2C_SR1_ADDR)) { }',
+        '    (void)I2C1->SR1;',
+        '    (void)I2C1->SR2;                  /* 读 SR1 再读 SR2 清 ADDR */',
+        '',
+        '    I2C1->DR = addr;',
+        '    while (!(I2C1->SR1 & I2C_SR1_TXE)) { }',
+        '    I2C1->DR = value;',
+        '    while (!(I2C1->SR1 & I2C_SR1_BTF)) { }',
+        '',
+        '    I2C1->CR1 = I2C_CR1_PE | I2C_CR1_ACK | I2C_CR1_STOP;',
+        '    I2C1->CR1 = I2C_CR1_PE | I2C_CR1_ACK;',
+        '}',
+        '',
+        'static uint8_t i2c1_read_reg(uint8_t addr)',
+        '{',
+        '    uint8_t value;',
+        '',
+        '    I2C1->CR1 = I2C_CR1_PE | I2C_CR1_ACK | I2C_CR1_START;',
+        '    while (!(I2C1->SR1 & I2C_SR1_SB)) { }',
+        '    I2C1->DR = (uint8_t)(I2C_EEPROM_ADDR << 1);',
+        '    while (!(I2C1->SR1 & I2C_SR1_ADDR)) { }',
+        '    (void)I2C1->SR1;',
+        '    (void)I2C1->SR2;',
+        '    I2C1->DR = addr;',
+        '    while (!(I2C1->SR1 & I2C_SR1_TXE)) { }',
+        '',
+        '    I2C1->CR1 = I2C_CR1_PE | I2C_CR1_ACK | I2C_CR1_START;',
+        '    while (!(I2C1->SR1 & I2C_SR1_SB)) { }',
+        '    I2C1->DR = (uint8_t)((I2C_EEPROM_ADDR << 1) | 1U);',
+        '    while (!(I2C1->SR1 & I2C_SR1_ADDR)) { }',
+        '    (void)I2C1->SR1;',
+        '    (void)I2C1->SR2;',
+        '',
+        '    I2C1->CR1 = I2C_CR1_PE;           /* 清 ACK：最后一字节回 NACK */',
+        '    value = (uint8_t)I2C1->DR;',
+        '    I2C1->CR1 = I2C_CR1_PE | I2C_CR1_STOP;',
+        '    I2C1->CR1 = I2C_CR1_PE | I2C_CR1_ACK;',
+        '    return value;',
+        '}',
+        '',
+        'int main(void)',
+        '{',
+        '    clock_72mhz();',
+        '    i2c1_init();',
+        '',
+        '    i2c1_write_reg(0x10, 0x5A);',
+        '    delay_cycles(72000);              /* 等 AT24C02 的 1 ms 写周期 */',
+        '    i2c_last = i2c1_read_reg(0x10);',
+        '',
+        '    if (i2c_last == 0x5A) {',
+        '        GPIOC->BSRR = GPIO_BSRR_BR13; /* 读回一致：点亮 PC13 */',
+        '    } else {',
+        '        GPIOC->BSRR = GPIO_BSRR_BS13;',
+        '    }',
+        '',
+        '    for (;;) { }',
+        '}'
+      ]
+    };
+  }
+
+  function demoUart2() {
+    return {
+      id: 'uart2',
+      title: 'USART2/3 双串口发送',
+      devices: 'RCC / GPIO / USART2 / USART3',
+      body: [
+        'static void usart_putc(USART_TypeDef *u, char c)',
+        '{',
+        '    while (!(u->SR & USART_SR_TXE)) { }',
+        '    u->DR = (uint32_t)c;',
+        '}',
+        '',
+        'static void usart_puts(USART_TypeDef *u, const char *s)',
+        '{',
+        '    while (*s) {',
+        '        usart_putc(u, *s++);',
+        '    }',
+        '}',
+        '',
+        '/* 36 MHz PCLK1、115200 8N1：36e6 / (16 × 115200) = 19.53125 → BRR = 0x138 */',
+        'static void usart2_3_init(void)',
+        '{',
+        '    RCC->APB2ENR |= RCC_APB2ENR_AFIOEN | RCC_APB2ENR_IOPAEN | RCC_APB2ENR_IOPBEN;',
+        '    RCC->APB1ENR |= RCC_APB1ENR_USART2EN | RCC_APB1ENR_USART3EN;',
+        '',
+        '    GPIOA->CRL = GPIOA_CRL_USART2_AF;   /* PA2 = USART2_TX，PA3 浮空 */',
+        '    GPIOB->CRH = GPIOB_CRH_USART3_AF;   /* PB10 = USART3_TX，PB11 浮空 */',
+        '',
+        '    USART2->BRR = 0x138;',
+        '    USART2->CR1 = USART_CR1_UE | USART_CR1_TE;',
+        '    USART3->BRR = 0x138;',
+        '    USART3->CR1 = USART_CR1_UE | USART_CR1_TE;',
+        '}',
+        '',
+        'int main(void)',
+        '{',
+        '    clock_72mhz();',
+        '    usart2_3_init();',
+        '',
+        '    usart_puts(USART2, "USART2 OK 115200\\r\\n");',
+        '    usart_puts(USART3, "USART3 OK 115200\\r\\n");',
+        '',
+        '    for (;;) { }',
+        '}'
+      ]
+    };
+  }
+
+  var DEMOS = [demoBlink(), demoHello(), demoSystick(), demoPwm(), demoExti(), demoAdc(), demoSpi(), demoI2c(), demoUart2()];
 
   function demoById(id) {
     var key = String(id || '').toLowerCase();
@@ -16643,7 +17552,7 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
       '## 和虚拟开发板的关系',
       '',
       '- 代码里的时钟、分频、寄存器取值和面板上看到的一致：HSE 8 MHz → PLL ×9 → 72 MHz，APB1 36 MHz。',
-      '- 只覆盖已建模外设：RCC / GPIO / SysTick / USART1 / TIM2 / EXTI / ADC1 / SPI1；',
+      '- 只覆盖已建模外设：RCC / GPIO / SysTick / USART1-3 / TIM2 / EXTI / ADC1 / SPI1 / I2C1（含板载 AT24C02）；',
       '  其它外设请自己按手册加，头文件里没写的寄存器要补定义。',
       '- 面板上的虚拟从机把 MOSI 回环到 MISO，真板子上 SPI1 读回什么取决于你接的器件。',
       '- 中断优先级、DMA、低功耗这些没建模，需要的话在真实工程里补。',
@@ -17085,6 +17994,9 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
 
   var cells = null;
   var keyCells = [];
+  var eeCells = [];
+  var eeSelected = 0;
+  var eeSnap = '';
   var selected = '';
   var hooks = { onPick: null };
 
@@ -17272,6 +18184,157 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
       addPad(pins, bp.key, hd.x + g.boot.pinOffset, hd.holes[bp.i], 'x', { bare: true });
     }
     buildKeys();
+    buildEe();
+  }
+
+  /* AT24C02 的 256 字节存成 16×16 网格：高亮非 0xFF 单元与最近一次总线访问 */
+  function buildEe() {
+    var host = $('ba-ee');
+    if (!host || host.childElementCount) return;
+    eeCells = [];
+    for (var row = 0; row < 16; row++) {
+      var rl = document.createElement('span');
+      rl.className = 'ba-ee-r';
+      rl.textContent = (row * 16).toString(16).toUpperCase();
+      if (rl.textContent.length < 2) rl.textContent = '0' + rl.textContent;
+      host.appendChild(rl);
+      for (var col = 0; col < 16; col++) {
+        var addr = row * 16 + col;
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'ba-ee-c';
+        btn.setAttribute('data-ee-addr', addr);
+        btn.setAttribute('aria-label', 'EEPROM 地址 0x' + addr.toString(16).toUpperCase().padStart(2, '0'));
+        btn.textContent = 'FF';
+        (function (a, el) {
+          el.addEventListener('click', function () {
+            eeSelected = a;
+            var addrIn = $('ba-ee-addr');
+            var valIn = $('ba-ee-val');
+            if (addrIn) addrIn.value = a.toString(16).toUpperCase().padStart(2, '0');
+            if (valIn && currentVm && currentVm.eepromData) {
+              valIn.value = currentVm.eepromData[a].toString(16).toUpperCase().padStart(2, '0');
+            }
+            eeSnap = '';
+            paintEe(currentVm);
+          });
+        })(addr, btn);
+        host.appendChild(btn);
+        eeCells.push(btn);
+      }
+    }
+  }
+
+  function paintEe(vm) {
+    if (!eeCells.length) return;
+    var data = vm && vm.eepromData;
+    var last = vm && vm.i2c ? vm.i2c.lastOp : null;
+    var hit = last && (last.kind === 'write' || last.kind === 'read' || last.kind === 'manual') ? last.addr : -1;
+    var snap = (data ? Array.prototype.join.call(data, ',') : '') + '|' + hit + '|' + eeSelected;
+    if (snap === eeSnap) return;
+    eeSnap = snap;
+    for (var i = 0; i < 256; i++) {
+      var v = data ? data[i] : 0xFF;
+      var el = eeCells[i];
+      var hex = v.toString(16).toUpperCase().padStart(2, '0');
+      if (el.textContent !== hex) el.textContent = hex;
+      el.classList.toggle('nz', v !== 0xFF);
+      el.classList.toggle('hit', i === hit);
+      el.classList.toggle('sel', i === eeSelected);
+    }
+  }
+
+  function fmtBaud(b) {
+    return b ? Math.round(b) + ' · 8N1' : '—';
+  }
+
+  function i2cModeText(info) {
+    if (!info.clock) return '时钟关';
+    if (!info.enabled) return '未使能';
+    if (info.writeBusy) return '写周期';
+    if (info.mode === 'addr') return '寻址中';
+    if (info.mode === 'tx') return '发送中';
+    if (info.mode === 'rx') return '接收中';
+    if (info.mode === 'err') return 'NACK 停机';
+    return '空闲';
+  }
+
+  /* I2C1 + AT24C02 卡片与 USART1/2/3 状态 */
+  function renderPeriph(vm) {
+    var info = vm && vm.i2cInfo ? vm.i2cInfo() : null;
+    if (!info) {
+      setText('ba-i2c-pins', 'PB6 / PB7');
+      setText('ba-i2c-speed', '—');
+      setText('ba-i2c-mode', '空闲');
+      setText('ba-i2c-cnt', '0 / 0 / 0');
+      setText('ba-i2c-tag', '未使能');
+      setText('ba-ee-last', '最近访问：—');
+      setText('ba-i2c-part', '0/256 已写');
+      var d0 = $('ba-i2c-dot'); if (d0) d0.className = 'ba-dot';
+      var ud = $('ba-uart-dot'); if (ud) ud.className = 'ba-dot';
+      var ut = $('ba-uart-tag'); if (ut) ut.textContent = '仅发送';
+      for (var k = 1; k <= 3; k++) {
+        setText('ba-u' + k + '-baud', '—');
+        setText('ba-u' + k + '-tx', '0 B');
+      }
+      var rows0 = document.querySelectorAll('#board-arm .ba-uart-row');
+      for (var r0 = 0; r0 < rows0.length; r0++) rows0[r0].classList.remove('on');
+      paintEe(null);
+      return;
+    }
+
+    var mode = i2cModeText(info);
+    setText('ba-i2c-pins', info.scl + ' / ' + info.sda + (info.remap ? ' · 重映射' : ''));
+    var sp = info.speedHz
+      ? (info.speedHz >= 1000 ? (info.speedHz / 1000).toFixed(0) + ' kHz' : Math.round(info.speedHz) + ' Hz')
+        + (info.standard ? ' 标准' : ' 快速')
+      : '—';
+    setText('ba-i2c-speed', sp);
+    setText('ba-i2c-mode', mode);
+    setText('ba-i2c-cnt', info.writes + ' / ' + info.reads + ' / ' + info.nacks);
+    var tag = $('ba-i2c-tag');
+    if (tag) {
+      tag.textContent = mode;
+      tag.classList.toggle('on', info.enabled && !info.writeBusy);
+    }
+    var dot = $('ba-i2c-dot');
+    if (dot) dot.className = 'ba-dot' + (info.enabled ? (info.writeBusy || info.busy ? ' busy' : ' on') : '');
+
+    var nonFf = 0;
+    for (var i = 0; i < 256; i++) {
+      if (vm.eepromData[i] !== 0xFF) nonFf++;
+    }
+    setText('ba-i2c-part', nonFf + '/256 已写');
+
+    var lo = info.lastOp;
+    var lastText = '最近访问：—';
+    if (lo) {
+      var ah = (lo.addr & 0xFF).toString(16).toUpperCase().padStart(2, '0');
+      var vh = lo.value === null || lo.value === undefined ? '' : ' = 0x' + (lo.value & 0xFF).toString(16).toUpperCase().padStart(2, '0');
+      var kind = lo.kind === 'write' ? '总线写' : (lo.kind === 'read' ? '总线读' : (lo.kind === 'manual' ? '手动写入' : (lo.kind === 'word' ? '字地址' : (lo.kind === 'clear' ? '清空' : (lo.kind === 'nack-w' ? '写地址 NACK' : (lo.kind === 'nack-r' ? '读地址 NACK' : lo.kind))))));
+      lastText = '最近访问：' + kind + ' 0x' + ah + vh;
+    }
+    setText('ba-ee-last', lastText);
+    paintEe(vm);
+
+    var portsOn = 0;
+    for (var n = 1; n <= 3; n++) {
+      var u = vm.usartInfo(n);
+      if (u.enabled) portsOn++;
+      setText('ba-u' + n + '-baud', u.baud ? Math.round(u.baud) + ' 8N1' : '—');
+      setText('ba-u' + n + '-tx', u.txCount + ' B');
+      if (n === 1) setText('ba-baud', fmtBaud(u.baud));
+      if (n === 2) setText('ba-baud2', fmtBaud(u.baud));
+      if (n === 3) setText('ba-baud3', fmtBaud(u.baud));
+    }
+    var rows = document.querySelectorAll('#board-arm .ba-uart-row');
+    for (var r = 0; r < rows.length; r++) {
+      var un = Number(rows[r].getAttribute('data-ba-uart')) || (r + 1);
+      rows[r].classList.toggle('on', !!vm.usartInfo(un).enabled);
+    }
+    var udot = $('ba-uart-dot');
+    if (udot) udot.className = 'ba-dot' + (portsOn ? ' on' : '');
+    setText('ba-uart-tag', portsOn ? portsOn + ' 路使能' : '仅发送');
   }
 
   /* 按键状态一律从内核读，点击区只是把手势转成 press/release */
@@ -17330,6 +18393,13 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
       B: vm.readGpio('B', 0x08),
       C: vm.readGpio('C', 0x08)
     };
+    var i2c = vm.i2cInfo ? vm.i2cInfo() : null;
+    var i2cOn = i2c && i2c.enabled;
+    var uartTx = {};
+    for (var un = 1; un <= 3; un++) {
+      var ui = vm.usartInfo ? vm.usartInfo(un) : null;
+      if (ui && ui.enabled) uartTx[ui.pins.tx[0] + ui.pins.tx[1]] = un;
+    }
     for (var i = 0; i < cells.length; i++) {
       var cell = cells[i];
       var key = cell.getAttribute('data-pin');
@@ -17344,8 +18414,12 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
       var pw = map[key];
       var sampling = key === adcKey;
       var spi = spiRoleOf(vm, port, pin);
+      var isI2c = !!i2cOn && ((i2c.pins.scl[0] === port && i2c.pins.scl[1] === pin) ||
+        (i2c.pins.sda[0] === port && i2c.pins.sda[1] === pin));
       cell.classList.toggle('ana', sampling);
       cell.classList.toggle('spi', !!spi && !sampling);
+      cell.classList.toggle('i2c', isI2c);
+      cell.classList.toggle('uart', !!uartTx[key]);
       bar.className = 'ba-pin-bar' + (sampling ? ' adc' : '');
       if (sampling) {
         bar.style.height = (adc.mv / 33).toFixed(1) + '%';
@@ -17394,6 +18468,17 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
     }
     var role = spiRoleOf(vm, port, pin);
     if (role) text += ' · ' + role;
+    var i2c = vm.i2cInfo ? vm.i2cInfo() : null;
+    if (i2c && i2c.enabled) {
+      if (i2c.pins.scl[0] === port && i2c.pins.scl[1] === pin) text += ' · I2C1_SCL → AT24C02';
+      if (i2c.pins.sda[0] === port && i2c.pins.sda[1] === pin) text += ' · I2C1_SDA → AT24C02';
+    }
+    for (var un = 1; un <= 3; un++) {
+      var ui = vm.usartInfo ? vm.usartInfo(un) : null;
+      if (ui && ui.enabled && ui.pins.tx[0] === port && ui.pins.tx[1] === pin) {
+        text += ' · ' + ui.name + '_TX';
+      }
+    }
     box.textContent = text;
   }
 
@@ -17410,6 +18495,8 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
     setText('ba-tx', '');
     setText('ba-state', vm && vm.cpu.error ? '出错停机' : (st.running ? '运行中' : '已暂停'));
     setText('ba-baud', '—');
+    setText('ba-baud2', '—');
+    setText('ba-baud3', '—');
     setText('ba-led-state', '熄灭');
     setText('ba-key-state', st.key ? '按下' : '未按下');
     setText('ba-tree', 'HSI 8 MHz（复位默认）');
@@ -17428,6 +18515,7 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
       var empty = $('ba-detail');
       if (empty) empty.textContent = '点引脚看配置与电平。';
       paintKeys(null);
+      renderPeriph(null);
       return;
     }
 
@@ -17442,7 +18530,7 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
     setText('ba-cycles', fmt(vm.cycles));
     setText('ba-time', (vm.cycles / vm.hclk() * 1000).toFixed(2) + ' ms');
     setText('ba-irq', fmt(vm.interrupts || 0));
-    setText('ba-tx', fmt(vm.board.tx.length) + ' B');
+    setText('ba-tx', fmt(vm.board.txAll ? vm.board.txAll.length : vm.board.tx.length) + ' B');
 
     if (led) led.classList.toggle('on', !!vm.board.led);
     setText('ba-led-state', vm.board.led ? '点亮' : '熄灭');
@@ -17452,6 +18540,7 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
     var baud = vm.usart1Baud();
     setText('ba-baud', baud ? Math.round(baud) + ' · 8N1' : '—');
 
+    renderPeriph(vm);
     renderPins();
     logTail(vm, st.hint);
   }
@@ -17465,10 +18554,30 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
   function logTail(vm, hint) {
     var box = $('ba-log');
     if (!box || !vm) return;
-    var text = vm.board.tx.map(function (x) {
-      return String.fromCharCode(x.byte);
-    }).join('');
-    if (text.length > 1200) text = text.slice(-1200);
+    var groups = { 1: [], 2: [], 3: [] };
+    if (vm.board.txAll && vm.board.txAll.length) {
+      for (var i = 0; i < vm.board.txAll.length; i++) {
+        var it = vm.board.txAll[i];
+        if (groups[it.port]) groups[it.port].push(String.fromCharCode(it.byte));
+      }
+    } else {
+      groups[1] = vm.board.tx.map(function (x) { return String.fromCharCode(x.byte); });
+    }
+    var multi = groups[2].length > 0 || groups[3].length > 0;
+    var text;
+    if (multi) {
+      var parts = [];
+      for (var n = 1; n <= 3; n++) {
+        if (!groups[n].length) continue;
+        var s = groups[n].join('');
+        if (s.length > 500) s = s.slice(-500);
+        parts.push('[USART' + n + '] ' + s.replace(/\r?\n$/, ''));
+      }
+      text = parts.join('\n');
+    } else {
+      text = groups[1].join('');
+      if (text.length > 1200) text = text.slice(-1200);
+    }
     var faults = vm.board.faults.length ? '\n\n[告警] ' + vm.board.faults.join('\n[告警] ') : '';
     box.textContent = (hint || '') + (text ? '\n\n' + text : '') + faults;
     box.scrollTop = box.scrollHeight;
@@ -17517,7 +18626,19 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
     setRunning: setRunning,
     setDemo: setDemo,
     setFirmware: setFirmware,
-    log: log
+    log: log,
+    eeSelected: function () { return eeSelected; },
+    selectEe: function (addr) {
+      eeSelected = addr & 0xFF;
+      eeSnap = '';
+      var addrIn = $('ba-ee-addr');
+      var valIn = $('ba-ee-val');
+      if (addrIn) addrIn.value = eeSelected.toString(16).toUpperCase().padStart(2, '0');
+      if (valIn && currentVm && currentVm.eepromData) {
+        valIn.value = currentVm.eepromData[eeSelected].toString(16).toUpperCase().padStart(2, '0');
+      }
+      paintEe(currentVm);
+    }
   };
 });
 
@@ -23347,6 +24468,22 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     '切到功能板': 'Switch to functional board',
     '悬停元件看引脚说明': 'Hover a component to see pin details',
     '点引脚看配置与电平。': 'Hover or click pins to see configuration and levels.',
+    '串口发送': 'Serial TX',
+    'I2C 读写 24C02': 'I2C + 24C02',
+    'USART2/3 双串口': 'USART2/3',
+    '未使能': 'Disabled',
+    '引脚': 'Pins',
+    '速率': 'Speed',
+    '总线': 'Bus',
+    '写 / 读 / NACK': 'Write / Read / NACK',
+    '最近访问：—': 'Last access: —',
+    '地址': 'Addr',
+    '值': 'Value',
+    '写入': 'Write',
+    '串口 USART1 / 2 / 3': 'Serial USART1 / 2 / 3',
+    '仅发送': 'TX only',
+    '每路独立计数；只建模发送（TX），输出按 [USARTn] 分端口显示。': 'Each port counts separately; TX only, output is prefixed with [USARTn].',
+    '空闲': 'Idle',
     '板载器件': 'On-board Devices',
     '时钟与采集': 'Clock & Sensing',
     '执行与存储': 'Actuators & Storage',
@@ -36442,7 +37579,36 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
       };
     }
 
+    var eeWrite = $('ba-ee-write');
+    var eeClear = $('ba-ee-clear');
+    if (eeWrite) eeWrite.onclick = armBoardEeWrite;
+    if (eeClear) eeClear.onclick = armBoardEeClear;
+
     return true;
+  }
+
+  /* I2C 卡片里的 EEPROM 直接编辑：只改存储单元，不走总线时序 */
+  function armBoardEeWrite() {
+    if (!armBoard.vm) return;
+    var addrEl = $('ba-ee-addr');
+    var valEl = $('ba-ee-val');
+    var addr = parseInt(addrEl ? addrEl.value : '', 16);
+    var val = parseInt(valEl ? valEl.value : '', 16);
+    if (isNaN(addr) || addr < 0 || addr > 255 || isNaN(val) || val < 0 || val > 255) {
+      armBoard.hint = 'EEPROM 写入：地址与数值都填 00–FF 的十六进制数。';
+      armBoardRender();
+      return;
+    }
+    armBoard.vm.i2cEepromWrite(addr, val);
+    if (addrEl) addrEl.value = addr.toString(16).toUpperCase().padStart(2, '0');
+    if (valEl) valEl.value = val.toString(16).toUpperCase().padStart(2, '0');
+    armBoardRender();
+  }
+
+  function armBoardEeClear() {
+    if (!armBoard.vm) return;
+    armBoard.vm.i2cEepromClear();
+    armBoardRender();
   }
 
   /* 按键统一入口：matrix 键传 {kind:'matrix',row,col}，独立键传 {kind:'pad',port,pin} */
@@ -36577,6 +37743,12 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     } else if (name === 'spi') {
       pkg = window.STM32DEMO.buildSpi();
       armBoard.hint = '示例：SPI1 主机 · 模式 0 · 8 位，SCK = 562.5 kHz，收发 0xA5 / 0x5A。';
+    } else if (name === 'i2c') {
+      pkg = window.STM32DEMO.buildI2c();
+      armBoard.hint = '示例：I2C1 100 kHz（PB6/PB7），向 AT24C02 地址 0x10 写 0x5A 再读回，一致点亮 PC13。';
+    } else if (name === 'uart2') {
+      pkg = window.STM32DEMO.buildUart2();
+      armBoard.hint = '示例：USART2（PA2）与 USART3（PB10）115200 8N1 各发一行。';
     } else {
       name = 'blink';
       pkg = window.STM32DEMO.buildBlink();

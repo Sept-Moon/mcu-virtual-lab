@@ -295,6 +295,80 @@ async function overlays(page) {
   });
   ok(silkCrowd.length === 0, '丝印之间没有互相压字', silkCrowd.slice(0, 4));
 
+  /* 7.6 I2C1 + AT24C02：跑示例、EEPROM 网格、手动写/清空 */
+  await page.evaluate(() => document.querySelector('[data-ba-demo="i2c"]').click());
+  await sleep(1400);
+  let i2cUi = await page.evaluate(() => ({
+    tag: document.getElementById('ba-i2c-tag').textContent,
+    speed: document.getElementById('ba-i2c-speed').textContent,
+    cnt: document.getElementById('ba-i2c-cnt').textContent,
+    pins: document.getElementById('ba-i2c-pins').textContent,
+    part: document.getElementById('ba-i2c-part').textContent,
+    cell: (document.querySelector('#ba-ee .ba-ee-c[data-ee-addr="16"]') || {}).textContent || '',
+    nz: (document.querySelector('#ba-ee .ba-ee-c[data-ee-addr="16"]') || {}).className || '',
+    last: document.getElementById('ba-ee-last').textContent,
+    led: document.getElementById('ba-led').classList.contains('on'),
+    gridCount: document.querySelectorAll('#ba-ee .ba-ee-c').length,
+    log: document.getElementById('ba-log').textContent
+  }));
+  ok(i2cUi.tag === '空闲' && /100 kHz/.test(i2cUi.speed) && /PB6 \/ PB7/.test(i2cUi.pins),
+    'I2C 卡片显示就绪、100 kHz、PB6/PB7', JSON.stringify(i2cUi).slice(0, 160));
+  ok(i2cUi.cnt === '1 / 1 / 0' && i2cUi.part === '1/256 已写', 'I2C 计数 1 写 1 读 0 NACK，已写 1 字节', i2cUi.cnt + ' / ' + i2cUi.part);
+  ok(i2cUi.gridCount === 256 && i2cUi.cell === '5A' && /nz/.test(i2cUi.nz) && /hit/.test(i2cUi.nz),
+    'EEPROM 网格 256 格，地址 0x10 显示 5A 并高亮', i2cUi.cell + ' / ' + i2cUi.nz);
+  ok(i2cUi.led && /0x10/.test(i2cUi.last), 'I2C 示例读回一致点亮 PC13，最近访问写 0x10', i2cUi.last);
+
+  await page.evaluate(() => document.querySelector('#ba-pins [data-pin="B6"]').click());
+  await sleep(120);
+  const i2cPinDetail = await page.evaluate(() => document.getElementById('ba-detail').textContent);
+  ok(/I2C1_SCL/.test(i2cPinDetail) && /AT24C02/.test(i2cPinDetail), '点 PB6 显示 I2C1_SCL → AT24C02', i2cPinDetail);
+
+  await page.evaluate(() => {
+    document.getElementById('ba-ee-addr').value = '20';
+    document.getElementById('ba-ee-val').value = 'A5';
+    document.getElementById('ba-ee-write').click();
+  });
+  await sleep(150);
+  let eeEdit = await page.evaluate(() => ({
+    v: (document.querySelector('#ba-ee .ba-ee-c[data-ee-addr="32"]') || {}).textContent || '',
+    last: document.getElementById('ba-ee-last').textContent
+  }));
+  ok(eeEdit.v === 'A5' && /手动写入 0x20 = 0xA5/.test(eeEdit.last), 'EEPROM 手动写入 0x20=A5 并更新网格与最近访问', JSON.stringify(eeEdit));
+
+  await page.evaluate(() => document.getElementById('ba-ee-clear').click());
+  await sleep(200);
+  eeEdit = await page.evaluate(() => ({
+    v1: (document.querySelector('#ba-ee .ba-ee-c[data-ee-addr="16"]') || {}).textContent || '',
+    v2: (document.querySelector('#ba-ee .ba-ee-c[data-ee-addr="32"]') || {}).textContent || '',
+    part: document.getElementById('ba-i2c-part').textContent
+  }));
+  ok(eeEdit.v1 === 'FF' && eeEdit.v2 === 'FF' && eeEdit.part === '0/256 已写', '清空 EEPROM 后全部回 FF', JSON.stringify(eeEdit));
+
+  /* 7.7 USART2/3 示例：两路分别计数、日志带端口前缀、PA2 引脚角色 */
+  await page.evaluate(() => document.querySelector('[data-ba-demo="uart2"]').click());
+  await sleep(700);
+  const u23Ui = await page.evaluate(() => ({
+    b2: document.getElementById('ba-u2-baud').textContent,
+    b3: document.getElementById('ba-u3-baud').textContent,
+    t2: document.getElementById('ba-u2-tx').textContent,
+    t3: document.getElementById('ba-u3-tx').textContent,
+    tag: document.getElementById('ba-uart-tag').textContent,
+    tx: document.getElementById('ba-tx').textContent,
+    log: document.getElementById('ba-log').textContent,
+    onRows: document.querySelectorAll('#board-arm .ba-uart-row.on').length,
+    logLines: (document.getElementById('ba-log').textContent.match(/\[USART2\] USART2 OK 115200/g) || []).length,
+    logLines3: (document.getElementById('ba-log').textContent.match(/\[USART3\] USART3 OK 115200/g) || []).length
+  }));
+  ok(/115385/.test(u23Ui.b2) && /115385/.test(u23Ui.b3) && u23Ui.t2 === '18 B' && u23Ui.t3 === '18 B',
+    'USART2/3 波特率 115385、各发 18 B', JSON.stringify(u23Ui).slice(0, 180));
+  ok(u23Ui.onRows === 2 && /2 路/.test(u23Ui.tag) && u23Ui.tx === '36 B', '串口卡片显示 2 路使能，总计 36 B', u23Ui.tag + ' / ' + u23Ui.tx);
+  ok(u23Ui.logLines >= 1 && u23Ui.logLines3 >= 1, '日志按 [USART2] / [USART3] 分端口显示', u23Ui.log.slice(-120));
+
+  await page.evaluate(() => document.querySelector('#ba-pins [data-pin="A2"]').click());
+  await sleep(120);
+  const u2PinDetail = await page.evaluate(() => document.getElementById('ba-detail').textContent);
+  ok(/USART2_TX/.test(u2PinDetail), '点 PA2 显示 USART2_TX', u2PinDetail);
+
   /* 8. 从自绘菜单切回 8051：板子整块还原，也不弹东西 */
   await switchChipByMenu(page, 'stc15f2k60s2');
   s = await page.evaluate(() => ({

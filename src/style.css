@@ -5039,6 +5039,174 @@ button.ba-pad-cell { cursor: pointer; }
 }
 .ba-demos button:hover { border-color: rgba(var(--fg-rgb), var(--hair)); color: var(--ink); }
 .ba-demos button.on { border-color: var(--accent); color: var(--accent); background: rgba(63, 154, 214, .1); }
+/* STM32 外设卡片：I2C1 + AT24C02 EEPROM 网格、USART1/2/3 状态 */
+.ba-periph {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 10px;
+  align-items: stretch;
+}
+.ba-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid rgba(var(--fg-rgb), var(--hair));
+  border-radius: var(--r-sm);
+  background: rgba(var(--fg-rgb), var(--fill));
+}
+.ba-card-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ba-card-t {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: var(--fs-1);
+  font-weight: 700;
+  letter-spacing: .02em;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.ba-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: var(--r-full);
+  background: var(--faint);
+  opacity: .5;
+  transition: background .15s, box-shadow .15s, opacity .15s;
+}
+.ba-dot.on { background: var(--accent); opacity: 1; box-shadow: 0 0 0 3px rgba(63, 154, 214, .16); }
+.ba-dot.busy { background: #e9ba60; opacity: 1; box-shadow: 0 0 0 3px rgba(233, 186, 96, .18); }
+.ba-chip-tag {
+  flex: none;
+  padding: 1px 7px;
+  border: 1px solid rgba(var(--fg-rgb), var(--hair));
+  border-radius: var(--r-full);
+  font-size: var(--fs-1);
+  line-height: 1.5;
+  color: var(--faint);
+  white-space: nowrap;
+}
+.ba-chip-tag.on { border-color: rgba(63, 154, 214, .45); color: var(--accent); background: rgba(63, 154, 214, .1); }
+.ba-i2c-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 10px;
+}
+.ba-i2c-meta span { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; min-width: 0; }
+.ba-i2c-meta i { flex: none; font-style: normal; font-size: var(--fs-1); color: var(--faint); }
+.ba-i2c-meta b {
+  min-width: 0;
+  font-family: var(--mono);
+  font-size: var(--fs-1);
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ba-ee {
+  display: grid;
+  grid-template-columns: 24px repeat(16, minmax(0, 1fr));
+  gap: 2px;
+  padding: 6px 4px;
+  border: 1px solid rgba(var(--fg-rgb), var(--hair));
+  border-radius: var(--r-xs);
+  background: rgba(0, 0, 0, .16);
+  overflow-x: auto;
+}
+.ba-ee-r {
+  padding-right: 2px;
+  font-family: var(--mono);
+  font-size: 8px;
+  line-height: 15px;
+  text-align: right;
+  color: var(--faint);
+  user-select: none;
+}
+.ba-ee-c {
+  min-width: 15px;
+  margin: 0;
+  padding: 0;
+  height: 15px;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: rgba(var(--fg-rgb), .035);
+  color: var(--faint);
+  font-family: var(--mono);
+  font-size: 8.5px;
+  font-weight: 600;
+  line-height: 13px;
+  letter-spacing: -.02em;
+  text-align: center;
+  cursor: pointer;
+  transition: background .1s, color .1s, border-color .1s;
+}
+.ba-ee-c:hover { border-color: rgba(var(--fg-rgb), var(--hair)); color: var(--ink); }
+.ba-ee-c.nz { color: var(--accent); background: rgba(63, 154, 214, .13); }
+.ba-ee-c.sel { border-color: var(--accent); color: var(--ink); }
+.ba-ee-c.hit { background: var(--accent); color: #fff; border-color: var(--accent); }
+.ba-ee-edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  font-size: var(--fs-1);
+  color: var(--faint);
+}
+.ba-ee-last { flex: 1 1 100%; font-family: var(--mono); font-size: var(--fs-1); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ba-ee-field { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.ba-ee-field input {
+  width: 30px;
+  padding: 2px 3px;
+  border: 1px solid rgba(var(--fg-rgb), var(--hair));
+  border-radius: var(--r-xs);
+  background: rgba(0, 0, 0, .18);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: var(--fs-1);
+  text-align: center;
+  text-transform: uppercase;
+}
+.ba-ee-field input:focus { outline: 1.5px solid var(--accent); outline-offset: 0; }
+.ba-mini-btn {
+  margin: 0;
+  padding: 2px 7px;
+  border: 1px solid rgba(var(--fg-rgb), var(--hair));
+  border-radius: var(--r-xs);
+  background: rgba(var(--fg-rgb), var(--fill));
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--fs-1);
+  cursor: pointer;
+}
+.ba-mini-btn:hover { color: var(--ink); border-color: var(--accent); }
+.ba-uarts { display: flex; flex-direction: column; gap: 4px; }
+.ba-uart-row {
+  display: grid;
+  grid-template-columns: 50px minmax(0, 1fr) auto auto;
+  align-items: baseline;
+  gap: 5px;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--r-xs);
+  background: rgba(var(--fg-rgb), .03);
+  font-family: var(--mono);
+  font-size: var(--fs-1);
+  color: var(--muted);
+  transition: border-color .15s, background .15s;
+}
+.ba-uart-row.on { border-color: rgba(63, 154, 214, .32); background: rgba(63, 154, 214, .08); }
+.ba-uart-row b { color: var(--ink); font-weight: 700; }
+.ba-uart-row span { color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ba-uart-row i { font-style: normal; color: var(--muted); white-space: nowrap; }
+.ba-uart-row em { font-style: normal; color: var(--muted); text-align: right; white-space: nowrap; }
+.ba-uart-note { margin: 8px 2px 0; color: var(--faint); font-size: var(--fs-1); line-height: 1.55; }
+.ba-pad-cell.i2c .ba-pad { box-shadow: 0 0 0 1.5px rgba(63, 154, 214, .65), var(--sh-1); }
+.ba-pad-cell.uart .ba-pad { box-shadow: 0 0 0 1.5px rgba(233, 186, 96, .55), var(--sh-1); }
 .ba-fw {
   display: flex;
   align-items: center;
@@ -5120,6 +5288,9 @@ body.arm-chip #circuit-arm-note { display: block; }
 @media (max-width: 900px) {
   #board-arm { inset: 8px 8px 6px; }
   .ba-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .ba-periph { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 620px) {
   .ba-pad-cell span { font-size: var(--fs-1); }

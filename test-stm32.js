@@ -226,6 +226,32 @@ function withVectors(reset, handler15) {
   ok(text === 'Hello STM32\r\n', '串口示例输出 Hello STM32，实际 ' + JSON.stringify(text));
   ok(h.usart1.brr === 0x271, '串口示例写入 BRR=0x271');
 
+  const i2cPkg = demo.buildI2c();
+  const iv = new STM32F103();
+  iv.load(i2cPkg.flash);
+  iv.run(260000);
+  ok(iv.cpu.error === null, 'I2C 示例固件执行无错误');
+  ok(iv.eepromData[0x10] === 0x5A, 'I2C 示例把 0x5A 写进 AT24C02 地址 0x10');
+  ok(iv.cpu.read32(0x20000000) === 0x5A, 'I2C 示例读回 0x5A 并存入 0x20000000');
+  ok(iv.board.led === true, 'I2C 示例读回一致后点亮 PC13');
+  ok(iv.i2cInfo().speedHz === 100000 && iv.i2cInfo().writes === 1 && iv.i2cInfo().reads === 1 &&
+    iv.i2cInfo().nacks === 0, 'I2C 示例：100 kHz，1 写 1 读 0 NACK');
+  ok(iv.board.faults.length === 0, 'I2C 示例没有未建模告警');
+
+  const uart23 = demo.buildUart2();
+  const uv = new STM32F103();
+  uv.load(uart23.flash);
+  uv.run(4000);
+  const u2text = uv.board.usartTx[2].map(function (x) { return String.fromCharCode(x.byte); }).join('');
+  const u3text = uv.board.usartTx[3].map(function (x) { return String.fromCharCode(x.byte); }).join('');
+  ok(uv.cpu.error === null, 'USART2/3 示例固件执行无错误');
+  ok(u2text === 'USART2 OK 115200\r\n' && u3text === 'USART3 OK 115200\r\n',
+    'USART2/3 分别输出自己的启动行');
+  ok(uv.board.tx.length === 0 && uv.board.txAll.length === u2text.length + u3text.length,
+    'USART2/3 的字节不混进 USART1 队列，txAll 汇总 36 字节');
+  ok(near(uv.usartBaud(2), 115200, 0.002) && near(uv.usartBaud(3), 115200, 0.002),
+    'USART2/3 在 36 MHz PCLK1、BRR=0x138 下约 115200');
+
   const y = demo.buildSystick();
   const s = new STM32F103();
   s.load(y.flash);
@@ -1101,6 +1127,118 @@ const SPI_CR1_562K = 0x374;
   ok(w.board.faults.length === 0, 'SPI 示例没有未建模告警');
 }
 
+/* ---------- I2C1 + 板载 AT24C02 ---------- */
+{
+  const RCC = 0x40021000;
+  const AFIO = 0x40010000;
+  const I2C1 = 0x40005400;
+  const st = new STM32F103();
+
+  st.write32(I2C1, 0x0401);
+  ok(st.i2c.cr1 === 0, 'I2C1 未开 APB1 时钟时写寄存器被忽略');
+  st.write32(RCC + 0x1C, 1 << 21);
+  ok(st.i2cClockOn(), 'RCC_APB1ENR bit21 打开 I2C1 时钟');
+  st.write32(I2C1 + 0x04, 8);
+  st.write32(I2C1 + 0x1C, 40);
+  st.write32(I2C1 + 0x20, 9);
+  st.write32(I2C1, 0x0401);
+  ok(st.i2cInfo().enabled, 'CR1.PE 置位后 I2C1 使能');
+  ok(near(st.i2cInfo().speedHz, 100000, 1e-9), 'CCR=40、PCLK1=8 MHz → 100 kHz');
+  const pins0 = st.i2cPins();
+  ok(pins0.scl[0] === 'B' && pins0.scl[1] === 6 && pins0.sda[0] === 'B' && pins0.sda[1] === 7,
+    '默认引脚 PB6=SCL、PB7=SDA');
+  st.write32(AFIO + 0x04, 2);
+  const pins1 = st.i2cPins();
+  ok(pins1.scl[1] === 8 && pins1.sda[1] === 9 && pins1.remap, 'AFIO_MAPR bit1 重映射到 PB8/PB9');
+  st.write32(AFIO + 0x04, 0);
+
+  /* START → 0xA0 → 字地址 0x20 → 0x3C → STOP */
+  st.write32(I2C1, 0x0501);
+  ok((st.read32(I2C1 + 0x14) & 1) === 1 && (st.read32(I2C1 + 0x18) & 3) === 3,
+    'START 后 SR1.SB=1、SR2.MSL/BUSY=1');
+  st.write32(I2C1 + 0x10, 0xA0);
+  let sr1 = st.read32(I2C1 + 0x14);
+  let sr2 = st.read32(I2C1 + 0x18);
+  ok((sr1 & 0x82) === 0x82 && (sr2 & 7) === 7, '写地址 0xA0 后 ADDR|TxE，TRA=1');
+  st.write32(I2C1 + 0x10, 0x20);
+  st.write32(I2C1 + 0x10, 0x3C);
+  ok(st.eepromData[0x20] === 0x3C, '写 0x20=0x3C 落到 AT24C02 存储单元');
+  st.write32(I2C1, 0x0601);
+  ok(st.i2cInfo().mode === 'idle' && !st.i2cInfo().busy, 'STOP 后总线回到空闲');
+
+  /* 1 ms 写周期里再次寻址 → NACK(AF=1) */
+  st.write32(I2C1, 0x0501);
+  st.write32(I2C1 + 0x10, 0xA0);
+  ok((st.read32(I2C1 + 0x14) & 0x0400) !== 0 && st.i2cInfo().nacks === 1,
+    '写周期内再次寻址收到 NACK（AF=1）');
+  st.write32(I2C1, 0x0601);
+  st.advance(Math.round(st.hclk() * 0.001) + 1);
+  ok(!st.i2cInfo().writeBusy, '等过 1 ms 后写周期结束');
+
+  /* 读回：START→0xA0→0x20→重复 START→0xA1→读 DR */
+  st.write32(I2C1, 0x0501);
+  st.write32(I2C1 + 0x10, 0xA0);
+  st.read32(I2C1 + 0x14);
+  st.read32(I2C1 + 0x18);
+  st.write32(I2C1 + 0x10, 0x20);
+  st.write32(I2C1, 0x0501);
+  ok((st.read32(I2C1 + 0x14) & 1) === 1, '重复 START 再置 SB');
+  st.write32(I2C1 + 0x10, 0xA1);
+  sr1 = st.read32(I2C1 + 0x14);
+  sr2 = st.read32(I2C1 + 0x18);
+  ok((sr1 & 0x42) === 0x42 && (sr2 & 5) === 1, '读地址 0xA1 后 ADDR|RxNE，TRA 清零');
+  st.write32(I2C1, 0x0001);
+  ok(st.read32(I2C1 + 0x10) === 0x3C, '读 DR 得到 0x3C');
+  st.write32(I2C1, 0x0201);
+  ok(st.i2cInfo().reads === 1 && st.i2cInfo().writes === 1, '读/写计数各为 1');
+
+  /* 不存在的地址 0x51 → NACK */
+  st.write32(I2C1, 0x0501);
+  st.write32(I2C1 + 0x10, 0xA2);
+  ok((st.read32(I2C1 + 0x14) & 0x0400) !== 0, '访问不存在的从机地址报 AF');
+  st.write32(I2C1, 0x0601);
+
+  st.reset();
+  ok(st.eepromData[0x20] === 0x3C, '复位后 AT24C02 存储保持（掉电保存语义）');
+  ok(st.i2cInfo().mode === 'idle' && !st.i2cInfo().busy, '复位清 I2C 总线状态');
+  st.i2cEepromWrite(0x30, 0xAB);
+  ok(st.i2cEepromRead(0x30) === 0xAB, '板级手动写 EEPROM 生效');
+  st.i2cEepromClear();
+  let allFf = true;
+  for (let k = 0; k < 256; k++) if (st.eepromData[k] !== 0xFF) allFf = false;
+  ok(allFf, '清空 EEPROM 后 256 字节全 0xFF');
+}
+
+/* ---------- USART2 / USART3 ---------- */
+{
+  const RCC = 0x40021000;
+  const U2 = 0x40004400;
+  const U3 = 0x40004800;
+  const st = new STM32F103();
+
+  st.write32(U2 + 0x08, 0x138);
+  ok(st.readUsart(2, 0x08) === 0, 'USART2 未开时钟时寄存器不可写');
+  st.write32(RCC + 0x1C, (1 << 17) | (1 << 18));
+  ok(st.usartClockOn(2) && st.usartClockOn(3), 'APB1ENR bit17/18 打开 USART2/3 时钟');
+  st.write32(U2 + 0x08, 0x138);
+  st.write32(U2 + 0x0C, 0x2008);
+  st.write32(U3 + 0x08, 0x138);
+  st.write32(U3 + 0x0C, 0x2008);
+  st.write32(U2 + 0x04, 0x55);
+  st.write32(U3 + 0x04, 0x66);
+  ok(st.board.usartTx[2].length === 1 && st.board.usartTx[2][0].byte === 0x55, 'USART2 发出 0x55');
+  ok(st.board.usartTx[3].length === 1 && st.board.usartTx[3][0].byte === 0x66, 'USART3 发出 0x66');
+  ok(st.board.tx.length === 0, 'USART2/3 不会混进 USART1 的 board.tx');
+  ok(st.board.txAll.length === 2 && st.board.txAll[0].port === 2 && st.board.txAll[1].port === 3,
+    'txAll 按端口记录 USART2/3 字节');
+  ok(st.usartTxCount(2) === 1 && st.usartTxCount(3) === 1, 'usartTxCount 分端口计数');
+  st.write32(U2 + 0x04, 0x77);
+  ok(st.board.usartTx[2].length === 2 && st.board.usartTx[3].length === 1, 'USART2 继续发不影响 USART3');
+  st.reset();
+  ok(st.board.usartTx[2].length === 0 && st.board.usartTx[3].length === 0 && st.board.txAll.length === 0,
+    '复位清空三路串口发送记录');
+}
+
 /* ---------- MDK-ARM 工程导出 ---------- */
 {
   const exp = require('./src/stm32-export.js');
@@ -1122,7 +1260,7 @@ const SPI_CR1_562K = 0x374;
   }
 
   const ids = exp.demoIds;
-  ok(ids.join(',') === 'blink,uart,systick,pwm,exti,adc,spi', '七个示例都能导出：' + ids.join(','));
+  ok(ids.join(',') === 'blink,uart,systick,pwm,exti,adc,spi,i2c,uart2', '九个示例都能导出：' + ids.join(','));
 
   const spi = exp.build('spi');
   ok(spi.base === 'stm32f103c8-spi', '工程名带示例后缀：' + spi.base);
@@ -1155,7 +1293,8 @@ const SPI_CR1_562K = 0x374;
   /* 头文件里的基址要和内核模型导出的常量一致，避免导出代码和仿真对不上 */
   const kern = require('./src/stm32f103.js');
   [['RCC', 'RCC_BASE'], ['GPIOA', 'GPIOA_BASE'], ['ADC1', 'ADC1_BASE'],
-   ['TIM2', 'TIM2_BASE'], ['EXTI', 'EXTI_BASE'], ['SPI1', 'SPI1_BASE']].forEach(function (pair) {
+   ['TIM2', 'TIM2_BASE'], ['EXTI', 'EXTI_BASE'], ['SPI1', 'SPI1_BASE'],
+   ['USART2', 'USART2_BASE'], ['USART3', 'USART3_BASE'], ['I2C1', 'I2C1_BASE']].forEach(function (pair) {
     const addr = kern[pair[1]];
     if (typeof addr !== 'number') return;
     const hex = '0x' + addr.toString(16).toUpperCase() + 'UL';
@@ -1172,7 +1311,7 @@ const SPI_CR1_562K = 0x374;
   ok(st.indexOf('DCD     SysTick_Handler') > 0, 'SysTick 向量就位');
 
   /* main.c：每个示例都要能自洽 —— 用到的大写标识符必须在头文件里有定义 */
-  const PREFIX = /^(RCC|GPIO|FLASH|AFIO|EXTI|TIM|ADC|USART|SPI|SYSTICK|NVIC)_[A-Z0-9_]+$/;
+  const PREFIX = /^(RCC|GPIO|FLASH|AFIO|EXTI|TIM|ADC|USART|SPI|I2C|SYSTICK|NVIC)_[A-Z0-9_]+$/;
   ids.forEach(function (id) {
     const b = exp.build(id);
     const main = b.files[1].content;
@@ -1220,6 +1359,24 @@ const SPI_CR1_562K = 0x374;
   ok(exti.indexOf('AFIO->EXTICR[0] = 0;') > 0, 'EXTI 把线 0 选到端口 A');
   ok(exti.indexOf('EXTI->RTSR') > 0 && exti.indexOf('EXTI->FTSR') > 0, 'EXTI 双边沿都开');
   ok(exti.indexOf('1UL << EXTI0_IRQn') > 0, 'EXTI 打开 IRQ 6');
+
+  const i2cMain = exp.build('i2c').files[1].content;
+  ok(i2cMain.indexOf('I2C1->CCR = I2C_CCR_STD_100K') > 0 && i2cMain.indexOf('I2C1->TRISE = I2C_TRISE_36MHZ') > 0,
+    'I2C 导出 100 kHz 标准模式（CCR/TRISE）');
+  ok(i2cMain.indexOf('I2C_CR1_PE | I2C_CR1_ACK | I2C_CR1_START') > 0 &&
+    i2cMain.indexOf('I2C_CR1_PE | I2C_CR1_ACK | I2C_CR1_STOP') > 0, 'I2C 导出 START/STOP 时序');
+  ok(i2cMain.indexOf('I2C_SR1_SB') > 0 && i2cMain.indexOf('I2C_SR1_ADDR') > 0 &&
+    i2cMain.indexOf('I2C_SR1_BTF') > 0 && i2cMain.indexOf('I2C_SR1_TXE') > 0, 'I2C 轮询 SB/ADDR/TXE/BTF');
+  ok(i2cMain.indexOf('I2C_EEPROM_ADDR') > 0 && i2cMain.indexOf('0x10') > 0 && i2cMain.indexOf('0x5A') > 0,
+    'I2C 示例读写 AT24C02 地址 0x10 的 0x5A');
+  ok(i2cMain.indexOf('I2C_CR1_PE;') > 0, 'I2C 读末字节前清 ACK');
+
+  const u23Main = exp.build('uart2').files[1].content;
+  ok(u23Main.indexOf('RCC_APB1ENR_USART2EN | RCC_APB1ENR_USART3EN') > 0, 'USART2/3 导出同时开两路时钟');
+  ok(u23Main.indexOf('GPIOA_CRL_USART2_AF') > 0 && u23Main.indexOf('GPIOB_CRH_USART3_AF') > 0,
+    'USART2/3 导出配 PA2 与 PB10 复用推挽');
+  ok(u23Main.indexOf('USART2->BRR = 0x138;') > 0 && u23Main.indexOf('USART3->BRR = 0x138;') > 0,
+    'USART2/3 导出 BRR=0x138（36 MHz / 115200）');
 
   /* 说明文档：不许出现厂商名（器件型号和工程格式必填字段之外） */
   ids.forEach(function (id) {

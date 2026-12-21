@@ -44,6 +44,9 @@
 
   var cells = null;
   var keyCells = [];
+  var eeCells = [];
+  var eeSelected = 0;
+  var eeSnap = '';
   var selected = '';
   var hooks = { onPick: null };
 
@@ -231,6 +234,157 @@
       addPad(pins, bp.key, hd.x + g.boot.pinOffset, hd.holes[bp.i], 'x', { bare: true });
     }
     buildKeys();
+    buildEe();
+  }
+
+  /* AT24C02 的 256 字节存成 16×16 网格：高亮非 0xFF 单元与最近一次总线访问 */
+  function buildEe() {
+    var host = $('ba-ee');
+    if (!host || host.childElementCount) return;
+    eeCells = [];
+    for (var row = 0; row < 16; row++) {
+      var rl = document.createElement('span');
+      rl.className = 'ba-ee-r';
+      rl.textContent = (row * 16).toString(16).toUpperCase();
+      if (rl.textContent.length < 2) rl.textContent = '0' + rl.textContent;
+      host.appendChild(rl);
+      for (var col = 0; col < 16; col++) {
+        var addr = row * 16 + col;
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'ba-ee-c';
+        btn.setAttribute('data-ee-addr', addr);
+        btn.setAttribute('aria-label', 'EEPROM 地址 0x' + addr.toString(16).toUpperCase().padStart(2, '0'));
+        btn.textContent = 'FF';
+        (function (a, el) {
+          el.addEventListener('click', function () {
+            eeSelected = a;
+            var addrIn = $('ba-ee-addr');
+            var valIn = $('ba-ee-val');
+            if (addrIn) addrIn.value = a.toString(16).toUpperCase().padStart(2, '0');
+            if (valIn && currentVm && currentVm.eepromData) {
+              valIn.value = currentVm.eepromData[a].toString(16).toUpperCase().padStart(2, '0');
+            }
+            eeSnap = '';
+            paintEe(currentVm);
+          });
+        })(addr, btn);
+        host.appendChild(btn);
+        eeCells.push(btn);
+      }
+    }
+  }
+
+  function paintEe(vm) {
+    if (!eeCells.length) return;
+    var data = vm && vm.eepromData;
+    var last = vm && vm.i2c ? vm.i2c.lastOp : null;
+    var hit = last && (last.kind === 'write' || last.kind === 'read' || last.kind === 'manual') ? last.addr : -1;
+    var snap = (data ? Array.prototype.join.call(data, ',') : '') + '|' + hit + '|' + eeSelected;
+    if (snap === eeSnap) return;
+    eeSnap = snap;
+    for (var i = 0; i < 256; i++) {
+      var v = data ? data[i] : 0xFF;
+      var el = eeCells[i];
+      var hex = v.toString(16).toUpperCase().padStart(2, '0');
+      if (el.textContent !== hex) el.textContent = hex;
+      el.classList.toggle('nz', v !== 0xFF);
+      el.classList.toggle('hit', i === hit);
+      el.classList.toggle('sel', i === eeSelected);
+    }
+  }
+
+  function fmtBaud(b) {
+    return b ? Math.round(b) + ' · 8N1' : '—';
+  }
+
+  function i2cModeText(info) {
+    if (!info.clock) return '时钟关';
+    if (!info.enabled) return '未使能';
+    if (info.writeBusy) return '写周期';
+    if (info.mode === 'addr') return '寻址中';
+    if (info.mode === 'tx') return '发送中';
+    if (info.mode === 'rx') return '接收中';
+    if (info.mode === 'err') return 'NACK 停机';
+    return '空闲';
+  }
+
+  /* I2C1 + AT24C02 卡片与 USART1/2/3 状态 */
+  function renderPeriph(vm) {
+    var info = vm && vm.i2cInfo ? vm.i2cInfo() : null;
+    if (!info) {
+      setText('ba-i2c-pins', 'PB6 / PB7');
+      setText('ba-i2c-speed', '—');
+      setText('ba-i2c-mode', '空闲');
+      setText('ba-i2c-cnt', '0 / 0 / 0');
+      setText('ba-i2c-tag', '未使能');
+      setText('ba-ee-last', '最近访问：—');
+      setText('ba-i2c-part', '0/256 已写');
+      var d0 = $('ba-i2c-dot'); if (d0) d0.className = 'ba-dot';
+      var ud = $('ba-uart-dot'); if (ud) ud.className = 'ba-dot';
+      var ut = $('ba-uart-tag'); if (ut) ut.textContent = '仅发送';
+      for (var k = 1; k <= 3; k++) {
+        setText('ba-u' + k + '-baud', '—');
+        setText('ba-u' + k + '-tx', '0 B');
+      }
+      var rows0 = document.querySelectorAll('#board-arm .ba-uart-row');
+      for (var r0 = 0; r0 < rows0.length; r0++) rows0[r0].classList.remove('on');
+      paintEe(null);
+      return;
+    }
+
+    var mode = i2cModeText(info);
+    setText('ba-i2c-pins', info.scl + ' / ' + info.sda + (info.remap ? ' · 重映射' : ''));
+    var sp = info.speedHz
+      ? (info.speedHz >= 1000 ? (info.speedHz / 1000).toFixed(0) + ' kHz' : Math.round(info.speedHz) + ' Hz')
+        + (info.standard ? ' 标准' : ' 快速')
+      : '—';
+    setText('ba-i2c-speed', sp);
+    setText('ba-i2c-mode', mode);
+    setText('ba-i2c-cnt', info.writes + ' / ' + info.reads + ' / ' + info.nacks);
+    var tag = $('ba-i2c-tag');
+    if (tag) {
+      tag.textContent = mode;
+      tag.classList.toggle('on', info.enabled && !info.writeBusy);
+    }
+    var dot = $('ba-i2c-dot');
+    if (dot) dot.className = 'ba-dot' + (info.enabled ? (info.writeBusy || info.busy ? ' busy' : ' on') : '');
+
+    var nonFf = 0;
+    for (var i = 0; i < 256; i++) {
+      if (vm.eepromData[i] !== 0xFF) nonFf++;
+    }
+    setText('ba-i2c-part', nonFf + '/256 已写');
+
+    var lo = info.lastOp;
+    var lastText = '最近访问：—';
+    if (lo) {
+      var ah = (lo.addr & 0xFF).toString(16).toUpperCase().padStart(2, '0');
+      var vh = lo.value === null || lo.value === undefined ? '' : ' = 0x' + (lo.value & 0xFF).toString(16).toUpperCase().padStart(2, '0');
+      var kind = lo.kind === 'write' ? '总线写' : (lo.kind === 'read' ? '总线读' : (lo.kind === 'manual' ? '手动写入' : (lo.kind === 'word' ? '字地址' : (lo.kind === 'clear' ? '清空' : (lo.kind === 'nack-w' ? '写地址 NACK' : (lo.kind === 'nack-r' ? '读地址 NACK' : lo.kind))))));
+      lastText = '最近访问：' + kind + ' 0x' + ah + vh;
+    }
+    setText('ba-ee-last', lastText);
+    paintEe(vm);
+
+    var portsOn = 0;
+    for (var n = 1; n <= 3; n++) {
+      var u = vm.usartInfo(n);
+      if (u.enabled) portsOn++;
+      setText('ba-u' + n + '-baud', u.baud ? Math.round(u.baud) + ' 8N1' : '—');
+      setText('ba-u' + n + '-tx', u.txCount + ' B');
+      if (n === 1) setText('ba-baud', fmtBaud(u.baud));
+      if (n === 2) setText('ba-baud2', fmtBaud(u.baud));
+      if (n === 3) setText('ba-baud3', fmtBaud(u.baud));
+    }
+    var rows = document.querySelectorAll('#board-arm .ba-uart-row');
+    for (var r = 0; r < rows.length; r++) {
+      var un = Number(rows[r].getAttribute('data-ba-uart')) || (r + 1);
+      rows[r].classList.toggle('on', !!vm.usartInfo(un).enabled);
+    }
+    var udot = $('ba-uart-dot');
+    if (udot) udot.className = 'ba-dot' + (portsOn ? ' on' : '');
+    setText('ba-uart-tag', portsOn ? portsOn + ' 路使能' : '仅发送');
   }
 
   /* 按键状态一律从内核读，点击区只是把手势转成 press/release */
@@ -289,6 +443,13 @@
       B: vm.readGpio('B', 0x08),
       C: vm.readGpio('C', 0x08)
     };
+    var i2c = vm.i2cInfo ? vm.i2cInfo() : null;
+    var i2cOn = i2c && i2c.enabled;
+    var uartTx = {};
+    for (var un = 1; un <= 3; un++) {
+      var ui = vm.usartInfo ? vm.usartInfo(un) : null;
+      if (ui && ui.enabled) uartTx[ui.pins.tx[0] + ui.pins.tx[1]] = un;
+    }
     for (var i = 0; i < cells.length; i++) {
       var cell = cells[i];
       var key = cell.getAttribute('data-pin');
@@ -303,8 +464,12 @@
       var pw = map[key];
       var sampling = key === adcKey;
       var spi = spiRoleOf(vm, port, pin);
+      var isI2c = !!i2cOn && ((i2c.pins.scl[0] === port && i2c.pins.scl[1] === pin) ||
+        (i2c.pins.sda[0] === port && i2c.pins.sda[1] === pin));
       cell.classList.toggle('ana', sampling);
       cell.classList.toggle('spi', !!spi && !sampling);
+      cell.classList.toggle('i2c', isI2c);
+      cell.classList.toggle('uart', !!uartTx[key]);
       bar.className = 'ba-pin-bar' + (sampling ? ' adc' : '');
       if (sampling) {
         bar.style.height = (adc.mv / 33).toFixed(1) + '%';
@@ -353,6 +518,17 @@
     }
     var role = spiRoleOf(vm, port, pin);
     if (role) text += ' · ' + role;
+    var i2c = vm.i2cInfo ? vm.i2cInfo() : null;
+    if (i2c && i2c.enabled) {
+      if (i2c.pins.scl[0] === port && i2c.pins.scl[1] === pin) text += ' · I2C1_SCL → AT24C02';
+      if (i2c.pins.sda[0] === port && i2c.pins.sda[1] === pin) text += ' · I2C1_SDA → AT24C02';
+    }
+    for (var un = 1; un <= 3; un++) {
+      var ui = vm.usartInfo ? vm.usartInfo(un) : null;
+      if (ui && ui.enabled && ui.pins.tx[0] === port && ui.pins.tx[1] === pin) {
+        text += ' · ' + ui.name + '_TX';
+      }
+    }
     box.textContent = text;
   }
 
@@ -369,6 +545,8 @@
     setText('ba-tx', '');
     setText('ba-state', vm && vm.cpu.error ? '出错停机' : (st.running ? '运行中' : '已暂停'));
     setText('ba-baud', '—');
+    setText('ba-baud2', '—');
+    setText('ba-baud3', '—');
     setText('ba-led-state', '熄灭');
     setText('ba-key-state', st.key ? '按下' : '未按下');
     setText('ba-tree', 'HSI 8 MHz（复位默认）');
@@ -387,6 +565,7 @@
       var empty = $('ba-detail');
       if (empty) empty.textContent = '点引脚看配置与电平。';
       paintKeys(null);
+      renderPeriph(null);
       return;
     }
 
@@ -401,7 +580,7 @@
     setText('ba-cycles', fmt(vm.cycles));
     setText('ba-time', (vm.cycles / vm.hclk() * 1000).toFixed(2) + ' ms');
     setText('ba-irq', fmt(vm.interrupts || 0));
-    setText('ba-tx', fmt(vm.board.tx.length) + ' B');
+    setText('ba-tx', fmt(vm.board.txAll ? vm.board.txAll.length : vm.board.tx.length) + ' B');
 
     if (led) led.classList.toggle('on', !!vm.board.led);
     setText('ba-led-state', vm.board.led ? '点亮' : '熄灭');
@@ -411,6 +590,7 @@
     var baud = vm.usart1Baud();
     setText('ba-baud', baud ? Math.round(baud) + ' · 8N1' : '—');
 
+    renderPeriph(vm);
     renderPins();
     logTail(vm, st.hint);
   }
@@ -424,10 +604,30 @@
   function logTail(vm, hint) {
     var box = $('ba-log');
     if (!box || !vm) return;
-    var text = vm.board.tx.map(function (x) {
-      return String.fromCharCode(x.byte);
-    }).join('');
-    if (text.length > 1200) text = text.slice(-1200);
+    var groups = { 1: [], 2: [], 3: [] };
+    if (vm.board.txAll && vm.board.txAll.length) {
+      for (var i = 0; i < vm.board.txAll.length; i++) {
+        var it = vm.board.txAll[i];
+        if (groups[it.port]) groups[it.port].push(String.fromCharCode(it.byte));
+      }
+    } else {
+      groups[1] = vm.board.tx.map(function (x) { return String.fromCharCode(x.byte); });
+    }
+    var multi = groups[2].length > 0 || groups[3].length > 0;
+    var text;
+    if (multi) {
+      var parts = [];
+      for (var n = 1; n <= 3; n++) {
+        if (!groups[n].length) continue;
+        var s = groups[n].join('');
+        if (s.length > 500) s = s.slice(-500);
+        parts.push('[USART' + n + '] ' + s.replace(/\r?\n$/, ''));
+      }
+      text = parts.join('\n');
+    } else {
+      text = groups[1].join('');
+      if (text.length > 1200) text = text.slice(-1200);
+    }
     var faults = vm.board.faults.length ? '\n\n[告警] ' + vm.board.faults.join('\n[告警] ') : '';
     box.textContent = (hint || '') + (text ? '\n\n' + text : '') + faults;
     box.scrollTop = box.scrollHeight;
@@ -476,6 +676,18 @@
     setRunning: setRunning,
     setDemo: setDemo,
     setFirmware: setFirmware,
-    log: log
+    log: log,
+    eeSelected: function () { return eeSelected; },
+    selectEe: function (addr) {
+      eeSelected = addr & 0xFF;
+      eeSnap = '';
+      var addrIn = $('ba-ee-addr');
+      var valIn = $('ba-ee-val');
+      if (addrIn) addrIn.value = eeSelected.toString(16).toUpperCase().padStart(2, '0');
+      if (valIn && currentVm && currentVm.eepromData) {
+        valIn.value = currentVm.eepromData[eeSelected].toString(16).toUpperCase().padStart(2, '0');
+      }
+      paintEe(currentVm);
+    }
   };
 });
