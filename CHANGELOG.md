@@ -1,5 +1,34 @@
 # 更新记录
 
+## 2.3.35 — 2026-12-21（STC 三颗芯片 ADC 转换时序与虚拟 SPI Flash 协议补齐）
+
+这一版把三颗 STC 芯片之前只做“下一拍完成”的 ADC 转换时间按手册分档：STC12/STC15 按 `SPEED1:0` 等 540/360/180/90 个系统时钟，STC8 按 `ADCCFG.SPEED[3:0]` 等 32～512 个系统时钟；同时把虚拟 GD25Q80 Flash 的写使能、状态位、页回绕、芯片擦除、SR2 与唯一 ID 补齐。
+
+### ADC 转换时序
+
+- `src/vm.js` 三颗 STC 芯片的 `adc` 配置新增 `speedClocks`：STC15/STC12 为 `[540, 360, 180, 90]`（`ADC_CONTR` 的 SPEED1:0 = 00/01/10/11）；STC8 为 `ADCCFG.SPEED[3:0]` 对应的 `(SPEED+1)×32` 个系统时钟（32、64、…、512）。
+- `serviceAdc()` 改为记录 `START` 置位时刻，按 `转换时钟 / SYSclk` 等待到点后再写 `ADC_RES/ADC_RESL`、置 `ADC_FLAG`、清 `ADC_START` 并触发中断 5；语句节拍为 5 µs 粒度（例如 12 MHz 下 540 时钟档 45 µs、90 时钟档 7.5 µs）。
+- 新增 `adcSpeedInfo()` 与 `adcInfo()`：返回当前档位 `speed`、`clocks`、`us`，以及 `pending`、`started`、`done`、`lastUs`；复位清空统计。
+- 板级「片内 ADC」卡片底部说明追加当前档位的转换耗时，例如 `10 位 · 与矩阵键盘共用 P1 · 45.0 µs/540 时钟`、STC8 的 `… · 42.7 µs/512 时钟`；同时修复 `.dev-range` 的 `display:grid` 覆盖 `hidden` 属性导致 STC15/STC12 8 路芯片多显示 8 行空滑杆的问题（`.dev-range[hidden]{display:none}`）。
+
+### 虚拟 SPI Flash（GD25Q80 风格，64 KB 模型）
+
+- 修正状态寄存器语义：`SR1.bit0` 为 BUSY（瞬时模型恒 0）、`SR1.bit1` 为 WEL；`WREN` 置 WEL、`WRDI` 清 WEL。
+- 页编程（`0x02`）、扇区擦除（`0x20/0xD8`）和新增的芯片擦除（`0xC7/0x60`）都要求先 `WREN`；没有 WEL 时命令被忽略。操作结束后在 CS 上升沿（`spiCsHigh`）自动清 WEL，只发 `WREN` 就拉高 CS 时 WEL 保留。
+- 页编程地址在所属 256 字节页内回绕（写满页尾回到页首覆盖，不再线性跨页）；扇区擦除仍为 4 KB，新增整片擦除把 64 KB 全部填回 `0xFF` 并记录 `chipErases`。
+- 新增命令：`0x35` RDSR2、`0x31` WRSR2（保存 SR2 字节）、`0x4B` 读 8 字节唯一 ID（4 个哑字节后返回 `5A A5 12 34 56 78 9A BC`）；`0x01` WRSR 保留 WEL、保存 BP/TB/SEC/SRP 保护位（仅保存，不阻断写入）。
+- 新增 `hw.spiFlashInfo()` 返回 `status/status2/wel/uid/chipErases`；板级 SPI Flash 卡片新增 `SR1 xx · SR2 xx · WEL x` 与 `UID 5A A5 12 34 56 78 9A BC` 状态行，备注追加 `WEL` 与整片擦除次数。
+- 仍未建模：写保护位对实际写入/擦除的阻断、真实页编程/擦除时间、掉电释放、四线 QSPI 与 Flash 内容的 `localStorage` 持久化。
+
+### 验收
+
+- `python build.py`：`index.html` 2077.4 KB、`hardware.html` 813.9 KB；`npm run lint` 通过。
+- `node test-chip.js`：**171 通过 / 0 失败**（新增 SPEED1:0 四档映射、540/90 时钟实测耗时、SPI Flash WEL/SR1/页回绕/UID/SR2/整片擦除断言）。
+- `node test-chip12.js`：**122 通过 / 0 失败**（新增 STC12 ADC 四档与转换耗时断言）。
+- `node test-chip8.js`：**239 通过 / 0 失败**（新增 ADCCFG.SPEED 32～512 时钟映射与最慢/最快档实测差值断言）。
+- 浏览器验收：`check-adc-pwm-ui.js` 12 项、`check-uart2-spi-ui.js` 29 项、`check-stc15-batch3-ui.js` 19 项、`check-chip8-ui.js` 99 项、`check-i18n-ui.js` 全过。
+- `sw.js` 缓存版本 `c51lab-v85`。
+
 ## 2.3.34 — 2026-12-21（STM32 板载 DS18B20 单总线温度、DHT11 温湿度与位测试修正）
 
 这一版把板上最后两类常用器件接进仿真：PC14 的 DS18B20（1-Wire 复位/存在脉冲、0xCC/0x44/0xBE 指令、9 字节暂存器与 CRC8）和 PC15 的 DHT11（20 ms 起始、40 位响应时序、校验字节），环境温湿度由面板滑杆控制；内置示例从 14 个增至 16 个。

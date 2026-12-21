@@ -190,6 +190,42 @@ ok(adcIsr.error === null && adcIsr.globals.g >= 2,
 ok(adcIsr.sfr.ADC_RES === 0x80, '512 在 ADRJ=0 下 RES=0x80，实际 0x'
   + adcIsr.sfr.ADC_RES.toString(16));
 
+/* 13a. ADC 转换时间按 SPEED1:0 分档：540/360/180/90 个系统时钟 */
+{
+  const probe = new C51.VM('void main() { }', C51HW.createHardware(), null, 'stc15f2k60s2');
+  const clocks = [0x88, 0xA8, 0xC8, 0xE8].map(function (v) {
+    probe.sfr.ADC_CONTR = v;
+    return probe.adcSpeedInfo().clocks;
+  });
+  ok(clocks.join(',') === '540,360,180,90',
+    'STC15 SPEED1:0=00/01/10/11 对应 540/360/180/90 时钟，实际 ' + clocks.join('/'));
+  probe.sfr.ADC_CONTR = 0x88;
+  ok(Math.abs(probe.adcSpeedInfo().us - 45) < 0.01, '12MHz 下 540 时钟 = 45µs');
+  probe.sfr.ADC_CONTR = 0xE8;
+  ok(Math.abs(probe.adcSpeedInfo().us - 7.5) < 0.01, '12MHz 下 90 时钟 = 7.5µs');
+}
+function adcFinishVm(code) {
+  const hw = { onPortWrite() {}, readPort(p, v) { return v; }, service() {}, syncAll() {}, adcRead() { return 512; } };
+  const vm = new C51.VM(code, hw, null, 'stc15f2k60s2');
+  while (!(vm.sfr.ADC_CONTR & 0x10) && vm.vtime < 2 && !vm.error) vm.pump(20000, 0.001);
+  return vm;
+}
+{
+  const mk = function (ctrl) {
+    return ['#include <REGX52.H>', 'void main() {', '  P1ASF = 0x01;',
+      '  ADC_CONTR = 0x' + ctrl.toString(16).toUpperCase() + ';',
+      '  while (!(ADC_CONTR & 0x10));', '  while (1) { }', '}'].join('\n');
+  };
+  const slow = adcFinishVm(mk(0x88));   /* 540 时钟 = 45µs */
+  const fast = adcFinishVm(mk(0xE8));   /* 90 时钟 = 7.5µs */
+  ok(slow.adcInfo().done === 1 && Math.abs(slow.adcInfo().lastUs - 45) <= 10,
+    '540 时钟档耗时约 45µs（语句节拍量化），实际 ' + slow.adcInfo().lastUs.toFixed(1) + 'µs');
+  ok(fast.adcInfo().done === 1 && fast.adcInfo().lastUs >= 7 && fast.adcInfo().lastUs <= 20,
+    '90 时钟档耗时约 7.5µs，实际 ' + fast.adcInfo().lastUs.toFixed(1) + 'µs');
+  ok(slow.vtime - fast.vtime > 0.02,
+    '慢档比快档多等待约 37.5µs，实测差值 ' + ((slow.vtime - fast.vtime) * 1000).toFixed(1) + 'µs');
+}
+
 /* ---------- STC15 PCA / PWM ---------- */
 function paoPwm(code, ms) {
   const seen = [];
@@ -627,6 +663,55 @@ ok(spiWr.vm.globals.got === 0x5A, '页编程后读回 0x5A，实际 0x'
   + Number(spiWr.vm.globals.got || 0).toString(16));
 ok(spiWr.hw.spiFlashHex(0, 1) === '5A', '虚拟 Flash 首字节变成 5A，实际 ' + spiWr.hw.spiFlashHex(0, 1));
 ok(spiWr.hw.spiFlashWrites() >= 1, '虚拟 Flash 记录到至少 1 次写');
+
+/* 25a. SPI Flash 协议补齐：WEL、页回绕、UID、SR2、整片擦除 */
+{
+  const hw = C51HW.createHardware();
+  hw.spiClear();
+  hw.spiCsHigh();
+  /* 没有 WREN 时页编程被忽略 */
+  hw.spiTransfer(0x02); hw.spiTransfer(0x00); hw.spiTransfer(0x00); hw.spiTransfer(0x00);
+  hw.spiTransfer(0x11); hw.spiCsHigh();
+  ok(hw.spiFlashHex(0, 1) === 'FF', '没有 WREN 时 PAGE PROGRAM 被忽略');
+  /* WREN 后 RDSR：WEL=bit1，BUSY=bit0 恒 0 */
+  hw.spiTransfer(0x06); hw.spiCsHigh();
+  hw.spiTransfer(0x05);
+  const sr1 = hw.spiTransfer(0x00); hw.spiCsHigh();
+  ok(sr1 === 0x02, 'WREN 后 RDSR=0x02（WEL=1、BUSY=0），实际 0x' + sr1.toString(16).toUpperCase());
+  /* 从 0x00FE 开始写 4 字节：在 256 字节页内回绕到 0x0000/0x0001 */
+  hw.spiTransfer(0x06); hw.spiCsHigh();
+  hw.spiTransfer(0x02); hw.spiTransfer(0x00); hw.spiTransfer(0x00); hw.spiTransfer(0xFE);
+  hw.spiTransfer(0x11); hw.spiTransfer(0x22); hw.spiTransfer(0x33); hw.spiTransfer(0x44);
+  hw.spiCsHigh();
+  ok(hw.spiFlashHex(0xFE, 2) === '11 22' && hw.spiFlashHex(0, 2) === '33 44',
+    '页编程在 256 字节页内回绕（FE/FF/00/01），实际 ' + hw.spiFlashHex(0xFE, 2) + ' / ' + hw.spiFlashHex(0, 2));
+  ok(hw.spiFlashInfo().wel === false, '页编程结束后 CS 拉高，WEL 自动清零');
+  /* 读唯一 ID：0x4B + 4 个哑字节 + 8 字节 UID */
+  hw.spiTransfer(0x4B);
+  for (let i = 0; i < 4; i++) hw.spiTransfer(0x00);
+  const uid = [];
+  for (let i = 0; i < 8; i++) uid.push(hw.spiTransfer(0x00));
+  hw.spiCsHigh();
+  ok(uid.map(function (x) { return x.toString(16).toUpperCase(); }).join(' ') === '5A A5 12 34 56 78 9A BC',
+    '0x4B 读到 8 字节唯一 ID 5A A5 12 34 56 78 9A BC');
+  /* SR2：WRSR2 写、RDSR2 读 */
+  hw.spiTransfer(0x31); hw.spiTransfer(0x5A); hw.spiCsHigh();
+  hw.spiTransfer(0x35);
+  const sr2 = hw.spiTransfer(0x00); hw.spiCsHigh();
+  ok(sr2 === 0x5A && hw.spiFlashInfo().status2 === 0x5A, 'WRSR2/RDSR2 回读 SR2=0x5A');
+  /* 写入 0x1234 后验证：无 WREN 的整片擦除无效；WREN+C7 整片擦除 */
+  hw.spiTransfer(0x06); hw.spiCsHigh();
+  hw.spiTransfer(0x02); hw.spiTransfer(0x00); hw.spiTransfer(0x12); hw.spiTransfer(0x34);
+  hw.spiTransfer(0xAB); hw.spiCsHigh();
+  ok(hw.spiFlashHex(0x1234, 1) === 'AB', '页编程把 0xAB 写入 0x1234');
+  hw.spiTransfer(0xC7); hw.spiCsHigh();
+  ok(hw.spiFlashHex(0x1234, 1) === 'AB' && hw.spiFlashInfo().chipErases === 0,
+    '没有 WREN 时芯片擦除 0xC7 被忽略');
+  hw.spiTransfer(0x06); hw.spiCsHigh();
+  hw.spiTransfer(0xC7); hw.spiCsHigh();
+  ok(hw.spiFlashHex(0x1234, 1) === 'FF' && hw.spiFlashHex(0, 2) === 'FF FF'
+    && hw.spiFlashInfo().chipErases === 1, 'WREN + 0xC7 整片擦除全部填回 FF');
+}
 
 /* 26. SPI 引脚组：P_SW1.3:2 选三组，11 无效 */
 const spiPinVm = new C51.VM('void main() { }', C51HW.createHardware(), null, 'stc15f2k60s2');

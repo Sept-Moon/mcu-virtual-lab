@@ -2532,6 +2532,7 @@ html.ios .dev-btn-grid .ghost:hover { border-color: rgba(63, 154, 214, .45); bac
   display: grid; grid-template-columns: 44px minmax(0, 1fr) 50px;
   align-items: center; gap: 8px; margin: 8px 0; font-size: var(--fs-3); color: rgba(var(--fg-rgb), var(--a-2));
 }
+.dev-range[hidden] { display: none; }
 .dev-range > span { white-space: nowrap; }
 .dev-range input[type="range"] {
   width: 100%; height: 16px; margin: 0; appearance: none; -webkit-appearance: none;
@@ -6059,6 +6060,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <div class="dev-meta"><span>SS <b id="spi-ss">P1.2</b></span><span>MOSI <b id="spi-mosi">P1.3</b></span><span>MISO <b id="spi-miso">P1.4</b></span><span>SCLK <b id="spi-sclk">P1.5</b></span></div>
               <pre id="spi-hex" class="dev-hex">FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF</pre>
               <div class="dev-row"><span class="dev-note" id="spi-note">JEDEC EF 40 18 · 写 0 次</span><button id="btn-spi-clear" class="ghost" type="button">擦除</button></div>
+              <div class="dev-meta"><span id="spi-status">SR1 00 · SR2 00 · WEL 0</span><span id="spi-uid">UID 5A A5 12 34 56 78 9A BC</span></div>
               <div class="dev-meta"><span id="spi-timing">主机 · CPOL=0 CPHA=0</span><span id="spi-wcol">WCOL=0</span><span id="spi-rx">RX 0/2</span><span id="spi-slave-rx">从机收 —</span></div>
               <div class="dev-row dev-uart-row">
                 <input id="spi-master-tx" class="serial-tx" type="text" placeholder="主机发一字节（从机模式）" />
@@ -8927,8 +8929,10 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
       speedDiv: [4, 8, 16, 32]
     },
     /* 8 通道 10 位 ADC：转换由 ADC_CONTR 的 POWER/START 触发，
-       结果按 CLK_DIV.ADRJ 分装到 ADC_RES / ADC_RESL，结束时 FLAG 置 1。 */
-    adc: { channels: 8, vec: 5, pins: 'P1.0~P1.7', adrjReg: 'CLK_DIV', adrjBit: 0x20 },
+       结果按 CLK_DIV.ADRJ 分装到 ADC_RES / ADC_RESL，结束时 FLAG 置 1。
+       SPEED1:0 = 00/01/10/11 对应 540/360/180/90 个系统时钟。 */
+    adc: { channels: 8, vec: 5, pins: 'P1.0~P1.7', adrjReg: 'CLK_DIV', adrjBit: 0x20,
+           speedShift: 5, speedMask: 3, speedClocks: [540, 360, 180, 90] },
     /* 3 个 CCP 模块：8 位 PWM、16 位捕获、ECOM+MAT 比较/软件定时器。
        P_SW1.CCP_S1:CCP_S0 选三组引脚，11 无效；默认 00：
        CCP0=P1.1，CCP1=P1.0，CCP2=P3.7；注意 P1.0/P1.1 与 ADC0/ADC1 复用。 */
@@ -9059,8 +9063,10 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
       switchReg: 'AUXR1', switchMask: 0x20, switchShift: 5,
       speedDiv: [4, 8, 16, 32]
     },
-    /* 8 通道 10 位 ADC，结果对齐由 AUXR1.2（ADRJ）决定。 */
-    adc: { channels: 8, vec: 5, pins: 'P1.0~P1.7', adrjReg: 'AUXR1', adrjBit: 0x04 },
+    /* 8 通道 10 位 ADC，结果对齐由 AUXR1.2（ADRJ）决定；
+       SPEED1:0 与 STC15 相同：540/360/180/90 个系统时钟。 */
+    adc: { channels: 8, vec: 5, pins: 'P1.0~P1.7', adrjReg: 'AUXR1', adrjBit: 0x04,
+           speedShift: 5, speedMask: 3, speedClocks: [540, 360, 180, 90] },
     /* PCA：2 个模块，默认 CCP0=P1.3、CCP1=P1.4；AUXR1.PCA_P4=1
        时 ECI/CCP0/CCP1 整组切到 P4.1/P4.2/P4.3；固定 9 位 PWM。
        CPS 时钟选择与 STC15 不同：010=T0 溢出，011=ECI，100=SYSclk/1。 */
@@ -9268,6 +9274,10 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
       chMask: 0x0F,
       alignReg: 'ADCCFG',
       alignBit: 0x20,
+      /* ADCCFG.SPEED[3:0]：转换时间 = (SPEED+1)×32 个系统时钟
+         （SPEED=0 最快 32 时钟，SPEED=15 最慢 512 时钟）。 */
+      speedReg: 'ADCCFG', speedShift: 0, speedMask: 0x0F,
+      speedClocks: [32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448, 480, 512],
       /* 通道 15 不是引脚，是片内 REFV（手册标称 1.344 V，实测 1.34~1.35 V）；
          按虚拟板 5.00 V 供电换算成 12 位码值，滑杆对它无效。 */
       internalRefCh: 15,
@@ -9499,7 +9509,7 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
        之后清 ET0 或 EA 都不能再关掉它。 */
     this.t0Mode3Nmi = false;
     /* ADC 一次转换要跨过至少一个语句节拍，轮询 ADC_FLAG 的写法才跑得通 */
-    this.adc = { pending: false, hinted: {} };
+    this.adc = { pending: false, hinted: {}, startAt: 0, started: 0, done: 0, lastUs: 0 };
     /* PCA：last 用于把虚拟时间换成 PCA 计数，frac 存不足一拍的零头。
        mods 记录每个模块上次通知给界面的占空比/引脚，避免每 tick 重复回调。
        CCF0~2 直接存在 CCON 里，和真芯片一样由程序写 0 清除。 */
@@ -10491,13 +10501,34 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     }
   };
 
-  /* ---------------- STC15 / STC12 ADC ----------------
-     ADC_CONTR：B7 POWER / B6 SPEED1 / B5 SPEED0 / B4 FLAG / B3 START / B2..0 CHS。
-     写 START=1 后，下一个语句节拍完成一次转换：按 ADRJ 把 10 位结果
-     分装进 ADC_RES / ADC_RESL，置 FLAG、清 START；开了 EADC+EA 就转中断 5。
-     ADRJ 的位置随芯片不同：STC15 在 CLK_DIV.5，STC12 在 AUXR1.2。
-     转换时间没有按 SPEED 精确建模——教学代码都是轮询 FLAG 或等中断。
+  /* ---------------- STC15 / STC12 / STC8 ADC ----------------
+     STC15/STC12：ADC_CONTR B7 POWER / B6 SPEED1 / B5 SPEED0 / B4 FLAG / B3 START / B2..0 CHS；
+     SPEED1:0 = 00/01/10/11 对应 540/360/180/90 个系统时钟。
+     STC8：ADC_CONTR B7 POWER / B6 START / B5 FLAG / B3..0 CHS；ADCCFG.SPEED[3:0]
+     对应 (SPEED+1)×32 个系统时钟（32~512）。
+     写 START=1 后按上述转换时间等待，到点把 10/12 位结果按对齐位分装进
+     ADC_RES / ADC_RESL，置 FLAG、清 START；开了 EADC+EA 就转中断 5。
+     ADRJ / RESFMT 的位置随芯片不同：STC15 在 CLK_DIV.5，STC12 在 AUXR1.2，
+     STC8 在 ADCCFG.5。
   ------------------------------------------------------------------ */
+  VM.prototype.adcSpeedInfo = function () {
+    var cfg = this.core.adc;
+    if (!cfg || !cfg.speedClocks) return null;
+    var reg = cfg.speedReg ? (this.sfr[cfg.speedReg] || 0) : (this.sfr.ADC_CONTR || 0);
+    var idx = (reg >> (cfg.speedShift || 0)) & (cfg.speedMask || 0);
+    var clocks = cfg.speedClocks[idx] || 0;
+    var hz = this.core.clockHz || 12000000;
+    return { speed: idx, clocks: clocks, us: clocks / hz * 1e6 };
+  };
+  VM.prototype.adcInfo = function () {
+    return {
+      pending: !!(this.adc && this.adc.pending),
+      speed: this.adcSpeedInfo(),
+      started: this.adc ? this.adc.started : 0,
+      done: this.adc ? this.adc.done : 0,
+      lastUs: this.adc ? this.adc.lastUs : 0
+    };
+  };
   /* 某一路 ADC 当前该出什么码值：普通通道取滑杆电压，内部基准通道
      （STC8 的 15）按 REFV/Vcc 折算，滑杆对它无效。 */
   VM.prototype.adcRawOf = function (ch) {
@@ -10528,7 +10559,17 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     var bits = cfg.bits || 10;
     if (!(s.ADC_CONTR & powerBit)) { this.adc.pending = false; return; }
     if (!(s.ADC_CONTR & startBit)) { this.adc.pending = false; return; }
-    if (!this.adc.pending) { this.adc.pending = true; return; }
+    var speed = this.adcSpeedInfo();
+    if (!this.adc.pending) {
+      /* 新一次转换：记录启动时刻；没有速度表的芯片（旧配置）保持下一拍完成 */
+      this.adc.pending = true;
+      this.adc.startAt = this.vtime;
+      this.adc.started++;
+      if (speed) return;
+    } else if (speed) {
+      var elapsedUs = (this.vtime - this.adc.startAt) * 1000;
+      if (elapsedUs + 1e-6 < speed.us) return;
+    }
     var ch = s.ADC_CONTR & chMask;
     if (cfg.asfReg && !(s[cfg.asfReg] & (1 << ch)) && !this.adc.hinted[ch]) {
       this.adc.hinted[ch] = true;
@@ -10563,6 +10604,8 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
       s.ADC_RESL = raw & 0x03;
     }
     s.ADC_CONTR = (s.ADC_CONTR & ~startBit) | flagBit;
+    this.adc.lastUs = Math.max(0, (this.vtime - this.adc.startAt) * 1000);
+    this.adc.done++;
     this.adc.pending = false;
     var f = this.isr[cfg.vec || 5], ie = s.IE;
     if ((ie & 0x80) && (ie & 0x20) && f && !this.inIsr) {
@@ -21069,6 +21112,9 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
   /* 虚拟 SPI Flash 的内容放在外面：复位/重编译不清，像真的掉电保存。
      64KB 够跑 25 系列的命令演示；默认全 0xFF，和擦除后的 Flash 一样。 */
   var SPI_FLASH = { data: new Array(65536).fill(0xFF), writes: 0 };
+  /* 虚拟 GD25Q80 的 64 位唯一 ID：固定值，保证测试可复现 */
+  var SPI_FLASH_UID = [0x5A, 0xA5, 0x12, 0x34, 0x56, 0x78, 0x9A, 0xBC];
+  var SPI_FLASH_SR1 = { BUSY: 0x01, WEL: 0x02 };
 
   function createHardware() {
     var hw = {
@@ -21111,8 +21157,11 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
          cmd/phase 由 VM 每次写 SPDAT 推进，SS 上升沿由 spiCsHigh 收尾。 */
       spi: {
         mode: 'flash', transfers: 0, lastTx: 0xFF, lastRx: 0xFF,
-        status: 0, cmd: 0, phase: 'cmd', addr: 0, addrLeft: 0,
-        out: [], outIdx: 0, writeMode: false, eraseMode: false, dummy: 0
+        status: 0, status2: 0, chipErases: 0,
+        cmd: 0, phase: 'cmd', addr: 0, addrLeft: 0,
+        out: [], outIdx: 0, writeMode: false, eraseMode: false, dummy: 0,
+        welOk: false, clearWelOnEnd: false, pageBase: 0, pageOffset: 0,
+        uidLeft: 0, uidIdx: 0
       },
       /* 按键抖动：真实按键在按下/松开的 5~20ms 内电平会来回跳。
          默认关，打开后 readPort 在抖动窗口内返回抖动的值，用来演示消抖的必要性。 */
@@ -21917,8 +21966,16 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
       st.writeMode = false;
       st.eraseMode = false;
       st.dummy = 0;
+      st.welOk = false;
+      st.clearWelOnEnd = false;
+      st.pageBase = 0;
+      st.pageOffset = 0;
+      st.uidLeft = 0;
+      st.uidIdx = 0;
     };
     hw.spiCsHigh = function () {
+      /* 页编程/擦除完成后 WEL 自动清零；只发 WREN 就拉高 CS 时 WEL 必须保留 */
+      if (hw.spi.clearWelOnEnd) hw.spi.status &= ~SPI_FLASH_SR1.WEL;
       hw.spiReset();
     };
     hw.setSpiMode = function (mode) {
@@ -21941,7 +21998,7 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
         if (st.outIdx >= st.out.length) {
           st.out = [];
           st.outIdx = 0;
-          if (st.phase === 'id' || st.phase === 'status') st.phase = 'cmd';
+          if (st.phase === 'id' || st.phase === 'status' || st.phase === 'status2') st.phase = 'cmd';
         }
         st.lastRx = rx;
         return rx;
@@ -21952,15 +22009,19 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
           st.phase = 'id';
           st.out = [0xEF, 0x40, 0x18];
           st.outIdx = 0;
-        } else if (tx === 0x05) {             /* RDSR */
+        } else if (tx === 0x05) {             /* RDSR：bit0 BUSY 恒 0，bit1 WEL */
           st.phase = 'status';
-          st.out = [st.status & 0xFF];
+          st.out = [st.status & ~SPI_FLASH_SR1.BUSY];
+          st.outIdx = 0;
+        } else if (tx === 0x35) {             /* RDSR2 */
+          st.phase = 'status2';
+          st.out = [st.status2 & 0xFF];
           st.outIdx = 0;
         } else if (tx === 0x06) {             /* WREN */
-          st.status |= 0x01;
+          st.status |= SPI_FLASH_SR1.WEL;
           st.phase = 'cmd';
         } else if (tx === 0x04) {             /* WRDI */
-          st.status &= ~0x01;
+          st.status &= ~SPI_FLASH_SR1.WEL;
           st.phase = 'cmd';
         } else if (tx === 0x03 || tx === 0x0B) {  /* READ / FAST READ */
           st.phase = 'addr';
@@ -21975,14 +22036,32 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
           st.addrLeft = 3;
           st.writeMode = true;
           st.eraseMode = false;
-        } else if (tx === 0x20 || tx === 0xD8) {  /* SECTOR ERASE */
+          st.welOk = !!(st.status & SPI_FLASH_SR1.WEL);
+          st.clearWelOnEnd = st.welOk;
+        } else if (tx === 0x20 || tx === 0xD8) {  /* SECTOR ERASE (4KB) */
           st.phase = 'addr';
           st.addr = 0;
           st.addrLeft = 3;
           st.writeMode = false;
           st.eraseMode = true;
-        } else if (tx === 0x01) {             /* WRSR */
+          st.welOk = !!(st.status & SPI_FLASH_SR1.WEL);
+          st.clearWelOnEnd = st.welOk;
+        } else if (tx === 0xC7 || tx === 0x60) {  /* CHIP ERASE (64KB model) */
+          if (st.status & SPI_FLASH_SR1.WEL) {
+            for (var cei = 0; cei < SPI_FLASH.data.length; cei++) SPI_FLASH.data[cei] = 0xFF;
+            SPI_FLASH.writes++;
+            st.chipErases++;
+            st.clearWelOnEnd = true;
+          }
+          st.phase = 'cmd';
+        } else if (tx === 0x01) {             /* WRSR1 */
           st.phase = 'wstatus';
+        } else if (tx === 0x31) {             /* WRSR2 */
+          st.phase = 'wstatus2';
+        } else if (tx === 0x4B) {             /* READ UNIQUE ID: 4 dummy + 8 bytes */
+          st.phase = 'uid';
+          st.uidLeft = 4;
+          st.uidIdx = 0;
         } else {
           st.phase = 'cmd';
         }
@@ -21994,13 +22073,16 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
         st.addrLeft--;
         if (st.addrLeft === 0) {
           if (st.eraseMode) {
-            var base = st.addr & ~0xFFF;
-            for (var i = 0; i < 4096; i++) SPI_FLASH.data[(base + i) & 0xFFFF] = 0xFF;
-            st.status &= ~0x01;
-            SPI_FLASH.writes++;
+            if (st.welOk) {
+              var base = st.addr & ~0xFFF;
+              for (var i = 0; i < 4096; i++) SPI_FLASH.data[(base + i) & 0xFFFF] = 0xFF;
+              SPI_FLASH.writes++;
+            }
             st.eraseMode = false;
             st.phase = 'cmd';
           } else if (st.writeMode) {
+            st.pageBase = st.addr & 0xFF00;     /* 页编程只能在本 256 字节页内回绕 */
+            st.pageOffset = st.addr & 0xFF;
             st.phase = 'write';
           } else {
             st.phase = 'read';
@@ -22010,7 +22092,14 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
         return 0xFF;
       }
       if (st.phase === 'wstatus') {
-        st.status = tx & 0xFF;
+        /* WEL 由硬件维护、BUSY 恒 0；其余 BP/TB/SEC/SRP 位按写入值保存 */
+        st.status = (st.status & SPI_FLASH_SR1.WEL) | (tx & 0xFC);
+        st.phase = 'cmd';
+        st.lastRx = 0xFF;
+        return 0xFF;
+      }
+      if (st.phase === 'wstatus2') {
+        st.status2 = tx & 0xFF;
         st.phase = 'cmd';
         st.lastRx = 0xFF;
         return 0xFF;
@@ -22027,17 +22116,40 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
         return d;
       }
       if (st.phase === 'write') {
-        SPI_FLASH.data[st.addr & 0xFFFF] = tx;
-        st.addr = (st.addr + 1) & 0xFFFFFF;
-        SPI_FLASH.writes++;
-        st.status &= ~0x01;                   /* 写完一字节就清 WEL */
+        if (st.welOk) {
+          var pos = (st.pageBase + st.pageOffset) & 0xFFFF;
+          SPI_FLASH.data[pos] = tx;
+          st.pageOffset = (st.pageOffset + 1) & 0xFF;   /* 满 256 字节回到页首覆盖写 */
+          SPI_FLASH.writes++;
+        }
         st.lastRx = 0xFF;
         return 0xFF;
+      }
+      if (st.phase === 'uid') {
+        if (st.uidLeft > 0) {
+          st.uidLeft--;
+          st.lastRx = 0xFF;
+          return 0xFF;
+        }
+        var u = SPI_FLASH_UID[st.uidIdx % SPI_FLASH_UID.length];
+        st.uidIdx++;
+        st.lastRx = u;
+        return u;
       }
       st.lastRx = 0xFF;
       return 0xFF;
     };
     hw.spiFlashWrites = function () { return SPI_FLASH.writes; };
+    hw.spiFlashInfo = function () {
+      var st = hw.spi;
+      return {
+        status: st.status & ~SPI_FLASH_SR1.BUSY,
+        status2: st.status2 & 0xFF,
+        wel: !!(st.status & SPI_FLASH_SR1.WEL),
+        uid: SPI_FLASH_UID.slice(),
+        chipErases: st.chipErases || 0
+      };
+    };
     hw.spiFlashHex = function (offset, count) {
       var out = [];
       for (var i = 0; i < (count || 16); i++) {
@@ -22050,6 +22162,8 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
       for (var i = 0; i < SPI_FLASH.data.length; i++) SPI_FLASH.data[i] = 0xFF;
       SPI_FLASH.writes = 0;
       hw.spi.status = 0;
+      hw.spi.status2 = 0;
+      hw.spi.chipErases = 0;
       hw.spi.transfers = 0;
       hw.spiReset();
     };
@@ -28910,12 +29024,17 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
         }
         var adcNote = $('adc-note');
         if (adcNote) {
+          var adcInfo = vm && vm.adcInfo ? vm.adcInfo() : null;
+          var adcSpeedTxt = adcInfo && adcInfo.speed && adcInfo.speed.clocks
+            ? ' · ' + adcInfo.speed.us.toFixed(1) + ' µs/' + adcInfo.speed.clocks + ' 时钟'
+            : '';
           if (adcBits === 12) {
             var adcRefRaw = vm && vm.adcRawOf ? vm.adcRawOf(adcRefCh) : 0;
             adcNote.textContent = '12 位 · 0~7=P1.0~P1.7，8~14=P0.0~P0.6，15=内部 '
-              + adcRefText + ' 基准' + (adcRefCh >= 0 ? '（Vcc 5.00V 折算 ' + adcRefRaw + '）' : '');
+              + adcRefText + ' 基准' + (adcRefCh >= 0 ? '（Vcc 5.00V 折算 ' + adcRefRaw + '）' : '')
+              + adcSpeedTxt;
           } else {
-            adcNote.textContent = '10 位 · 与矩阵键盘共用 P1';
+            adcNote.textContent = '10 位 · 与矩阵键盘共用 P1' + adcSpeedTxt;
           }
         }
         var ao = $('adc-out');
@@ -29182,12 +29301,24 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
             : (sp.transfers ? 'Flash · ' + sp.transfers + ' B' : '待命');
           if (spOut.classList) spOut.classList.toggle('is-idle', !sp.transfers && sp.mode !== 'loop');
         }
+        var spInfo = hw && hw.spiFlashInfo ? hw.spiFlashInfo() : null;
+        var spHex2 = function (b) { return ('0' + (b & 0xFF).toString(16).toUpperCase()).slice(-2); };
         var spNote = $('spi-note');
         if (spNote && hw) {
           spNote.textContent = sp && sp.mode === 'loop'
             ? 'MISO = MOSI · 每写一次 SPDAT 回读同一字节'
-            : 'JEDEC EF 40 18 · 写 ' + hw.spiFlashWrites() + ' 次';
+            : 'JEDEC EF 40 18 · WEL=' + (spInfo && spInfo.wel ? 1 : 0)
+              + ' · 写 ' + hw.spiFlashWrites() + ' 次'
+              + (spInfo && spInfo.chipErases ? ' · 整片擦 ' + spInfo.chipErases : '');
         }
+        var spStatus = $('spi-status');
+        if (spStatus && spInfo) {
+          spStatus.textContent = 'SR1 ' + spHex2(spInfo.status)
+            + ' · SR2 ' + spHex2(spInfo.status2)
+            + ' · WEL ' + (spInfo.wel ? 1 : 0);
+        }
+        var spUid = $('spi-uid');
+        if (spUid && spInfo) spUid.textContent = 'UID ' + spInfo.uid.map(spHex2).join(' ');
         var spHex = $('spi-hex');
         if (spHex && hw && sp && sp.mode !== 'loop') {
           var hex = hw.spiFlashHex(0, 16);

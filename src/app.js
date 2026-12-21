@@ -1438,12 +1438,17 @@
         }
         var adcNote = $('adc-note');
         if (adcNote) {
+          var adcInfo = vm && vm.adcInfo ? vm.adcInfo() : null;
+          var adcSpeedTxt = adcInfo && adcInfo.speed && adcInfo.speed.clocks
+            ? ' · ' + adcInfo.speed.us.toFixed(1) + ' µs/' + adcInfo.speed.clocks + ' 时钟'
+            : '';
           if (adcBits === 12) {
             var adcRefRaw = vm && vm.adcRawOf ? vm.adcRawOf(adcRefCh) : 0;
             adcNote.textContent = '12 位 · 0~7=P1.0~P1.7，8~14=P0.0~P0.6，15=内部 '
-              + adcRefText + ' 基准' + (adcRefCh >= 0 ? '（Vcc 5.00V 折算 ' + adcRefRaw + '）' : '');
+              + adcRefText + ' 基准' + (adcRefCh >= 0 ? '（Vcc 5.00V 折算 ' + adcRefRaw + '）' : '')
+              + adcSpeedTxt;
           } else {
-            adcNote.textContent = '10 位 · 与矩阵键盘共用 P1';
+            adcNote.textContent = '10 位 · 与矩阵键盘共用 P1' + adcSpeedTxt;
           }
         }
         var ao = $('adc-out');
@@ -1710,12 +1715,24 @@
             : (sp.transfers ? 'Flash · ' + sp.transfers + ' B' : '待命');
           if (spOut.classList) spOut.classList.toggle('is-idle', !sp.transfers && sp.mode !== 'loop');
         }
+        var spInfo = hw && hw.spiFlashInfo ? hw.spiFlashInfo() : null;
+        var spHex2 = function (b) { return ('0' + (b & 0xFF).toString(16).toUpperCase()).slice(-2); };
         var spNote = $('spi-note');
         if (spNote && hw) {
           spNote.textContent = sp && sp.mode === 'loop'
             ? 'MISO = MOSI · 每写一次 SPDAT 回读同一字节'
-            : 'JEDEC EF 40 18 · 写 ' + hw.spiFlashWrites() + ' 次';
+            : 'JEDEC EF 40 18 · WEL=' + (spInfo && spInfo.wel ? 1 : 0)
+              + ' · 写 ' + hw.spiFlashWrites() + ' 次'
+              + (spInfo && spInfo.chipErases ? ' · 整片擦 ' + spInfo.chipErases : '');
         }
+        var spStatus = $('spi-status');
+        if (spStatus && spInfo) {
+          spStatus.textContent = 'SR1 ' + spHex2(spInfo.status)
+            + ' · SR2 ' + spHex2(spInfo.status2)
+            + ' · WEL ' + (spInfo.wel ? 1 : 0);
+        }
+        var spUid = $('spi-uid');
+        if (spUid && spInfo) spUid.textContent = 'UID ' + spInfo.uid.map(spHex2).join(' ');
         var spHex = $('spi-hex');
         if (spHex && hw && sp && sp.mode !== 'loop') {
           var hex = hw.spiFlashHex(0, 16);

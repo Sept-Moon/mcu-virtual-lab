@@ -1392,7 +1392,7 @@ window.addEventListener('message', function (e) {
   </div>
   <div class="head-right">
     <span class="head-note">电阻电容电感 · 二极管三极管 · 电路定理</span>
-    <span class="build-tag" id="build-tag">构建 12-21 14:37</span>
+    <span class="build-tag" id="build-tag">构建 12-21 15:30</span>
   </div>
 </header>
 
@@ -3154,8 +3154,10 @@ window.addEventListener('message', function (e) {
       speedDiv: [4, 8, 16, 32]
     },
     /* 8 通道 10 位 ADC：转换由 ADC_CONTR 的 POWER/START 触发，
-       结果按 CLK_DIV.ADRJ 分装到 ADC_RES / ADC_RESL，结束时 FLAG 置 1。 */
-    adc: { channels: 8, vec: 5, pins: 'P1.0~P1.7', adrjReg: 'CLK_DIV', adrjBit: 0x20 },
+       结果按 CLK_DIV.ADRJ 分装到 ADC_RES / ADC_RESL，结束时 FLAG 置 1。
+       SPEED1:0 = 00/01/10/11 对应 540/360/180/90 个系统时钟。 */
+    adc: { channels: 8, vec: 5, pins: 'P1.0~P1.7', adrjReg: 'CLK_DIV', adrjBit: 0x20,
+           speedShift: 5, speedMask: 3, speedClocks: [540, 360, 180, 90] },
     /* 3 个 CCP 模块：8 位 PWM、16 位捕获、ECOM+MAT 比较/软件定时器。
        P_SW1.CCP_S1:CCP_S0 选三组引脚，11 无效；默认 00：
        CCP0=P1.1，CCP1=P1.0，CCP2=P3.7；注意 P1.0/P1.1 与 ADC0/ADC1 复用。 */
@@ -3286,8 +3288,10 @@ window.addEventListener('message', function (e) {
       switchReg: 'AUXR1', switchMask: 0x20, switchShift: 5,
       speedDiv: [4, 8, 16, 32]
     },
-    /* 8 通道 10 位 ADC，结果对齐由 AUXR1.2（ADRJ）决定。 */
-    adc: { channels: 8, vec: 5, pins: 'P1.0~P1.7', adrjReg: 'AUXR1', adrjBit: 0x04 },
+    /* 8 通道 10 位 ADC，结果对齐由 AUXR1.2（ADRJ）决定；
+       SPEED1:0 与 STC15 相同：540/360/180/90 个系统时钟。 */
+    adc: { channels: 8, vec: 5, pins: 'P1.0~P1.7', adrjReg: 'AUXR1', adrjBit: 0x04,
+           speedShift: 5, speedMask: 3, speedClocks: [540, 360, 180, 90] },
     /* PCA：2 个模块，默认 CCP0=P1.3、CCP1=P1.4；AUXR1.PCA_P4=1
        时 ECI/CCP0/CCP1 整组切到 P4.1/P4.2/P4.3；固定 9 位 PWM。
        CPS 时钟选择与 STC15 不同：010=T0 溢出，011=ECI，100=SYSclk/1。 */
@@ -3495,6 +3499,10 @@ window.addEventListener('message', function (e) {
       chMask: 0x0F,
       alignReg: 'ADCCFG',
       alignBit: 0x20,
+      /* ADCCFG.SPEED[3:0]：转换时间 = (SPEED+1)×32 个系统时钟
+         （SPEED=0 最快 32 时钟，SPEED=15 最慢 512 时钟）。 */
+      speedReg: 'ADCCFG', speedShift: 0, speedMask: 0x0F,
+      speedClocks: [32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448, 480, 512],
       /* 通道 15 不是引脚，是片内 REFV（手册标称 1.344 V，实测 1.34~1.35 V）；
          按虚拟板 5.00 V 供电换算成 12 位码值，滑杆对它无效。 */
       internalRefCh: 15,
@@ -3726,7 +3734,7 @@ window.addEventListener('message', function (e) {
        之后清 ET0 或 EA 都不能再关掉它。 */
     this.t0Mode3Nmi = false;
     /* ADC 一次转换要跨过至少一个语句节拍，轮询 ADC_FLAG 的写法才跑得通 */
-    this.adc = { pending: false, hinted: {} };
+    this.adc = { pending: false, hinted: {}, startAt: 0, started: 0, done: 0, lastUs: 0 };
     /* PCA：last 用于把虚拟时间换成 PCA 计数，frac 存不足一拍的零头。
        mods 记录每个模块上次通知给界面的占空比/引脚，避免每 tick 重复回调。
        CCF0~2 直接存在 CCON 里，和真芯片一样由程序写 0 清除。 */
@@ -4718,13 +4726,34 @@ window.addEventListener('message', function (e) {
     }
   };
 
-  /* ---------------- STC15 / STC12 ADC ----------------
-     ADC_CONTR：B7 POWER / B6 SPEED1 / B5 SPEED0 / B4 FLAG / B3 START / B2..0 CHS。
-     写 START=1 后，下一个语句节拍完成一次转换：按 ADRJ 把 10 位结果
-     分装进 ADC_RES / ADC_RESL，置 FLAG、清 START；开了 EADC+EA 就转中断 5。
-     ADRJ 的位置随芯片不同：STC15 在 CLK_DIV.5，STC12 在 AUXR1.2。
-     转换时间没有按 SPEED 精确建模——教学代码都是轮询 FLAG 或等中断。
+  /* ---------------- STC15 / STC12 / STC8 ADC ----------------
+     STC15/STC12：ADC_CONTR B7 POWER / B6 SPEED1 / B5 SPEED0 / B4 FLAG / B3 START / B2..0 CHS；
+     SPEED1:0 = 00/01/10/11 对应 540/360/180/90 个系统时钟。
+     STC8：ADC_CONTR B7 POWER / B6 START / B5 FLAG / B3..0 CHS；ADCCFG.SPEED[3:0]
+     对应 (SPEED+1)×32 个系统时钟（32~512）。
+     写 START=1 后按上述转换时间等待，到点把 10/12 位结果按对齐位分装进
+     ADC_RES / ADC_RESL，置 FLAG、清 START；开了 EADC+EA 就转中断 5。
+     ADRJ / RESFMT 的位置随芯片不同：STC15 在 CLK_DIV.5，STC12 在 AUXR1.2，
+     STC8 在 ADCCFG.5。
   ------------------------------------------------------------------ */
+  VM.prototype.adcSpeedInfo = function () {
+    var cfg = this.core.adc;
+    if (!cfg || !cfg.speedClocks) return null;
+    var reg = cfg.speedReg ? (this.sfr[cfg.speedReg] || 0) : (this.sfr.ADC_CONTR || 0);
+    var idx = (reg >> (cfg.speedShift || 0)) & (cfg.speedMask || 0);
+    var clocks = cfg.speedClocks[idx] || 0;
+    var hz = this.core.clockHz || 12000000;
+    return { speed: idx, clocks: clocks, us: clocks / hz * 1e6 };
+  };
+  VM.prototype.adcInfo = function () {
+    return {
+      pending: !!(this.adc && this.adc.pending),
+      speed: this.adcSpeedInfo(),
+      started: this.adc ? this.adc.started : 0,
+      done: this.adc ? this.adc.done : 0,
+      lastUs: this.adc ? this.adc.lastUs : 0
+    };
+  };
   /* 某一路 ADC 当前该出什么码值：普通通道取滑杆电压，内部基准通道
      （STC8 的 15）按 REFV/Vcc 折算，滑杆对它无效。 */
   VM.prototype.adcRawOf = function (ch) {
@@ -4755,7 +4784,17 @@ window.addEventListener('message', function (e) {
     var bits = cfg.bits || 10;
     if (!(s.ADC_CONTR & powerBit)) { this.adc.pending = false; return; }
     if (!(s.ADC_CONTR & startBit)) { this.adc.pending = false; return; }
-    if (!this.adc.pending) { this.adc.pending = true; return; }
+    var speed = this.adcSpeedInfo();
+    if (!this.adc.pending) {
+      /* 新一次转换：记录启动时刻；没有速度表的芯片（旧配置）保持下一拍完成 */
+      this.adc.pending = true;
+      this.adc.startAt = this.vtime;
+      this.adc.started++;
+      if (speed) return;
+    } else if (speed) {
+      var elapsedUs = (this.vtime - this.adc.startAt) * 1000;
+      if (elapsedUs + 1e-6 < speed.us) return;
+    }
     var ch = s.ADC_CONTR & chMask;
     if (cfg.asfReg && !(s[cfg.asfReg] & (1 << ch)) && !this.adc.hinted[ch]) {
       this.adc.hinted[ch] = true;
@@ -4790,6 +4829,8 @@ window.addEventListener('message', function (e) {
       s.ADC_RESL = raw & 0x03;
     }
     s.ADC_CONTR = (s.ADC_CONTR & ~startBit) | flagBit;
+    this.adc.lastUs = Math.max(0, (this.vtime - this.adc.startAt) * 1000);
+    this.adc.done++;
     this.adc.pending = false;
     var f = this.isr[cfg.vec || 5], ie = s.IE;
     if ((ie & 0x80) && (ie & 0x20) && f && !this.inIsr) {

@@ -321,6 +321,35 @@ const adcSrc = [
     'ADC 中断 5 能连续触发，6ms 内次数 ' + (adcIsr.globals.g || 0));
 }
 
+/* 9a. ADC 转换时间：SPEED1:0 = 540/360/180/90 时钟 */
+{
+  const probe = new C51.VM('void main() { }', C51HW.createHardware(), null, CHIP);
+  const clocks = [0x88, 0xA8, 0xC8, 0xE8].map(function (v) {
+    probe.sfr.ADC_CONTR = v;
+    return probe.adcSpeedInfo().clocks;
+  });
+  ok(clocks.join(',') === '540,360,180,90',
+    'STC12 SPEED1:0=00/01/10/11 对应 540/360/180/90 时钟，实际 ' + clocks.join('/'));
+  const mk = function (ctrl) {
+    return ['#include <REGX52.H>', 'void main() {', '  P1ASF = 0x01;',
+      '  ADC_CONTR = 0x' + ctrl.toString(16).toUpperCase() + ';',
+      '  while (!(ADC_CONTR & 0x10));', '  while (1) { }', '}'].join('\n');
+  };
+  const finish = function (ctrl) {
+    const hw = { onPortWrite() {}, readPort(p, v) { return v; }, service() {}, syncAll() {}, adcRead() { return 256; } };
+    const vm = new C51.VM(mk(ctrl), hw, null, CHIP);
+    while (!(vm.sfr.ADC_CONTR & 0x10) && vm.vtime < 2 && !vm.error) vm.pump(20000, 0.001);
+    return vm;
+  };
+  const slow = finish(0x88);
+  const fast = finish(0xE8);
+  ok(slow.adcInfo().lastUs >= 40 && slow.adcInfo().lastUs <= 55 && fast.adcInfo().lastUs <= 20,
+    'STC12 540 时钟约 45µs、90 时钟约 7.5µs，实际 ' + slow.adcInfo().lastUs.toFixed(1)
+      + ' / ' + fast.adcInfo().lastUs.toFixed(1) + 'µs');
+  ok(slow.vtime - fast.vtime > 0.02,
+    'STC12 慢档比快档多等约 37.5µs，实测差值 ' + ((slow.vtime - fast.vtime) * 1000).toFixed(1) + 'µs');
+}
+
 /* ---------- 10. PCA：2 路 9 位 PWM、捕获、比较与中断 7 ---------- */
 {
   const pwm = paoPwm12([

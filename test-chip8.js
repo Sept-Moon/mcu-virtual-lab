@@ -253,6 +253,33 @@ function adcHw(value, ch) {
   ok(vm.adcRawOf(0) === 2048, '通道 0 仍然是滑杆电压，没有被基准通道的换算带偏');
 }
 
+/* 6b2. ADC 转换时间：ADCCFG.SPEED[3:0] = (SPEED+1)×32 个系统时钟（32~512） */
+{
+  const probe = new C51.VM('void main(){ }', adcHw(0, 0), null, CHIP);
+  const clocks = [0, 1, 7, 15].map(function (sp) {
+    probe.sfr.ADCCFG = sp;
+    return probe.adcSpeedInfo().clocks;
+  });
+  ok(clocks.join(',') === '32,64,256,512',
+    'ADCCFG.SPEED=0/1/7/15 对应 32/64/256/512 个系统时钟，实际 ' + clocks.join('/'));
+  probe.sfr.ADCCFG = 0x0F;
+  ok(Math.abs(probe.adcSpeedInfo().us - 512 / 12) < 0.01, '12MHz 下 512 时钟约 42.7µs');
+  const finish = function (cfg) {
+    const vm = new C51.VM('void main(){ ADCCFG=0x' + cfg.toString(16).toUpperCase()
+      + '; ADC_CONTR=0xC0; while(!(ADC_CONTR&0x20)){} while(1){} }', adcHw(2048, 0), null, CHIP);
+    while (!(vm.sfr.ADC_CONTR & 0x20) && vm.vtime < 2 && !vm.error) vm.pump(20000, 0.001);
+    return vm;
+  };
+  const slow = finish(0x0F);   /* 512 时钟 ≈ 42.7µs */
+  const fast = finish(0x00);   /* 32 时钟 ≈ 2.7µs */
+  ok(slow.adcInfo().done === 1 && slow.adcInfo().lastUs >= 40 && slow.adcInfo().lastUs <= 55,
+    'STC8 最慢档耗时约 42.7µs，实际 ' + slow.adcInfo().lastUs.toFixed(1) + 'µs');
+  ok(fast.adcInfo().done === 1 && fast.adcInfo().lastUs <= 15,
+    'STC8 最快档约 2.7µs（语句节拍量化），实际 ' + fast.adcInfo().lastUs.toFixed(1) + 'µs');
+  ok(slow.vtime - fast.vtime > 0.03,
+    'STC8 慢档比快档多等约 40µs，实测差值 ' + ((slow.vtime - fast.vtime) * 1000).toFixed(1) + 'µs');
+}
+
 /* ---------- 6c. PCA：4 模块默认引脚、PWM 占空比与复用组 ---------- */
 {
   const vm = runVm('void main(){ CMOD=0x00; CCAPM0=0x42; CCAP0H=0x80; CCAP0L=0x80; CCON=0x40; while(1){} }', 1.2);

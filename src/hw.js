@@ -39,6 +39,9 @@
   /* 虚拟 SPI Flash 的内容放在外面：复位/重编译不清，像真的掉电保存。
      64KB 够跑 25 系列的命令演示；默认全 0xFF，和擦除后的 Flash 一样。 */
   var SPI_FLASH = { data: new Array(65536).fill(0xFF), writes: 0 };
+  /* 虚拟 GD25Q80 的 64 位唯一 ID：固定值，保证测试可复现 */
+  var SPI_FLASH_UID = [0x5A, 0xA5, 0x12, 0x34, 0x56, 0x78, 0x9A, 0xBC];
+  var SPI_FLASH_SR1 = { BUSY: 0x01, WEL: 0x02 };
 
   function createHardware() {
     var hw = {
@@ -81,8 +84,11 @@
          cmd/phase 由 VM 每次写 SPDAT 推进，SS 上升沿由 spiCsHigh 收尾。 */
       spi: {
         mode: 'flash', transfers: 0, lastTx: 0xFF, lastRx: 0xFF,
-        status: 0, cmd: 0, phase: 'cmd', addr: 0, addrLeft: 0,
-        out: [], outIdx: 0, writeMode: false, eraseMode: false, dummy: 0
+        status: 0, status2: 0, chipErases: 0,
+        cmd: 0, phase: 'cmd', addr: 0, addrLeft: 0,
+        out: [], outIdx: 0, writeMode: false, eraseMode: false, dummy: 0,
+        welOk: false, clearWelOnEnd: false, pageBase: 0, pageOffset: 0,
+        uidLeft: 0, uidIdx: 0
       },
       /* 按键抖动：真实按键在按下/松开的 5~20ms 内电平会来回跳。
          默认关，打开后 readPort 在抖动窗口内返回抖动的值，用来演示消抖的必要性。 */
@@ -887,8 +893,16 @@
       st.writeMode = false;
       st.eraseMode = false;
       st.dummy = 0;
+      st.welOk = false;
+      st.clearWelOnEnd = false;
+      st.pageBase = 0;
+      st.pageOffset = 0;
+      st.uidLeft = 0;
+      st.uidIdx = 0;
     };
     hw.spiCsHigh = function () {
+      /* 页编程/擦除完成后 WEL 自动清零；只发 WREN 就拉高 CS 时 WEL 必须保留 */
+      if (hw.spi.clearWelOnEnd) hw.spi.status &= ~SPI_FLASH_SR1.WEL;
       hw.spiReset();
     };
     hw.setSpiMode = function (mode) {
@@ -911,7 +925,7 @@
         if (st.outIdx >= st.out.length) {
           st.out = [];
           st.outIdx = 0;
-          if (st.phase === 'id' || st.phase === 'status') st.phase = 'cmd';
+          if (st.phase === 'id' || st.phase === 'status' || st.phase === 'status2') st.phase = 'cmd';
         }
         st.lastRx = rx;
         return rx;
@@ -922,15 +936,19 @@
           st.phase = 'id';
           st.out = [0xEF, 0x40, 0x18];
           st.outIdx = 0;
-        } else if (tx === 0x05) {             /* RDSR */
+        } else if (tx === 0x05) {             /* RDSR：bit0 BUSY 恒 0，bit1 WEL */
           st.phase = 'status';
-          st.out = [st.status & 0xFF];
+          st.out = [st.status & ~SPI_FLASH_SR1.BUSY];
+          st.outIdx = 0;
+        } else if (tx === 0x35) {             /* RDSR2 */
+          st.phase = 'status2';
+          st.out = [st.status2 & 0xFF];
           st.outIdx = 0;
         } else if (tx === 0x06) {             /* WREN */
-          st.status |= 0x01;
+          st.status |= SPI_FLASH_SR1.WEL;
           st.phase = 'cmd';
         } else if (tx === 0x04) {             /* WRDI */
-          st.status &= ~0x01;
+          st.status &= ~SPI_FLASH_SR1.WEL;
           st.phase = 'cmd';
         } else if (tx === 0x03 || tx === 0x0B) {  /* READ / FAST READ */
           st.phase = 'addr';
@@ -945,14 +963,32 @@
           st.addrLeft = 3;
           st.writeMode = true;
           st.eraseMode = false;
-        } else if (tx === 0x20 || tx === 0xD8) {  /* SECTOR ERASE */
+          st.welOk = !!(st.status & SPI_FLASH_SR1.WEL);
+          st.clearWelOnEnd = st.welOk;
+        } else if (tx === 0x20 || tx === 0xD8) {  /* SECTOR ERASE (4KB) */
           st.phase = 'addr';
           st.addr = 0;
           st.addrLeft = 3;
           st.writeMode = false;
           st.eraseMode = true;
-        } else if (tx === 0x01) {             /* WRSR */
+          st.welOk = !!(st.status & SPI_FLASH_SR1.WEL);
+          st.clearWelOnEnd = st.welOk;
+        } else if (tx === 0xC7 || tx === 0x60) {  /* CHIP ERASE (64KB model) */
+          if (st.status & SPI_FLASH_SR1.WEL) {
+            for (var cei = 0; cei < SPI_FLASH.data.length; cei++) SPI_FLASH.data[cei] = 0xFF;
+            SPI_FLASH.writes++;
+            st.chipErases++;
+            st.clearWelOnEnd = true;
+          }
+          st.phase = 'cmd';
+        } else if (tx === 0x01) {             /* WRSR1 */
           st.phase = 'wstatus';
+        } else if (tx === 0x31) {             /* WRSR2 */
+          st.phase = 'wstatus2';
+        } else if (tx === 0x4B) {             /* READ UNIQUE ID: 4 dummy + 8 bytes */
+          st.phase = 'uid';
+          st.uidLeft = 4;
+          st.uidIdx = 0;
         } else {
           st.phase = 'cmd';
         }
@@ -964,13 +1000,16 @@
         st.addrLeft--;
         if (st.addrLeft === 0) {
           if (st.eraseMode) {
-            var base = st.addr & ~0xFFF;
-            for (var i = 0; i < 4096; i++) SPI_FLASH.data[(base + i) & 0xFFFF] = 0xFF;
-            st.status &= ~0x01;
-            SPI_FLASH.writes++;
+            if (st.welOk) {
+              var base = st.addr & ~0xFFF;
+              for (var i = 0; i < 4096; i++) SPI_FLASH.data[(base + i) & 0xFFFF] = 0xFF;
+              SPI_FLASH.writes++;
+            }
             st.eraseMode = false;
             st.phase = 'cmd';
           } else if (st.writeMode) {
+            st.pageBase = st.addr & 0xFF00;     /* 页编程只能在本 256 字节页内回绕 */
+            st.pageOffset = st.addr & 0xFF;
             st.phase = 'write';
           } else {
             st.phase = 'read';
@@ -980,7 +1019,14 @@
         return 0xFF;
       }
       if (st.phase === 'wstatus') {
-        st.status = tx & 0xFF;
+        /* WEL 由硬件维护、BUSY 恒 0；其余 BP/TB/SEC/SRP 位按写入值保存 */
+        st.status = (st.status & SPI_FLASH_SR1.WEL) | (tx & 0xFC);
+        st.phase = 'cmd';
+        st.lastRx = 0xFF;
+        return 0xFF;
+      }
+      if (st.phase === 'wstatus2') {
+        st.status2 = tx & 0xFF;
         st.phase = 'cmd';
         st.lastRx = 0xFF;
         return 0xFF;
@@ -997,17 +1043,40 @@
         return d;
       }
       if (st.phase === 'write') {
-        SPI_FLASH.data[st.addr & 0xFFFF] = tx;
-        st.addr = (st.addr + 1) & 0xFFFFFF;
-        SPI_FLASH.writes++;
-        st.status &= ~0x01;                   /* 写完一字节就清 WEL */
+        if (st.welOk) {
+          var pos = (st.pageBase + st.pageOffset) & 0xFFFF;
+          SPI_FLASH.data[pos] = tx;
+          st.pageOffset = (st.pageOffset + 1) & 0xFF;   /* 满 256 字节回到页首覆盖写 */
+          SPI_FLASH.writes++;
+        }
         st.lastRx = 0xFF;
         return 0xFF;
+      }
+      if (st.phase === 'uid') {
+        if (st.uidLeft > 0) {
+          st.uidLeft--;
+          st.lastRx = 0xFF;
+          return 0xFF;
+        }
+        var u = SPI_FLASH_UID[st.uidIdx % SPI_FLASH_UID.length];
+        st.uidIdx++;
+        st.lastRx = u;
+        return u;
       }
       st.lastRx = 0xFF;
       return 0xFF;
     };
     hw.spiFlashWrites = function () { return SPI_FLASH.writes; };
+    hw.spiFlashInfo = function () {
+      var st = hw.spi;
+      return {
+        status: st.status & ~SPI_FLASH_SR1.BUSY,
+        status2: st.status2 & 0xFF,
+        wel: !!(st.status & SPI_FLASH_SR1.WEL),
+        uid: SPI_FLASH_UID.slice(),
+        chipErases: st.chipErases || 0
+      };
+    };
     hw.spiFlashHex = function (offset, count) {
       var out = [];
       for (var i = 0; i < (count || 16); i++) {
@@ -1020,6 +1089,8 @@
       for (var i = 0; i < SPI_FLASH.data.length; i++) SPI_FLASH.data[i] = 0xFF;
       SPI_FLASH.writes = 0;
       hw.spi.status = 0;
+      hw.spi.status2 = 0;
+      hw.spi.chipErases = 0;
       hw.spi.transfers = 0;
       hw.spiReset();
     };

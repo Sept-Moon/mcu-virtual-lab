@@ -480,6 +480,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <div class="dev-meta"><span>SS <b id="spi-ss">P1.2</b></span><span>MOSI <b id="spi-mosi">P1.3</b></span><span>MISO <b id="spi-miso">P1.4</b></span><span>SCLK <b id="spi-sclk">P1.5</b></span></div>
               <pre id="spi-hex" class="dev-hex">FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF</pre>
               <div class="dev-row"><span class="dev-note" id="spi-note">JEDEC EF 40 18 · 写 0 次</span><button id="btn-spi-clear" class="ghost" type="button">擦除</button></div>
+              <div class="dev-meta"><span id="spi-status">SR1 00 · SR2 00 · WEL 0</span><span id="spi-uid">UID 5A A5 12 34 56 78 9A BC</span></div>
               <div class="dev-meta"><span id="spi-timing">主机 · CPOL=0 CPHA=0</span><span id="spi-wcol">WCOL=0</span><span id="spi-rx">RX 0/2</span><span id="spi-slave-rx">从机收 —</span></div>
               <div class="dev-row dev-uart-row">
                 <input id="spi-master-tx" class="serial-tx" type="text" placeholder="主机发一字节（从机模式）" />
