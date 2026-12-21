@@ -328,6 +328,22 @@
     ['RS0', 'PSW', 3], ['OV', 'PSW', 2], ['F1', 'PSW', 1], ['P', 'PSW', 0]
   ];
 
+  var STC8H_USB_MACROS = [
+    ['EUSB', '0x80'],
+    ['USB_FADDR', '0x00'], ['USB_POWER', '0x01'], ['USB_INTRIN1', '0x02'], ['USB_INTROUT1', '0x04'],
+    ['USB_INTRUSB', '0x06'], ['USB_INTRIN1E', '0x07'], ['USB_INTROUT1E', '0x09'], ['USB_INTRUSBE', '0x0B'],
+    ['USB_INDEX', '0x0E'], ['USB_INMAXP', '0x10'], ['USB_CSR0', '0x11'], ['USB_INCSR1', '0x11'],
+    ['USB_INCSR2', '0x12'], ['USB_OUTMAXP', '0x13'], ['USB_OUTCSR1', '0x14'], ['USB_OUTCSR2', '0x15'],
+    ['USB_COUNT0', '0x16'], ['USB_OUTCOUNT1', '0x16'], ['USB_OUTCOUNT2', '0x17'],
+    ['USB_FIFO0', '0x20'], ['USB_FIFO1', '0x21'], ['USB_FIFO2', '0x22'],
+    ['USB_FIFO3', '0x23'], ['USB_FIFO4', '0x24'],
+    ['USB_EP0IF', '0x01'], ['USB_EP1INIF', '0x02'], ['USB_EP1OUTIF', '0x02'], ['USB_RSTIF', '0x04'],
+    ['USB_OPRDY', '0x01'], ['USB_IPRDY', '0x02'], ['USB_STSTL', '0x04'], ['USB_DATEND', '0x08'],
+    ['USB_SUEND', '0x10'], ['USB_SDSTL', '0x20'], ['USB_SOPRDY', '0x40'], ['USB_SSUEND', '0x80'],
+    ['USB_INIPRDY', '0x01'], ['USB_INFLUSH', '0x08'], ['USB_INCLRDT', '0x40'],
+    ['USB_OUTOPRDY', '0x01'], ['USB_OUTFLUSH', '0x10'], ['USB_OUTCLRDT', '0x80']
+  ];
+
   var STC8H_C51_MACROS = [
     ['ET3', '0x20'], ['ET4', '0x40'], ['ES3', '0x08'], ['ES4', '0x10'],
     ['ET2', '0x04'], ['ESPI', '0x02'], ['ES2', '0x01'],
@@ -338,7 +354,7 @@
     ['T4R', '0x80'], ['T4_C_T', '0x40'], ['T4x12', '0x20'],
     ['EAXFR', '0x80'], ['ENUSB', '0x80'], ['USBRST', '0x40'], ['PUEN', '0x10'],
     ['ADC_POWER', '0x80'], ['ADC_START', '0x40'], ['ADC_FLAG', '0x20']
-  ];
+  ].concat(STC8H_USB_MACROS);
 
   var STC8H_C51_XSFRS = [
     ['CLKSEL', 0xFE00], ['CLKDIV', 0xFE01], ['HIRCCR', 0xFE02], ['XOSCCR', 0xFE03],
@@ -373,7 +389,7 @@
   function stc8hC51Header() {
     var out = '/* MCU 实验台导出：STC8H8K64U 的 C51 寄存器头。\n'
       + '   覆盖 P0～P7、端口模式、T0～T4、UART1～4、SPI、I2C、ADC、\n'
-      + '   PWMA/PWMB、MDU16、USB 基础 SFR、看门狗、IAP/EEPROM 与比较器（含 CMPEXCFG）。\n'
+      + '   PWMA/PWMB、MDU16、USB 协议层 SIE 与位宏、看门狗、IAP/EEPROM 与比较器（含 CMPEXCFG）。\n'
       + '   地址按芯片资料整理；访问 0xFC00 起的 XFR 前先 P_SW2 |= 0x80。 */\n'
       + '#ifndef C51LAB_STC8H8K64U_H\n'
       + '#define C51LAB_STC8H8K64U_H\n\n'
@@ -885,7 +901,8 @@
         ['T3R', '0x08'], ['T3_C_T', '0x04'], ['T3x12', '0x02'],
         ['T4R', '0x80'], ['T4_C_T', '0x40'], ['T4x12', '0x20'],
         ['EAXFR', '0x80'], ['ENUSB', '0x80'], ['USBRST', '0x40'], ['PUEN', '0x10'],
-        ['ADC_POWER', '0x80'], ['ADC_START', '0x40'], ['ADC_FLAG', '0x20']],
+        ['ADC_POWER', '0x80'], ['ADC_START', '0x40'], ['ADC_FLAG', '0x20']
+      ].concat(STC8H_USB_MACROS),
       xdataComment: '\n/* 扩展 SFR 区（0xFC00～0xFFFF）：__sfr __at 只支持 80H~FFH，\n'
         + '   这里用绝对地址的 __xdata 指针宏代替；访问前先 P_SW2 |= 0x80（EAXFR=1）。 */\n',
       xdataMacros: [
@@ -1209,7 +1226,7 @@
     } else if (chip.id === 'stc8h8k64u') {
       chipHeaderText = '## STC8H 芯片头\n\n'
         + '本包附带 `include/STC8H8K64U.H`，按芯片资料提供 STC8H 扩展 SFR'
-        + '（`P4`～`P7`、端口模式、T0～T4 与时钟输出、`S2CON`～`S4CON`、SPI、ADC、IAP、USB 基础 SFR、比较器 `CMPEXCFG` 等）'
+        + '（`P4`～`P7`、端口模式、T0～T4 与时钟输出、`S2CON`～`S4CON`、SPI、ADC、IAP、USB SIE 偏移与 CSR 位宏、比较器 `CMPEXCFG` 等）'
         + '以及时钟、IO 上拉、I2C、定时器预分频、ADC 时序和 MDU16 的 XFR 绝对地址宏。'
         + '标准 8051 SFR 来自 `<8051.h>`；访问 XFR 前需置 `P_SW2 |= 0x80`。'
         + '源码可直接 `#include <STC8H8K64U.H>`，不要重复声明同名 `sfr` / `sbit`。\n\n';

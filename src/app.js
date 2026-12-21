@@ -1654,7 +1654,7 @@
           }
         }
 
-        /* STC8H USB 从机基础寄存器：USBCON/USBADR/USBDAT 与 SIE 摘要 */
+        /* STC8H USB 从机：寄存器摘要、主机枚举进度、EP0/EP1 状态与主机收发日志 */
         var usbCard = $('dev-usb-card');
         if (usbCard) {
           var hasUsb = !!chipExt.usb;
@@ -1662,12 +1662,24 @@
           if (hasUsb) {
             var usb = vm && vm.usbInfo ? vm.usbInfo() : null;
             var usbOut = $('usb-out');
-            var usbPill = !usb ? '未连接' : (usb.attached ? '已接入' : (usb.enabled ? '已使能' : '停'));
+            var usbPill = !usb ? '未连接'
+              : (!usb.attached ? (usb.enabled ? '已使能' : '未连接')
+                : (usb.enumReady ? '已枚举' : '已接入'));
             if (usbOut) {
               usbOut.textContent = usbPill;
-              if (usbOut.classList) usbOut.classList.toggle('is-idle', !(usb && usb.enabled));
+              if (usbOut.classList) usbOut.classList.toggle('is-idle', !(usb && usb.attached));
             }
             var setTxt = function (id, val) { var el = $(id); if (el) el.textContent = val; };
+            var usbHex = function (b) { return ('0' + (b & 0xFF).toString(16).toUpperCase()).slice(-2); };
+            var usbLogLine = function (entry) {
+              var bytes = entry.data.map(usbHex).join(' ');
+              var ascii = '';
+              for (var i = 0; i < entry.data.length; i++) {
+                var b = entry.data[i] & 0xFF;
+                ascii += (b >= 32 && b < 127) ? String.fromCharCode(b) : '.';
+              }
+              return (entry.dir === 'OUT' ? '> OUT ' : '< IN  ') + bytes + '  "' + ascii + '"';
+            };
             if (usb) {
               setTxt('usb-con', '0x' + hexPad(usb.con, 2));
               setTxt('usb-pullup', usb.pullup ? '开' : '关');
@@ -1680,13 +1692,54 @@
               setTxt('usb-frame', '0x' + hexPad(usb.frame & 0x7FF, 3));
               setTxt('usb-inmaxp', '0x' + hexPad(usb.inmaxp, 2));
               setTxt('usb-index', '0x' + hexPad(usb.index, 2));
-              setTxt('usb-pending', '挂起中断 0x' + hexPad(usb.pendingUsb, 2));
-              setTxt('usb-note', (usb.attached ? 'ENUSB+PUEN=1 · 已接入主机' : (usb.enabled ? 'ENUSB=1 · 等待 PUEN 上拉' : 'ENUSB=0 · 未使能'))
-                + ' · 读 ' + usb.reads + ' 次 · 写 ' + usb.writes + ' 次 · SIE 复位 ' + usb.resets + ' 次');
+              setTxt('usb-pending', '挂起中断 0x' + hexPad(usb.pending, 2));
+              setTxt('usb-ep0', 'CSR0 0x' + hexPad(usb.ep0.csr0, 2) + ' · CNT ' + usb.ep0.count);
+              setTxt('usb-ep1-out', '0x' + hexPad(usb.ep1.outCsr1, 2) + ' · ' + usb.ep1.outLen + ' B');
+              setTxt('usb-ep1-in', '0x' + hexPad(usb.ep1.inCsr1, 2) + ' · ' + usb.ep1.inLen + ' B');
+              setTxt('usb-host-count', 'OUT ' + usb.hostOut + ' · IN ' + usb.hostIn);
+              var enumTxt;
+              if (!usb.attached) enumTxt = usb.enabled ? '等待上拉' : '未连接';
+              else if (usb.enumReady) enumTxt = '已枚举 · ' + (usb.epConfigured ? 'EP1 就绪' : 'EP1 未配置');
+              else if (usb.enumState === 'failed') enumTxt = '失败 · ' + usb.failReason;
+              else if (usb.enumState === 'boot') enumTxt = '总线复位 · 准备枚举';
+              else if (usb.enumState === 'req') {
+                enumTxt = usb.enumStep + '/' + usb.enumTotal + ' · ' + (usb.enumReq || '等待 EP0');
+              } else enumTxt = '空闲';
+              setTxt('usb-enum', enumTxt);
+              var logEl = $('usb-log');
+              if (logEl) {
+                if (usb.hostLog.length) {
+                  logEl.textContent = usb.hostLog.slice(-3).map(usbLogLine).join('\n');
+                } else if (!usb.attached) {
+                  logEl.textContent = 'EP1 日志：等待主机接入';
+                } else if (usb.enumReady) {
+                  logEl.textContent = 'EP1 日志：等待主机发送';
+                } else {
+                  logEl.textContent = 'EP1 日志：枚举完成后可发送';
+                }
+              }
+              var note;
+              if (!usb.attached) {
+                note = (usb.enabled ? 'ENUSB=1 · 等待 PUEN 上拉' : 'ENUSB=0 · 未使能');
+              } else if (usb.enumReady) {
+                note = '主机已枚举 · VID 0x' + ('0000' + (usb.vendorId || 0).toString(16).toUpperCase()).slice(-4)
+                  + ' · PID 0x' + ('0000' + (usb.productId || 0).toString(16).toUpperCase()).slice(-4)
+                  + ' · 地址 0x' + hexPad(usb.faddr, 2) + ' · 设备就绪';
+              } else if (usb.enumState === 'failed') {
+                note = '枚举失败：' + usb.failReason + '（检查 EP0 描述符与状态位）';
+              } else {
+                note = 'ENUSB+PUEN=1 · 已接入主机 · 枚举中 ' + usb.enumStep + '/' + usb.enumTotal
+                  + (usb.enumReq ? ' · ' + usb.enumReq + ' 等待 EP0（检查 interrupt 24 与 IE2.EUSB/INTRIN1E）'
+                    : ' · 等待主机发送 SETUP');
+              }
+              note += ' · 读 ' + usb.reads + ' 次 · 写 ' + usb.writes + ' 次 · SIE 复位 ' + usb.resets + ' 次';
+              setTxt('usb-note', note);
             } else {
-              ['usb-con', 'usb-faddr', 'usb-adr', 'usb-dat', 'usb-power', 'usb-intr', 'usb-inmaxp', 'usb-index'].forEach(function (uid) { setTxt(uid, '—'); });
+              ['usb-con', 'usb-faddr', 'usb-adr', 'usb-dat', 'usb-power', 'usb-intr', 'usb-inmaxp', 'usb-index',
+                'usb-ep0', 'usb-ep1-out', 'usb-ep1-in', 'usb-enum', 'usb-host-count'].forEach(function (uid) { setTxt(uid, '—'); });
               setTxt('usb-pullup', '关'); setTxt('usb-ie', 'INTRUSBE —'); setTxt('usb-frame', '—');
               setTxt('usb-pending', '挂起中断 —');
+              setTxt('usb-log', 'EP1 日志：等待运行');
               setTxt('usb-note', 'ENUSB=0 · USBCON.ENUSB+PUEN 接入，USBADR/USBDAT 间址访问 SIE');
             }
           }
@@ -2500,6 +2553,48 @@
     if (spiMasterTx && spiMasterTx.addEventListener) {
       spiMasterTx.addEventListener('keydown', function (e) {
         if (e.key === 'Enter') { e.preventDefault(); sendSpiMaster(); }
+      });
+    }
+    /* USB 主机 → EP1 OUT：把输入文字按 UTF-8 截成最多 8 字节，不足补 0x00；
+       固件收到后从 EP1 IN 回显，日志与计数直接显示在 USB 卡片。 */
+    function sendUsbHost() {
+      if (!vm || state !== 'running') {
+        log('未运行：先点「运行」，USB 主机才会发送。', 'warn');
+        return;
+      }
+      if (!vm.usbHostSend) {
+        log('当前芯片没有 USB 主机模型。', 'warn');
+        return;
+      }
+      var inp = $('usb-host-tx');
+      var txt = inp ? inp.value : '';
+      if (!txt) return;
+      var bytes = [];
+      for (var i = 0; i < txt.length; i++) {
+        var ch = txt.charCodeAt(i), code = [];
+        if (ch < 0x80) code = [ch];
+        else if (ch < 0x800) code = [0xC0 | (ch >> 6), 0x80 | (ch & 0x3F)];
+        else code = [0xE0 | (ch >> 12), 0x80 | ((ch >> 6) & 0x3F), 0x80 | (ch & 0x3F)];
+        if (bytes.length + code.length > 8) break;
+        bytes = bytes.concat(code);
+      }
+      if (!bytes.length) return;
+      var res = vm.usbHostSend(bytes);
+      if (!res.ok) {
+        log('USB 主机发送失败：' + res.reason + '。', 'warn');
+        return;
+      }
+      var hex = res.data.map(function (b) { return ('0' + (b & 0xFF).toString(16).toUpperCase()).slice(-2); }).join(' ');
+      log('USB 主机向 EP1 OUT 发送 ' + res.length + ' 字节：' + hex + '；看 USB 卡片 EP1 日志里的 IN 回显。', 'dim');
+      if (inp) inp.value = '';
+      renderDevices();
+    }
+    var usbSend = $('btn-usb-send');
+    if (usbSend && usbSend.addEventListener) usbSend.addEventListener('click', sendUsbHost);
+    var usbHostTx = $('usb-host-tx');
+    if (usbHostTx && usbHostTx.addEventListener) {
+      usbHostTx.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); sendUsbHost(); }
       });
     }
     var tEl = $('ds-temp'), tOut = $('ds-temp-v'), tB = $('ds-temp-b');
@@ -5318,6 +5413,7 @@
       { id: 'proj-epwm-adc-demo', label: '打开 PWM 触发 ADC 示例工程（STC8）' },
       { id: 'proj-stc8h-demo', label: '打开高级 PWM + MDU 示例工程（STC8H）' },
       { id: 'proj-stc8h-cmp-demo', label: '打开比较器 + T3 时钟输出 + USB 示例工程（STC8H）' },
+      { id: 'proj-stc8h-usb-demo', label: '打开 USB 枚举 + EP1 回显示例工程（STC8H）' },
       { id: 'proj-close', label: '关闭工程，回到空白工程' }
     ];
   }
@@ -5384,6 +5480,7 @@
     if (id === 'proj-epwm-demo') { openEpwmDemo(); return; }
     if (id === 'proj-stc8h-demo') { openStc8hDemo(); return; }
       if (id === 'proj-stc8h-cmp-demo') { openStc8hCmpDemo(); return; }
+      if (id === 'proj-stc8h-usb-demo') { openStc8hUsbDemo(); return; }
     if (id === 'proj-epwm-adc-demo') { openEpwmAdcDemo(); return; }
     if (id === 'proj-close') { closeProject(); return; }
     if (id === 'fs-save') {
@@ -9413,7 +9510,220 @@
     updateButtons();
     renderDebug();
     setPage('board');
-    log('STC8H 示例已载入并开始运行：看右侧「看门狗 · EEPROM · 比较器」「可编程时钟输出」「USB 从机 · 基础寄存器」三张卡片。', 'dim');
+    log('STC8H 示例已载入并开始运行：看右侧「看门狗 · EEPROM · 比较器」「可编程时钟输出」「USB 从机 · 枚举与端点」三张卡片。', 'dim');
+  }
+
+  /* STC8H8K64U 示例 3：USB 从机协议层。EP0 处理主机枚举（设备描述符 18 B、
+     配置描述符 32 B 含 EP1 IN/OUT 各 8 B），EP1 OUT 收到 8 字节后原样回显到 IN。 */
+  var STC8H_USB_DEMO_CODE = [
+    '/* STC8H8K64U 示例：USB 从机枚举 + EP1 回显。',
+    '   主机枚举：GET_DESCRIPTOR(Device) → SET_ADDRESS(0x15) →',
+    '   GET_DESCRIPTOR(Config) → SET_CONFIGURATION(1)，全部在 interrupt 24 里处理。',
+    '   EP1 配成 8 字节中断 IN/OUT：主机发 8 字节到 OUT，固件原样写回 IN。 */',
+    '#include <reg52.h>',
+    '',
+    'sfr P_SW2  = 0xBA;',
+    'sfr IE2    = 0xAF;',
+    'sfr USBCON = 0xF4;',
+    'sfr USBDAT = 0xEC;',
+    'sfr USBADR = 0xFC;',
+    'sfr USBCLK = 0xDC;',
+    '',
+    'unsigned char code DevDesc[18] = {',
+    '    0x12,0x01,0x00,0x02,0x00,0x00,0x00,0x40,',
+    '    0x09,0x12,0x01,0x00,0x00,0x01,0x01,0x02,0x00,0x01',
+    '};',
+    'unsigned char code CfgDesc[32] = {',
+    '    0x09,0x02,0x20,0x00,0x01,0x01,0x00,0x80,0x32,',
+    '    0x09,0x04,0x00,0x00,0x02,0xFF,0x00,0x00,0x00,',
+    '    0x07,0x05,0x81,0x03,0x08,0x00,0x0A,',
+    '    0x07,0x05,0x01,0x03,0x08,0x00,0x0A',
+    '};',
+    '',
+    'unsigned char UsbBuf[8];',
+    'unsigned char RespKind;',
+    'unsigned char RespLen;',
+    'unsigned char UsbConfigured;',
+    'unsigned char UsbEchoCount;',
+    '',
+    'unsigned char UsbRead(unsigned char addr)',
+    '{',
+    '    USBADR = addr | 0x80;',
+    '    return USBDAT;',
+    '}',
+    '',
+    'void UsbWrite(unsigned char addr, unsigned char val)',
+    '{',
+    '    USBADR = addr & 0x7F;',
+    '    USBDAT = val;',
+    '}',
+    '',
+    'unsigned char RespByte(unsigned char idx)',
+    '{',
+    '    if (RespKind == 1) return DevDesc[idx];',
+    '    if (RespKind == 2) return CfgDesc[idx];',
+    '    return 0;',
+    '}',
+    '',
+    'void HandleSetup(void)',
+    '{',
+    '    unsigned char i;',
+    '    unsigned char cnt;',
+    '    unsigned char req;',
+    '    unsigned char typ;',
+    '    unsigned char t;',
+    '    unsigned char vhi;',
+    '    unsigned char vlo;',
+    '    unsigned int len;',
+    '',
+    '    cnt = UsbRead(0x16);                     /* COUNT0 */',
+    '    for (i = 0; i < 8; i++) {',
+    '        if (i < cnt) UsbBuf[i] = UsbRead(0x20);   /* FIFO0 */',
+    '        else UsbBuf[i] = 0;',
+    '    }',
+    '    typ = UsbBuf[0];',
+    '    req = UsbBuf[1];',
+    '    vlo = UsbBuf[2];',
+    '    vhi = UsbBuf[3];',
+    '    len = UsbBuf[6] + (unsigned int)UsbBuf[7] * 256;',
+    '',
+    '    if (typ == 0x00 && req == 0x05) {        /* SET_ADDRESS */',
+    '        UsbWrite(0x00, vlo);                  /* FADDR */',
+    '        UsbWrite(0x11, 0x48);                 /* SOPRDY | DATEND */',
+    '        return;',
+    '    }',
+    '    if (typ == 0x00 && req == 0x09) {        /* SET_CONFIGURATION */',
+    '        UsbWrite(0x0E, 0x01);                 /* INDEX=1 */',
+    '        UsbWrite(0x12, 0x20);                 /* INCSR2: INMODEIN */',
+    '        UsbWrite(0x10, 0x08);                 /* INMAXP=8 */',
+    '        UsbWrite(0x12, 0x00);                 /* INCSR2: INMODEOUT */',
+    '        UsbWrite(0x13, 0x08);                 /* OUTMAXP=8 */',
+    '        UsbWrite(0x0E, 0x00);                 /* INDEX=0 */',
+    '        UsbWrite(0x11, 0x48);                 /* SOPRDY | DATEND */',
+    '        UsbConfigured = 1;',
+    '        return;',
+    '    }',
+    '    if (typ == 0x80 && req == 0x06) {        /* GET_DESCRIPTOR */',
+    '        t = vhi;',
+    '        RespKind = 0;',
+    '        RespLen = 0;',
+    '        if (t == 0x01) { RespKind = 1; RespLen = 18; }',
+    '        else if (t == 0x02) { RespKind = 2; RespLen = 32; }',
+    '        if (RespLen == 0) {',
+    '            UsbWrite(0x11, 0x60);             /* SOPRDY | SDSTL */',
+    '            return;',
+    '        }',
+    '        if ((unsigned int)RespLen > len) RespLen = (unsigned char)len;',
+    '        if (RespLen > 64) RespLen = 64;',
+    '        UsbWrite(0x11, 0x40);                 /* SOPRDY：清 OPRDY */',
+    '        for (i = 0; i < RespLen; i++) {',
+    '            UsbWrite(0x20, RespByte(i));      /* 写入 FIFO0 */',
+    '        }',
+    '        UsbWrite(0x16, RespLen);              /* COUNT0 */',
+    '        UsbWrite(0x11, 0x0A);                 /* IPRDY | DATEND */',
+    '        return;',
+    '    }',
+    '    UsbWrite(0x11, 0x60);                     /* 不支持的请求：STALL */',
+    '}',
+    '',
+    'void UsbIsr(void) interrupt 24',
+    '{',
+    '    unsigned char intrusb;',
+    '    unsigned char intrin;',
+    '    unsigned char introut;',
+    '    unsigned char csr;',
+    '    unsigned char cnt;',
+    '    unsigned char i;',
+    '',
+    '    intrusb = UsbRead(0x06);                  /* 读后清中断标志 */',
+    '    intrin = UsbRead(0x02);',
+    '    introut = UsbRead(0x04);',
+    '',
+    '    if (intrusb & 0x04) {                     /* RSTIF */',
+    '        UsbWrite(0x0E, 0x01);',
+    '        UsbWrite(0x11, 0x40);                 /* INCSR1 = INCLRDT */',
+    '        UsbWrite(0x14, 0x80);                 /* OUTCSR1 = OUTCLRDT */',
+    '        UsbWrite(0x0E, 0x00);',
+    '    }',
+    '    if (intrin & 0x01) {                      /* EP0IF */',
+    '        UsbWrite(0x0E, 0x00);',
+    '        csr = UsbRead(0x11);                  /* CSR0 */',
+    '        if (csr & 0x04) UsbWrite(0x11, csr & 0xFB);   /* 清 STSTL */',
+    '        if (csr & 0x10) UsbWrite(0x11, csr | 0x80);   /* 清 SUEND */',
+    '        if (csr & 0x01) {',
+    '            HandleSetup();',
+    '        }',
+    '    }',
+    '    if (intrin & 0x02) {                      /* EP1INIF：IN 事务完成 */',
+    '        UsbWrite(0x0E, 0x01);',
+    '        csr = UsbRead(0x11);                  /* INCSR1 */',
+    '        if (csr & 0x20) UsbWrite(0x11, 0x40);',
+    '        if (csr & 0x04) UsbWrite(0x11, 0x00);',
+    '        UsbWrite(0x0E, 0x00);',
+    '    }',
+    '    if (introut & 0x02) {                     /* EP1OUTIF */',
+    '        UsbWrite(0x0E, 0x01);',
+    '        csr = UsbRead(0x14);                  /* OUTCSR1 */',
+    '        if (csr & 0x40) UsbWrite(0x14, 0x80);',
+    '        if (csr & 0x01) {                     /* OUTOPRDY */',
+    '            cnt = UsbRead(0x16);              /* OUTCOUNT1 */',
+    '            for (i = 0; i < 8; i++) {',
+    '                if (i < cnt) UsbBuf[i] = UsbRead(0x21);   /* FIFO1 */',
+    '                else UsbBuf[i] = 0;',
+    '            }',
+    '            UsbWrite(0x14, 0x00);             /* 清 OPRDY */',
+    '            for (i = 0; i < 8; i++) {',
+    '                UsbWrite(0x21, UsbBuf[i]);    /* 回显写入 IN FIFO1 */',
+    '            }',
+    '            UsbWrite(0x11, 0x01);             /* INCSR1 = INIPRDY */',
+    '            UsbEchoCount++;',
+    '        }',
+    '        UsbWrite(0x0E, 0x00);',
+    '    }',
+    '}',
+    '',
+    'void main(void)',
+    '{',
+    '    P_SW2 = 0x80;',
+    '    USBCLK = 0x20;                            /* USB 时钟源 6 MHz */',
+    '    USBCON = 0x90;                            /* ENUSB=1、PUEN=1 */',
+    '    UsbWrite(0x00, 0x00);                     /* FADDR=0 */',
+    '    UsbWrite(0x01, 0x08);                     /* POWER.USBRST */',
+    '    UsbWrite(0x07, 0x7F);                     /* INTRIN1E：EP0~EP5 IN */',
+    '    UsbWrite(0x09, 0x3F);                     /* INTROUT1E：EP1~EP5 OUT */',
+    '    UsbWrite(0x0B, 0x04);                     /* INTRUSBE.RSTIE */',
+    '    UsbWrite(0x01, 0x01);                     /* POWER.ENSUS */',
+    '    IE2 |= 0x80;                              /* EUSB */',
+    '    EA = 1;',
+    '    while (1) {',
+    '    }',
+    '}'
+  ].join('\n');
+
+  function openStc8hUsbDemo() {
+    flushSave();
+    openBlankProject(true, 'stc8h8k64u');
+    project.name = 'STC8H 示例：USB 枚举 + EP1 回显';
+    var f = fileOf('main.c');
+    if (f) { f.content = STC8H_USB_DEMO_CODE; f.dirty = false; }
+    setCodeValue(STC8H_USB_DEMO_CODE);
+    histReset('main.c', STC8H_USB_DEMO_CODE);
+    refreshGutter();
+    paintCode();
+    saveProject();
+    buildLine('STC8H USB 示例：EP0 响应主机枚举（设备 + 配置描述符），EP1 OUT 收 8 字节原样回显到 IN。', 'dim');
+    state = 'stopped';
+    if (!build()) {
+      setPage('code');
+      return;
+    }
+    state = 'running';
+    pausedAtBp = false;
+    setStatus('running', '运行中');
+    updateButtons();
+    renderDebug();
+    setPage('board');
+    log('STC8H USB 示例已载入并开始运行：看右侧「USB 从机 · 枚举与端点」卡片；枚举完成后在卡片里输入文字点「发送」，观察 EP1 OUT/IN 回显。', 'dim');
   }
 
   /* ETADC 示例：PWM 计数器走到 TADC 时硬件自己发 ADC 启动，软件只管读结果，

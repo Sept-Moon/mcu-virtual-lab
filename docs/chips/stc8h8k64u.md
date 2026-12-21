@@ -1,6 +1,6 @@
 # STC8H8K64U 芯片说明
 
-> 状态：2.3.40 可切换预览 + 工程导出。第六颗芯片，内核、外设、C51 / SDCC 头文件、板级 UI 与示例工程均已在本地打通；**比较器 B 版 4P2N、T3/T4 时钟输出、USB 基础寄存器/连接状态与引脚冲突检查已在 2.3.40 补齐**，USB 协议栈与端点收发仍未建模。回归用例见 `test-chip8h.js`（135 条），界面验收见 `tools/check-chip8h-ui.js`（30 条）。
+> 状态：2.3.41 可切换预览 + 工程导出。第六颗芯片，内核、外设、C51 / SDCC 头文件、板级 UI 与示例工程均已在本地打通；**2.3.40 补齐比较器 B 版 4P2N、T3/T4 时钟输出与引脚冲突检查，2.3.41 把 USB 从机扩成可用的协议层（EP0 枚举、EP1 收发回显、中断向量 24 与简化主机）**。回归用例见 `test-chip8h.js`（151 条），界面验收见 `tools/check-chip8h-ui.js`（36 条）。
 
 ## 1. 规格与资源
 
@@ -23,7 +23,12 @@
 - **UART3 / UART4**：向量 17/18；默认引脚 P0.0/P0.1 与 P0.2/P0.3，可切到 P5.0/P5.1 与 P5.2/P5.3；波特率源可选 T2/T3/T4（`S3CON.S3ST3` 等），发送与接收帧在 VM 中独立计时；板级有「串口 3 / 4 · 扩展 UART」卡片。
 - **SPI**：主机/从机，四组引脚（默认 SS=P5.4、MOSI=P1.3、MISO=P1.4、SCLK=P1.5），支持板载 SPI Flash。
 - **硬件 I2C**：`I2CCFG` / `I2CMSCR` / `I2CMSST` / `I2CSLCR` / `I2CSLST` / `I2CSLADR` 等，四组引脚由 `P_SW2` bit5:4 选择：00=P1.5/P1.4、01=P2.5/P2.4、10=P7.7/P7.6、11=P3.2/P3.3。板级接 AT24C02。
-- **USB 从机（基础寄存器模型）**：SFR 收录 `USBCON`(0xF4)、`USBADR`(0xFC)、`USBDAT`(0xEC)、`USBCLK`(0xDC，复位 0x20)；SIE 寄存器经 `USBADR`/`USBDAT` 间址访问（`USBADR.7=1` 读、`AUTORD` 自动递增）。已建模：`USBCON.ENUSB+PUEN` 接入/断开与 `RSTIF` 置位、`USBRST` 复位 SIE（清寄存器/地址/帧号）、`FADDR` 设备地址写入（bit7 UPDATE 自清）、`POWER/INTRIN1/INTROUT1/INTRUSB/INTRIN1E/INTROUT1E/INTRUSBE/INDEX/INMAXP` 读写与写 1 清标志，以及随虚拟毫秒推进的 11 位 `FRAME`。板级「USB 从机 · 基础寄存器」卡片显示接入状态、USBCON、上拉、地址、USBADR/USBDAT、POWER、INTRUSB、FRAME、读写次数与 SIE 复位次数。
+- **USB 从机（协议层）**：SFR 收录 `USBCON`(0xF4)、`USBADR`(0xFC)、`USBDAT`(0xEC)、`USBCLK`(0xDC，复位 0x20)；SIE 寄存器经 `USBADR`/`USBDAT` 间址访问（`USBADR.7=1` 读、`AUTORD` 自动递增）。`USBCON.ENUSB+PUEN` 接入/断开并置 `RSTIF`，`USBRST` 复位 SIE；`IE2.EUSB`（bit7）可作位别名读写。
+  - SIE 间址寄存器：`INDEX`、`FADDR`（bit7 UPDATE 自清）、`POWER`、`INTRIN1/INTROUT1/INTRUSB`（读后自动清零，也兼容写 1 清）、`INTRIN1E/INTROUT1E/INTRUSBE`、`INMAXP/OUTMAXP`、`CSR0/INCSR1`、`INCSR2`、`OUTCSR1`、`OUTCSR2`、`COUNT0/OUTCOUNT1`、`OUTCOUNT2`、`FIFO0~4`；`FRAME` 每 1 ms 递增 1 帧。
+  - EP0 控制传输：处理 `OPRDY/SOPRDY/DATEND/IPRDY/STSTL` 等状态位，支持多包 IN 数据（最多 8 包）与无数据状态响应；`SDSTL` 后主机识别 STALL 并结束枚举。
+  - 简化主机：接入 1 ms 后自动按序请求 `GET_DESCRIPTOR(Device)`、`SET_ADDRESS(0x15)`、`GET_DESCRIPTOR(Config)`、`SET_CONFIGURATION(1)`，校验设备/配置描述符与 `FADDR`，解析 EP1 IN/OUT 的 MAXP；枚举失败会记录原因。
+  - EP1 收发：卡片输入文字点「发送」→ 主机把最多 8 字节包写入 EP1 OUT FIFO（不足补 0x00）；固件读 FIFO 后写入 FIFO1 并置 `INIPRDY`，主机在 IN 事务取走并显示日志与计数。中断向量 24 在 `IE2.EUSB + EA + INTRIN1E/INTROUT1E/INTRUSBE` 条件满足时派发到 `interrupt 24` 服务函数。
+  - 板级「USB 从机 · 枚举与端点」卡片显示接入/上拉/地址、寄存器摘要、枚举进度与 VID/PID、EP0/EP1 状态、主机 OUT/IN 计数、EP1 日志（十六进制 + ASCII）与读写/复位计数。
 
 ## 4. 模拟与高级外设
 
@@ -49,11 +54,12 @@
 ## 6. 示例工程与导出
 
 - 示例 1「打开高级 PWM + MDU 示例工程（STC8H）」：PWMA 1 kHz（PWM1/2 带互补 N，占空比 25/50/75/12.5%），PWMB 500 Hz（PWM5~7 输出 25/50/75%），MDU16 计算 100000÷333 = 300 余 100，UART3 以 9600 bps 打印 `STC8H OK`。
-- 示例 2「打开比较器 + T3 时钟输出 + USB 示例工程（STC8H）」：`CMPEXCFG=0x04`（P3.7 对内部 1.19 V，0 mV 迟滞），`CMPCR1=0x82` 使能比较器并把 CMPO 从 P3.4 输出；T3 12T 重装 `0xFFF0/0xFFF0`，`T4T3M=0x09` 使能并输出 62.5 kHz 到 P0.5；`USBCLK=0x20`、`USBCON=0x90` 接入主机，`USBADR=0x00`、`USBDAT=0x95` 把设备地址设为 0x15。
-- 导出：C51 工程附带 `STC8H8K64U.H`（标准 SFR、位定义、XFR 的 `XBYTE[...]` 宏与 `REGX52.H` 兼容垫片）；SDCC 工程附带 `stc8h8k64u.h` 与 xdata 绝对地址宏。2.3.40 修正 C51 头 `T3CLKO/T4CLKO` 掩码为 `0x01/0x10`，补 `T3T4SEL`、`ENUSB/USBRST/PUEN`、四个 USB SFR 与 `CMPEXCFG`（SDCC 头同步）。
+- 示例 2「打开比较器 + T3 时钟输出 + USB 示例工程（STC8H）」：`CMPEXCFG=0x04`（P3.7 对内部 1.19 V，0 mV 迟滞），`CMPCR1=0x82` 使能比较器并把 CMPO 从 P3.4 输出；T3 12T 重装 `0xFFF0/0xFFF0`，`T4T3M=0x09` 使能并输出 62.5 kHz 到 P0.5；`USBCLK=0x20`、`USBCON=0x90` 接入主机，`USBADR=0x00`、`USBDAT=0x95` 把设备地址设为 0x15。该示例不打开 USB 中断，因此主机停在 `GET_DESCRIPTOR(Device) 等待 EP0`，用于展示未响应时的提示。
+- 示例 3「打开 USB 枚举 + EP1 回显示例工程（STC8H）」：设备描述符 VID 0x1209 / PID 0x0001，配置描述符含 EP1 IN(0x81)/OUT(0x01) 各 8 字节中断端点；固件用 `interrupt 24` 响应标准 SETUP 请求，EP1 OUT 收到数据后读 FIFO1 并回写到 IN FIFO1，主函数打开 `IE2 |= 0x80; EA = 1;`。运行后卡片自动显示「已枚举 · EP1 就绪」，在输入框输入文字点「发送」即可看到 OUT/IN 两行日志与回显。
+- 导出：C51 工程附带 `STC8H8K64U.H`（标准 SFR、位定义、XFR 的 `XBYTE[...]` 宏与 `REGX52.H` 兼容垫片）；SDCC 工程附带 `stc8h8k64u.h` 与 xdata 绝对地址宏。2.3.40 修正 C51 头 `T3CLKO/T4CLKO` 掩码为 `0x01/0x10`，补 `T3T4SEL`、`ENUSB/USBRST/PUEN`、四个 USB SFR 与 `CMPEXCFG`（SDCC 头同步）；2.3.41 补 `EUSB` 与 USB 协议层 SIE 偏移/CSR0/端点/中断位宏（`USB_CSR0=0x11`、`USB_FIFO0=0x20`、`USB_EP0IF=0x01` 等）。
 
 ## 7. 尚未建模 / 已知边界
 
-- **USB 协议层**：只做到基础寄存器与连接/复位/帧号状态，不做枚举、端点 CSR0/COUNT0/OUTMAXP 与端点数据收发，USB 中断（向量 24）只进入挂起摘要，不派发到中断服务函数。
+- **USB 简化主机边界**：只发 4 个标准请求、只配置并收发 EP1 的 8 字节包，不模拟真实总线时序、重试/超时、热插拔多设备、控制传输 OUT 数据阶段、其他端点/接口类协议与批量/同步/中断端点节拍；固件端 EP2~EP5 只保留寄存器与 FIFO 状态，未接入主机调度。
 - **EAXFR 语义**：为方便教学，`sfrNames` 中列出的 XFR 别名可直接按名访问；xdata 指针访问 0xFCxx/0xFExx 区已按 `P_SW2.EAXFR` 严格门控，二者宽松度不同。
 - **IAP_TPS**：只保存寄存器值，不影响模拟耗时。

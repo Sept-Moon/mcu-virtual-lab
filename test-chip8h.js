@@ -1,4 +1,4 @@
-/* STC8H8K64U 第六颗芯片回归（2.3.40）：
+/* STC8H8K64U 第六颗芯片回归（2.3.41）：
    核表/复位、P0~P7 GPIO 与端口模式、EAXFR 门控、T3/T4 预分频与中断、
    UART3/4（T2/T3/T4 波特率与引脚切换）、SPI 四组引脚、硬件 I2C、
    15+1 路 ADC（1.19 V 基准）、高级 PWM（PWMA 互补 + PWMB）、看门狗、
@@ -705,7 +705,7 @@ ok(core.exportable === true, 'STC8H 标记为可导出工程');
     'T4T3M.T3CLKO=0 时 T3 只计数、不输出时钟');
 }
 
-/* ---------- 11c. USB 基础寄存器 ---------- */
+/* ---------- 11c. USB 基础寄存器与协议层 ---------- */
 {
   const vm = runVm('void main(){ while(1){} }', 1);
   ok(core.sfrNames.indexOf('USBCON') >= 0 && core.sfrNames.indexOf('USBADR') >= 0
@@ -732,10 +732,12 @@ ok(core.exportable === true, 'STC8H 标记为可导出工程');
   vm.writeSfr('USBDAT', 0x04);
   vm.writeSfr('USBADR', 0x86);   /* 读 INTRUSB */
   u = vm.usbInfo();
-  ok(u.intrUsbE === 0x04 && u.dat === 0x04 && u.pendingUsb === 0x04,
-    'INTRUSBE=0x04 与 INTRUSB.RSTIF 相与得到挂起中断');
+  ok(u.intrUsbE === 0x04 && u.dat === 0x04,
+    'INTRUSBE=0x04 时读 INTRUSB 得到 0x04（读后标志自动清零）');
+  ok(u.intrUsb === 0x00 && u.pendingUsb === 0,
+    '读 INTRUSB 后 RSTIF 自动清零，挂起中断消失');
   vm.writeSfr('USBADR', 0x06);
-  vm.writeSfr('USBDAT', 0x04);   /* 写 1 清 RSTIF */
+  vm.writeSfr('USBDAT', 0x04);   /* 写 1 清 RSTIF（兼容写清方式） */
   u = vm.usbInfo();
   ok(u.intrUsb === 0x00 && u.pendingUsb === 0,
     'INTRUSB.RSTIF 写 1 清零，挂起中断消失');
@@ -760,6 +762,150 @@ ok(core.exportable === true, 'STC8H 标记为可导出工程');
   ok(usbC.usbInfo().attached && usbC.usbInfo().faddr === 0x23
     && usbC.usbInfo().intrUsbE === 0x05,
     'C 代码直接写 USBCON/USBADR/USBDAT 可完成接入、设地址与开中断');
+}
+
+/* ---------- 11c2. USB 协议层：EP0 枚举、EP1 回显、STALL 与读清标志 ---------- */
+{
+  const eusb = runVm('void main(){ IE2 = 0; EUSB = 1; }', 0.1);
+  ok((eusb.sfr.IE2 & 0x80) !== 0, 'EUSB 位别名写入 IE2.7');
+  const USB_PROTO_FW = String.raw`
+#include <reg52.h>
+sfr IE2 = 0xAF;
+sfr USBCON = 0xF4;
+sfr USBDAT = 0xEC;
+sfr USBADR = 0xFC;
+sfr USBCLK = 0xDC;
+unsigned char code DevDesc[18] = {
+  0x12,0x01,0x00,0x02,0x00,0x00,0x00,0x40,
+  0x09,0x12,0x01,0x00,0x00,0x01,0x01,0x02,0x00,0x01
+};
+unsigned char code CfgDesc[32] = {
+  0x09,0x02,0x20,0x00,0x01,0x01,0x00,0x80,0x32,
+  0x09,0x04,0x00,0x00,0x02,0xFF,0x00,0x00,0x00,
+  0x07,0x05,0x81,0x03,0x08,0x00,0x0A,
+  0x07,0x05,0x01,0x03,0x08,0x00,0x0A
+};
+unsigned char Buf[8];
+unsigned char Kind;
+unsigned char Len;
+unsigned char Echo;
+unsigned char Rd(unsigned char a) { USBADR = a | 0x80; return USBDAT; }
+void Wr(unsigned char a, unsigned char v) { USBADR = a & 0x7F; USBDAT = v; }
+unsigned char DescByte(unsigned char i) {
+  if (Kind == 1) return DevDesc[i];
+  if (Kind == 2) return CfgDesc[i];
+  return 0;
+}
+void Setup(void) {
+  unsigned char i, n, typ, req, lo, hi;
+  unsigned int wl;
+  n = Rd(0x16);
+  for (i = 0; i < 8; i++) Buf[i] = i < n ? Rd(0x20) : 0;
+  typ = Buf[0]; req = Buf[1]; lo = Buf[2]; hi = Buf[3];
+  wl = Buf[6] + (unsigned int)Buf[7] * 256;
+  if (typ == 0x00 && req == 0x05) { Wr(0x00, lo); Wr(0x11, 0x48); return; }
+  if (typ == 0x00 && req == 0x09) {
+    Wr(0x0E, 0x01); Wr(0x12, 0x20); Wr(0x10, 0x08);
+    Wr(0x12, 0x00); Wr(0x13, 0x08); Wr(0x0E, 0x00);
+    Wr(0x11, 0x48); return;
+  }
+  if (typ == 0x80 && req == 0x06) {
+    Kind = 0; Len = 0;
+    if (hi == 0x01) { Kind = 1; Len = 18; }
+    else if (hi == 0x02) { Kind = 2; Len = 32; }
+    if (Len == 0) { Wr(0x11, 0x60); return; }
+    if ((unsigned int)Len > wl) Len = (unsigned char)wl;
+    Wr(0x11, 0x40);
+    for (i = 0; i < Len; i++) Wr(0x20, DescByte(i));
+    Wr(0x16, Len); Wr(0x11, 0x0A); return;
+  }
+  Wr(0x11, 0x60);
+}
+void UsbIsr(void) interrupt 24 {
+  unsigned char iu, ii, io, csr, cnt, i;
+  iu = Rd(0x06); ii = Rd(0x02); io = Rd(0x04);
+  if (iu & 0x04) {
+    Wr(0x0E, 0x01); Wr(0x11, 0x40); Wr(0x14, 0x80); Wr(0x0E, 0x00);
+  }
+  if (ii & 0x01) {
+    Wr(0x0E, 0x00); csr = Rd(0x11);
+    if (csr & 0x04) Wr(0x11, csr & 0xFB);
+    if (csr & 0x01) Setup();
+  }
+  if (ii & 0x02) {
+    Wr(0x0E, 0x01); csr = Rd(0x11);
+    if (csr & 0x20) Wr(0x11, 0x40);
+    Wr(0x0E, 0x00);
+  }
+  if (io & 0x02) {
+    Wr(0x0E, 0x01); csr = Rd(0x14);
+    if (csr & 0x01) {
+      cnt = Rd(0x16);
+      for (i = 0; i < 8; i++) Buf[i] = i < cnt ? Rd(0x21) : 0;
+      Wr(0x14, 0x00);
+      for (i = 0; i < 8; i++) Wr(0x21, Buf[i]);
+      Wr(0x11, 0x01); Echo++;
+    }
+    Wr(0x0E, 0x00);
+  }
+}
+void main(void) {
+  USBCLK = 0x20; USBCON = 0x90;
+  Wr(0x00, 0x00); Wr(0x01, 0x08); Wr(0x07, 0x7F);
+  Wr(0x09, 0x3F); Wr(0x0B, 0x04); Wr(0x01, 0x01);
+  IE2 |= 0x80; EA = 1;
+  while (1) {}
+}`;
+  const hw = { onPortWrite() {}, onBitWrite() {}, readPort(p, v) { return v; }, service() {}, syncAll() {} };
+  const um = new C51.VM(USB_PROTO_FW, hw, null, CHIP);
+  pumpTo(um, 5);
+  let ui = um.usbInfo();
+  ok(!um.error && ui.attached && ui.enumReady && ui.enumState === 'ready' && ui.enumStep === 4
+    && ui.setups === 4 && ui.faddr === 0x15 && ui.epConfigured,
+    '固件 interrupt 24 响应 EP0：4 个标准请求完成枚举（地址 0x15，EP1 已配置）');
+  ok(ui.vendorId === 0x1209 && ui.productId === 0x0001 && ui.ep1.inMaxp === 8 && ui.ep1.outMaxp === 8,
+    '主机解析设备/配置描述符：VID 0x1209、PID 0x0001、EP1 IN/OUT 8 字节');
+  ok(ui.frame >= 3 && ui.frame <= 8, 'SOF/FRAME 按 1 ms 推进（5 ms 内约 3~8 帧）：' + ui.frame);
+  ok(ui.eusb && ui.ea && ui.pending === 0 && um.sfr.USBADR === 0x11,
+    'IE2.EUSB + EA 打开，枚举完成后中断标志清空（USBADR 停在最后一次 INDEX=0 写）');
+
+  const send = um.usbHostSend([0x48, 0x45, 0x4C, 0x4C, 0x4F]);   /* HELLO */
+  ok(send.ok && send.length === 8 && send.data.join(',') === '72,69,76,76,79,0,0,0',
+    '主机向 EP1 OUT 发送 HELLO，自动补齐 8 字节');
+  const endAt = um.vtime + 1;
+  let g = 0;
+  while (um.vtime < endAt && !um.error && g++ < 200000) um.pump(200, 5);
+  ui = um.usbInfo();
+  ok(!um.error && um.globals.Echo === 1 && ui.hostOut === 1 && ui.hostIn === 1
+    && ui.hostLog.length === 2 && ui.hostLog[0].dir === 'OUT' && ui.hostLog[1].dir === 'IN'
+    && ui.hostLog[1].data.join(',') === '72,69,76,76,79,0,0,0',
+    'EP1 OUT 触发中断 24，固件读 FIFO1 后写回，主机在 IN 收到同样 8 字节');
+  ok(ui.ep1.inCsr1 === 0 && ui.ep1.outCsr1 === 0 && ui.ep1.inLen === 0 && ui.ep1.outLen === 0,
+    'EP1 收发后 INIPRDY/OUTOPRDY 与两侧 FIFO 均清空');
+  const send2 = um.usbHostSend([0x31, 0x32]);
+  ok(send2.ok && send2.data.join(',') === '49,50,0,0,0,0,0,0',
+    'EP1 可连续发送第二包（不足 8 字节补 0）');
+
+  /* 未枚举 / 固件不响应时的等待与失败路径 */
+  const waitVm = runVm('void main(){ while(1){} }', 0.1);
+  waitVm.writeSfr('USBCON', 0x90);
+  const waitEnd = waitVm.vtime + 2;
+  let wg = 0;
+  while (waitVm.vtime < waitEnd && !waitVm.error && wg++ < 100000) waitVm.pump(200, 5);
+  let wi = waitVm.usbInfo();
+  ok(wi.enumState === 'req' && /GET_DESCRIPTOR\(Device\)/.test(wi.enumReq) && wi.setups === 1,
+    '主机接入 1 ms 后送出 GET_DESCRIPTOR(Device) SETUP，等待固件响应');
+  const early = waitVm.usbHostSend([0x41]);
+  ok(!early.ok && /枚举/.test(early.reason), '枚举未完成时拒绝主机发送并说明原因');
+  function wrSfr(v, off, val) { v.writeSfr('USBADR', off & 0x7F); v.writeSfr('USBDAT', val); }
+  wrSfr(waitVm, 0x0E, 0x00);
+  wrSfr(waitVm, 0x11, 0x60);         /* SOPRDY | SDSTL */
+  waitVm.usbHostAdvance();
+  wi = waitVm.usbInfo();
+  ok(wi.enumState === 'failed' && /STALL/.test(wi.failReason) && wi.errors === 1,
+    'EP0 返回 STALL 时主机枚举失败并记录原因：' + wi.failReason);
+  ok(waitVm.usb && waitVm.usbSIEByte(0x02) === 0x01,
+    '读 INTRIN1 返回 EP0IF 并自动清零');
 }
 
 /* ---------- 11d. 引脚冲突覆盖新外设 ---------- */
@@ -835,6 +981,10 @@ ok(core.exportable === true, 'STC8H 标记为可导出工程');
     && h.includes('sfr USBDAT = 0xEC;') && h.includes('sfr USBCLK = 0xDC;')
     && h.includes('#define CMPEXCFG XBYTE[0xFEAE]'),
     'C51 头补 USBCON/USBADR/USBDAT/USBCLK 与比较器 B 版 CMPEXCFG');
+  ok(h.includes('#define EUSB 0x80') && h.includes('#define USB_CSR0 0x11')
+    && h.includes('#define USB_FIFO0 0x20') && h.includes('#define USB_EP0IF 0x01')
+    && h.includes('#define USB_OPRDY 0x01') && h.includes('#define USB_INIPRDY 0x01'),
+    'C51 头补 EUSB 与 USB 协议层 SIE 偏移/CSR0/端点位宏');
   const sdcc = EXPORT.build({
     name: 'stc8h-export', chipId: CHIP, files: [{ path: 'main.c', content: 'void main(){}' }]
   }, 'sdcc');
@@ -846,6 +996,9 @@ ok(core.exportable === true, 'STC8H 标记为可导出工程');
     && sh.includes('0xFEAE') && sh.includes('__sfr __at (0xF4) USBCON;')
     && sh.includes('__sfr __at (0xFC) USBADR;'),
     'SDCC 头包含 XFR / ADCTIM / MDU16 / CMPEXCFG 与 USB SFR');
+  ok(sh.includes('#define EUSB 0x80') && sh.includes('#define USB_CSR0 0x11')
+    && sh.includes('#define USB_FIFO1 0x21') && sh.includes('#define USB_RSTIF 0x04'),
+    'SDCC 头同步 EUSB 与 USB 协议层偏移/位宏');
 }
 
 /* ---------- 汇总 ---------- */

@@ -526,11 +526,19 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <div class="dev-meta" id="cmp-ext-row" hidden><span>正端 <b id="cmp-plus-src">P3.7</b></span><span>负端 <b id="cmp-minus-src">P3.6</b></span><span>迟滞 <b id="cmp-hyst">0 mV</b></span></div>
             </div>
             <div class="dev-card" id="dev-usb-card" hidden>
-              <div class="dev-head"><b>USB 从机 · 基础寄存器</b><span id="usb-out" class="dev-pill is-idle">未连接</span></div>
+              <div class="dev-head"><b>USB 从机 · 枚举与端点</b><span id="usb-out" class="dev-pill is-idle">未连接</span></div>
               <div class="dev-meta"><span>USBCON <b id="usb-con">0x00</b></span><span>上拉 <b id="usb-pullup">关</b></span><span>地址 <b id="usb-faddr">0x00</b></span></div>
               <div class="dev-meta"><span>USBADR <b id="usb-adr">0x00</b></span><span>USBDAT <b id="usb-dat">0x00</b></span><span id="usb-ie">INTRUSBE 0x00</span></div>
-              <div class="dev-meta"><span>POWER <b id="usb-power">0x00</b></span><span>INTRUSB <b id="usb-intr">0x00</b></span><span>FRAME <b id="usb-frame">0</b></span></div>
-              <div class="dev-meta"><span>INMAXP <b id="usb-inmaxp">0x00</b></span><span>INDEX <b id="usb-index">0x00</b></span><span id="usb-pending">挂起中断 0x00</span></div>
+              <div class="dev-meta"><span>POWER <b id="usb-power">0x00</b></span><span>INTRUSB <b id="usb-intr">0x00</b></span><span>FRAME <b id="usb-frame">0x000</b></span></div>
+              <div class="dev-meta"><span>INDEX <b id="usb-index">0x00</b></span><span>INMAXP <b id="usb-inmaxp">0x40</b></span><span id="usb-pending">挂起中断 0x00</span></div>
+              <div class="dev-meta"><span>EP0 <b id="usb-ep0">CSR0 0x00 · CNT 0</b></span></div>
+              <div class="dev-meta"><span>EP1 OUT <b id="usb-ep1-out">0x00 · 0 B</b></span><span>IN <b id="usb-ep1-in">0x00 · 0 B</b></span></div>
+              <div class="dev-meta"><span>枚举 <b id="usb-enum">未连接</b></span><span id="usb-host-count">OUT 0 · IN 0</span></div>
+              <div class="dev-row dev-uart-row">
+                <input id="usb-host-tx" class="serial-tx" type="text" maxlength="16" placeholder="主机发 EP1 OUT（最多 8 字节）" />
+                <button id="btn-usb-send" class="ghost dev-action" type="button">发送</button>
+              </div>
+              <pre id="usb-log" class="dev-hex">EP1 日志：等待主机接入</pre>
               <div class="dev-note" id="usb-note">ENUSB=0 · USBCON.ENUSB+PUEN 接入，USBADR/USBDAT 间址访问 SIE</div>
             </div>
             <div class="dev-card" id="dev-mdu-card" hidden>

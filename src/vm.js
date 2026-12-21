@@ -1912,7 +1912,7 @@
       EX0: ['IE', 0], ET0: ['IE', 1], EX1: ['IE', 2], ET1: ['IE', 3],
       ES: ['IE', 4], EADC: ['IE', 5], ELVD: ['IE', 6], EA: ['IE', 7],
       ET2: ['IE2', 2], ESPI: ['IE2', 1], ES2: ['IE2', 0],
-      ES3: ['IE2', 3], ES4: ['IE2', 4], ET3: ['IE2', 5], ET4: ['IE2', 6],
+      ES3: ['IE2', 3], ES4: ['IE2', 4], ET3: ['IE2', 5], ET4: ['IE2', 6], EUSB: ['IE2', 7],
       T2IF: ['AUXINTIF', 0], T3IF: ['AUXINTIF', 1], T4IF: ['AUXINTIF', 2],
       ADC_POWER: ['ADC_CONTR', 7], ADC_START: ['ADC_CONTR', 6], ADC_FLAG: ['ADC_CONTR', 5],
       PX0: ['IP', 0], PT0: ['IP', 1], PX1: ['IP', 2], PT1: ['IP', 3], PS: ['IP', 4],
@@ -2340,12 +2340,9 @@
     this.mdu16 = this.core.mdu16
       ? { md: [0, 0, 0, 0, 0, 0], arcon: 0, opcon: 0, ops: 0, last: null }
       : null;
-    /* STC8H8K64U 的 USB 从机控制器：SIE 寄存器通过 USBADR/USBDAT 间址访问。
-       regs 按手册偏移存 0x00~0x3F；只建模基础寄存器，不模拟总线收发。 */
-    this.usb = this.core.usb
-      ? { regs: new Uint8Array(64), attached: false, addr: 0, frame: 0, lastMs: 0,
-          reads: 0, writes: 0, resets: 0 }
-      : null;
+    /* STC8H8K64U 的 USB 从机控制器：SIE 寄存器通过 USBADR/USBDAT 间址访问，
+       并带一个简化的 USB 主机（枚举 + EP1 收发）驱动帧。 */
+    this.usb = this.core.usb ? makeUsbState() : null;
     this.resetBy = null;               /* 'watchdog' / 'software'：本次运行为何被复位 */
     this.ast = ast || new Parser(tokenize(preprocess(source))).parseProgram();
     if (!this.ast.body.some(function (d) { return d.t === 'func' && d.name === 'main'; })) {
@@ -5721,14 +5718,66 @@
     };
   };
 
-  /* ---------------- STC8H8K64U USB 从机（基础寄存器模型） ----------------
+  /* ---------------- STC8H8K64U USB 从机（寄存器 + EP0/EP1 + 简化主机） ----------------
      USBCON：ENUSB(bit7) 使能，USBRST(bit6) 写 1 复位 SIE 并自动清零，
-     PUEN(bit4) 使能 D+ 上拉；ENUSB+PUEN 同时为 1 视为已接入主机，置 INTRUSB.RSTIF。
+     PUEN(bit4) 使能 D+ 上拉；ENUSB+PUEN 同时为 1 视为接入主机并置 INTRUSB.RSTIF。
      SIE 寄存器用 USBADR（bit7 BUSY、bit6 AUTORD、低 6 位偏移）间接寻址：
-     写 USBADR=offset|0x80 把寄存器读进 USBDAT；写 USBADR=offset 再写 USBDAT 写入。
-     偏移按 STC8H 手册：FADDR 00h、POWER 01h、INTRIN1 02h、INTROUT1 04h、
-     INTRUSB 06h、INTRIN1E 07h、INTROUT1E 09h、INTRUSBE 0Bh、FRAMEn 0Ch~0Dh、
-     INDEX 0Eh、INMAXP 10h。只提供寄存器与连接状态，不模拟枚举与数据收发。 */
+     写 USBADR=offset|0x80 读进 USBDAT；写 USBADR=offset 再写 USBDAT。
+     INTRUSB(06h)/INTRIN1(02h)/INTROUT1(04h) 按资料读后自动清标志（也兼容写 1 清）。
+     间址寄存器：INDEX(0Eh) 选端点；INMAXP(10h)、CSR0/INCSR1(11h)、INCSR2(12h)、
+     OUTMAXP(13h)、OUTCSR1(14h)、OUTCSR2(15h)、COUNT0/OUTCOUNT(16h)、FIFO0~5(20h~24h)。
+     简化主机：上电 1 ms 后发 GET_DESCRIPTOR(Device) → SET_ADDRESS(0x15) →
+     GET_DESCRIPTOR(Config) → SET_CONFIGURATION(1)，全部由固件 interrupt 24
+     处理；枚举完成后可在板上向 EP1 OUT 发 8 字节包，由固件回显到 EP1 IN。 */
+  function newUsbEpState() {
+    return {
+      in: { csr1: 0, csr2: 0, maxp: 0, fifo: [], ready: false },
+      out: { csr1: 0, csr2: 0, maxp: 0, fifo: [], count: 0 }
+    };
+  }
+  function newUsbHostState() {
+    return {
+      phase: 'idle', step: 0, total: 4, nextAt: 0, current: null,
+      ready: false, epConfigured: false, assignedAddr: 0x15,
+      vendorId: 0, productId: 0, configValue: 0, configTotal: 0,
+      descEp1: { inMaxp: 0, outMaxp: 0 },
+      enumCount: 0, setups: 0, outPackets: 0, inPackets: 0,
+      errors: 0, failReason: '', lastEvent: '', logs: []
+    };
+  }
+  function makeUsbState() {
+    var eps = [null];
+    for (var i = 1; i < 6; i++) eps.push(newUsbEpState());
+    return {
+      regs: new Uint8Array(64), attached: false, addr: 0, frame: 0, lastMs: 0,
+      reads: 0, writes: 0, resets: 0, index: 0,
+      ep0: { maxp: 64, csr0: 0, count: 0, outFifo: [], inFifo: [],
+             dataEnd: false, inReady: false },
+      ep: eps, host: newUsbHostState()
+    };
+  }
+  VM.prototype.usbResetEndpoints = function () {
+    var u = this.usb;
+    u.index = 0;
+    if (u.regs) u.regs[0x0E] = 0;
+    var e0 = u.ep0;
+    e0.maxp = 64; e0.csr0 = 0; e0.count = 0;
+    e0.outFifo = []; e0.inFifo = []; e0.dataEnd = false; e0.inReady = false;
+    for (var i = 1; i < u.ep.length; i++) u.ep[i] = newUsbEpState();
+  };
+  VM.prototype.usbHostReset = function () {
+    var u = this.usb, h = u.host;
+    h.phase = 'boot'; h.step = 0; h.nextAt = Math.floor(this.vtime) + 1; h.current = null;
+    h.ready = false; h.epConfigured = false;
+    h.vendorId = 0; h.productId = 0; h.configValue = 0; h.configTotal = 0;
+    h.descEp1 = { inMaxp: 0, outMaxp: 0 };
+    h.failReason = ''; h.lastEvent = '总线复位';
+  };
+  VM.prototype.usbHostDetach = function () {
+    var h = this.usb.host;
+    h.phase = 'idle'; h.current = null; h.ready = false; h.epConfigured = false;
+    h.failReason = ''; h.lastEvent = '已断开';
+  };
   VM.prototype.writeUsbCon = function (val) {
     var s = this.sfr, u = this.usb;
     if (!u) return;
@@ -5737,23 +5786,54 @@
       u.regs.fill(0);
       u.addr = 0; u.frame = 0; u.lastMs = 0;
       u.attached = false; u.resets++;
+      this.usbResetEndpoints();
+      this.usbHostReset();
+      u.host.phase = 'idle'; u.host.lastEvent = 'SIE 复位';
       val &= ~0x40;
     }
     s.USBCON = val;
     var attach = !!(val & 0x80) && !!(val & 0x10);
     if (attach && !u.attached) {
-      u.attached = true; u.addr = 0;
-      u.lastMs = Math.floor(this.vtime * 1000);
+      u.attached = true; u.addr = 0; u.frame = 0;
+      u.lastMs = Math.floor(this.vtime);
+      u.regs[0] = 0;
+      this.usbResetEndpoints();
+      this.usbHostReset();
+      u.host.logs = [];
       u.regs[6] = (u.regs[6] | 0x04) & 0xFF;   /* INTRUSB.RSTIF：主机总线复位 */
     } else if (!attach && u.attached) {
-      u.attached = false; u.addr = 0; u.regs[0] = 0;
+      u.attached = false; u.addr = 0;
+      u.regs[0] = 0; u.regs[2] = 0; u.regs[4] = 0; u.regs[6] = 0;
+      this.usbResetEndpoints();
+      this.usbHostDetach();
     }
   };
   VM.prototype.usbSIEByte = function (off) {
-    var u = this.usb;
+    var u = this.usb, e0 = u.ep0, ep = u.ep[u.index] || null;
+    off &= 0x3F;
     if (off === 0x0C) return u.frame & 0xFF;
     if (off === 0x0D) return (u.frame >> 8) & 0x07;
-    return u.regs[off] & 0xFF;
+    if (off === 0x0E) return u.index & 0x07;
+    if (off === 0x10) return u.index === 0 ? (e0.maxp & 0xFF) : (ep ? ep.in.maxp & 0xFF : 0);
+    if (off === 0x11) return u.index === 0 ? (e0.csr0 & 0xFF) : (ep ? ep.in.csr1 & 0xFF : 0);
+    if (off === 0x12) return u.index >= 1 && ep ? ep.in.csr2 & 0xFF : 0;
+    if (off === 0x13) return u.index >= 1 && ep ? ep.out.maxp & 0xFF : 0;
+    if (off === 0x14) return u.index >= 1 && ep ? ep.out.csr1 & 0xFF : 0;
+    if (off === 0x15) return u.index >= 1 && ep ? ep.out.csr2 & 0xFF : 0;
+    if (off === 0x16) return u.index === 0 ? (e0.count & 0xFF) : (ep ? ep.out.count & 0xFF : 0);
+    if (off === 0x17) return u.index >= 1 && ep ? (ep.out.count >> 8) & 0xFF : 0;
+    if (off >= 0x20 && off <= 0x24) {   /* FIFO0~4：读弹出一个字节 */
+      var n = off - 0x20;
+      if (n === 0) return e0.outFifo.length ? e0.outFifo.shift() : 0;
+      var en = u.ep[n];
+      return en && en.out.fifo.length ? en.out.fifo.shift() : 0;
+    }
+    if (off === 0x02 || off === 0x04 || off === 0x06) {
+      var iv = u.regs[off] & 0xFF;      /* 读后清中断标志（FwLib 风格） */
+      u.regs[off] = 0;
+      return iv;
+    }
+    return (u.regs[off] || 0) & 0xFF;
   };
   VM.prototype.writeUsbAdr = function (val) {
     var s = this.sfr, u = this.usb;
@@ -5768,17 +5848,89 @@
       s.USBADR = raw & 0x7F;
     }
   };
+  VM.prototype.writeUsbCsr0 = function (val) {
+    var u = this.usb, e = u.ep0;
+    if (val & 0x80) e.csr0 &= ~0x10;  /* SSUEND：清 SUEND */
+    if (val & 0x40) e.csr0 &= ~0x01;  /* SOPRDY：清 OPRDY */
+    if (val & 0x20) { e.csr0 |= 0x04; e.csr0 &= ~0x20; }   /* SDSTL：置 STSTL */
+    else if (!(val & 0x04)) e.csr0 &= ~0x04;
+    if (val & 0x02) {                 /* IPRDY：EP0 IN 数据已装入 FIFO0/COUNT0 */
+      e.csr0 |= 0x02;
+      e.inReady = true;
+      if (val & 0x08) { e.csr0 |= 0x08; e.dataEnd = true; }
+      else e.dataEnd = false;
+    } else if (val & 0x08) {          /* DATEND：无数据阶段的状态响应或数据结束 */
+      e.csr0 |= 0x08;
+      e.dataEnd = true;
+    }
+  };
+  VM.prototype.writeUsbInCsr1 = function (val) {
+    var u = this.usb, ep = u.ep[u.index];
+    if (!ep) return;
+    var st = ep.in;
+    if (val & 0x40) st.csr1 &= ~0x40;           /* INCLRDT */
+    if (val & 0x20) st.csr1 |= 0x20;            /* INSTSTL */
+    if (val & 0x10) st.csr1 |= 0x10;            /* INSDSTL */
+    if (val & 0x08) {                           /* INFLUSH */
+      st.fifo = []; st.csr1 &= ~0x01; st.ready = false;
+    }
+    if (val & 0x04) st.csr1 &= ~0x04;           /* 清 INUNDRUN */
+    if (val & 0x02) st.csr1 |= 0x02;            /* INFIFONE */
+    if (val & 0x01) { st.csr1 |= 0x01; st.ready = true; }   /* INIPRDY */
+  };
+  VM.prototype.writeUsbOutCsr1 = function (val) {
+    var u = this.usb, ep = u.ep[u.index];
+    if (!ep) return;
+    var st = ep.out;
+    if (val & 0x80) { st.csr1 &= ~0x80; }       /* OUTCLRDT */
+    if (val & 0x20) st.csr1 |= 0x40;            /* OUTSDSTL → OUTSTSTL */
+    if (val & 0x10) {                           /* OUTFLUSH */
+      st.fifo = []; st.count = 0; st.csr1 &= ~0x01;
+    }
+    if (!(val & 0x01)) { st.csr1 &= ~0x01; st.csr1 &= ~0x0C; }   /* 清 OPRDY 与错误位 */
+    st.csr1 &= 0x7D;
+  };
   VM.prototype.writeUsbDat = function (val) {
     var s = this.sfr, u = this.usb;
     if (!u) return;
     val &= 0xFF;
     var target = (s.USBADR || 0) & 0x3F;
     s.USBDAT = val;
+    var ep = u.ep[u.index] || null;
     if (target === 0x00) {            /* FADDR：bit7 UPDATE 写完自动清，低 7 位是地址 */
       u.addr = val & 0x7F;
       u.regs[0] = val & 0x7F;
+    } else if (target === 0x0E) {     /* INDEX */
+      u.index = val & 0x07;
+      u.regs[0x0E] = u.index;
+    } else if (target === 0x10) {     /* INMAXP */
+      if (u.index === 0) u.ep0.maxp = val;
+      else if (ep) ep.in.maxp = val;
+    } else if (target === 0x11) {     /* INDEX=0 是 CSR0，1~5 是 INCSR1 */
+      if (u.index === 0) this.writeUsbCsr0(val);
+      else if (ep) this.writeUsbInCsr1(val);
+    } else if (target === 0x12) {     /* INCSR2 */
+      if (u.index >= 1 && ep) ep.in.csr2 = val;
+    } else if (target === 0x13) {     /* OUTMAXP */
+      if (u.index >= 1 && ep) ep.out.maxp = val;
+    } else if (target === 0x14) {     /* OUTCSR1 */
+      if (u.index >= 1 && ep) this.writeUsbOutCsr1(val);
+    } else if (target === 0x15) {     /* OUTCSR2 */
+      if (u.index >= 1 && ep) ep.out.csr2 = val;
+    } else if (target === 0x16) {     /* COUNT0（INDEX=0）；OUTCOUNT1 只读 */
+      if (u.index === 0) u.ep0.count = val;
+    } else if (target === 0x17) {
+      /* OUTCOUNT2 只读 */
+    } else if (target >= 0x20 && target <= 0x24) {   /* FIFO0~4：写入当前端点 IN 缓冲 */
+      var n = target - 0x20;
+      if (n === 0) {
+        if (u.ep0.inFifo.length < 64) u.ep0.inFifo.push(val);
+      } else {
+        var en = u.ep[n];
+        if (en && en.in.fifo.length < 256) en.in.fifo.push(val);
+      }
     } else if (target === 0x02 || target === 0x04 || target === 0x06) {
-      u.regs[target] = (u.regs[target] & ~val) & 0xFF;   /* 标志位写 1 清零 */
+      u.regs[target] = (u.regs[target] & ~val) & 0xFF;   /* 兼容写 1 清标志 */
     } else if (target === 0x0C || target === 0x0D) {
       /* FRAMEn 只读，忽略写入 */
     } else if (target < 64) {
@@ -5787,10 +5939,206 @@
     u.writes++;
     if (s.USBADR & 0x40) s.USBADR = 0x40 | ((target + 1) & 0x3F);   /* AUTORD 自动递增 */
   };
+  /* 简化主机：把标准请求送进 EP0 的 OUT FIFO，并置 OPRDY / EP0IF */
+  VM.prototype.usbHostBeginStep = function (step) {
+    var u = this.usb, h = u.host, setup, name, kind, expectIn;
+    if (step === 0) {
+      name = 'GET_DESCRIPTOR(Device)'; kind = 'getDev'; expectIn = true;
+      setup = [0x80, 0x06, 0x00, 0x01, 0x00, 0x00, 0x12, 0x00];
+    } else if (step === 1) {
+      name = 'SET_ADDRESS(0x15)'; kind = 'setAddr'; expectIn = false;
+      setup = [0x00, 0x05, 0x15, 0x00, 0x00, 0x00, 0x00, 0x00];
+    } else if (step === 2) {
+      name = 'GET_DESCRIPTOR(Config)'; kind = 'getCfg'; expectIn = true;
+      setup = [0x80, 0x06, 0x00, 0x02, 0x00, 0x00, 0x40, 0x00];
+    } else if (step === 3) {
+      name = 'SET_CONFIGURATION(1)'; kind = 'setCfg'; expectIn = false;
+      setup = [0x00, 0x09, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00];
+    } else {
+      h.phase = 'ready'; h.ready = true; h.step = 4; h.current = null;
+      h.enumCount++;
+      h.lastEvent = '枚举完成';
+      return;
+    }
+    h.step = step; h.phase = 'req';
+    h.current = { name: name, kind: kind, setup: setup, expectIn: expectIn, data: [], packets: 0 };
+    var e0 = u.ep0;
+    e0.outFifo = setup.slice();
+    e0.count = 8;
+    e0.inFifo = []; e0.inReady = false; e0.dataEnd = false;
+    e0.csr0 = (e0.csr0 & ~0x0D) | 0x01;   /* 清 STSTL/DATEND/IPRDY，置 OPRDY */
+    u.regs[2] |= 0x01;                    /* INTRIN1.EP0IF */
+    h.setups++;
+    h.lastEvent = 'SETUP ' + name;
+  };
+  VM.prototype.usbHostFail = function (reason) {
+    var h = this.usb.host;
+    h.phase = 'failed'; h.ready = false; h.current = null;
+    h.failReason = reason; h.lastEvent = '枚举失败：' + reason; h.errors++;
+  };
+  VM.prototype.usbHostComplete = function (cur) {
+    var u = this.usb, h = u.host;
+    h.current = null;
+    if (cur.kind === 'getDev') {
+      var d = cur.data;
+      if (d.length < 18 || d[0] < 18 || d[1] !== 0x01) { this.usbHostFail('设备描述符无效'); return; }
+      h.vendorId = d[8] | (d[9] << 8);
+      h.productId = d[10] | (d[11] << 8);
+      h.lastEvent = '收到设备描述符 ' + d.length + ' 字节';
+      this.usbHostBeginStep(1);
+      return;
+    }
+    if (cur.kind === 'setAddr') {
+      if (u.addr !== h.assignedAddr) { this.usbHostFail('SET_ADDRESS 后 FADDR 不是 0x15'); return; }
+      h.lastEvent = '设备地址已设为 0x15';
+      this.usbHostBeginStep(2);
+      return;
+    }
+    if (cur.kind === 'getCfg') {
+      var c = cur.data;
+      if (c.length < 9 || c[0] < 9 || c[1] !== 0x02) { this.usbHostFail('配置描述符无效'); return; }
+      h.configTotal = c[2] | (c[3] << 8);
+      h.configValue = c[5] || 0;
+      var i = 0, inMaxp = 0, outMaxp = 0;
+      while (i + 1 < c.length) {
+        var bl = c[i] & 0xFF, bt = c[i + 1] & 0xFF;
+        if (bl < 2) break;
+        if (bt === 5 && i + 6 < c.length) {
+          var ea = c[i + 2] & 0xFF, mp = (c[i + 4] & 0xFF) | ((c[i + 5] & 0xFF) << 8);
+          if ((ea & 0x0F) === 1) {
+            if (ea & 0x80) inMaxp = mp; else outMaxp = mp;
+          }
+        }
+        i += bl;
+      }
+      h.descEp1 = { inMaxp: inMaxp, outMaxp: outMaxp };
+      h.lastEvent = '收到配置描述符 ' + c.length + ' 字节';
+      this.usbHostBeginStep(3);
+      return;
+    }
+    if (cur.kind === 'setCfg') {
+      var ep1 = u.ep[1] || {};
+      h.epConfigured = !!((ep1.in && ep1.in.maxp) && (ep1.out && ep1.out.maxp));
+      h.lastEvent = '配置完成 · EP1 IN/OUT '
+        + ((ep1.in && ep1.in.maxp) || 0) + '/' + ((ep1.out && ep1.out.maxp) || 0);
+      this.usbHostBeginStep(4);
+      return;
+    }
+  };
+  VM.prototype.usbHostAdvance = function () {
+    var u = this.usb;
+    if (!u) return;
+    var h = u.host;
+    if (!u.attached) return;
+    if (h.ready) {
+      var ep1 = u.ep[1];
+      if (ep1 && (ep1.in.csr1 & 0x01)) {      /* 固件写了 INIPRDY，主机收 IN 包 */
+        var maxp = ep1.in.maxp || 8;
+        var pkt = ep1.in.fifo.slice(0, maxp);
+        ep1.in.fifo = [];
+        ep1.in.csr1 &= ~0x01;
+        ep1.in.ready = false;
+        h.inPackets++;
+        h.logs.push({ dir: 'IN', data: pkt });
+        if (h.logs.length > 8) h.logs.shift();
+        u.regs[2] |= 0x02;                    /* INTRIN1.EP1INIF：IN 事务完成 */
+        h.lastEvent = '主机收到 EP1 IN ' + pkt.length + ' 字节';
+      }
+    }
+    if (h.phase === 'boot') {
+      if (Math.floor(this.vtime) >= h.nextAt) this.usbHostBeginStep(0);
+      return;
+    }
+    if (h.phase !== 'req') return;
+    var cur = h.current;
+    if (!cur) return;
+    var e0 = u.ep0;
+    if (e0.csr0 & 0x04) {                     /* 固件发 STALL（SDSTL） */
+      e0.csr0 &= ~0x04;
+      this.usbHostFail(cur.name + ' 返回 STALL');
+      return;
+    }
+    if (cur.expectIn) {
+      if (e0.csr0 & 0x02) {                   /* 固件写了 IPRDY：取一包数据 */
+        var len = Math.min(e0.count, e0.inFifo.length, e0.maxp || 64);
+        if (len < 0) len = 0;
+        var chunk = e0.inFifo.splice(0, len);
+        cur.data = cur.data.concat(chunk);
+        cur.packets++;
+        var last = !!(e0.csr0 & 0x08) || !!e0.dataEnd;
+        e0.csr0 &= ~0x02;
+        e0.inReady = false; e0.count = 0; e0.dataEnd = false;
+        if (last) {
+          e0.csr0 &= ~0x08;
+          this.usbHostComplete(cur);
+        } else if (cur.packets < 8) {
+          u.regs[2] |= 0x01;                  /* 再触发一次 EP0IF 读下一包 */
+          h.lastEvent = cur.name + ' 继续读下一包';
+        } else {
+          this.usbHostFail(cur.name + ' 响应包数过多');
+        }
+      }
+    } else if (e0.csr0 & 0x08) {              /* 无数据请求：固件写 SOPRDY|DATEND */
+      e0.csr0 &= ~0x08;
+      e0.dataEnd = false;
+      this.usbHostComplete(cur);
+    }
+  };
+  VM.prototype.usbHostSend = function (bytes) {
+    var u = this.usb, h = u && u.host;
+    if (!u || !u.attached) return { ok: false, reason: 'USB 未接入主机' };
+    if (!h.ready) return { ok: false, reason: '主机尚未完成枚举，先让固件打开 USB 中断并响应 EP0' };
+    var ep = u.ep[1];
+    if (!ep || !ep.out.maxp || !ep.in.maxp) {
+      return { ok: false, reason: 'EP1 尚未配置，固件需在 SET_CONFIGURATION 里设置 INMAXP/OUTMAXP' };
+    }
+    if (ep.out.csr1 & 0x01) return { ok: false, reason: 'EP1 OUT 上一包尚未被固件取走' };
+    var maxp = ep.out.maxp || 8;
+    var pkt = [];
+    for (var i = 0; i < bytes.length && i < maxp; i++) pkt.push(bytes[i] & 0xFF);
+    while (pkt.length < maxp) pkt.push(0);
+    ep.out.fifo = pkt.slice();
+    ep.out.count = pkt.length;
+    ep.out.csr1 |= 0x01;                      /* OUTOPRDY */
+    u.regs[4] |= 0x02;                        /* INTROUT1.EP1OUTIF */
+    h.outPackets++;
+    h.logs.push({ dir: 'OUT', data: pkt });
+    if (h.logs.length > 8) h.logs.shift();
+    h.lastEvent = '主机发送 EP1 OUT ' + pkt.length + ' 字节';
+    return { ok: true, data: pkt, length: pkt.length };
+  };
+  VM.prototype.usbIrqPending = function () {
+    var u = this.usb;
+    if (!u) return 0;
+    var r = u.regs;
+    return ((r[2] & r[7]) | (r[4] & r[9]) | (r[6] & r[0x0B])) & 0xFF;
+  };
+  VM.prototype.serviceUsb = function* () {
+    var u = this.usb, c = this.core.usb;
+    if (!u || !c || this.inIsr || !u.attached) return;
+    this.usbHostAdvance();
+    var f = this.isr[c.vec];
+    var ie2 = this.sfr.IE2 || 0, ea = !!(this.sfr.IE & 0x80);
+    if (this.usbIrqPending() && (ie2 & 0x80) && ea && f) {
+      this.inIsr = true;
+      try { yield* this.callFunction(f.name, [], this.line); }
+      finally { this.inIsr = false; }
+      this.usbHostAdvance();
+    }
+  };
   VM.prototype.usbInfo = function () {
     var c = this.core.usb, u = this.usb, s = this.sfr;
     if (!c || !u) return null;
-    var con = s.USBCON || 0, adr = s.USBADR || 0;
+    var con = s.USBCON || 0, adr = s.USBADR || 0, h = u.host;
+    var e0 = u.ep0, ep1 = u.ep[1] || {};
+    var ep1in = ep1.in || { csr1: 0, csr2: 0, maxp: 0, fifo: [] };
+    var ep1out = ep1.out || { csr1: 0, csr2: 0, maxp: 0, fifo: [], count: 0 };
+    var pendingIn = (u.regs[2] & u.regs[7]) || 0;
+    var pendingOut = (u.regs[4] & u.regs[9]) || 0;
+    var pendingUsb = (u.regs[6] & u.regs[0x0B]) || 0;
+    var inmaxp = u.index === 0 ? e0.maxp : (u.ep[u.index] ? u.ep[u.index].in.maxp : 0);
+    var logs = [];
+    for (var i = 0; i < h.logs.length; i++) logs.push({ dir: h.logs[i].dir, data: h.logs[i].data.slice() });
     return {
       enabled: !!(con & 0x80), pullup: !!(con & 0x10), attached: u.attached,
       con: con, clk: s.USBCLK || 0, adr: adr, dat: s.USBDAT || 0,
@@ -5798,12 +6146,23 @@
       faddr: u.addr, power: u.regs[1] || 0,
       intrIn: u.regs[2] || 0, intrOut: u.regs[4] || 0, intrUsb: u.regs[6] || 0,
       intrInE: u.regs[7] || 0, intrOutE: u.regs[9] || 0, intrUsbE: u.regs[0x0B] || 0,
-      pendingIn: (u.regs[2] & u.regs[7]) || 0,
-      pendingOut: (u.regs[4] & u.regs[9]) || 0,
-      pendingUsb: (u.regs[6] & u.regs[0x0B]) || 0,
-      frame: u.frame & 0x7FF, index: u.regs[0x0E] || 0,
-      inmaxp: u.regs[0x10] || 0,
-      reads: u.reads, writes: u.writes, resets: u.resets, vec: c.vec
+      pendingIn: pendingIn, pendingOut: pendingOut, pendingUsb: pendingUsb,
+      pending: (pendingIn | pendingOut | pendingUsb) & 0xFF,
+      eusb: !!((s.IE2 || 0) & 0x80), ea: !!(s.IE & 0x80),
+      frame: u.frame & 0x7FF, index: u.index & 0x07, inmaxp: inmaxp & 0xFF,
+      reads: u.reads, writes: u.writes, resets: u.resets, vec: c.vec,
+      enumState: h.phase, enumStep: h.step, enumTotal: h.total,
+      enumReq: h.current ? h.current.name : '', enumReady: !!h.ready,
+      enumCount: h.enumCount, epConfigured: !!h.epConfigured,
+      failReason: h.failReason || '', lastEvent: h.lastEvent || '', errors: h.errors,
+      vendorId: h.vendorId, productId: h.productId,
+      configValue: h.configValue, configTotal: h.configTotal,
+      hostOut: h.outPackets, hostIn: h.inPackets, setups: h.setups, hostLog: logs,
+      ep0: { csr0: e0.csr0 & 0xFF, count: e0.count & 0xFF, maxp: e0.maxp & 0xFF,
+             outLen: e0.outFifo.length, inLen: e0.inFifo.length, ready: !!e0.inReady },
+      ep1: { inCsr1: ep1in.csr1 & 0xFF, inCsr2: ep1in.csr2 & 0xFF, inMaxp: ep1in.maxp & 0xFF,
+             inLen: ep1in.fifo.length, outCsr1: ep1out.csr1 & 0xFF, outCsr2: ep1out.csr2 & 0xFF,
+             outMaxp: ep1out.maxp & 0xFF, outCount: ep1out.count & 0xFF, outLen: ep1out.fifo.length }
     };
   };
 
@@ -5970,10 +6329,10 @@
     /* 看门狗按虚拟微秒计数，进中断也要照数（真芯片不会因为进 ISR 就停狗） */
     if (this.core.wdt) this.serviceWdt(us);
     if (this.usb && this.usb.attached) {
-      var usbMs = Math.floor(this.vtime * 1000);
-      if (usbMs > this.usb.lastMs) {
-        this.usb.frame = (this.usb.frame + (usbMs - this.usb.lastMs)) & 0x7FF;
-        this.usb.lastMs = usbMs;
+      var usbNowMs = Math.floor(this.vtime);
+      if (usbNowMs > this.usb.lastMs) {
+        this.usb.frame = (this.usb.frame + (usbNowMs - this.usb.lastMs)) & 0x7FF;
+        this.usb.lastMs = usbNowMs;
       }
     }
     if (this.hw && this.hw.service) this.hw.service(this);   /* 单总线等“按语句数计时”的器件 */
@@ -5996,6 +6355,7 @@
       if (this.core.uart3) yield* this.serviceSerial34(3);
       if (this.core.uart4) yield* this.serviceSerial34(4);
       if (this.core.spi) yield* this.serviceSpi();
+      if (this.core.usb) yield* this.serviceUsb();
     }
     if (us > 0) yield { wait: us / 1000, line: line };
     else yield { step: 1, line: line };

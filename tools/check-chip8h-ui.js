@@ -1,6 +1,6 @@
-/* 2.3.40 STC8H8K64U 板级界面验收：
-   第六颗芯片能新建、芯片菜单标明预览、STC8H 专属卡片（高级 PWM / MDU16 / UART3·4 / 时钟输出 5 行 / USB / 比较器 B）显示正确；
-   两套示例工程能跑通，切回 STC8A 能正确收起，并截图留档。 */
+/* 2.3.41 STC8H8K64U 板级界面验收：
+   第六颗芯片能新建、芯片菜单标明预览、STC8H 专属卡片（高级 PWM / MDU16 / UART3·4 / 时钟输出 5 行 / USB 从机 / 比较器 B）显示正确；
+   三套示例工程能跑通（含 USB 枚举 + EP1 回显：主机发 HELLO 后 OUT/IN 日志与计数正确），切回 STC8A 能正确收起，并截图留档。 */
 const puppeteer = require('puppeteer');
 const path = require('path');
 const { pathToFileURL } = require('url');
@@ -81,7 +81,7 @@ async function chooseChip(page, chipId) {
     ok(!created.pwmHidden && !created.mduHidden && !created.u34Hidden && !created.extHidden,
       '高级 PWM、MDU16、串口 3/4、扩展口四张卡片都显示');
     ok(!created.clockHidden && !created.usbHidden && !created.l5Hidden,
-      'STC8H 显示可编程时钟输出（5 行）、USB 基础寄存器与比较器卡片');
+      'STC8H 显示可编程时钟输出（5 行）、USB 从机枚举与端点卡片及比较器卡片');
     ok(!!created.pcaHidden && !!created.epwmHidden, '隐藏标记是布尔值');
 
     // 从工程菜单打开 STC8H 示例并运行
@@ -246,6 +246,80 @@ async function chooseChip(page, chipId) {
     });
     await sleep(400);
     await page.screenshot({ path: path.join(OUT, 'stc8h-clock.png') });
+
+    // 第三套 STC8H 示例：USB 从机枚举 + EP1 回显
+    await page.evaluate(() => document.querySelector('.nav-item[data-page="code"]').click());
+    await sleep(300);
+    await page.click('#src-badge');
+    await sleep(200);
+    const hasUsbDemo = await page.evaluate(() => Array.from(document.getElementById('src-menu').querySelectorAll('button'))
+      .some(b => b.textContent.indexOf('打开 USB 枚举 + EP1 回显示例工程') >= 0));
+    ok(hasUsbDemo, '工程菜单里有「打开 USB 枚举 + EP1 回显示例工程（STC8H）」');
+    await page.evaluate(() => {
+      const btn = Array.from(document.getElementById('src-menu').querySelectorAll('button'))
+        .find(b => b.textContent.indexOf('打开 USB 枚举 + EP1 回显示例工程') >= 0);
+      if (btn) btn.click();
+    });
+    await sleep(2000);
+    const usbReady = await page.evaluate(() => ({
+      chip: document.getElementById('chip-select').value,
+      status: document.getElementById('status').textContent,
+      problems: document.getElementById('build-sum').textContent,
+      out: document.getElementById('usb-out').textContent,
+      enumTxt: document.getElementById('usb-enum').textContent,
+      hostCount: document.getElementById('usb-host-count').textContent,
+      log: document.getElementById('usb-log').textContent,
+      note: document.getElementById('usb-note').textContent,
+      faddr: document.getElementById('usb-faddr').textContent,
+      ep0: document.getElementById('usb-ep0').textContent,
+      ep1In: document.getElementById('usb-ep1-in').textContent,
+      ep1Out: document.getElementById('usb-ep1-out').textContent,
+      btnHidden: document.getElementById('btn-usb-send').hidden
+    }));
+    ok(usbReady.chip === 'stc8h8k64u' && /运行中/.test(usbReady.status) && /^0 Error/.test(usbReady.problems),
+      'USB 回显示例编译运行 0 错误：' + usbReady.status + ' / ' + usbReady.problems);
+    ok(usbReady.out === '已枚举' && /已枚举 · EP1 就绪/.test(usbReady.enumTxt)
+      && usbReady.faddr === '0x15' && /已枚举/.test(usbReady.note)
+      && /VID 0x1209/.test(usbReady.note) && /PID 0x0001/.test(usbReady.note) && /地址 0x15/.test(usbReady.note),
+      'USB 卡片自动完成枚举：已枚举 · EP1 就绪，VID 0x1209 / PID 0x0001 / 地址 0x15');
+    ok(/EP1 日志：等待主机发送/.test(usbReady.log) && usbReady.hostCount === 'OUT 0 · IN 0'
+      && /CSR0 0x/.test(usbReady.ep0) && /0 B/.test(usbReady.ep1In) && /0 B/.test(usbReady.ep1Out)
+      && usbReady.btnHidden === false,
+      'USB 卡片初始状态：等待主机发送，EP0/EP1 计数归零，发送框可见');
+
+    await page.evaluate(() => {
+      const inp = document.getElementById('usb-host-tx');
+      inp.value = 'HELLO';
+      document.getElementById('btn-usb-send').click();
+    });
+    await sleep(400);
+    const usbSent = await page.evaluate(() => ({
+      out: document.getElementById('usb-out').textContent,
+      hostCount: document.getElementById('usb-host-count').textContent,
+      log: document.getElementById('usb-log').textContent,
+      ep1In: document.getElementById('usb-ep1-in').textContent,
+      ep1Out: document.getElementById('usb-ep1-out').textContent,
+      inputValue: document.getElementById('usb-host-tx').value,
+      consoleLog: document.getElementById('console').textContent
+    }));
+    ok(usbSent.hostCount === 'OUT 1 · IN 1'
+      && /> OUT 48 45 4C 4C 4F 00 00 00\s+"HELLO\.\.\."/.test(usbSent.log)
+      && /< IN\s+48 45 4C 4C 4F 00 00 00\s+"HELLO\.\.\."/.test(usbSent.log),
+      '输入 HELLO 点发送：EP1 OUT 写入、固件中断 24 回显到 IN，日志显示两行 8 字节：' + usbSent.log.replace(/\n/g, ' | '));
+    ok(usbSent.out === '已枚举' && /0 B/.test(usbSent.ep1In) && /0 B/.test(usbSent.ep1Out)
+      && usbSent.inputValue === '' && /USB 主机向 EP1 OUT 发送 8 字节/.test(usbSent.consoleLog),
+      '发送后清空输入框、输出提示日志，EP1 FIFO 恢复为空，枚举状态保持「已枚举」');
+
+    await page.evaluate(() => document.querySelector('.nav-item[data-page="board"]').click());
+    await sleep(700);
+    await page.evaluate(() => {
+      const side = document.querySelector('.side');
+      const card = document.getElementById('dev-usb-card');
+      const top = card.getBoundingClientRect().top - side.getBoundingClientRect().top + side.scrollTop;
+      side.scrollTop = Math.max(0, top - 40);
+    });
+    await sleep(400);
+    await page.screenshot({ path: path.join(OUT, 'stc8h-usb.png') });
 
     // 切回 STC8A：STC8H 专属卡片收起，PCA 卡片恢复
     await chooseChip(page, 'stc8a8k64s4a12');

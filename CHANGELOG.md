@@ -1,5 +1,40 @@
 # 更新记录
 
+## 2.3.41 — 2026-12-21（STC8H8K64U USB 从机协议层：EP0 枚举 · EP1 收发回显 · 中断向量 24 · 简化主机）
+
+把 2.3.40 的 USB 基础寄存器模型扩成可用的从机协议层：SIE 间址端点寄存器与 FIFO、EP0 控制传输、简化主机自动枚举、EP1 IN/OUT 数据包收发与中断向量 24 派发；板级 USB 卡片升级为「USB 从机 · 枚举与端点」，并新增第三套示例工程与主机发送交互。
+
+### 内核与外设（`src/vm.js`）
+
+- SIE 间址寄存器补全：`INDEX`、`INMAXP`、`CSR0/INCSR1`、`INCSR2`、`OUTMAXP`、`OUTCSR1`、`OUTCSR2`、`COUNT0/OUTCOUNT`、`OUTCOUNT2`、`FIFO0~4`；`INTRIN1/INTROUT1/INTRUSB` 支持读后自动清标志，并兼容写 1 清。
+- 端点与 FIFO：新增 `ep0`（maxp 默认 64、CSR0、COUNT、OUT/IN FIFO、DATEND、IPRDY）与 `ep1~ep5`（IN/OUT 各自 CSR、MAXP、FIFO）；`USBCON.ENUSB+PUEN` 接入或断开、`USBRST` 时重置端点与主机状态并置 `RSTIF`。
+- EP0 控制传输：处理 `SOPRDY/SSUEND/IPRDY/DATEND/STSTL` 等状态位；支持多包 IN 数据（最多 8 包）与无数据状态响应；EP0 STALL 可被主机识别并结束枚举。
+- 简化主机：接入 1 ms 后自动按序发 `GET_DESCRIPTOR(Device)` → `SET_ADDRESS(0x15)` → `GET_DESCRIPTOR(Config)` → `SET_CONFIGURATION(1)`；校验设备/配置描述符、检查 `FADDR=0x15`、解析并核对 EP1 IN/OUT 的 MAXP；成功后进入已枚举状态。
+- EP1 收发：主机 `usbHostSend` 向 EP1 OUT 写最多 8 字节包（不足补 0x00），固件读 FIFO 后写回 FIFO1 + `INIPRDY`，主机在 IN 事务取走并记录日志、收发计数与 `EP1OUTIF/EP1INIF`；未接入、未枚举、EP1 未配置或上一包未取走时返回失败原因。
+- 中断与帧号：`IE2.EUSB`（bit7 位别名）与 EA、`INTRIN1E/INTROUT1E/INTRUSBE` 一起参与 USB 中断判定，`serviceUsb` 在 `tick` 中派发向量 24 的 ISR，返回后继续推进主机；修正 2.3.40 `FRAME` 把毫秒当微秒的计时错误，改为每 1 ms 递增 1 帧。
+- `usbInfo()` 新增枚举状态/步骤/请求名/失败原因、VID/PID、主机日志与 OUT/IN 计数、EP0/EP1 摘要等字段，供板级 UI 使用。
+
+### 导出（`src/toolchain-export.js`）
+
+- 新增 `STC8H_USB_MACROS`：`EUSB`、`USB_*` SIE 偏移（`USB_CSR0=0x11`、`USB_FIFO0=0x20` 等）与 CSR0/INCSR1/OUTCSR1/中断标志位宏；C51 与 SDCC 的 STC8H 头文件同步导出，注释改写为 USB 协议层 SIE 与位宏。
+
+### 板级 UI 与示例
+
+- USB 卡片改为「USB 从机 · 枚举与端点」：保留寄存器摘要，新增枚举进度/请求/结果与 VID·PID·地址提示、EP0 与 EP1 IN/OUT 摘要、主机 OUT/IN 计数、EP1 日志（十六进制 + ASCII）；枚举失败时显示原因并提示检查描述符与状态位。
+- 新增主机发送区：输入最多 8 字节文字（UTF-8 截断）点「发送」或按回车写入 EP1 OUT，控制台输出发送提示；发送成功后清空输入框。
+- 工程菜单新增「打开 USB 枚举 + EP1 回显示例工程（STC8H）」：设备描述符 VID 0x1209 / PID 0x0001，配置描述符含 EP1 IN(0x81)/OUT(0x01) 各 8 字节中断端点；固件用 `interrupt 24` 响应 SETUP、读 FIFO1 回写到 IN FIFO1，并打开 `IE2 |= 0x80; EA = 1;`。枚举完成后可直接在卡片里发文字看回显。
+- 既有示例 2 仍只做 USB 接入、不打开 USB 中断，因此卡片停在枚举中 `GET_DESCRIPTOR(Device) 等待 EP0`，用于演示未响应主机时的提示。
+
+### 测试、文档与版本
+
+- `test-chip8h.js` 扩至 151 条：更新 INTRUSB 读清断言，新增 EUSB 位别名、USB 协议层枚举/描述符/帧号、HELLO 经 EP1 OUT→IN 回显、连续第二包、未枚举发送拒绝、EP0 STALL 失败、INTRIN1 读清与 USB 导出宏断言。
+- `tools/check-chip8h-ui.js` 扩至 36 条：新增第三套示例菜单与运行、自动枚举卡片状态、发送 HELLO 后 OUT/IN 日志与计数、清空输入/FIFO 恢复断言，并新增截图 `docs/screenshots/stc8h-usb.png`，重拍其余 STC8H 截图。
+- `docs/chips/stc8h8k64u.md`、README / README.en、`docs/chip-architecture.md` 同步 2.3.41 口径；`package.json` / `package-lock.json` 升 `2.3.41`，`sw.js` 缓存升 `c51lab-v91`。
+
+### 已知边界
+
+- 主机是面向教学的简化模型：只发 4 个标准请求、只配置并收发 EP1 的 8 字节包，不模拟真实总线时序、重试/超时、热插拔多设备、控制传输 OUT 数据阶段、其他端点/接口类协议与中断间隔节拍。
+
 ## 2.3.40 — 2026-12-21（STC8H8K64U 补齐：比较器 B 版 · T3/T4 时钟输出 · USB 基础寄存器 · 引脚冲突检查）
 
 把第六颗芯片从预览继续补齐：B 版 4P2N 比较器、T0～T4 可编程时钟输出（接入外部引脚波形与板级卡片）、USB 从机基础寄存器/连接状态面板与第二套示例工程；`pinConflicts` 同步覆盖高级 PWM、UART3/4、硬件 I2C、时钟输出与比较器 B 的物理脚。
