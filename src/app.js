@@ -12812,6 +12812,27 @@
     }
     var rtcSync = $('ba-rtc-sync');
     if (rtcSync) rtcSync.onclick = armBoardRtcSync;
+    var tim1Brk = $('ba-tim1-break');
+    if (tim1Brk) tim1Brk.onclick = function () {
+      if (!armBoard.vm || !armBoard.vm.tim1Info) return;
+      var info = armBoard.vm.tim1Info();
+      if (!info.bke) return;
+      armBoard.vm.setTim1Break(!info.breakActive);
+      armBoardRender();
+    };
+    var iwdgFeed = $('ba-iwdg-feed');
+    if (iwdgFeed) iwdgFeed.onclick = function () {
+      if (!armBoard.vm || !armBoard.vm.iwdgFeed) return;
+      armBoard.vm.iwdgFeed();
+      armBoardRender();
+    };
+    var flashClear = $('ba-flash-clear');
+    if (flashClear) flashClear.onclick = function () {
+      if (!armBoard.vm || !armBoard.vm.flashClearDataPage) return;
+      armBoard.vm.flashClearDataPage();
+      armBoardRender();
+      log('已清空内部 Flash 数据页 0x0800FC00：1 KB 恢复为 0xFF。');
+    };
     var tempRange = $('ba-sensor-temp');
     var humRange = $('ba-sensor-hum');
     if (tempRange) tempRange.oninput = armBoardSensorInput;
@@ -13058,6 +13079,18 @@
     } else if (name === 'ds18b20') {
       pkg = window.STM32DEMO.buildDs18b20();
       armBoard.hint = '示例：PC14 1-Wire 复位 + 0xCC/0x44 转换，再复位读 DS18B20 9 字节暂存器到 0x20000000。';
+    } else if (name === 'tim1') {
+      pkg = window.STM32DEMO.buildTim1();
+      armBoard.hint = '示例：TIM1 部分重映射互补 PWM（1 kHz，CH1~CH3 60% / 40% / 20%，死区约 1.39 µs）；点「刹车」拉低 BKIN。';
+    } else if (name === 'iwdg') {
+      pkg = window.STM32DEMO.buildIwdg();
+      armBoard.hint = '示例：IWDG 约 150 ms 超时；主循环每约 10 ms 喂狗一次，按住 PA0 停止喂狗后触发看门狗复位。';
+    } else if (name === 'rtcalarm') {
+      pkg = window.STM32DEMO.buildRtcAlarm();
+      armBoard.hint = '示例：内部 RTC 选 LSE 32.768 kHz、1 Hz 计数；打开秒中断与闹钟（ALR=1），每秒进 RTC 中断并翻转 PC13。';
+    } else if (name === 'flasheeprom') {
+      pkg = window.STM32DEMO.buildFlashEeprom();
+      armBoard.hint = '示例：内部 Flash 末页 0x0800FC00 保存上电计数与魔数 0xA55A；复位或重新运行后计数递增。';
     } else {
       name = 'blink';
       pkg = window.STM32DEMO.buildBlink();

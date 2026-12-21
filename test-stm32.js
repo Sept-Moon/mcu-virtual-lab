@@ -1709,7 +1709,7 @@ const SPI_CR1_562K = 0x374;
   }
 
   const ids = exp.demoIds;
-  ok(ids.join(',') === 'blink,uart,systick,pwm,exti,adc,spi,i2c,uart2,tim34,uartrx,display,matrix,rtc,dht11,ds18b20', '十六个示例都能导出：' + ids.join(','));
+  ok(ids.join(',') === 'blink,uart,systick,pwm,exti,adc,spi,i2c,uart2,tim34,uartrx,display,matrix,rtc,dht11,ds18b20,tim1,iwdg,rtcalarm,flasheeprom', '二十个示例都能导出：' + ids.join(','));
 
   const spi = exp.build('spi');
   ok(spi.base === 'stm32f103c8-spi', '工程名带示例后缀：' + spi.base);
@@ -1763,7 +1763,7 @@ const SPI_CR1_562K = 0x374;
   ok(st.indexOf('DCD     SysTick_Handler') > 0, 'SysTick 向量就位');
 
   /* main.c：每个示例都要能自洽 —— 用到的大写标识符必须在头文件里有定义 */
-  const PREFIX = /^(RCC|GPIO|FLASH|AFIO|EXTI|TIM|ADC|USART|SPI|I2C|SYSTICK|NVIC)_[A-Z0-9_]+$/;
+  const PREFIX = /^(RCC|GPIO|FLASH|AFIO|EXTI|TIM|ADC|USART|SPI|I2C|SYSTICK|NVIC|IWDG|RTC)_[A-Z0-9_]+$/;
   ids.forEach(function (id) {
     const b = exp.build(id);
     const main = b.files[1].content;
@@ -1891,6 +1891,36 @@ const SPI_CR1_562K = 0x374;
     dsMain.indexOf('ow_write_byte(0x44)') > 0 && dsMain.indexOf('ow_write_byte(0xBE)') > 0 &&
     dsMain.indexOf('ow_read_byte()') > 0, 'DS18B20 导出包含复位、跳过 ROM、转换、读暂存器时序');
 
+  const tim1Main = exp.build('tim1').files[1].content;
+  ok(tim1Main.indexOf('AFIO_MAPR_TIM1_PARTIAL') > 0 && tim1Main.indexOf('TIM_CCER_CC123_ALL') > 0 &&
+    tim1Main.indexOf('TIM_BDTR_MOE | TIM_BDTR_AOE | TIM_BDTR_BKE | TIM_BDTR_DTG_100') > 0,
+    'TIM1 导出互补使能 + 部分重映射 + MOE/AOE/BKE/DTG');
+  ok(tim1Main.indexOf('TIM1->CCR1 = 600;') > 0 && tim1Main.indexOf('TIM1->CCR2 = 400;') > 0 &&
+    tim1Main.indexOf('TIM1->CCR3 = 200;') > 0 && tim1Main.indexOf('void TIM1_UP_IRQHandler') > 0 &&
+    tim1Main.indexOf('1UL << TIM1_UP_IRQn') > 0, 'TIM1 导出三路占空比 60/40/20 与更新中断');
+
+  const iwdgMain = exp.build('iwdg').files[1].content;
+  ok(iwdgMain.indexOf('IWDG_KEY_UNLOCK') > 0 && iwdgMain.indexOf('IWDG->PR = 3;') > 0 &&
+    iwdgMain.indexOf('IWDG->RLR = 187;') > 0 && iwdgMain.indexOf('IWDG_KEY_START') > 0 &&
+    iwdgMain.indexOf('IWDG_KEY_RELOAD') > 0, 'IWDG 导出解锁/预分频/重装/启动与喂狗');
+  ok(iwdgMain.indexOf('if (GPIOA->IDR & 1UL)') > 0, 'IWDG 导出 PA0 按下时跳过喂狗');
+
+  const rtcAlMain = exp.build('rtcalarm').files[1].content;
+  ok(rtcAlMain.indexOf('RCC_BDCR_LSEON | RCC_BDCR_RTCSEL_LSE | RCC_BDCR_RTCEN') > 0 &&
+    rtcAlMain.indexOf('RTC->PRLL = 0x7FFF;') > 0 && rtcAlMain.indexOf('RTC->ALRL = 1;') > 0 &&
+    rtcAlMain.indexOf('RTC_CRH_ALRIE | RTC_CRH_SECIE') > 0 && rtcAlMain.indexOf('void RTC_IRQHandler') > 0,
+    '内部 RTC 导出 LSE 1 Hz、闹钟 ALR=1 与秒/闹钟中断');
+
+  const flashMain = exp.build('flasheeprom').files[1].content;
+  ok(flashMain.indexOf('FLASH_KEY1') > 0 && flashMain.indexOf('FLASH_KEY2') > 0 &&
+    flashMain.indexOf('FLASH_DATA_PAGE') > 0 && flashMain.indexOf('FLASH_CR_PER | FLASH_CR_STRT') > 0 &&
+    flashMain.indexOf('*(volatile uint16_t *)addr = value;') > 0 && flashMain.indexOf('0xA55A') > 0,
+    'Flash 数据页导出解锁、页擦除、半字编程与魔数');
+  ok(exp.regsHeader.indexOf('#define TIM1     ((TIM_TypeDef *)   0x40012C00UL)') > 0 &&
+    exp.regsHeader.indexOf('#define IWDG     ((IWDG_TypeDef *)  0x40003000UL)') > 0 &&
+    exp.regsHeader.indexOf('#define RTC      ((RTC_TypeDef *)   0x40002800UL)') > 0,
+    '寄存器头新增 TIM1 / IWDG / RTC 基址与类型');
+
   /* 说明文档：不许出现厂商名（器件型号和工程格式必填字段之外） */
   ids.forEach(function (id) {
     const b = exp.build(id);
@@ -1978,8 +2008,10 @@ const SPI_CR1_562K = 0x374;
   const at = fw.loadInto(st, r);
   ok(at.sp === 0x20005000 && at.pc === r.reset, '装载后 SP/PC 取自向量表');
   let clean = true;
-  for (let i = size; i < 0x10000; i++) if (st.cpu.flash[i] !== 0) { clean = false; break; }
-  ok(clean, '装载前把 Flash 剩余区域清零，不残留旧固件');
+  for (let i = size; i < 0xFC00; i++) if (st.cpu.flash[i] !== 0) { clean = false; break; }
+  let pageFF = true;
+  for (let i = 0xFC00; i < 0x10000; i++) if (st.cpu.flash[i] !== 0xFF) { pageFF = false; break; }
+  ok(clean && pageFF, '装载前把 Flash 代码区清零，末页 1 KB 保留为擦除态数据页');
   let codeSame = true;
   for (let i = 0; i < size; i++) if (st.cpu.flash[i] !== img[i]) { codeSame = false; break; }
   ok(codeSame, '装载后的 Flash 与镜像逐字节一致');
@@ -2029,13 +2061,406 @@ const SPI_CR1_562K = 0x374;
   ok(!broken.length, '样本目录里的固件全部能装载并跑 2 万步：' + (broken.join('；') || '无异常'));
 }
 
+/* ---------- 2.3.38：TIM1 / IWDG / 内部 RTC / 内部 Flash 数据页 ---------- */
+function setup72(st) {
+  st.write32(0x40021000, 0x01010000);
+  st.write32(0x40021004, 0x001D0402);
+}
+function runMs(st, ms, max) {
+  const target = st.cycles + Math.round(Math.max(st.hclk(), 72000000) / 1000 * ms);
+  let n = 0;
+  while (st.cycles < target && !st.cpu.error && n < (max || 5000000)) {
+    const c = st.cpu.step();
+    if (!c) break;
+    st.advance(c);
+    n++;
+  }
+  return n;
+}
+{
+  const T1 = 0x40012C00;
+  function cfgTim1(st) {
+    setup72(st);
+    st.write32(0x40021018, (1 << 0) | (1 << 2) | (1 << 3) | (1 << 11));
+    st.write32(0x40010004, 0x00004000);        /* 部分重映射 */
+    st.write32(0x40010800, 0xB4444444);        /* PA7 AF，PA6 浮空 */
+    st.write32(0x40010804, 0x4444BBBB);        /* PA8~PA10 AF */
+    st.write32(0x40010C00, 0x444444BB);        /* PB0/PB1 AF */
+    st.write32(T1 + 0x28, 71); st.write32(T1 + 0x2C, 999);
+    st.write32(T1 + 0x34, 600); st.write32(T1 + 0x38, 400); st.write32(T1 + 0x3C, 200);
+    st.write32(T1 + 0x18, 0x6868); st.write32(T1 + 0x1C, 0x0068);
+    st.write32(T1 + 0x20, 0x0555);
+    st.write32(T1 + 0x44, 0xD064);             /* MOE|AOE|BKE|DTG=100 */
+    st.write32(T1 + 0x14, 1);
+    st.write32(T1 + 0x0C, 1);
+    st.write32(T1 + 0x00, 0x81);
+  }
+
+  const st = new STM32F103();
+  ok(st.board.pwm.length === 20, 'board.pwm 扩到 20 槽：TIM2~4 十二路 + TIM1 四主四补');
+  ok(st.timers[1] && st.timerInfo(1).clock === false, 'TIM1 状态已初始化，APB2 时钟未开时不可访问');
+  st.write32(0x40021018, 1 << 11);
+  ok(st.timOn(1) === true && st.timClock(1) === st.pclk2(), 'APB2ENR.TIM1EN 打开 TIM1 时钟（APB2 72 MHz）');
+  ok(st.read32(T1 + 0x44) === 0, 'TIM1 复位后 BDTR=0');
+
+  cfgTim1(st);
+  let info = st.tim1Info();
+  ok(info.clock && info.running && info.supported, 'TIM1 配置后使能运行且无未建模告警');
+  ok(Math.round(info.freq) === 1000, 'TIM1 频率 1 kHz，实测 ' + Math.round(info.freq));
+  ok(info.moe && info.aoe && info.bke && info.deadTicks === 100 && near(info.deadUs, 1.38889, 1e-3),
+    'BDTR：MOE/AOE/BKE 置位，DTG=0x64 → 100 拍 / 约 1.39 µs');
+  ok(info.remap === 1 && info.pins.main.join(',') === 'A8,A9,A10,A11' &&
+    info.pins.comp.join(',') === 'A7,B0,B1,—' && info.pins.bkin === 'A6',
+    '部分重映射：主 PA8~PA11，互补 PA7/PB0/PB1，BKIN=PA6');
+  ok(Math.round(info.channels[0].duty * 100) === 60 && Math.round(info.channels[1].duty * 100) === 40 &&
+    Math.round(info.channels[2].duty * 100) === 20, 'TIM1 三路占空比 60% / 40% / 20%');
+  ok(info.channels[0].driven && info.channels[0].comp.driven && info.channels[1].comp.driven &&
+    info.channels[2].comp.driven && !info.channels[3].comp, '三路主输出与互补输出都真正驱动引脚，CH4 无互补脚');
+  ok(st.board.pwm[12].port === 'A' && st.board.pwm[12].pin === 8 && st.board.pwm[16].port === 'A' && st.board.pwm[16].pin === 7,
+    'TIM1 槽位 12~15 为主输出、16~19 为互补输出');
+
+  st.advance(150000);
+  info = st.tim1Info();
+  ok(info.updates >= 2 && info.cnt > 0, '150 ms 内 TIM1 多次更新（update=' + info.updates + '）');
+  /* 主输出：高电平 = 60% 周期 - 死区 = 43200 - 100 = 43100 HCLK；低电平 = 28800 + 100 = 28900 */
+  const me = st.board.pwm[12].edges;
+  let mainHigh = -1, mainLow = -1, compHigh = -1, compLow = -1;
+  for (let i = 0; i + 1 < me.length; i++) {
+    const d = me[i + 1].t - me[i].t;
+    if (me[i].v === 1 && me[i + 1].v === 0 && d > 40000 && d < 45000) mainHigh = d;
+    if (me[i].v === 0 && me[i + 1].v === 1 && d > 25000 && d < 32000) mainLow = d;
+  }
+  const ce = st.board.pwm[16].edges;
+  for (let i = 0; i + 1 < ce.length; i++) {
+    const d = ce[i + 1].t - ce[i].t;
+    if (ce[i].v === 1 && ce[i + 1].v === 0 && d > 25000 && d < 32000) compHigh = d;
+    if (ce[i].v === 0 && ce[i + 1].v === 1 && d > 40000 && d < 46000) compLow = d;
+  }
+  ok(mainHigh === 43100 && mainLow === 28900, '主输出高 43100 / 低 28900 HCLK（死区 100 拍削掉导通沿）');
+  ok(compHigh === 28700 && compLow === 43300, '互补输出高 28700 / 低 43300 HCLK（与主输出反相并延迟死区）');
+  ok(st.gpio.A.odr !== undefined && st.read32(0x40010808) !== undefined, 'TIM1 复用输出不破坏 GPIO 寄存器访问');
+
+  /* 死区四段编码 + CKD 分频 */
+  const sd = new STM32F103();
+  sd.write32(0x40021018, 1 << 11);
+  const dtOf = (v) => { sd.write32(T1 + 0x44, 0x8000 | v); return sd.tim1Info().deadTicks; };
+  ok(dtOf(0) === 0 && dtOf(0x64) === 100, 'DTG 0xx 段：0 → 0 拍，0x64 → 100 拍');
+  ok(dtOf(0x99) === 178 && dtOf(0xC5) === 296 && dtOf(0xE3) === 560,
+    'DTG 10x/110/111 段：0x99→178，0xC5→296，0xE3→560');
+  sd.write32(T1 + 0x00, 0x0100);                 /* CKD=01（tDTS×2） */
+  sd.write32(T1 + 0x44, 0x8000 | 0x64);
+  ok(sd.tim1Info().deadTicks === 200, 'CKD=01 时死区节拍翻倍：100 → 200');
+
+  /* 重复计数器 RCR：每 RCR+1 次溢出才产生一次更新 */
+  const sr = new STM32F103();
+  sr.write32(0x40021018, 1 << 11);
+  sr.write32(T1 + 0x2C, 1); sr.write32(T1 + 0x30, 2);
+  sr.write32(T1 + 0x14, 1); sr.write32(T1 + 0x00, 1);
+  sr.advance(5);
+  ok(sr.tim1Info().updates === 0, 'RCR=2 时前 2 次溢出不产生更新');
+  sr.advance(1);
+  ok(sr.tim1Info().updates === 1, '第 3 次溢出才产生更新（RCR=2）');
+
+  /* 刹车、BIF、自动恢复与刹车中断 */
+  const sb = new STM32F103();
+  sb.cpu.set(13, 0x20005000);
+  cfgTim1(sb);
+  ok(sb.tim1Info().breakActive === false, 'BKIN=PA6 低有效，初始高电平未触发刹车');
+  sb.write32(0xE000E100, 1 << 24);               /* NVIC 使能 TIM1_BRK_IRQn=24 */
+  sb.write32(T1 + 0x0C, 0x80);                   /* DIER.BIE */
+  sb.setTim1Break(true);
+  ok(sb.tim1Info().breakActive && !sb.tim1Info().moe && !sb.tim1Info().channels[0].driven,
+    '刹车有效：BIF/BKE 触发后 MOE 清零，主/互补输出全部停止驱动');
+  ok((sb.tim1.sr & 0x80) !== 0 && sb.pendingTim1Brk === true, '刹车置 SR.BIF，BIE 打开后挂起 TIM1_BRK 中断');
+  sb.checkInterrupt();
+  ok(sb.inHandler && sb.activeException === 40, 'TIM1_BRK 进入异常 40（IRQ 24）');
+  sb.setTim1Break(false);
+  ok(!sb.tim1Info().breakActive && !sb.tim1Info().moe, '刹车释放后 MOE 仍保持 0，等待软件或 AOE 恢复');
+  sb.write32(T1 + 0x44, sb.read32(T1 + 0x44) | 0x4000);
+  sb.write32(T1 + 0x14, 1);                      /* UG */
+  ok(sb.tim1Info().moe && sb.tim1Info().channels[0].driven, 'AOE=1 时下一个更新事件自动置回 MOE 并恢复输出');
+
+  /* 更新中断与比较中断分别走 IRQ25 / IRQ27 */
+  const su = new STM32F103();
+  su.cpu.set(13, 0x20005000);
+  su.write32(0x40021018, 1 << 11);
+  su.write32(T1 + 0x0C, 1); su.write32(T1 + 0x14, 1);   /* UIE + UG → UIF */
+  su.write32(0xE000E100, 1 << 25);
+  su.checkInterrupt();
+  ok(su.inHandler && su.activeException === 41, 'TIM1 更新中断进入异常 41（IRQ 25）');
+  const sc = new STM32F103();
+  sc.cpu.set(13, 0x20005000);
+  sc.write32(0x40021018, 1 << 11);
+  sc.write32(T1 + 0x0C, 2); sc.write32(T1 + 0x14, 2);   /* CC1IE + CC1G */
+  sc.write32(0xE000E100, 1 << 27);
+  sc.checkInterrupt();
+  ok(sc.inHandler && sc.activeException === 43, 'TIM1 比较中断进入异常 43（IRQ 27）');
+
+  /* 重映射：完全重映射在当前 48 脚封装不支持，记告警并退回默认 */
+  const sm = new STM32F103();
+  setup72(sm);
+  sm.write32(0x40021018, (1 << 0) | (1 << 11));
+  sm.write32(0x40010004, 0x00004000);
+  ok(sm.tim1Info().pins.comp.join(',') === 'A7,B0,B1,—', 'AFIO_MAPR 部分重映射生效（互补脚换到 PA7/PB0/PB1）');
+  sm.write32(0x40010004, 0x00008000);
+  ok(sm.tim1Info().remap === 2 && sm.tim1Info().pins.comp.join(',') === 'B13,B14,B15,—' &&
+    sm.board.faults.some(f => /TIM1 完全重映射/.test(f)), 'AFIO_MAPR=10 完全重映射记告警并退回默认引脚');
+
+  /* TIM1 示例固件 */
+  const vm = new STM32F103();
+  vm.load(demo.buildTim1().flash);
+  runMs(vm, 8, 800000);
+  const ti = vm.tim1Info();
+  ok(!vm.cpu.error && !vm.board.faults.length, 'TIM1 示例运行无错误、无未建模告警：' + (vm.cpu.error ? vm.cpu.error.message : '正常'));
+  ok(Math.round(ti.freq) === 1000 && Math.round(ti.channels[0].duty * 100) === 60 &&
+    Math.round(ti.channels[1].duty * 100) === 40 && Math.round(ti.channels[2].duty * 100) === 20,
+    'TIM1 示例：1 kHz，CH1~CH3 60% / 40% / 20%');
+  ok(Math.round(ti.deadTicks) === 100 && ti.moe && ti.bke && ti.aoe && vm.cpu.sram[0] >= 2,
+    'TIM1 示例：死区 100 拍，更新中断次数进入 SRAM（' + vm.cpu.sram[0] + '）');
+  vm.setTim1Break(true);
+  ok(!vm.tim1Info().moe && vm.tim1Info().breakActive, 'TIM1 示例：板级刹车按钮触发后输出关断');
+  vm.setTim1Break(false);
+  runMs(vm, 3, 400000);
+  ok(vm.tim1Info().moe && vm.tim1Info().channels[0].driven, 'TIM1 示例：释放刹车后 AOE 自动恢复输出');
+}
+
+{
+  /* IWDG 独立看门狗 */
+  const IW = 0x40003000;
+  const st = new STM32F103();
+  setup72(st);
+  st.write32(IW + 4, 4); st.write32(IW + 8, 99);
+  ok(st.read32(IW + 4) === 0 && st.read32(IW + 8) === 0xFFF, 'IWDG 未写 0x5555 解锁时 PR/RLR 写入被忽略');
+  st.write32(IW, 0x5555);
+  st.write32(IW + 4, 3); st.write32(IW + 8, 187);
+  ok(st.read32(IW + 4) === 3 && st.read32(IW + 8) === 187, '解锁后 PR/RLR 可写回读');
+  st.write32(IW, 0x1234);
+  st.write32(IW + 4, 6);
+  ok(st.read32(IW + 4) === 3, '写错键值（非 0x5555）后重新上锁，PR 写入被忽略');
+  st.write32(IW, 0x5555); st.write32(IW, 0xAAAA);
+  ok(st.iwdgInfo().reloads === 1 && st.iwdgInfo().started === false, '0xAAAA 重装并累计喂狗次数，未启动前不计数');
+  st.write32(IW, 0xCCCC);
+  let wi = st.iwdgInfo();
+  ok(wi.started && wi.prescaler === 32 && near(wi.timeoutMs, 150.4, 1e-3), '0xCCCC 启动：/32 分频，超时 150.4 ms');
+  st.advance(Math.round(72e6 * 0.05));
+  wi = st.iwdgInfo();
+  ok(wi.remainingMs > 90 && wi.remainingMs < 110, '运行 50 ms 后剩余约 100 ms（实测 ' + wi.remainingMs.toFixed(1) + '）');
+  st.write32(IW, 0xAAAA);
+  wi = st.iwdgInfo();
+  ok(wi.reloads === 2 && near(wi.remainingMs, 150.4, 1e-3), '喂狗后计数器重装回 150.4 ms');
+  st.advance(Math.round(72e6 * 0.16));
+  wi = st.iwdgInfo();
+  ok(st.cycles === 0 && wi.started === false && wi.resets === 1 && wi.lastCause === 'iwdg' &&
+    wi.resetCause === 'iwdg', '超时触发看门狗复位：周期归零、原因 iwdg、复位次数 1');
+  ok(!st.tim1Info().clock && st.read32(0x40021018) === 0, '看门狗复位与系统复位一样清掉外设时钟寄存器');
+  st.reset();
+  ok(st.iwdgInfo().resets === 1 && st.iwdgInfo().lastCause === 'iwdg', '看门狗复位计数跨后续复位保留');
+
+  const vm = new STM32F103();
+  vm.load(demo.buildIwdg().flash);
+  runMs(vm, 40, 3000000);
+  const feed = vm.cpu.sram[0] | (vm.cpu.sram[1] << 8) | (vm.cpu.sram[2] << 16) | (vm.cpu.sram[3] << 24);
+  ok(!vm.cpu.error && vm.iwdgInfo().started && vm.iwdgInfo().resets === 0 && feed >= 1,
+    'IWDG 示例：主循环正常喂狗（喂狗 ' + feed + ' 次，未复位）');
+  vm.setPadKey('A', 0, true);
+  let steps = 0;
+  const target = vm.cycles + Math.round(72e6 * 0.22);
+  while (vm.iwdgPersist.resets === 0 && vm.cycles < target && steps < 10000000 && !vm.cpu.error) {
+    const c = vm.cpu.step(); if (!c) break; vm.advance(c); steps++;
+  }
+  ok(vm.iwdgPersist.resets === 1 && vm.resetCause === 'iwdg',
+    'IWDG 示例：按住 PA0 停止喂狗约 150 ms 后触发看门狗复位');
+}
+
+{
+  /* 内部 RTC */
+  const R = 0x40002800;
+  const st = new STM32F103();
+  setup72(st);
+  ok(st.rtcClockHz() === 0 && st.rtcPeriphInfo().enabled === false, 'RCC_BDCR 未配置时内部 RTC 无时钟');
+  st.write32(0x40021020, 0x00008101);
+  ok(st.rtcClockHz() === 32768 && /LSE/.test(st.rtcPeriphInfo().source), 'BDCR：RTCEN + RTCSEL=LSE → 32768 Hz');
+  st.write32(0x40021020, 0x00008200);
+  ok(st.rtcClockHz() === 40000 && /LSI/.test(st.rtcPeriphInfo().source), 'RTCSEL=LSI → 40000 Hz');
+  st.write32(0x40021020, 0x00008300);
+  ok(st.rtcClockHz() === 62500 && /HSE/.test(st.rtcPeriphInfo().source), 'RTCSEL=HSE/128 → 62500 Hz');
+  st.write32(0x40021020, 0x00008101);
+
+  st.write32(R + 0x0C, 0x1234);
+  st.write32(R + 0x1C, 0x55);
+  ok(st.rtcPeriphInfo().prl === 0x7FFF && st.rtcPeriphInfo().cnt === 0,
+    'CNF=0 时写 PRL/CNT/ALR 被忽略');
+  st.write32(R + 0x04, 0x10);                    /* CNF=1 */
+  st.write32(R + 0x08, 0); st.write32(R + 0x0C, 0x7FFF);
+  st.write32(R + 0x18, 0); st.write32(R + 0x1C, 10);
+  st.write32(R + 0x20, 0); st.write32(R + 0x24, 12);
+  st.write32(R + 0x00, 7);                       /* OWIE|ALRIE|SECIE */
+  st.write32(R + 0x04, 0);
+  ok(st.rtcPeriphInfo().prl === 0x7FFF && st.rtcPeriphInfo().cnt === 10 && st.rtcPeriphInfo().alr === 12,
+    'CNF=1 时写入 PRL=0x7FFF / CNT=10 / ALR=12');
+  st.advance(72000000);
+  let ri = st.rtcPeriphInfo();
+  ok(ri.cnt === 11 && ri.secf && !ri.alrf && ri.alarms === 0 && ri.seconds === 1,
+    '1 秒后 CNT 10→11，置 SECF，未到闹钟值 ALRF=0');
+  st.advance(72000000);
+  ri = st.rtcPeriphInfo();
+  ok(ri.cnt === 12 && ri.alrf && ri.alarms === 1 && ri.seconds === 2, '再 1 秒 CNT=ALR=12：置 ALRF 并累计命中 1 次');
+  ok((st.read32(R + 0x04) & 7) === 3, 'CRL 读回 SECF/ALRF 标志（低 3 位 = 0b011）');
+  st.write32(R + 0x04, 0x00);
+  ri = st.rtcPeriphInfo();
+  ok(!ri.secf && !ri.alrf && !ri.owf && !ri.cnf, 'CRL 写 0 清掉三个标志并退出配置模式');
+  /* 32 位溢出 + 闹钟 0 */
+  st.write32(R + 0x04, 0x10);
+  st.write32(R + 0x1C, 0xFFFF); st.write32(R + 0x18, 0xFFFF);
+  st.write32(R + 0x24, 0); st.write32(R + 0x20, 0);
+  st.write32(R + 0x04, 0);
+  st.advance(72000000);
+  ri = st.rtcPeriphInfo();
+  ok(ri.cnt === 0 && ri.owf && ri.overflows === 1 && ri.alrf && ri.alarms === 2,
+    'CNT=0xFFFFFFFF 再加 1 回绕到 0：置 OWF 并命中 ALR=0');
+  /* 秒中断 IRQ3 → 异常 19 */
+  st.cpu.set(13, 0x20005000);
+  st.write32(0xE000E100, 1 << 3);
+  st.write32(R + 0x04, 0x10);
+  st.write32(R + 0x18, 0); st.write32(R + 0x1C, 20);
+  st.write32(R + 0x00, 0x04);                    /* SECIE */
+  st.write32(R + 0x04, 0);
+  st.advance(72000000);
+  ok(st.inHandler && st.activeException === 19, 'RTC 秒中断进入异常 19（IRQ 3）');
+  ok(st.rtcPeriphInfo().cnt === 21, '中断进入时秒计数已更新为 21');
+
+  /* 跨 MCU 复位保留备份域 */
+  const keepCnt = st.rtcPeriphInfo().cnt;
+  st.write32(0x40021018, 1 << 11);
+  st.reset();
+  ok(st.rtcPeriphInfo().cnt === keepCnt && st.rtcPeriphInfo().enabled && st.rtcClockHz() === 32768,
+    'MCU 复位保留 RTC 计数、CRH 与 BDCR 时钟配置');
+
+  /* 内部 RTC 示例固件 */
+  const vm = new STM32F103();
+  vm.load(demo.buildRtcAlarm().flash);
+  runMs(vm, 2, 120000);
+  ok(!vm.cpu.error && !vm.board.faults.length && vm.rtcPeriphInfo().enabled && vm.rtcPeriphInfo().alr === 1,
+    '内部 RTC 示例初始化：LSE 1 Hz，ALR=1，无错误');
+  vm.advance(72000000);
+  for (let i = 0; i < 400; i++) {
+    const c = vm.cpu.step(); if (!c) break; vm.advance(c);
+  }
+  const demoR = vm.rtcPeriphInfo();
+  ok(demoR.alarms === 1 && vm.cpu.sram[0] === 1 && !demoR.secf && !demoR.alrf,
+    '内部 RTC 示例：1 秒后命中闹钟并进入 RTC_IRQHandler，清标志后秒中断计数=1');
+  ok((vm.gpio.C.odr & (1 << 13)) !== 0, '内部 RTC 示例：中断处理翻转 PC13');
+}
+
+{
+  /* 内部 Flash 控制器 + 数据页 */
+  const F = 0x40022000;
+  const st = new STM32F103();
+  let fi = st.flashInfo();
+  ok(fi.locked && fi.programs === 0 && fi.erases === 0 && fi.dataNonFF === 0, '复位后 Flash 已锁定，数据页 1 KB 全 0xFF');
+  st.write32(F + 0x10, 0x01);
+  ok(st.read32(F + 0x10) === 0x80, '锁定状态下写 CR 被忽略（LOCK 保持 1）');
+  st.write32(F + 0x04, 0x45670123);
+  st.write32(F + 0x04, 0x11111111);
+  ok(st.flashInfo().locked, '解锁序列被第三个数打断后重新开始，仍保持锁定');
+  st.write32(F + 0x04, 0x45670123);
+  st.write32(F + 0x04, 0xCDEF89AB);
+  ok(!st.flashInfo().locked, 'KEYR 写入 0x45670123 + 0xCDEF89AB 后解锁（LOCK=0）');
+
+  st.cpu.write16(0x0800FC00, 0x1234);
+  ok(st.flashInfo().dataFirst[0] === 0xFF && st.flashInfo().programs === 0,
+    '未置 CR.PG 时 STRH 被忽略，数据页不变');
+  st.write32(F + 0x10, 0x01);                    /* PG */
+  st.cpu.write16(0x0800FC00, 0x1234);
+  fi = st.flashInfo();
+  ok(fi.dataFirst[0] === 0x34 && fi.dataFirst[1] === 0x12 && fi.programs === 1 && (fi.sr & 0x20) !== 0,
+    'CR.PG=1 时 STRH 写入 0x1234，置 EOP 并累计编程次数');
+  st.write32(F + 0x0C, 0x20);                    /* 写 1 清 EOP */
+  ok((st.flashInfo().sr & 0x20) === 0, 'SR 写 1 清 EOP');
+  st.cpu.write16(0x0800FC00, 0x9999);
+  fi = st.flashInfo();
+  ok((fi.sr & 0x04) !== 0 && fi.dataFirst[0] === 0x34 && fi.programs === 1,
+    '对非 0xFFFF 半字再次编程：置 PGERR、数据不变、编程计数不增加');
+  st.write32(F + 0x0C, 0x04);
+  st.write32(F + 0x10, 0x01);
+  st.cpu.write16(0x0800FC02, 0xA55A);
+  ok(st.flashInfo().dataFirst[2] === 0x5A && st.flashInfo().dataFirst[3] === 0xA5, '相邻半字 0x0800FC02 可独立编程');
+
+  /* 页擦除 */
+  st.write32(F + 0x10, 0x02);                    /* PER */
+  st.write32(F + 0x14, 0x0800FC00);              /* AR */
+  st.write32(F + 0x10, 0x42);                    /* PER|STRT */
+  fi = st.flashInfo();
+  ok(fi.dataNonFF === 0 && fi.pageErases === 1 && fi.erases === 1 && (fi.sr & 0x20) !== 0 && (fi.cr & 0x40) === 0,
+    'PER + AR + STRT 擦除 1 KB 页：数据全 0xFF、STRT 自清、置 EOP');
+  /* 非法页地址 */
+  st.write32(F + 0x10, 0x02);
+  st.write32(F + 0x14, 0x08010000);
+  st.write32(F + 0x10, 0x42);
+  fi = st.flashInfo();
+  ok((fi.sr & 0x10) !== 0 && fi.pageErases === 1, 'AR 超出 Flash 范围：置 WRPRTERR，擦除计数不变');
+  st.write32(F + 0x0C, 0x10);
+
+  /* 解锁后编程数据页，再锁定 */
+  st.write32(F + 0x10, 0x01);
+  st.cpu.write16(0x0800FC00, 0x0007);
+  st.cpu.write16(0x0800FC02, 0xA55A);
+  st.write32(F + 0x10, 0x80);
+  ok(st.flashInfo().locked, 'CR 写 LOCK=1 重新上锁');
+  st.cpu.write16(0x0800FC04, 0x0001);
+  fi = st.flashInfo();
+  ok((fi.sr & 0x10) !== 0 && fi.dataFirst[4] === 0xFF, '未解锁时 STRH 被拒绝：置 WRPRTERR，数据不变');
+
+  /* 跨重新装载 / 外部固件保留 */
+  const saved = st.cpu.flash.slice(0xFC00, 0x10000);
+  st.load(blank());
+  ok(st.flashInfo().dataFirst[0] === 7 && st.flashInfo().dataFirst[2] === 0x5A,
+    '重新装载固件（load）后末页数据页保留：#7 / 0x5A5A');
+  const fw = require('./src/stm32-firmware.js');
+  const r = fw.parse('blink.hex', require('fs').readFileSync(require('path').join(__dirname, 'docs', 'firmware', 'blink.hex'), 'utf8'));
+  fw.loadInto(st, r);
+  ok(st.flashInfo().dataFirst[0] === 7 && st.flashInfo().dataFirst[2] === 0x5A &&
+    saved[0] === 7, '外部固件 loadInto 后数据页同样保留');
+  st.flashClearDataPage();
+  ok(st.flashInfo().dataNonFF === 0 && st.flashInfo().lastOp === '清空数据页' && st.flashInfo().erases >= 2,
+    'flashClearDataPage 清空数据页并记入擦除统计');
+
+  /* 整片擦除 */
+  const sm = new STM32F103();
+  sm.cpu.flash[0x100] = 0xAB;
+  sm.cpu.flash[0xFC10] = 0xCD;
+  sm.write32(F + 0x04, 0x45670123); sm.write32(F + 0x04, 0xCDEF89AB);
+  sm.write32(F + 0x10, 0x44);                    /* MER|STRT */
+  fi = sm.flashInfo();
+  ok(fi.massErases === 1 && fi.dataNonFF === 0 && sm.cpu.flash[0x100] === 0xFF && sm.cpu.flash[0xFC10] === 0xFF,
+    'MER + STRT 整片擦除：Flash 全 0xFF');
+
+  /* 数据页示例：上电计数 1 → 2 → 3 */
+  const vm = new STM32F103();
+  vm.load(demo.buildFlashEeprom().flash);
+  runMs(vm, 2, 120000);
+  fi = vm.flashInfo();
+  ok(!vm.cpu.error && fi.dataFirst.slice(0, 4).join(',') === '1,0,90,165' && fi.locked && fi.programs === 2,
+    'Flash 示例首次上电：写入计数 1 + 魔数 0xA55A，锁定并点灯');
+  ok(vm.cpu.sram[0] === 1 && vm.cpu.sram[2] === 0x5A && vm.cpu.sram[3] === 0xA5, 'Flash 示例把首字 0xA55A0001 存到 SRAM');
+  vm.load(demo.buildFlashEeprom().flash);
+  runMs(vm, 2, 120000);
+  fi = vm.flashInfo();
+  ok(fi.dataFirst.slice(0, 4).join(',') === '2,0,90,165' && fi.erases === 1 && fi.programs === 4,
+    'Flash 示例复位重跑：页擦除 1 次后计数递增到 2');
+  vm.load(demo.buildFlashEeprom().flash);
+  runMs(vm, 2, 120000);
+  fi = vm.flashInfo();
+  ok(fi.dataFirst.slice(0, 4).join(',') === '3,0,90,165' && fi.erases === 2, 'Flash 示例第三次上电：计数递增到 3');
+}
+
 /* ---------- 总线边界 ---------- */
 {
   const st = new STM32F103();
   let threw = null;
-  try { st.read32(0x40012C00); } catch (e) { threw = e; }
-  ok(threw instanceof ArmError, '访问未建模的 TIM1 抛 ArmError');
-  ok(threw && threw.addr === 0x40012C00, '错误里带外设地址');
+  try { st.read32(0x40020000); } catch (e) { threw = e; }
+  ok(threw instanceof ArmError, '访问未建模的 DMA 抛 ArmError');
+  ok(threw && threw.addr === 0x40020000, '错误里带外设地址');
 
   let flashThrew = null;
   try { st.cpu.write32(FLASH_BASE, 0); } catch (e) { flashThrew = e; }

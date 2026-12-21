@@ -283,7 +283,10 @@
   function loadInto(vm, result) {
     if (!result || !result.ok) throw new Error('固件没有通过校验，不能装载');
     var flash = vm.cpu.flash;
+    /* 末页 1 KB 是掉电保存数据页：装载新固件时不清掉已保存的数据 */
+    var savedData = flash.slice(0xFC00, 0x10000);
     for (var i = 0; i < flash.length; i++) flash[i] = 0;
+    flash.set(savedData, 0xFC00);
     var segs = result.segments;
     for (var s = 0; s < segs.length; s++) {
       var seg = segs[s];

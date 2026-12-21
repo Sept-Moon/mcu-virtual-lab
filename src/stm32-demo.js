@@ -38,6 +38,11 @@
     this.raw(0x6000 | (((imm || 0) / 4) << 6) | ((rn & 7) << 3) | (rd & 7));
   };
 
+  /* STRH rd,[rn,#imm]（imm 为 0..62 的偶数）：内部 Flash 数据页按半字编程用 */
+  Prog.prototype.strh = function (rd, rn, imm) {
+    this.raw(0x8000 | (((imm || 0) >> 1) << 6) | ((rn & 7) << 3) | (rd & 7));
+  };
+
   /* LDR rd,[rn,#imm] */
   Prog.prototype.ldrReg = function (rd, rn, imm) {
     this.raw(0x6800 | (((imm || 0) / 4) << 6) | ((rn & 7) << 3) | (rd & 7));
@@ -1322,6 +1327,268 @@
     };
   }
 
+  /* ---------- 2.3.38 高级外设示例 ---------- */
+
+  /* TIM1 互补 PWM + 死区 + 刹车：
+     部分重映射（AFIO_MAPR.TIM1_REMAP=01）：CH1 PA8 / CH1N PA7，CH2 PA9 / CH2N PB0，
+     CH3 PA10 / CH3N PB1，BKIN PA6（低有效，板载 UI 的「刹车」按钮驱动）。
+     72 MHz / 72 / 1000 = 1 kHz，三路主输出 60% / 40% / 20%，互补输出反相；
+     DTG=100（约 1.39 µs 死区），BDTR 打开 MOE | AOE | BKE，刹车释放后下个更新自动恢复。 */
+  function buildTim1() {
+    var p = new Prog();
+    setupClock(p);
+    p.ldr(0, 0x40021018);       /* RCC_APB2ENR */
+    p.ldr(1, (1 << 0) | (1 << 2) | (1 << 3) | (1 << 11));  /* AFIO | IOPA | IOPB | TIM1 */
+    p.str(1, 0);
+    p.ldr(0, 0x40010004);       /* AFIO_MAPR */
+    p.ldr(1, 0x00004000);       /* TIM1_REMAP=01 部分重映射 */
+    p.str(1, 0);
+    p.ldr(0, 0x40010800);       /* GPIOA_CRL：PA7(CH1N) 复用推挽，PA6(BKIN) 浮空输入 */
+    p.ldr(1, 0xB4444444);
+    p.str(1, 0);
+    p.ldr(0, 0x40010804);       /* GPIOA_CRH：PA8/PA9/PA10 复用推挽 50 MHz */
+    p.ldr(1, 0x4444BBBB);
+    p.str(1, 0);
+    p.ldr(0, 0x40010C00);       /* GPIOB_CRL：PB0/PB1(CH2N/CH3N) 复用推挽 50 MHz */
+    p.ldr(1, 0x444444BB);
+    p.str(1, 0);
+
+    p.ldr(0, 0x40012C00);       /* TIM1 基址 */
+    p.ldr(1, 71);
+    p.str(1, 0, 0x28);          /* PSC：72 MHz / 72 = 1 MHz */
+    p.ldr(1, 999);
+    p.str(1, 0, 0x2C);          /* ARR：1 MHz / 1000 = 1 kHz */
+    p.ldr(1, 600);
+    p.str(1, 0, 0x34);          /* CCR1：60% */
+    p.ldr(1, 400);
+    p.str(1, 0, 0x38);          /* CCR2：40% */
+    p.ldr(1, 200);
+    p.str(1, 0, 0x3C);          /* CCR3：20% */
+    p.ldr(1, 0x6868);
+    p.str(1, 0, 0x18);          /* CCMR1：CH1/CH2 PWM1 + 预装载 */
+    p.ldr(1, 0x0068);
+    p.str(1, 0, 0x1C);          /* CCMR2：CH3 PWM1 + 预装载 */
+    p.ldr(1, 0x0555);
+    p.str(1, 0, 0x20);          /* CCER：CH1/2/3 主输出 + 互补输出使能 */
+    p.ldr(1, 0xD064);           /* BDTR：MOE | AOE | BKE | DTG=0x64（100 拍死区） */
+    p.str(1, 0, 0x44);
+    p.ldr(1, 1);
+    p.str(1, 0, 0x14);          /* EGR：UG 装载影子寄存器 */
+    p.ldr(1, 1);
+    p.str(1, 0, 0x0C);          /* DIER：UIE */
+    p.ldr(1, 0x0081);
+    p.str(1, 0, 0x00);          /* CR1：CEN | ARPE */
+
+    p.ldr(0, 0xE000E100);       /* NVIC_ISER0 */
+    p.ldr(1, 1 << 25);          /* TIM1_UP_IRQn = 25 */
+    p.str(1, 0);
+    p.label('loop');
+    p.b('loop');
+
+    var h = new Prog(HANDLER_BASE);
+    h.ldr(0, 0x40012C10);       /* TIM1_SR */
+    h.movs(1, 0);
+    h.str(1, 0, 0);
+    h.ldr(0, 0x20000000);
+    h.ldrReg(1, 0, 0);
+    h.adds(1, 1);
+    h.str(1, 0, 0);
+    h.bx(14);
+    return {
+      name: 'TIM1 互补 PWM',
+      flash: image(CODE_BASE, { 41: HANDLER_BASE }, [chunk(CODE_BASE, p), chunk(HANDLER_BASE, h)])
+    };
+  }
+
+  /* 独立看门狗 IWDG：LSI 40 kHz / 32 = 1250 Hz，RLR=187 → 约 150 ms 超时。
+     主循环每约 10 ms 翻转 PC13 并喂狗一次，喂狗次数存 0x20000000；
+     按住 PA0（板载按键）时跳过喂狗，约 150 ms 后看门狗复位，复位原因记为 IWDG。 */
+  function buildIwdg() {
+    var p = new Prog();
+    setupClock(p);
+    p.ldr(0, 0x40021018);       /* RCC_APB2ENR */
+    p.ldr(1, (1 << 2) | (1 << 4));   /* IOPAEN | IOPCEN */
+    p.str(1, 0);
+    p.ldr(0, 0x40010800);       /* GPIOA_CRL：PA0 上拉输入，其余浮空 */
+    p.ldr(1, 0x44444448);
+    p.str(1, 0);
+    p.ldr(0, 0x40010810);       /* GPIOA_BSRR：PA0 上拉 */
+    p.ldr(1, 1);
+    p.str(1, 0);
+    p.ldr(0, 0x40011004);       /* GPIOC_CRH：PC13 推挽输出 */
+    p.ldr(1, 0x44244444);
+    p.str(1, 0);
+
+    p.ldr(0, 0x40003000);       /* r0 = IWDG 基址 */
+    p.ldr(1, 0x5555);
+    p.str(1, 0, 0);             /* KR：解锁 PR/RLR */
+    p.ldr(1, 3);
+    p.str(1, 0, 4);             /* PR=/32 → 1250 Hz */
+    p.ldr(1, 187);
+    p.str(1, 0, 8);             /* RLR=187 → 188 / 1250 ≈ 150 ms */
+    p.ldr(1, 0xAAAA);
+    p.str(1, 0, 0);             /* KR：装载计数器 */
+    p.ldr(1, 0xCCCC);
+    p.str(1, 0, 0);             /* KR：启动看门狗 */
+
+    p.label('loop');
+    p.ldr(2, 300000);           /* 约 10 ms 软件延时 */
+    p.label('delay');
+    p.subs(2, 1);
+    p.bne('delay');
+    p.ldr(3, 0x4001100C);       /* GPIOC_ODR：翻转 PC13 心跳灯 */
+    p.ldrReg(4, 3, 0);
+    p.ldr(5, 1 << 13);
+    p.eors(4, 5);
+    p.str(4, 3, 0);
+    p.ldr(3, 0x40010808);       /* GPIOA_IDR：读 PA0 */
+    p.ldrReg(4, 3, 0);
+    p.lsls(4, 4, 31);           /* bit0 挪到最高位；按下=0 → Z=1 */
+    p.cmp(4, 0);
+    p.beq('skipfeed');          /* 按住 PA0 不喂狗 */
+    p.ldr(0, 0x40003000);
+    p.ldr(1, 0xAAAA);
+    p.str(1, 0, 0);             /* 喂狗 */
+    p.ldr(0, 0x20000000);
+    p.ldrReg(1, 0, 0);
+    p.adds(1, 1);
+    p.str(1, 0, 0);             /* 喂狗计数加一 */
+    p.label('skipfeed');
+    p.b('loop');
+    return {
+      name: 'IWDG',
+      flash: image(CODE_BASE, {}, [chunk(CODE_BASE, p)])
+    };
+  }
+
+  /* 内部 RTC：LSE 32.768 kHz，PRL=0x7FFF → 1 Hz；CNT 从 0 开始，ALR=1。
+     CRH 打开 SECIE | ALRIE，RTC 中断（IRQ 3 → 异常 19）每秒进入一次：
+     清标志、翻转 PC13、秒中断次数存 0x20000000；第 1 秒同时命中闹钟。 */
+  function buildRtcAlarm() {
+    var p = new Prog();
+    setupClock(p);
+    p.ldr(0, 0x40021018);       /* RCC_APB2ENR */
+    p.ldr(1, 1 << 4);           /* IOPCEN */
+    p.str(1, 0);
+    p.ldr(0, 0x40011004);       /* GPIOC_CRH：PC13 推挽输出 */
+    p.ldr(1, 0x44244444);
+    p.str(1, 0);
+    p.ldr(0, 0x40021020);       /* RCC_BDCR：RTCEN | RTCSEL=LSE | LSEON */
+    p.ldr(1, 0x00008101);
+    p.str(1, 0);
+
+    p.ldr(0, 0x40002800);       /* r0 = RTC 基址 */
+    p.ldr(1, 0x10);
+    p.str(1, 0, 4);             /* CRL：CNF=1 进入配置模式 */
+    p.movs(1, 0);
+    p.str(1, 0, 8);             /* PRLH=0 */
+    p.ldr(1, 0x7FFF);
+    p.str(1, 0, 0x0C);          /* PRLL=0x7FFF → 32768 分频 */
+    p.movs(1, 0);
+    p.str(1, 0, 0x18);          /* CNTH=0 */
+    p.str(1, 0, 0x1C);          /* CNTL=0 */
+    p.str(1, 0, 0x20);          /* ALRH=0 */
+    p.ldr(1, 1);
+    p.str(1, 0, 0x24);          /* ALRL=1：1 秒后闹钟 */
+    p.movs(1, 0);
+    p.str(1, 0, 4);             /* CRL：CNF=0，清标志 */
+    p.ldr(1, 6);
+    p.str(1, 0, 0);             /* CRH：ALRIE | SECIE */
+    p.ldr(0, 0xE000E100);       /* NVIC_ISER0 */
+    p.ldr(1, 1 << 3);           /* RTC_IRQn = 3 */
+    p.str(1, 0);
+    p.label('loop');
+    p.b('loop');
+
+    var h = new Prog(HANDLER_BASE);
+    h.ldr(0, 0x40002800);       /* RTC 基址 */
+    h.movs(1, 0);
+    h.str(1, 0, 4);             /* CRL 写 0：清 SECF/ALRF/OWF，保持 CNF=0 */
+    h.ldr(0, 0x20000000);
+    h.ldrReg(1, 0, 0);
+    h.adds(1, 1);
+    h.str(1, 0, 0);             /* 秒中断计数加一 */
+    h.ldr(0, 0x4001100C);       /* GPIOC_ODR：翻转 PC13 */
+    h.ldrReg(1, 0, 0);
+    h.ldr(2, 1 << 13);
+    h.eors(1, 2);
+    h.str(1, 0, 0);
+    h.bx(14);
+    return {
+      name: '内部 RTC 闹钟',
+      flash: image(CODE_BASE, { 19: HANDLER_BASE }, [chunk(CODE_BASE, p), chunk(HANDLER_BASE, h)])
+    };
+  }
+
+  /* 内部 Flash 数据页（0x0800FC00 末页 1 KB）模拟 EEPROM：
+     上电读数据页首字；若为擦除态 0xFFFFFFFF，则直接编程半字「计数=1、魔数=0xA55A」；
+     否则计数加一，先按页擦除（PER + STRT），再编程计数与魔数。
+     计数保存到 SRAM 0x20000000 并点亮 PC13。重新复位/重新装载示例后，数据页保留，计数递增。 */
+  function buildFlashEeprom() {
+    var p = new Prog();
+    setupClock(p);
+    p.ldr(0, 0x40021018);       /* RCC_APB2ENR */
+    p.ldr(1, 1 << 4);           /* IOPCEN */
+    p.str(1, 0);
+    p.ldr(0, 0x40011004);       /* GPIOC_CRH：PC13 推挽输出 */
+    p.ldr(1, 0x44244444);
+    p.str(1, 0);
+
+    p.ldr(0, 0x40022000);       /* r0 = FLASH_R_BASE */
+    p.ldr(1, 0x45670123);
+    p.str(1, 0, 4);             /* KEYR 解锁序列第一字 */
+    p.ldr(1, 0xCDEF89AB);
+    p.str(1, 0, 4);             /* KEYR 解锁序列第二字 → LOCK=0 */
+    p.ldr(2, 0x0800FC00);       /* r2 = 数据页起始地址 */
+    p.ldrReg(3, 2, 0);          /* 读首字 */
+    p.ldr(4, 0xFFFFFFFF);
+    p.eors(3, 4);
+    p.cmp(3, 0);
+    p.beq('erased');            /* 擦除态：首次写入 */
+
+    /* 已写：计数加一，擦除整页后重写 */
+    p.ldrReg(3, 2, 0);
+    p.adds(3, 1);               /* 低 16 位计数 +1（高 16 位为魔数） */
+    p.ldr(1, 0x02);
+    p.str(1, 0, 0x10);          /* CR：PER */
+    p.ldr(1, 0x0800FC00);
+    p.str(1, 0, 0x14);          /* AR：页地址 */
+    p.ldr(1, 0x42);
+    p.str(1, 0, 0x10);          /* CR：PER | STRT 启动页擦除 */
+    p.ldr(1, 0x20);
+    p.str(1, 0, 0x0C);          /* SR：写 1 清 EOP */
+    p.ldr(1, 0x01);
+    p.str(1, 0, 0x10);          /* CR：PG */
+    p.strh(3, 2, 0);            /* 编程数据页半字 0：计数 */
+    p.ldr(5, 0xA55A);
+    p.strh(5, 2, 2);            /* 编程数据页半字 1：魔数 */
+    p.b('done');
+
+    p.label('erased');
+    p.ldr(1, 0x01);
+    p.str(1, 0, 0x10);          /* CR：PG */
+    p.movs(3, 1);
+    p.strh(3, 2, 0);            /* 计数 = 1 */
+    p.ldr(5, 0xA55A);
+    p.strh(5, 2, 2);            /* 魔数 = 0xA55A */
+
+    p.label('done');
+    p.ldr(6, 0x20000000);
+    p.ldrReg(3, 2, 0);          /* 重新读出数据页首字（完整 32 位） */
+    p.str(3, 6, 0);             /* 保存到 SRAM 0x20000000 供面板查看 */
+    p.ldr(1, 0x80);
+    p.str(1, 0, 0x10);          /* CR：重新上锁 */
+    p.ldr(0, 0x40011010);       /* GPIOC_BSRR：点亮 PC13 */
+    p.ldr(1, 1 << 29);
+    p.str(1, 0, 0);
+    p.label('loop');
+    p.b('loop');
+    return {
+      name: '内部 Flash 数据页',
+      flash: image(CODE_BASE, {}, [chunk(CODE_BASE, p)])
+    };
+  }
+
   return {
     buildBlink: buildBlink,
     buildHello: buildHello,
@@ -1338,6 +1605,10 @@
     buildMatrix: buildMatrix,
     buildRtc: buildRtc,
     buildDht: buildDht,
-    buildDs18b20: buildDs18b20
+    buildDs18b20: buildDs18b20,
+    buildTim1: buildTim1,
+    buildIwdg: buildIwdg,
+    buildRtcAlarm: buildRtcAlarm,
+    buildFlashEeprom: buildFlashEeprom
   };
 });

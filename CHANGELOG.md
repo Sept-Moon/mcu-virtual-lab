@@ -1,5 +1,53 @@
 # 更新记录
 
+## 2.3.38 — 2026-12-21（STM32 高级外设：TIM1 互补 PWM/死区/刹车 · IWDG · 内部 RTC · 内部 Flash 掉电保存页）
+
+这一版把 STM32F103 的工业控制外设补齐：TIM1 高级定时器支持 4 路主输出 + 3 路互补输出、硬件死区、MOE/AOE/BKE 刹车与 BKIN 输入、重复计数与三路独立中断；新增 IWDG 独立看门狗、内部 RTC（秒/闹钟/溢出中断与备份域保持）以及内部 Flash 控制器（页擦/整片擦/半字编程，末页 1 KB 作为掉电保存数据页）；配 4 套示例固件、导出工程、板级卡片与浏览器验收。
+
+### TIM1 高级定时器（`src/stm32f103.js`）
+
+- 新增 `TIM1_BASE=0x40012C00` 与 APB2 时钟门控 `APB2ENR.TIM1EN(bit11)`；`readTim/writeTim` 支持 `RCR(0x30)`、`BDTR(0x44)` 与 `CCER` 全 16 位（CCxNE/CCxNP）。
+- 4 路主输出（默认 PA8~PA11）+ 3 路互补输出（默认 PB13~PB15，CH4 无互补脚）；互补极性 `CCxNP=0` 反相、`1` 同相，输出总开关受 `BDTR.MOE` 与刹车输入共同控制；`board.pwm` 扩到 20 槽（0~11 仍为 TIM2~4，12~15 主输出，16~19 互补输出）。
+- 死区发生器按 `DTG[7:0]` 四段编码换算节拍，并乘以 `CR1.CKD` 分频：`0xx` 段 0~127 拍、`10x` 段 `(64+DTG[5:0])×2`、`110` 段 `×8`、`111` 段 `×16`；切换时一侧立即关断、另一侧延迟死区后导通，主/互补边沿都带死区。
+- 刹车：`BKE/BKP` 选 BKIN 有效电平（PA6 或默认 PB12），刹车有效沿清 `MOE`、置 `SR.BIF`、`DIER.BIE` 挂起 IRQ 24（异常 40）；`AOE` 在下一个更新事件且刹车释放后自动恢复 `MOE`。`RCR` 重复计数器每 `RCR+1` 次溢出才产生更新；更新中断走 IRQ 25（异常 41），比较中断走 IRQ 27（异常 43）。
+- `AFIO_MAPR` 保留 bits15:14：TIM1 部分重映射把 CH1N~3N 换到 PA7/PB0/PB1、BKIN 换到 PA6；完全重映射需 PE 口（48 脚封装不引出），记告警并退回默认映射。`tim1Info()` 返回频率、更新次数、死区拍数/微秒、MOE/AOE/BKE/BKP、刹车状态、重映射引脚与每通道主/互补快照。
+
+### IWDG 独立看门狗
+
+- 新增 `0x40003000` 寄存器组（KR/PR/RLR/SR）：`0x5555` 解锁、`0xAAAA` 重装并累计喂狗次数、`0xCCCC` 启动；PR 七档分频（4~256），RLR 12 位重装值，按 LSI 40 kHz 把 HCLK 周期换算成看门狗计数。
+- 计数器减到 0 触发复位：`reset()`、复位原因记为 `iwdg`，`iwdgPersist` 跨后续复位保留复位次数与最近原因；`iwdgInfo()` 提供超时/剩余毫秒、预分频、重装值、喂狗/复位次数与最近复位原因。
+
+### 内部 RTC（0x40002800）
+
+- `RCC_BDCR` 的 `RTCEN` 与 `RTCSEL` 选择 LSE 32768 Hz / LSI 40000 Hz / HSE÷128 62500 Hz；`PRL` 20 位预分频，`CNT` 32 位秒计数，`ALR` 闹钟比较；`CRL.CNF=1` 才可写 PRL/CNT/ALR，`CRL` 的 `SECF/ALRF/OWF` 写 0 清除、写 1 保持。
+- 每满一个预分频周期秒计数 +1、置 `SECF`，等于 `ALR` 时置 `ALRF` 并累计命中次数，0xFFFFFFFF 回绕置 `OWF`；`CRH` 的 `OWIE/ALRIE/SECIE` 共用 RTC 中断 IRQ 3（异常 19）。RTC 寄存器与 BDCR 属备份域，MCU 复位保留；`rtcPeriphInfo()` 给卡片与测试提供快照。
+
+### 内部 Flash 控制器与掉电保存页
+
+- `FLASH` 接口实现 KEYR 解锁序列（`0x45670123`→`0xCDEF89AB`，第三个数打断则重新开始）、`CR.PG/PER/MER/STRT/LOCK`、`AR` 页地址、`SR` 的 EOP/PGERR/WRPRTERR 写 1 清除；页擦/整片擦把对应 Flash 填回 0xFF，编程半字前要求目标为 0xFFFF，否则置 PGERR。
+- `arm.js` 新增 `write16` 到 Flash 区域时转交外设 `writeFlashHalfword(addr, value)` 的钩子（未建模外设仍抛只读）；字写入仍按只读处理。
+- 末页 `0x0800FC00~0x0800FFFF`（1 KB）保留为 EEPROM 数据页：构造时填 0xFF，`STM32F103.load()` 与 `stm32-firmware.loadInto()` 在装载新固件后恢复该页，实现复位/重载后的掉电保存；`flashInfo()` 给首字、已写字节数、编程/擦除统计与最近操作，`flashClearDataPage()` 供面板一键清空。
+
+### 示例固件与工程导出
+
+- `stm32-demo.js` 新增 `buildTim1`（部分重映射三相互补 PWM，1 kHz，60%/40%/20%，死区 0x64，MOE|AOE|BKE）、`buildIwdg`（约 150 ms 超时，主循环每约 10 ms 喂狗，按住 PA0 停止喂狗触发复位）、`buildRtcAlarm`（LSE 1 Hz，ALR=1，秒/闹钟中断异常 19）、`buildFlashEeprom`（末页首字擦除检测/页擦/半字编程，上电计数 + 魔数 0xA55A）；`Prog` 新增 `strh` 编码。
+- `stm32-export.js` 寄存器头新增 `IWDG_TypeDef/RTC_TypeDef`、`TIM_TypeDef` 的 `RCR/BDTR`、TIM1/IWDG/RTC 基址、BDTR/CCER/SR/CR 位宏、AFIO 部分重映射宏与 IWDG/RTC/FLASH 键值宏；`DEMOS` 扩到 20 个（`tim1`、`iwdg`、`rtcalarm`、`flasheeprom`），每套生成完整 `main.c` 与工程包，导出源码标识符全部能在头文件找到定义。
+
+### 开发板 UI
+
+- 新增「TIM1 · 互补 PWM / 死区 / 刹车」宽卡片：运行状态、频率、更新次数、死区拍数与微秒、MOE 状态、重映射方式、BKIN 状态，三路主/互补引脚与占空比；「刹车」按钮按 `setTim1Break()` 切换并随 AOE 自动恢复；`BKE=0` 时按钮禁用并提示原因。
+- 新增「系统外设 · IWDG / 内部 RTC / 内部 Flash」宽卡片：IWDG 超时/剩余毫秒、剩余时间进度条、喂狗/复位次数、最近复位原因与「喂狗」按钮；内部 RTC 时钟源、秒计数/闹钟值、已走秒数/命中次数、SECF/ALRF/OWF 标志；Flash 数据页首字、上电计数/魔数、编程/擦除次数、锁定状态、已写字节数与「清空」按钮。
+- 示例区扩展到 20 个按钮；新卡片适配 720 px 以下单列堆叠；`i18n.js` 同步中英文文案，`style.css` 新增卡片、进度条、标志胶囊与响应式规则。
+
+### 验收
+
+- `python build.py`：`index.html` 2177.3 KB、`hardware.html` 831.1 KB；`npm run lint` 通过。
+- `node test-stm32.js`：**806 通过 / 0 失败**（新增 TIM1 死区四段编码/CKD、主互补边沿 43100/28900 与 28700/43300 HCLK、RCR、刹车 BIF/MOE/AOE、异常 40/41/43、重映射告警与示例；IWDG 解锁/分频/喂狗/超时复位/统计保留与示例 PA0 停喂；内部 RTC 时钟选择/CNF 写保护/标志与闹钟/溢出/异常 19/备份域保持与示例；Flash 解锁/页擦/整片擦/半字编程/PGERR/WRPRTERR/数据页跨 load 与 loadInto 保留/清空与示例计数 1→2→3；新增 4 套导出的关键断言）。
+- 新增 `tools/check-armboard-adv-ui.js`（`npm run test:stm32-adv-ui`，已接入 `npm run test:ui`）：**24 项全过**，覆盖 TIM1 卡片与刹车恢复、IWDG 喂狗进度条、内部 RTC 命中闹钟并清标志、Flash #1→#2→清空→#1、390 宽不溢出与无脚本报错。
+- 既有 `npm test` 全绿：编码 30、导出 15、讲义 201、VM 159、STC15 195、STC12 129、STC8 250、ARM 38、STM32 806、时序 13、UI 冒烟 36、诊断 22、持久化 15、工具链 7、ARM 工具链 38；`node tools/check-armboard-ui.js` 82 项、`node tools/check-i18n-ui.js` 全过。
+- 新增截图 `docs/screenshots/stm32-tim1-pwm.png`、`stm32-tim1-board.png`、`stm32-iwdg-card.png`、`stm32-internal-rtc.png`、`stm32-flash-eeprom.png`、`stm32-sys-periph.png`。
+- `sw.js` 缓存版本 `c51lab-v88`；版本号升至 `2.3.38`，改动仅在本地提交，按用户要求暂不推送 GitHub。
+
 ## 2.3.37 — 2026-12-21（STC 定时器边界补齐：T2 独立重装 / 外部计数 · 12T↔1T 重基准 · UART1 接收溢出统计）
 
 这一版把 STC 定时器与串口剩下几条边界补齐：STC15 T2 建模隐藏重装寄存器与 P3.1/T2 外部计数，并在开发板加「定时器 T2 · 外部计数」卡片；STC12/STC15/STC8 运行中切换 12T/1T 时先按旧分频结算再重基准；UART1 的 `RI` 未清丢帧纳入统计并在串口卡显示 `收 N · 丢帧 M`，STC8 的 FE 注入也统一到同一套串口卡。

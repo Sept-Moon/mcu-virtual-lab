@@ -113,7 +113,16 @@
   };
 
   ThumbCore.prototype.write16 = function (addr, value) {
-    if (!this.regionOf(addr) && this.periph) { this.periph.write16(addr, value & 0xFFFF); return; }
+    var m = this.regionOf(addr);
+    if (m === this.flash) {
+      /* 内部 Flash 只能由控制器按半字编程；交给外设模型判断锁/PG/擦除态 */
+      if (this.periph && this.periph.writeFlashHalfword) {
+        this.periph.writeFlashHalfword(addr, value & 0xFFFF);
+        return;
+      }
+      throw new ArmError('Flash 只读', addr);
+    }
+    if (!m && this.periph) { this.periph.write16(addr, value & 0xFFFF); return; }
     this.write8(addr, value & 0xFF);
     this.write8(addr + 1, (value >>> 8) & 0xFF);
   };

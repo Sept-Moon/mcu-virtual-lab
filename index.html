@@ -5453,6 +5453,78 @@ button.ba-pad-cell { cursor: pointer; }
 .ba-tim-chs em { margin-left: auto; font-style: normal; color: var(--muted); white-space: nowrap; }
 .ba-tim-chs span.on b, .ba-tim-chs span.on i { color: var(--ink); }
 .ba-tim-chs span.on em { color: var(--accent); }
+.ba-tim1-meta {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px 8px;
+}
+.ba-tim1-meta span, .ba-sys-meta span {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  font-size: var(--fs-1);
+  color: var(--faint);
+}
+.ba-tim1-meta i, .ba-sys-meta i { font-style: normal; font-size: var(--fs-1); color: var(--faint); }
+.ba-tim1-meta b, .ba-sys-meta b { font-family: var(--mono); font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ba-tim1-meta b.is-warn { color: #e07a7a; }
+.ba-tim1-chs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.ba-tim1-ch {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 1px solid rgba(var(--fg-rgb), var(--hair));
+  border-radius: var(--r-xs);
+  background: rgba(0, 0, 0, .12);
+}
+.ba-tim1-ch > b { font-family: var(--mono); font-size: var(--fs-1); color: var(--ink); letter-spacing: .03em; }
+.ba-tim1-ch > span { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: baseline; gap: 4px; font-family: var(--mono); font-size: var(--fs-1); color: var(--faint); }
+.ba-tim1-ch > span i { font-style: normal; color: var(--faint); }
+.ba-tim1-ch > span em { font-style: normal; color: var(--muted); }
+.ba-tim1-ch > span u { text-decoration: none; color: var(--muted); white-space: nowrap; }
+.ba-tim1-ch .main.on em, .ba-tim1-ch .main.on u { color: var(--accent); }
+.ba-tim1-ch .comp.on em, .ba-tim1-ch .comp.on u { color: #5fd1b0; }
+.ba-tim1-ch.is-off .main em, .ba-tim1-ch.is-off .comp em { color: var(--faint); }
+.ba-sys-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ba-sys-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px 9px;
+  border: 1px solid rgba(var(--fg-rgb), var(--hair));
+  border-radius: var(--r-xs);
+  background: rgba(0, 0, 0, .12);
+}
+.ba-sys-h { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.ba-sys-h b { font-family: var(--mono); font-size: var(--fs-1); color: var(--ink); letter-spacing: .02em; }
+.ba-sys-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 8px; }
+.ba-sys-note { margin: 0; font-size: var(--fs-1); line-height: 1.5; color: var(--faint); }
+.ba-bar { height: 6px; border-radius: 999px; background: rgba(var(--fg-rgb), .12); overflow: hidden; }
+.ba-bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, #3f9ad6, #5fd1b0); transition: width .12s linear; }
+.ba-bar i.is-warn { background: linear-gradient(90deg, #e9ba60, #e07a7a); }
+.ba-flags, .ba-flash-meta { display: flex; flex-wrap: wrap; gap: 4px; }
+.ba-flags span, .ba-flash-meta span {
+  padding: 1px 6px;
+  border: 1px solid rgba(var(--fg-rgb), var(--hair));
+  border-radius: var(--r-full);
+  font-family: var(--mono);
+  font-size: var(--fs-1);
+  color: var(--faint);
+  white-space: nowrap;
+}
+.ba-flags span.on { border-color: rgba(63, 154, 214, .45); color: var(--accent); background: rgba(63, 154, 214, .1); }
+.ba-mini-btn.danger { color: #e07a7a; border-color: rgba(224, 122, 122, .4); }
+.ba-mini-btn.danger:hover { color: #f09a9a; border-color: #e07a7a; }
+.ba-mini-btn.danger[aria-pressed="true"] { color: #1a1a1a; background: #e07a7a; border-color: #e07a7a; }
+@media (max-width: 720px) {
+  .ba-tim1-meta { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ba-tim1-chs { grid-template-columns: 1fr; }
+  .ba-sys-row { grid-template-columns: 1fr; }
+}
 .ba-pad-cell.i2c .ba-pad { box-shadow: 0 0 0 1.5px rgba(63, 154, 214, .65), var(--sh-1); }
 .ba-pad-cell.uart .ba-pad { box-shadow: 0 0 0 1.5px rgba(233, 186, 96, .55), var(--sh-1); }
 .ba-pad-cell.uart-rx .ba-pad { box-shadow: 0 0 0 1.5px rgba(95, 209, 176, .6), var(--sh-1); }
@@ -7254,6 +7326,10 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
           <button type="button" data-ba-demo="rtc">RTC 时钟</button>
           <button type="button" data-ba-demo="dht">DHT11 温湿度</button>
           <button type="button" data-ba-demo="ds18b20">DS18B20 温度</button>
+          <button type="button" data-ba-demo="tim1">TIM1 互补 PWM</button>
+          <button type="button" data-ba-demo="iwdg">IWDG 看门狗</button>
+          <button type="button" data-ba-demo="rtcalarm">内部 RTC 闹钟</button>
+          <button type="button" data-ba-demo="flasheeprom">Flash 数据页</button>
         </div>
         <div class="ba-periph">
           <section class="ba-card" aria-label="I2C1 与 AT24C02">
@@ -7398,6 +7474,87 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                   <span id="ba-t4-c2"><b>CH3</b><i id="ba-t4-p2">PB8</i><em id="ba-t4-d2">—</em></span>
                   <span id="ba-t4-c3"><b>CH4</b><i id="ba-t4-p3">PB9</i><em id="ba-t4-d3">—</em></span>
                 </div>
+              </div>
+            </div>
+          </section>
+          <section class="ba-card ba-card-wide" aria-label="TIM1 高级定时器">
+            <div class="ba-card-h">
+              <span class="ba-card-t"><i class="ba-dot" id="ba-tim1-dot"></i>TIM1 · 互补 PWM / 死区 / 刹车</span>
+              <div class="ba-disp-tools">
+                <button type="button" id="ba-tim1-break" class="ba-mini-btn danger" aria-pressed="false">刹车</button>
+                <span class="ba-chip-tag" id="ba-tim1-tag">未使能</span>
+              </div>
+            </div>
+            <div class="ba-tim1-meta">
+              <span><i>频率</i><b id="ba-tim1-freq">—</b></span>
+              <span><i>更新</i><b id="ba-tim1-up">0</b></span>
+              <span><i>死区</i><b id="ba-tim1-dead">—</b></span>
+              <span><i>主输出 MOE</i><b id="ba-tim1-moe">关断</b></span>
+              <span><i>重映射</i><b id="ba-tim1-remap">无</b></span>
+              <span><i>刹车输入 BKIN</i><b id="ba-tim1-brk">释放</b></span>
+            </div>
+            <div class="ba-tim1-chs">
+              <div class="ba-tim1-ch" id="ba-t1-c0">
+                <b>CH1</b><span class="main"><i>主</i><em id="ba-t1-mp0">PA8</em><u id="ba-t1-md0">—</u></span>
+                <span class="comp"><i>互补</i><em id="ba-t1-np0">PA7</em><u id="ba-t1-nd0">—</u></span>
+              </div>
+              <div class="ba-tim1-ch" id="ba-t1-c1">
+                <b>CH2</b><span class="main"><i>主</i><em id="ba-t1-mp1">PA9</em><u id="ba-t1-md1">—</u></span>
+                <span class="comp"><i>互补</i><em id="ba-t1-np1">PB0</em><u id="ba-t1-nd1">—</u></span>
+              </div>
+              <div class="ba-tim1-ch" id="ba-t1-c2">
+                <b>CH3</b><span class="main"><i>主</i><em id="ba-t1-mp2">PA10</em><u id="ba-t1-md2">—</u></span>
+                <span class="comp"><i>互补</i><em id="ba-t1-np2">PB1</em><u id="ba-t1-nd2">—</u></span>
+              </div>
+            </div>
+            <p class="ba-rtc-note" id="ba-tim1-note">部分重映射：主输出 CH1~3 → PA8~PA10，互补 CH1N~3N → PA7 / PB0 / PB1，BKIN = PA6（低有效）。占空比、死区与 MOE 实时反映寄存器状态；点「刹车」拉低 BKIN，AOE 在下一个更新事件自动恢复输出。</p>
+          </section>
+          <section class="ba-card ba-card-wide" aria-label="IWDG、内部 RTC 与内部 Flash">
+            <div class="ba-card-h">
+              <span class="ba-card-t"><i class="ba-dot" id="ba-sys-dot"></i>系统外设 · IWDG / 内部 RTC / 内部 Flash</span>
+              <span class="ba-chip-tag" id="ba-iwdg-tag">未启动</span>
+            </div>
+            <div class="ba-sys-row">
+              <div class="ba-sys-cell">
+                <div class="ba-sys-h"><b>IWDG 独立看门狗</b><button type="button" id="ba-iwdg-feed" class="ba-mini-btn">喂狗</button></div>
+                <div class="ba-sys-meta">
+                  <span><i>超时</i><b id="ba-iwdg-timeout">—</b></span>
+                  <span><i>剩余</i><b id="ba-iwdg-remain">—</b></span>
+                  <span><i>喂狗 / 复位</i><b id="ba-iwdg-cnt">0 / 0</b></span>
+                  <span><i>最近复位</i><b id="ba-iwdg-cause">上电</b></span>
+                </div>
+                <div class="ba-bar"><i id="ba-iwdg-bar"></i></div>
+                <p class="ba-sys-note">LSI 40 kHz；IWDG 示例按住 PA0 停止喂狗，约 150 ms 后复位。</p>
+              </div>
+              <div class="ba-sys-cell">
+                <div class="ba-sys-h"><b>内部 RTC · 秒/闹钟</b><span class="ba-chip-tag" id="ba-irtc-tag">未选时钟</span></div>
+                <div class="ba-sys-meta">
+                  <span><i>时钟</i><b id="ba-irtc-src">—</b></span>
+                  <span><i>秒计数</i><b id="ba-irtc-cnt">0</b></span>
+                  <span><i>闹钟值</i><b id="ba-irtc-alr">0</b></span>
+                  <span><i>已走 / 命中</i><b id="ba-irtc-sec">0 s / 0</b></span>
+                </div>
+                <div class="ba-flags">
+                  <span id="ba-irtc-secf">SECF 0</span>
+                  <span id="ba-irtc-alrf">ALRF 0</span>
+                  <span id="ba-irtc-owf">OWF 0</span>
+                </div>
+                <p class="ba-sys-note">BDCR 选 LSE / LSI / HSE÷128；CRL.CNF=1 写预分频、计数与闹钟。</p>
+              </div>
+              <div class="ba-sys-cell">
+                <div class="ba-sys-h"><b>内部 Flash 数据页</b><button type="button" id="ba-flash-clear" class="ba-mini-btn">清空</button></div>
+                <div class="ba-sys-meta">
+                  <span><i>地址</i><b>0x0800FC00</b></span>
+                  <span><i>上电计数 / 魔数</i><b id="ba-flash-boot">— / —</b></span>
+                  <span><i>编程 / 擦除</i><b id="ba-flash-ops">0 / 0</b></span>
+                  <span><i>首字（hex）</i><b id="ba-flash-word">FF FF FF FF</b></span>
+                </div>
+                <div class="ba-flash-meta">
+                  <span id="ba-flash-locked">已锁定</span>
+                  <span id="ba-flash-nonff">已写 0 B</span>
+                  <span id="ba-flash-last">擦除态</span>
+                </div>
+                <p class="ba-sys-note">末页 1 KB 保留作掉电保存区；复位或重新装载示例后内容保留。</p>
               </div>
             </div>
           </section>
@@ -13418,7 +13575,16 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
   };
 
   ThumbCore.prototype.write16 = function (addr, value) {
-    if (!this.regionOf(addr) && this.periph) { this.periph.write16(addr, value & 0xFFFF); return; }
+    var m = this.regionOf(addr);
+    if (m === this.flash) {
+      /* 内部 Flash 只能由控制器按半字编程；交给外设模型判断锁/PG/擦除态 */
+      if (this.periph && this.periph.writeFlashHalfword) {
+        this.periph.writeFlashHalfword(addr, value & 0xFFFF);
+        return;
+      }
+      throw new ArmError('Flash 只读', addr);
+    }
+    if (!m && this.periph) { this.periph.write16(addr, value & 0xFFFF); return; }
     this.write8(addr, value & 0xFF);
     this.write8(addr + 1, (value >>> 8) & 0xFF);
   };
@@ -14354,14 +14520,43 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     }
     return crc & 0xFF;
   }
+  var TIM1_BASE = 0x40012C00;
   var TIM2_BASE = 0x40000000;
   var TIM3_BASE = 0x40000400;
   var TIM4_BASE = 0x40000800;
+  var IWDG_BASE = 0x40003000;
+  var RTC_BASE = 0x40002800;
   var ADC1_BASE = 0x40012400;
   var FLASH_R_BASE = 0x40022000;
   var SYSTICK_BASE = 0xE000E010;
   var NVIC_BASE = 0xE000E100;
   var SCB_BASE = 0xE000ED00;
+
+  var TIM1_IRQN = 25;          /* TIM1_UP：NVIC ISER bit25 */
+  var TIM1_EXCEPTION = 41;     /* 异常号 = IRQn + 16 */
+  var TIM1_BRK_IRQN = 24;
+  var TIM1_BRK_EXCEPTION = 40;
+  var TIM1_CC_IRQN = 27;
+  var TIM1_CC_EXCEPTION = 43;
+  var RTC_IRQN = 3;            /* RTC 全局中断：异常 19 */
+  var RTC_EXCEPTION = 19;
+  var IWDG_LSI_HZ = 40000;     /* 标称 40 kHz LSI，用于独立看门狗超时换算 */
+  var FLASH_PAGE_SIZE = 1024;  /* STM32F103C8 中容量：1 KB 一页 */
+  var FLASH_EEPROM_BASE = 0x0800FC00;  /* 末页保留作掉电保存数据页 */
+  var TIM1_REMAP_PINS = [
+    {
+      main: [['A', 8], ['A', 9], ['A', 10], ['A', 11]],
+      comp: [['B', 13], ['B', 14], ['B', 15], null],
+      bkin: ['B', 12]
+    },
+    {
+      main: [['A', 8], ['A', 9], ['A', 10], ['A', 11]],
+      comp: [['A', 7], ['B', 0], ['B', 1], null],
+      bkin: ['A', 6]
+    }
+  ];
+  var IWDG_PR_DIV = [4, 8, 16, 32, 64, 128, 256];
+  var RTC_CLK_HZ = { 1: 32768, 2: 40000, 3: 62500 };   /* LSE / LSI / HSE÷128 */
 
   var TIM2_IRQN = 28;          /* NVIC ISER 第 28 位 */
   var TIM2_EXCEPTION = 44;     /* 异常号 = IRQn + 16 */
@@ -14471,6 +14666,8 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
       periph: this,
       onExceptionReturn: function (value) { self.leaveException(value); }
     });
+    /* 末页 1 KB 是内部 Flash 模拟 EEPROM 的保留数据页，初始为擦除态 0xFF */
+    this.cpu.flash.fill(0xFF, FLASH_EEPROM_BASE - FLASH_BASE, 0x10000);
 
     this.board = {
       led: false,
@@ -14499,6 +14696,26 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
   /* ---------- 复位 ---------- */
 
   STM32F103.prototype.reset = function () {
+    /* 备份域：RTC 与 RCC_BDCR 由 VBAT/备份域供电，系统复位不清 */
+    if (!this.rtcPeriph) {
+      this.rtcPeriph = {
+        crh: 0, prl: 0x7FFF, alr: 0, cnt: 0, sub: 0,
+        secf: false, alrf: false, owf: false, cnf: false,
+        seconds: 0, alarms: 0, overflows: 0
+      };
+    }
+    var prevBdcr = this.rcc ? (this.rcc.bdcr || 0) : 0;
+    this.resetCause = this._pendingResetCause || 'power-on';
+    this._pendingResetCause = null;
+    if (!this.iwdgPersist) this.iwdgPersist = { resets: 0, reloads: 0, lastCause: this.resetCause };
+    this.iwdg = {
+      started: false, pr: 0, rlr: 0x0FFF, prescaler: 4, reload: 0x1000,
+      count: 0x1000, acc: 0, unlocked: false, kr: 0
+    };
+    this.pendingTim1 = false;
+    this.pendingTim1Brk = false;
+    this.pendingTim1CC = false;
+    this.pendingRtc = false;
     /* 板载 RTC 由纽扣电池供电：MCU 复位不清时间，只把走时基准对齐到新的 cycles=0 */
     if (this.rtc) {
       if (!this.rtc.halted) {
@@ -14525,7 +14742,7 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
       cfgr: 0x00000000,
       apb2enr: 0x00000000,
       apb1enr: 0x00000000,
-      bdcr: 0x00000000,
+      bdcr: prevBdcr,
       csr: 0x0C000000
     };
     this.gpio = {};
@@ -14554,7 +14771,10 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     };
     /* FLASH 接口：只模拟 ACR 的预取与等待周期，SR 恒为「不忙」。
        真实固件开 72 MHz 前都会写 LATENCY_2，不认这个寄存器就跑不下去。 */
-    this.flashIf = { acr: 0x00000030, keyr: 0, sr: 0, cr: 0, ar: 0 };
+    if (!this.flashStats) {
+      this.flashStats = { programs: 0, erases: 0, pageErases: 0, massErases: 0, lastOp: '擦除态' };
+    }
+    this.flashIf = { acr: 0x00000030, keyr: 0, sr: 0, cr: 0x00000080, ar: 0, unlockStep: 0 };
     this.systick = { ctrl: 0x00000004, load: 0, val: 0, countflag: false };
     this.afio = { mapr: 0, exticr: [0, 0, 0, 0] };
     /* EXTI：IMR/EMR/RTSR/FTSR/PR 各 16 位；last 是上一次采样到的引脚电平 */
@@ -14590,9 +14810,10 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
       frames: 0, txCount: 0, rxCount: 0, overruns: 0, modfCount: 0,
       log: []
     };
-    /* TIM2/TIM3/TIM4 共用同一套寄存器模型，每颗各自维护计数与影子寄存器 */
+    /* TIM1（高级定时器）与 TIM2/TIM3/TIM4 共用同一套寄存器模型；
+       TIM1 额外带 BDTR、RCR、互补通道与死区/刹车状态。 */
     this.timers = {};
-    for (var tid = 2; tid <= 4; tid++) {
+    for (var tid = 1; tid <= 4; tid++) {
       this.timers[tid] = {
         id: tid,
         cr1: 0, cr2: 0, smcr: 0, dier: 0, sr: 0, ccmr1: 0, ccmr2: 0, ccer: 0,
@@ -14603,13 +14824,19 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
         /* CCMR / CCER 的派生缓存，逐拍计数时直接读数组 */
         ccs: [0, 0, 0, 0], ocm: [0, 0, 0, 0], ope: [false, false, false, false],
         pol: [0, 0, 0, 0], cce: [0, 0, 0, 0],
+        /* TIM1 高级控制：互补使能/极性、重复计数、BDTR、死区与刹车 */
+        ccne: [0, 0, 0, 0], ccnp: [0, 0, 0, 0],
+        compLevel: [0, 0, 0, 0], ref: [false, false, false, false],
+        pendingMain: [-1, -1, -1, -1], pendingComp: [-1, -1, -1, -1],
+        rcr: 0, rep: 0, bdtr: 0, timTicks: 0, bkinLevel: 1,
         unsupported: false
       };
     }
+    this.tim1 = this.timers[1];
     this.tim2 = this.timers[2];
     this.tim3 = this.timers[3];
     this.tim4 = this.timers[4];
-    this.timerFraction = { 2: 0, 3: 0, 4: 0 };
+    this.timerFraction = { 1: 0, 2: 0, 3: 0, 4: 0 };
     this.pendingTim2 = false;
     this.pendingTim3 = false;
     this.pendingTim4 = false;
@@ -14628,10 +14855,25 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
       var tp = tid === 2 ? TIM2_REMAP_PINS[0] : (tid === 3 ? TIM3_REMAP_PINS[0] : TIM4_PINS);
       for (var ch = 0; ch < 4; ch++) {
         this.board.pwm.push({
-          timer: tid, ch: ch + 1, port: tp[ch][0], pin: tp[ch][1],
+          timer: tid, ch: ch + 1, comp: false, port: tp[ch][0], pin: tp[ch][1],
           level: 0, driven: false, base: 0, edges: []
         });
       }
+    }
+    /* 索引 12~15 = TIM1 CH1~CH4 主输出，16~19 = CH1N~CH4N 互补输出（索引 19 无引脚） */
+    for (ch = 0; ch < 4; ch++) {
+      var t1m = TIM1_REMAP_PINS[0].main[ch];
+      this.board.pwm.push({
+        timer: 1, ch: ch + 1, comp: false, port: t1m[0], pin: t1m[1],
+        level: 0, driven: false, base: 0, edges: []
+      });
+    }
+    for (ch = 0; ch < 4; ch++) {
+      var t1c = TIM1_REMAP_PINS[0].comp[ch];
+      this.board.pwm.push({
+        timer: 1, ch: ch + 1, comp: true, port: t1c ? t1c[0] : '-', pin: t1c ? t1c[1] : 0,
+        level: 0, driven: false, base: 0, edges: []
+      });
     }
     /* 板载传感器：环境温湿度由界面滑杆/测试设置，累计读取统计由板级分析器记录；
        MCU 复位保留环境与累计统计，只清空正在进行的单总线协议状态。 */
@@ -14675,7 +14917,11 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
   };
 
   STM32F103.prototype.load = function (bytes, addr) {
+    /* 末页数据区模拟 EEPROM：重新装载固件/复位时保留，实现掉电保存 */
+    var saved = this.cpu && this.cpu.flash
+      ? this.cpu.flash.slice(FLASH_EEPROM_BASE - FLASH_BASE, 0x10000) : null;
     this.cpu.loadImage(bytes, addr === undefined ? FLASH_BASE : addr);
+    if (saved) this.cpu.flash.set(saved, FLASH_EEPROM_BASE - FLASH_BASE);
     this.reset();
   };
 
@@ -14691,9 +14937,12 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     if (inRange(addr, USART1_BASE, 0x400)) return this.readUsart(1, addr - USART1_BASE);
     if (inRange(addr, USART2_BASE, 0x400)) return this.readUsart(2, addr - USART2_BASE);
     if (inRange(addr, USART3_BASE, 0x400)) return this.readUsart(3, addr - USART3_BASE);
+    if (inRange(addr, TIM1_BASE, 0x400)) return this.readTim(1, addr - TIM1_BASE);
     if (inRange(addr, TIM2_BASE, 0x400)) return this.readTim(2, addr - TIM2_BASE);
     if (inRange(addr, TIM3_BASE, 0x400)) return this.readTim(3, addr - TIM3_BASE);
     if (inRange(addr, TIM4_BASE, 0x400)) return this.readTim(4, addr - TIM4_BASE);
+    if (inRange(addr, IWDG_BASE, 0x400)) return this.readIwdg(addr - IWDG_BASE);
+    if (inRange(addr, RTC_BASE, 0x400)) return this.readRtcPeriph(addr - RTC_BASE);
     if (inRange(addr, AFIO_BASE, 0x400)) return this.readAfio(addr - AFIO_BASE);
     if (inRange(addr, EXTI_BASE, 0x400)) return this.readExti(addr - EXTI_BASE);
     if (inRange(addr, ADC1_BASE, 0x400)) return this.readAdc(addr - ADC1_BASE);
@@ -14703,7 +14952,7 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     if (inRange(addr, NVIC_BASE, 0x300)) return this.readNvic(addr - NVIC_BASE);
     if (inRange(addr, SCB_BASE, 0x100)) return this.readScb(addr - SCB_BASE);
     if (inRange(addr, FLASH_R_BASE, 0x400)) return this.readFlashIf(addr - FLASH_R_BASE);
-    throw new ARM.ArmError('访问未建模外设（当前只有 RCC/AFIO/EXTI/GPIO/SysTick/NVIC/USART1-3/TIM2-4/ADC1/SPI1/I2C1/FLASH 接口）', addr);
+    throw new ARM.ArmError('访问未建模外设（当前支持 RCC/AFIO/EXTI/GPIO/SysTick/NVIC/USART1-3/TIM1-4/IWDG/RTC/ADC1/SPI1/I2C1/FLASH）', addr);
   };
 
   STM32F103.prototype.write32 = function (addr, value) {
@@ -14719,9 +14968,12 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     if (inRange(addr, USART1_BASE, 0x400)) return this.writeUsart(1, addr - USART1_BASE, value);
     if (inRange(addr, USART2_BASE, 0x400)) return this.writeUsart(2, addr - USART2_BASE, value);
     if (inRange(addr, USART3_BASE, 0x400)) return this.writeUsart(3, addr - USART3_BASE, value);
+    if (inRange(addr, TIM1_BASE, 0x400)) return this.writeTim(1, addr - TIM1_BASE, value);
     if (inRange(addr, TIM2_BASE, 0x400)) return this.writeTim(2, addr - TIM2_BASE, value);
     if (inRange(addr, TIM3_BASE, 0x400)) return this.writeTim(3, addr - TIM3_BASE, value);
     if (inRange(addr, TIM4_BASE, 0x400)) return this.writeTim(4, addr - TIM4_BASE, value);
+    if (inRange(addr, IWDG_BASE, 0x400)) return this.writeIwdg(addr - IWDG_BASE, value);
+    if (inRange(addr, RTC_BASE, 0x400)) return this.writeRtcPeriph(addr - RTC_BASE, value);
     if (inRange(addr, AFIO_BASE, 0x400)) return this.writeAfio(addr - AFIO_BASE, value);
     if (inRange(addr, EXTI_BASE, 0x400)) return this.writeExti(addr - EXTI_BASE, value);
     if (inRange(addr, ADC1_BASE, 0x400)) return this.writeAdc(addr - ADC1_BASE, value);
@@ -14731,16 +14983,22 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     if (inRange(addr, NVIC_BASE, 0x300)) return this.writeNvic(addr - NVIC_BASE, value);
     if (inRange(addr, SCB_BASE, 0x100)) return this.writeScb(addr - SCB_BASE, value);
     if (inRange(addr, FLASH_R_BASE, 0x400)) return this.writeFlashIf(addr - FLASH_R_BASE, value);
-    throw new ARM.ArmError('访问未建模外设（当前只有 RCC/AFIO/EXTI/GPIO/SysTick/NVIC/USART1-3/TIM2-4/ADC1/SPI1/I2C1/FLASH 接口）', addr);
+    throw new ARM.ArmError('访问未建模外设（当前支持 RCC/AFIO/EXTI/GPIO/SysTick/NVIC/USART1-3/TIM1-4/IWDG/RTC/ADC1/SPI1/I2C1/FLASH）', addr);
   };
 
-  /* FLASH 接口：ACR 按位存（LATENCY 三位 + PRFTBE），SR 恒 0（不忙、无错误），
-     KEYR/CR/AR 只是寄存，不模拟真实擦写——虚拟 Flash 走装载器写入。 */
+  /* ---------- 内部 Flash 接口（擦写 + 末页掉电保存数据区） ----------
+     参考手册 FLASH：
+       KEYR 0x04：先 0x45670123 再 0xCDEF89AB 解锁（CR.LOCK=1 时忽略控制寄存器写入）
+       SR  0x0C：BSY(0)/PGERR(2)/WRPRTERR(4)/EOP(5)，写 1 清除错误/EOP
+       CR  0x10：PG(0)/PER(1)/MER(2)/STRT(6)/LOCK(7)；页大小 1 KB，写半字
+       AR  0x14：页擦除地址
+     末页 0x0800FC00~0x0800FFFF 保留作 EEPROM 数据页：跨越 MCU 复位和重新装载固件保留。 */
+
   STM32F103.prototype.readFlashIf = function (off) {
     switch (off) {
       case 0x00: return this.flashIf.acr >>> 0;
       case 0x04: return this.flashIf.keyr >>> 0;
-      case 0x0C: return 0;
+      case 0x0C: return this.flashIf.sr >>> 0;
       case 0x10: return this.flashIf.cr >>> 0;
       case 0x14: return this.flashIf.ar >>> 0;
       case 0x1C: return 0x03FF03FF;
@@ -14750,13 +15008,329 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
   };
 
   STM32F103.prototype.writeFlashIf = function (off, value) {
+    var f = this.flashIf;
+    value = value >>> 0;
     switch (off) {
-      case 0x00: this.flashIf.acr = value & 0x3F; return;
-      case 0x04: this.flashIf.keyr = value >>> 0; return;
-      case 0x10: this.flashIf.cr = value & 0xFFFF; return;
-      case 0x14: this.flashIf.ar = value >>> 0; return;
+      case 0x00: f.acr = value & 0x3F; return;
+      case 0x04:
+        f.keyr = value >>> 0;
+        if (f.cr & 0x80) {
+          if (value === 0x45670123) f.unlockStep = 1;
+          else if (f.unlockStep === 1 && value === 0xCDEF89AB) {
+            f.cr &= ~0x80;
+            f.unlockStep = 2;
+          } else f.unlockStep = 0;
+        }
+        return;
+      case 0x0C:
+        /* SR 的 EOP/PGERR/WRPRTERR 写 1 清零 */
+        f.sr &= ~(value & 0x34);
+        return;
+      case 0x10: {
+        if (f.cr & 0x80) return;                 /* 锁定状态忽略 CR 写入 */
+        if (value & 0x80) { f.cr = 0x00000080; f.unlockStep = 0; return; }
+        var cr = value & 0x1677;                 /* 保留 PG/PER/MER/STRT/LOCK/OPTWRE/ERRIE/EOPIE 等位 */
+        if ((cr & 0x40) && (cr & 0x06)) {        /* STRT + PER/MER 启动擦除 */
+          if (cr & 0x04) {                       /* MER 整片擦除 */
+            this.cpu.flash.fill(0xFF);
+            this.flashStats.erases++;
+            this.flashStats.massErases++;
+            this.flashStats.lastOp = '整片擦除';
+            f.sr |= 0x20;
+          } else {                               /* PER 1 KB 页擦除 */
+            var start = (f.ar & 0xFFFFFFFC) >>> 0;
+            var pageBase = start - (start % FLASH_PAGE_SIZE);
+            if (pageBase < FLASH_BASE || pageBase >= FLASH_BASE + 0x10000) {
+              f.sr |= 0x10;                      /* 地址非法：WRPRTERR */
+            } else {
+              var po = pageBase - FLASH_BASE;
+              var end = Math.min(po + FLASH_PAGE_SIZE, this.cpu.flash.length);
+              this.cpu.flash.fill(0xFF, po, end);
+              this.flashStats.erases++;
+              this.flashStats.pageErases++;
+              this.flashStats.lastOp = '页擦除 0x' + pageBase.toString(16).toUpperCase();
+              f.sr |= 0x20;
+            }
+          }
+          cr &= ~0x40;                           /* STRT 完成后自动清零 */
+        }
+        f.cr = cr;
+        return;
+      }
+      case 0x14: f.ar = value >>> 0; return;
       default: return;
     }
+  };
+
+  /* CPU 执行 STRH 到 Flash 地址时进入这里；只有解锁 + PG=1 + 目标为 0xFFFF 才写入 */
+  STM32F103.prototype.writeFlashHalfword = function (addr, value) {
+    var f = this.flashIf;
+    addr = addr >>> 0;
+    value = value & 0xFFFF;
+    if (!f) return;
+    if (f.cr & 0x80) { f.sr |= 0x10; return; }          /* 未解锁：WRPRTERR */
+    if (!(f.cr & 0x01)) return;                          /* 未置 PG：忽略 */
+    if (addr < FLASH_BASE || addr >= FLASH_BASE + 0x10000 || (addr & 1)) {
+      f.sr |= 0x10;
+      return;
+    }
+    var off = addr - FLASH_BASE;
+    var old = this.cpu.flash[off] | (this.cpu.flash[off + 1] << 8);
+    if (old !== 0xFFFF) {
+      f.sr |= 0x04;                                      /* PGERR：目标不是擦除态 */
+      f.sr &= ~0x20;
+      return;
+    }
+    this.cpu.flash[off] = value & 0xFF;
+    this.cpu.flash[off + 1] = (value >>> 8) & 0xFF;
+    f.sr |= 0x20;                                        /* EOP */
+    this.flashStats.programs++;
+    this.flashStats.lastOp = '编程 0x' + addr.toString(16).toUpperCase()
+      + ' = 0x' + ('0000' + value.toString(16).toUpperCase()).slice(-4);
+  };
+
+  STM32F103.prototype.flashClearDataPage = function () {
+    var po = FLASH_EEPROM_BASE - FLASH_BASE;
+    this.cpu.flash.fill(0xFF, po, po + FLASH_PAGE_SIZE);
+    this.flashStats.erases++;
+    this.flashStats.pageErases++;
+    this.flashStats.lastOp = '清空数据页';
+  };
+
+  STM32F103.prototype.flashInfo = function () {
+    var f = this.flashIf || {};
+    var po = FLASH_EEPROM_BASE - FLASH_BASE;
+    var first = [];
+    var nonFF = 0;
+    for (var i = 0; i < FLASH_PAGE_SIZE; i++) {
+      var b = this.cpu.flash[po + i];
+      if (b !== 0xFF) nonFF++;
+      if (i < 16) first.push(b);
+    }
+    return {
+      locked: !!(f.cr & 0x80),
+      acr: f.acr || 0,
+      sr: f.sr || 0,
+      cr: f.cr || 0,
+      ar: f.ar || 0,
+      programs: this.flashStats.programs,
+      erases: this.flashStats.erases,
+      pageErases: this.flashStats.pageErases,
+      massErases: this.flashStats.massErases,
+      lastOp: this.flashStats.lastOp,
+      dataBase: FLASH_EEPROM_BASE,
+      dataFirst: first,
+      dataNonFF: nonFF
+    };
+  };
+
+  /* ---------- IWDG 独立看门狗（0x40003000，LSI 40 kHz） ---------- */
+  STM32F103.prototype.readIwdg = function (off) {
+    var i = this.iwdg;
+    switch (off) {
+      case 0x00: return 0;                       /* KR 只写 */
+      case 0x04: return i.pr & 7;
+      case 0x08: return i.rlr & 0xFFF;
+      case 0x0C: return 0;                       /* PVU/RVU/WVU 同步位恒可写 */
+      default: return 0;
+    }
+  };
+
+  STM32F103.prototype.writeIwdg = function (off, value) {
+    var i = this.iwdg;
+    value = value & 0xFFFF;
+    switch (off) {
+      case 0x00:
+        i.kr = value;
+        if (value === 0x5555) {
+          i.unlocked = true;
+        } else if (value === 0xAAAA) {
+          i.count = i.reload;
+          i.acc = 0;
+          this.iwdgPersist.reloads++;
+        } else if (value === 0xCCCC) {
+          if (!i.started) {
+            i.started = true;
+            i.count = i.reload;
+            i.acc = 0;
+          }
+        } else {
+          i.unlocked = false;
+        }
+        return;
+      case 0x04:
+        if (i.unlocked) {
+          i.pr = value & 7;
+          i.prescaler = IWDG_PR_DIV[i.pr];
+        }
+        return;
+      case 0x08:
+        if (i.unlocked) {
+          i.rlr = value & 0xFFF;
+          i.reload = i.rlr + 1;
+          if (!i.started) i.count = i.reload;
+        }
+        return;
+      default:
+        return;
+    }
+  };
+
+  STM32F103.prototype.iwdgFeed = function () { this.writeIwdg(0x00, 0xAAAA); };
+
+  /* 返回 true 表示本次喂狗前已超时并触发看门狗复位 */
+  STM32F103.prototype.tickIwdg = function (cycles) {
+    var i = this.iwdg;
+    if (!i || !i.started) return false;
+    var hz = this.hclk();
+    if (!(hz > 0)) return false;
+    i.acc += cycles * IWDG_LSI_HZ / hz;
+    var steps = Math.floor(i.acc / i.prescaler);
+    if (steps <= 0) return false;
+    i.acc -= steps * i.prescaler;
+    if (steps >= i.count) {
+      this.iwdgPersist.resets++;
+      this.iwdgPersist.lastCause = 'iwdg';
+      this._pendingResetCause = 'iwdg';
+      this.reset();
+      return true;
+    }
+    i.count -= steps;
+    return false;
+  };
+
+  STM32F103.prototype.iwdgInfo = function () {
+    var i = this.iwdg || {};
+    var timeoutMs = (i.reload || 1) * (i.prescaler || 4) / IWDG_LSI_HZ * 1000;
+    var remainMs = i.started ? (i.count || 0) * (i.prescaler || 4) / IWDG_LSI_HZ * 1000 : timeoutMs;
+    return {
+      started: !!i.started,
+      pr: i.pr || 0,
+      prescaler: i.prescaler || 4,
+      rlr: i.rlr == null ? 0xFFF : i.rlr,
+      reload: i.reload || 0x1000,
+      count: i.count == null ? 0 : i.count,
+      timeoutMs: timeoutMs,
+      remainingMs: remainMs,
+      reloads: this.iwdgPersist.reloads || 0,
+      resets: this.iwdgPersist.resets || 0,
+      lastCause: this.iwdgPersist.lastCause || 'power-on',
+      resetCause: this.resetCause || 'power-on'
+    };
+  };
+
+  /* ---------- 内部 RTC（0x40002800，32 位秒计数 + 20 位预分频 + 闹钟） ----------
+     RCC_BDCR.RTCEN/RTCSEL 选时钟（LSE 32768 / LSI 40000 / HSE÷128 62500）；
+     CRL.CNF=1 时写 PRL/CNT/ALR；CRL 的 SECF/ALRF/OWF 写 0 清除（写 1 保持），
+     SECIE/ALRIE/OWIE 在 CRH；三路共用 RTC 中断 IRQ 3（异常 19）。 */
+  STM32F103.prototype.rtcClockHz = function () {
+    var b = this.rcc.bdcr || 0;
+    if (!(b & 0x8000)) return 0;
+    return RTC_CLK_HZ[(b >>> 8) & 3] || 0;
+  };
+
+  STM32F103.prototype.readRtcPeriph = function (off) {
+    var r = this.rtcPeriph;
+    var div = Math.max(0, ((r.prl & 0xFFFFF) + 1) - Math.floor(r.sub || 0));
+    switch (off) {
+      case 0x00: return r.crh & 7;
+      case 0x04:
+        return ((r.secf ? 1 : 0) | (r.alrf ? 2 : 0) | (r.owf ? 4 : 0) |
+          (1 << 3) | (r.cnf ? 0x10 : 0) | 0x20) >>> 0;
+      case 0x08: return (r.prl >>> 16) & 0xF;
+      case 0x0C: return r.prl & 0xFFFF;
+      case 0x10: return (div >>> 16) & 0xF;
+      case 0x14: return div & 0xFFFF;
+      case 0x18: return (r.cnt >>> 16) & 0xFFFF;
+      case 0x1C: return r.cnt & 0xFFFF;
+      case 0x20: return (r.alr >>> 16) & 0xFFFF;
+      case 0x24: return r.alr & 0xFFFF;
+      default: return 0;
+    }
+  };
+
+  STM32F103.prototype.writeRtcPeriph = function (off, value) {
+    var r = this.rtcPeriph;
+    value = value & 0xFFFF;
+    switch (off) {
+      case 0x00: r.crh = value & 7; return;
+      case 0x04:
+        r.secf = !!(r.secf && (value & 1));
+        r.alrf = !!(r.alrf && (value & 2));
+        r.owf = !!(r.owf && (value & 4));
+        r.cnf = !!(value & 0x10);
+        return;
+      case 0x08:
+        if (r.cnf) { r.prl = (((value & 0xF) << 16) | (r.prl & 0xFFFF)) & 0xFFFFF; r.sub = 0; }
+        return;
+      case 0x0C:
+        if (r.cnf) { r.prl = ((r.prl & 0xF0000) | value) & 0xFFFFF; r.sub = 0; }
+        return;
+      case 0x18:
+        if (r.cnf) r.cnt = ((((value & 0xFFFF) << 16) | (r.cnt & 0xFFFF)) >>> 0);
+        return;
+      case 0x1C:
+        if (r.cnf) { r.cnt = (((r.cnt & 0xFFFF0000) | value) >>> 0); r.sub = 0; }
+        return;
+      case 0x20:
+        if (r.cnf) r.alr = ((((value & 0xFFFF) << 16) | (r.alr & 0xFFFF)) >>> 0);
+        return;
+      case 0x24:
+        if (r.cnf) r.alr = (((r.alr & 0xFFFF0000) | value) >>> 0);
+        return;
+      default: return;
+    }
+  };
+
+  STM32F103.prototype.tickRtcPeriph = function (cycles) {
+    var r = this.rtcPeriph;
+    var hz = this.hclk(), clk = this.rtcClockHz();
+    if (!(clk > 0) || !(hz > 0)) return;
+    r.acc = (r.acc || 0) + cycles * clk / hz;
+    var div = (r.prl & 0xFFFFF) + 1;
+    if (r.acc < div) return;
+    var ticks = Math.floor(r.acc / div);
+    r.acc -= ticks * div;
+    /* 一次推进很多周期时不能让秒计数循环跑天文数字，限制在合理范围后直接推进 */
+    if (ticks > 100000) ticks = 100000;
+    while (ticks > 0) {
+      r.cnt = (r.cnt + 1) >>> 0;
+      r.seconds++;
+      r.secf = true;
+      if (r.cnt === (r.alr >>> 0)) { r.alrf = true; r.alarms++; }
+      if (r.cnt === 0) { r.owf = true; r.overflows++; }
+      ticks--;
+    }
+  };
+
+  STM32F103.prototype.rtcIrqPending = function () {
+    var r = this.rtcPeriph;
+    if (!r) return false;
+    var c = r.crh || 0;
+    return !!(((c & 1) && r.owf) || ((c & 2) && r.alrf) || ((c & 4) && r.secf));
+  };
+
+  STM32F103.prototype.rtcPeriphInfo = function () {
+    var r = this.rtcPeriph;
+    var sel = (this.rcc.bdcr >>> 8) & 3;
+    var clk = this.rtcClockHz();
+    return {
+      enabled: clk > 0,
+      source: sel === 1 ? 'LSE 32.768 kHz' : (sel === 2 ? 'LSI 40 kHz' : (sel === 3 ? 'HSE÷128 62.5 kHz' : '未选时钟')),
+      clockHz: clk,
+      cnt: r.cnt >>> 0,
+      alr: r.alr >>> 0,
+      prl: r.prl & 0xFFFFF,
+      crh: r.crh & 7,
+      secf: !!r.secf,
+      alrf: !!r.alrf,
+      owf: !!r.owf,
+      cnf: !!r.cnf,
+      seconds: r.seconds || 0,
+      alarms: r.alarms || 0,
+      overflows: r.overflows || 0,
+      irq: this.rtcIrqPending()
+    };
   };
 
   STM32F103.prototype.read8 = function (addr) {
@@ -15285,7 +15859,12 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
 
   STM32F103.prototype.writeAfio = function (off, value) {
     if (off === 0x04) {
-      this.afio.mapr = value & 0x00007FFF;
+      this.afio.mapr = value & 0x0000FFFF;
+      if (((value >>> 14) & 3) > 1) {
+        var fm = 'TIM1 完全重映射需要 PE 口，48 脚 STM32F103C8 不引出，按默认映射处理';
+        if (this.board.faults.indexOf(fm) < 0) this.board.faults.push(fm);
+      }
+      this.timDrive(1);
       this.timDrive(2);
       this.timDrive(3);
       return;
@@ -16497,23 +17076,30 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
    中央对齐、从模式、编码器与 DMA——遇到时停表并写 board.faults。 */
 
   STM32F103.prototype.timPending = function (id) {
+    if (id === 1) return this.pendingTim1 || this.pendingTim1CC || this.pendingTim1Brk;
     if (id === 2) return this.pendingTim2;
     if (id === 3) return this.pendingTim3;
     return this.pendingTim4;
   };
 
   STM32F103.prototype.setTimPending = function (id, value) {
-    if (id === 2) this.pendingTim2 = !!value;
+    if (id === 1) this.pendingTim1 = !!value;
+    else if (id === 2) this.pendingTim2 = !!value;
     else if (id === 3) this.pendingTim3 = !!value;
     else this.pendingTim4 = !!value;
   };
 
   STM32F103.prototype.timOn = function (id) {
+    if (id === 1) return (this.rcc.apb2enr & (1 << 11)) !== 0;   /* APB2ENR.TIM1EN */
     return (this.rcc.apb1enr & (1 << TIM_EN_BIT[id])) !== 0;
   };
 
-  /* APB1 分频≠1 时定时器时钟翻倍 */
+  /* APB1/APB2 分频≠1 时定时器时钟翻倍 */
   STM32F103.prototype.timClock = function (id) {
+    if (id === 1) {
+      var ppre2 = PPRE[(this.rcc.cfgr >>> 11) & 7];
+      return ppre2 === 1 ? this.pclk2() : this.pclk2() * 2;
+    }
     var ppre1 = PPRE[(this.rcc.cfgr >>> 8) & 7];
     return ppre1 === 1 ? this.pclk1() : this.pclk1() * 2;
   };
@@ -16555,10 +17141,16 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     return t.pol[i] ? 1 - high : high;
   };
 
+  STM32F103.prototype.timSlot = function (id, i, comp) {
+    if (id === 1) return 12 + (comp ? 4 : 0) + i;
+    return (id - 2) * 4 + i;
+  };
+
   /* 面板与测试用的通道快照 */
   STM32F103.prototype.timChannel = function (id, i) {
     var t = this.timers[id];
-    var w = this.board.pwm[(id - 2) * 4 + i];
+    var w = id === 1 ? this.board.pwm[this.timSlot(1, i, false)] : this.board.pwm[(id - 2) * 4 + i];
+    var cw = id === 1 && i < 3 ? this.board.pwm[this.timSlot(1, i, true)] : null;
     return {
       timer: id,
       ch: i + 1,
@@ -16572,11 +17164,16 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
       level: w.level,
       driven: w.driven,
       ccr: t.ccrAct[i],
-      arr: t.arrAct
+      arr: t.arrAct,
+      comp: cw ? {
+        port: cw.port, pin: cw.pin, level: cw.level, driven: cw.driven,
+        enabled: !!(t.ccne && t.ccne[i])
+      } : null
     };
   };
 
   STM32F103.prototype.timerInfo = function (id) {
+    if (id === 1) return this.tim1Info();
     var t = this.timers[id];
     var chs = [];
     for (var i = 0; i < 4; i++) chs.push(this.timChannel(id, i));
@@ -16617,6 +17214,10 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
       t.ope[i] = ((f.word >>> (f.shift + 3)) & 1) === 1;
       t.pol[i] = (t.ccer >>> (i * 4 + 1)) & 1;
       t.cce[i] = (t.ccer >>> (i * 4)) & 1;
+      if (id === 1) {
+        t.ccne[i] = (t.ccer >>> (i * 4 + 2)) & 1;
+        t.ccnp[i] = (t.ccer >>> (i * 4 + 3)) & 1;
+      }
       if (t.ccs[i] !== 0) bad.push('CH' + (i + 1) + ' 输入捕获');
     }
     if (t.cr1 & 0x10) bad.push('向下计数');
@@ -16642,9 +17243,10 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
       case 0x24: return t.cnt & 0xFFFF;
       case 0x28: return t.psc & 0xFFFF;
       case 0x2C: return t.arr & 0xFFFF;
-      case 0x30: return 0;                      /* RCR：通用定时器没有 */
+      case 0x30: return id === 1 ? (t.rcr & 0xFF) : 0;   /* RCR：高级定时器才有 */
       case 0x34: case 0x38: case 0x3C: case 0x40:
         return t.ccr[(off - 0x34) / 4] & 0xFFFF;
+      case 0x44: return id === 1 ? (t.bdtr & 0xFFFF) : 0;
       default: return 0;
     }
   };
@@ -16672,7 +17274,7 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
         this.timDrive(id);
         return;
       case 0x20:
-        t.ccer = value & 0x3333;
+        t.ccer = value & (id === 1 ? 0xFFFF : 0x3333);
         this.timRefresh(id);
         this.timDrive(id);
         return;
@@ -16685,6 +17287,9 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
         t.arr = value & 0xFFFF;
         if (!(t.cr1 & 0x80)) t.arrAct = t.arr;            /* ARPE=0 立即生效 */
         return;
+      case 0x30:
+        if (id === 1) t.rcr = value & 0xFF;
+        return;
       case 0x34: case 0x38: case 0x3C: case 0x40: {
         var i = (off - 0x34) / 4;
         t.ccr[i] = value & 0xFFFF;
@@ -16692,6 +17297,16 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
         this.timDrive(id);
         return;
       }
+      case 0x44:
+        if (id === 1) {
+          var prevBrk = this.tim1BreakActive();
+          t.bdtr = value & 0xFFFF;
+          /* 刹车有效时 MOE 强制为 0；LOCK/BKE/BKP/AOE/DTG 原样保存 */
+          if (this.tim1BreakActive()) t.bdtr &= ~0x8000;
+          this.tim1CheckBreak(prevBrk);
+          this.timDrive(1);
+        }
+        return;
       default: return;
     }
   };
@@ -16708,19 +17323,28 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     if (value & 1) {                                   /* UG：强制更新 */
       t.cnt = 0;
       t.pscCnt = 0;
+      t.rep = 0;
       this.timLoadShadows(id);
       t.sr |= 1;
-      if (t.dier & 1) this.setTimPending(id, true);
+      if (t.dier & 1) {
+        if (id === 1) this.pendingTim1 = true; else this.setTimPending(id, true);
+      }
+      /* 高级定时器：AOE=1 且刹车已释放时，更新事件自动置回 MOE */
+      if (id === 1 && (t.bdtr & 0x4000) && !(t.bdtr & 0x8000) && !this.tim1BreakActive()) {
+        t.bdtr |= 0x8000;
+      }
     }
     for (var i = 0; i < 4; i++) {
       if (value & (2 << i)) {                          /* CCxG */
         t.sr |= 2 << i;
-        if (t.dier & (2 << i)) this.setTimPending(id, true);
+        if (t.dier & (2 << i)) {
+          if (id === 1) this.pendingTim1CC = true; else this.setTimPending(id, true);
+        }
       }
     }
     if (value & 0x40) {                                /* TG */
       t.sr |= 0x40;
-      if (t.dier & 0x40) this.setTimPending(id, true);
+      if (id !== 1 && (t.dier & 0x40)) this.setTimPending(id, true);
     }
     this.timDrive(id);
   };
@@ -16732,7 +17356,15 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     if (t.cr1 & 0x02) return;                          /* UDIS：屏蔽更新事件 */
     this.timLoadShadows(id);
     t.sr |= 1;
-    if (t.dier & 1) this.setTimPending(id, true);
+    if (id === 1) {
+      if (t.dier & 1) this.pendingTim1 = true;
+      if ((t.bdtr & 0x4000) && !(t.bdtr & 0x8000) && !this.tim1BreakActive()) {
+        t.bdtr |= 0x8000;                              /* AOE 自动恢复输出 */
+        this.tim1Drive();
+      }
+    } else if (t.dier & 1) {
+      this.setTimPending(id, true);
+    }
   };
 
   STM32F103.prototype.timActive = function (id, i) { return this.timers[id].pol[i] ? 0 : 1; };
@@ -16740,9 +17372,15 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
 
   STM32F103.prototype.timPins = function (id) {
     var mapr = this.afio.mapr;
+    if (id === 1) return this.tim1PinSet().main;
     if (id === 2) return TIM2_REMAP_PINS[(mapr >>> 8) & 3] || TIM2_REMAP_PINS[0];
     if (id === 3) return TIM3_REMAP_PINS[(mapr >>> 10) & 3] || TIM3_REMAP_PINS[0];
     return TIM4_PINS;
+  };
+
+  STM32F103.prototype.tim1PinSet = function () {
+    var r = this.afio && this.afio.mapr ? ((this.afio.mapr >>> 14) & 3) : 0;
+    return TIM1_REMAP_PINS[r] || TIM1_REMAP_PINS[0];
   };
 
   /* 把通道电平落到引脚；只有 CCxE=1 且引脚配成复用推挽才真正驱动 */
@@ -16791,6 +17429,7 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
 
   /* 寄存器写入后重算连续型输出模式（强制电平、PWM）的电平 */
   STM32F103.prototype.timDrive = function (id) {
+    if (id === 1) { this.tim1Drive(); return; }
     var t = this.timers[id];
     for (var i = 0; i < 4; i++) {
       if (t.ccs[i] !== 0) continue;
@@ -16805,8 +17444,294 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     }
   };
 
+  /* ---------- TIM1 高级定时器：互补输出 / 死区 / 刹车 ---------- */
+  STM32F103.prototype.tim1BreakActive = function () {
+    var t = this.tim1;
+    if (!(t.bdtr & 0x1000)) return false;          /* BKE=0 刹车关闭 */
+    var activeHigh = !!(t.bdtr & 0x2000);           /* BKP：0 低有效，1 高有效 */
+    return activeHigh ? !!t.bkinLevel : !t.bkinLevel;
+  };
+
+  /* DTG[7:0] 换算成死区节拍数（以定时器时钟计）；tDTS 已含 CKD 分频 */
+  STM32F103.prototype.tim1DeadTicks = function () {
+    var t = this.tim1;
+    var dtg = t.bdtr & 0xFF;
+    var ckd = [1, 2, 4, 4][(t.cr1 >>> 8) & 3] || 1;
+    var base;
+    if ((dtg & 0x80) === 0) base = dtg;                 /* DTG[7:5]=0xx：0~127 */
+    else if ((dtg & 0xC0) === 0x80) base = (64 + (dtg & 0x3F)) * 2;
+    else if ((dtg & 0xE0) === 0xC0) base = (32 + (dtg & 0x1F)) * 8;
+    else base = (32 + (dtg & 0x1F)) * 16;
+    return base * ckd;
+  };
+
+  /* 互补通道物理电平：CCxNP=0 与主输出反相，CCxNP=1 与主输出同相 */
+  STM32F103.prototype.tim1CompLevel = function (i, refActive) {
+    var t = this.tim1;
+    if (t.ccnp[i]) return refActive ? 1 : 0;
+    return refActive ? 0 : 1;
+  };
+
+  STM32F103.prototype.tim1PushPin = function (i, comp) {
+    var t = this.tim1;
+    var pins = this.tim1PinSet();
+    var p = comp ? pins.comp[i] : pins.main[i];
+    var wi = this.timSlot(1, i, comp);
+    var w = this.board.pwm[wi];
+    var bit, on, level, oldPort = w.port, oldPin = w.pin;
+    var moe = !!(t.bdtr & 0x8000) && !this.tim1BreakActive();
+    var enabled = moe && (comp ? t.ccne[i] === 1 : t.cce[i] === 1);
+    if (!p) enabled = false;
+    /* 先处理旧引脚（可能因重映射换脚） */
+    if (w.driven && (!p || oldPort !== p[0] || oldPin !== p[1] || !enabled)) {
+      var oldBit = 1 << oldPin;
+      var shared = false;
+      for (var k = 0; k < this.board.pwm.length; k++) {
+        if (k === wi) continue;
+        var o = this.board.pwm[k];
+        if (o.driven && o.port === oldPort && o.pin === oldPin) { shared = true; break; }
+      }
+      if (!shared && oldPort && oldPort !== '-') {
+        this.afMask[oldPort] &= ~oldBit;
+        this.afLevel[oldPort] &= ~oldBit;
+      }
+      w.driven = false;
+      this.updateLed();
+      this.extiSample();
+    }
+    if (p) { w.port = p[0]; w.pin = p[1]; } else { w.port = '-'; w.pin = 0; }
+    w.timer = 1;
+    w.ch = i + 1;
+    w.comp = !!comp;
+    if (!enabled) { w.driven = false; return; }
+    bit = 1 << p[1];
+    on = this.gpioClockOn(p[0]) && this.isAfOutput(p[0], p[1]);
+    if (!on) { w.driven = false; return; }
+    level = comp ? t.compLevel[i] : t.level[i];
+    w.driven = true;
+    this.afMask[p[0]] |= bit;
+    if (level) this.afLevel[p[0]] |= bit; else this.afLevel[p[0]] &= ~bit;
+    if (w.level !== level) {
+      w.level = level;
+      w.edges.push({ t: this.tickTime === null ? this.cycles : this.tickTime, v: level });
+      if (w.edges.length > 512) { w.base = w.edges[0].v; w.edges.shift(); }
+    }
+    this.updateLed();
+    this.extiSample();
+  };
+
+  STM32F103.prototype.tim1RefState = function (i) {
+    var t = this.tim1;
+    var mode = t.ocm[i];
+    if (mode === 4) return false;
+    if (mode === 5) return true;
+    if (mode === 6) return t.cnt < t.ccrAct[i];
+    if (mode === 7) return t.cnt >= t.ccrAct[i];
+    return t.ref[i];
+  };
+
+  /* 寄存器写入/初始化时直接算出各通道当前电平（不经过死区延迟） */
+  STM32F103.prototype.tim1Drive = function () {
+    var t = this.tim1;
+    var moe = !!(t.bdtr & 0x8000) && !this.tim1BreakActive();
+    for (var i = 0; i < 4; i++) {
+      t.pendingMain[i] = -1;
+      t.pendingComp[i] = -1;
+      if (t.ccs[i] !== 0) { t.ref[i] = false; continue; }
+      t.ref[i] = this.tim1RefState(i);
+      if (!moe) {
+        t.level[i] = this.timInact(1, i);
+        t.compLevel[i] = this.tim1CompLevel(i, true);
+      } else {
+        t.level[i] = t.ref[i] ? this.timActive(1, i) : this.timInact(1, i);
+        t.compLevel[i] = this.tim1CompLevel(i, t.ref[i]);
+      }
+      this.tim1PushPin(i, false);
+      this.tim1PushPin(i, true);
+    }
+  };
+
+  STM32F103.prototype.tim1ForceOff = function () {
+    var t = this.tim1;
+    for (var i = 0; i < 4; i++) {
+      t.pendingMain[i] = -1;
+      t.pendingComp[i] = -1;
+      t.level[i] = this.timInact(1, i);
+      t.compLevel[i] = this.tim1CompLevel(i, true);
+      this.tim1PushPin(i, false);
+      this.tim1PushPin(i, true);
+    }
+  };
+
+  STM32F103.prototype.tim1CheckBreak = function (prevActive) {
+    var t = this.tim1;
+    var active = this.tim1BreakActive();
+    if (!active) return;
+    t.bdtr &= ~0x8000;                              /* 刹车强制清 MOE */
+    if (!prevActive) {
+      t.sr |= 0x80;                                  /* BIF */
+      if (t.dier & 0x80) this.pendingTim1Brk = true;
+    }
+    this.tim1ForceOff();
+  };
+
+  /* 板级刹车输入：BKIN 引脚电平变化。on=true 表示输入有效电平（低有效时拉低） */
+  STM32F103.prototype.setTim1Break = function (on) {
+    var t = this.tim1;
+    var prev = this.tim1BreakActive();
+    var bkp = (t.bdtr >>> 13) & 1;
+    t.bkinLevel = (on === true) === (bkp === 1) ? 1 : 0;
+    this.tim1CheckBreak(prev);
+    this.tim1Drive();
+  };
+
+  STM32F103.prototype.tim1PinState = function () {
+    var t = this.tim1;
+    if (!t.bdtr || !(t.bdtr & 0x1000)) return null;
+    var bkp = (t.bdtr >>> 13) & 1;
+    return bkp ? !!t.bkinLevel : !t.bkinLevel;
+  };
+
+  STM32F103.prototype.tim1ProcessDeadlines = function () {
+    var t = this.tim1;
+    var moe = !!(t.bdtr & 0x8000) && !this.tim1BreakActive();
+    if (!moe) return;
+    var now = t.timTicks;
+    for (var i = 0; i < 4; i++) {
+      if (t.pendingMain[i] >= 0 && now >= t.pendingMain[i]) {
+        t.pendingMain[i] = -1;
+        t.level[i] = this.timActive(1, i);
+        this.tim1PushPin(i, false);
+      }
+      if (t.pendingComp[i] >= 0 && now >= t.pendingComp[i]) {
+        t.pendingComp[i] = -1;
+        t.compLevel[i] = this.tim1CompLevel(i, false);
+        this.tim1PushPin(i, true);
+      }
+    }
+  };
+
+  /* 参考波形翻转时的互补切换：一侧立即关断，另一侧延迟死区后导通 */
+  STM32F103.prototype.tim1Transition = function (i, want) {
+    var t = this.tim1;
+    var moe = !!(t.bdtr & 0x8000) && !this.tim1BreakActive();
+    if (!moe) return;
+    var dt = this.tim1DeadTicks();
+    if (want) {
+      t.compLevel[i] = this.tim1CompLevel(i, true);
+      t.pendingComp[i] = -1;
+      if (dt <= 0) {
+        t.level[i] = this.timActive(1, i);
+        t.pendingMain[i] = -1;
+      } else {
+        t.level[i] = this.timInact(1, i);
+        t.pendingMain[i] = t.timTicks + dt;
+      }
+    } else {
+      t.level[i] = this.timInact(1, i);
+      t.pendingMain[i] = -1;
+      if (dt <= 0) {
+        t.compLevel[i] = this.tim1CompLevel(i, false);
+        t.pendingComp[i] = -1;
+      } else {
+        t.compLevel[i] = this.tim1CompLevel(i, true);
+        t.pendingComp[i] = t.timTicks + dt;
+      }
+    }
+    this.tim1PushPin(i, false);
+    this.tim1PushPin(i, true);
+  };
+
+  STM32F103.prototype.tim1Step = function () {
+    var t = this.tim1;
+    t.timTicks++;
+    if (t.pscCnt < t.pscAct) {
+      t.pscCnt++;
+      this.tim1ProcessDeadlines();
+      return;
+    }
+    t.pscCnt = 0;
+    t.cnt++;
+    if (t.cnt > t.arrAct) {
+      t.cnt = 0;
+      t.rep = (t.rep || 0) + 1;
+      if (t.rep > (t.rcr & 0xFF)) {
+        t.rep = 0;
+        this.timUpdate(1);
+      }
+    }
+    var cnt = t.cnt;
+    for (var i = 0; i < 4; i++) {
+      if (t.ccs[i] !== 0) continue;
+      var mode = t.ocm[i];
+      var ccr = t.ccrAct[i];
+      var match = cnt === ccr;
+      if (match) {
+        t.sr |= 2 << i;
+        if (t.dier & (2 << i)) this.pendingTim1CC = true;
+      }
+      var want = t.ref[i];
+      if (mode === 6) want = cnt < ccr;
+      else if (mode === 7) want = cnt >= ccr;
+      else if (mode === 4) want = false;
+      else if (mode === 5) want = true;
+      else if (match && mode === 1) want = true;
+      else if (match && mode === 2) want = false;
+      else if (match && mode === 3) want = !want;
+      if (want !== t.ref[i]) {
+        t.ref[i] = want;
+        this.tim1Transition(i, want);
+      }
+    }
+    this.tim1ProcessDeadlines();
+  };
+
+  STM32F103.prototype.tim1Info = function () {
+    var t = this.tim1;
+    var pins = this.tim1PinSet();
+    var remap = this.afio && this.afio.mapr ? ((this.afio.mapr >>> 14) & 3) : 0;
+    var chs = [];
+    for (var i = 0; i < 4; i++) chs.push(this.timChannel(1, i));
+    var clk = this.timClock(1);
+    var deadTicks = this.tim1DeadTicks();
+    return {
+      id: 1,
+      name: 'TIM1',
+      clock: this.timOn(1),
+      running: this.timRunning(1),
+      supported: !t.unsupported,
+      freq: this.timFreq(1),
+      periodCycles: this.timPeriodCycles(1),
+      updates: t.updates,
+      psc: t.pscAct,
+      arr: t.arrAct,
+      cnt: t.cnt,
+      channels: chs,
+      rcr: t.rcr & 0xFF,
+      bdtr: t.bdtr & 0xFFFF,
+      moe: !!(t.bdtr & 0x8000),
+      aoe: !!(t.bdtr & 0x4000),
+      bke: !!(t.bdtr & 0x1000),
+      bkp: !!(t.bdtr & 0x2000),
+      deadRaw: t.bdtr & 0xFF,
+      deadTicks: deadTicks,
+      deadUs: clk > 0 ? deadTicks / clk * 1e6 : 0,
+      breakActive: this.tim1BreakActive(),
+      bkinLevel: t.bkinLevel,
+      remap: remap,
+      pins: {
+        main: pins.main.map(function (p) { return p[0] + p[1]; }),
+        comp: pins.comp.map(function (p) { return p ? p[0] + p[1] : '—'; }),
+        bkin: pins.bkin[0] + pins.bkin[1]
+      },
+      sr: t.sr & 0xFFFF,
+      dier: t.dier & 0x7FFF
+    };
+  };
+
   /* 推进一个定时器时钟节拍 */
   STM32F103.prototype.stepTim = function (id) {
+    if (id === 1) { this.tim1Step(); return; }
     var t = this.timers[id];
     if (t.pscCnt < t.pscAct) { t.pscCnt++; return; }
     t.pscCnt = 0;
@@ -17012,6 +17937,7 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
         }
       }
     }
+    this.tickTim(1, cycles);
     this.tickTim(2, cycles);
     this.tickTim(3, cycles);
     this.tickTim(4, cycles);
@@ -17019,6 +17945,8 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     this.tickSpi(cycles);
     this.tickBoard();
     this.tickSensors();
+    this.tickRtcPeriph(cycles);
+    if (this.tickIwdg(cycles)) return;    /* 看门狗溢出已触发复位，本次推进结束 */
     this.checkInterrupt();
   };
 
@@ -17057,6 +17985,10 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
       this.enterException(15);
       return;
     }
+    if (this.rtcIrqPending() && this.nvicEnabled(RTC_IRQN)) {
+      this.enterException(RTC_EXCEPTION);
+      return;
+    }
     line = this.extiPending(0, 4);
     if (line >= 0) { this.enterException(EXTI_IRQ[line][1]); return; }
     if (this.adcIrqPending() && this.nvicEnabled(ADC_IRQN)) {
@@ -17065,6 +17997,21 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     }
     line = this.extiPending(5, 9);
     if (line >= 0) { this.enterException(EXTI_IRQ[line][1]); return; }
+    if (this.pendingTim1Brk && (this.tim1.dier & 0x80) && this.nvicEnabled(TIM1_BRK_IRQN)) {
+      this.pendingTim1Brk = false;
+      this.enterException(TIM1_BRK_EXCEPTION);
+      return;
+    }
+    if (this.pendingTim1 && (this.tim1.dier & 1) && this.nvicEnabled(TIM1_IRQN)) {
+      this.pendingTim1 = false;
+      this.enterException(TIM1_EXCEPTION);
+      return;
+    }
+    if (this.pendingTim1CC && (this.tim1.dier & 0x1E) && this.nvicEnabled(TIM1_CC_IRQN)) {
+      this.pendingTim1CC = false;
+      this.enterException(TIM1_CC_EXCEPTION);
+      return;
+    }
     if (this.pendingTim2 && (this.tim2.dier & 0x1F) && this.nvicEnabled(TIM2_IRQN)) {
       this.pendingTim2 = false;
       this.enterException(TIM2_EXCEPTION);
@@ -17167,9 +18114,24 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     I2C1_ER_IRQN: I2C1_ER_IRQN,
     I2C_EEPROM_ADDR: I2C_EEPROM_ADDR,
     I2C_RTC_ADDR: I2C_RTC_ADDR,
+    TIM1_BASE: TIM1_BASE,
     TIM2_BASE: TIM2_BASE,
     TIM3_BASE: TIM3_BASE,
     TIM4_BASE: TIM4_BASE,
+    IWDG_BASE: IWDG_BASE,
+    RTC_BASE: RTC_BASE,
+    IWDG_LSI_HZ: IWDG_LSI_HZ,
+    FLASH_PAGE_SIZE: FLASH_PAGE_SIZE,
+    FLASH_EEPROM_BASE: FLASH_EEPROM_BASE,
+    TIM1_IRQN: TIM1_IRQN,
+    TIM1_EXCEPTION: TIM1_EXCEPTION,
+    TIM1_BRK_IRQN: TIM1_BRK_IRQN,
+    TIM1_BRK_EXCEPTION: TIM1_BRK_EXCEPTION,
+    TIM1_CC_IRQN: TIM1_CC_IRQN,
+    TIM1_CC_EXCEPTION: TIM1_CC_EXCEPTION,
+    RTC_IRQN: RTC_IRQN,
+    RTC_EXCEPTION: RTC_EXCEPTION,
+    TIM1_REMAP_PINS: TIM1_REMAP_PINS,
     EXTI_BASE: EXTI_BASE,
     ADC1_BASE: ADC1_BASE,
     SPI1_BASE: SPI1_BASE,
@@ -17238,6 +18200,11 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
   /* STR rd,[rn,#imm]（imm 为 0..124，4 的倍数） */
   Prog.prototype.str = function (rd, rn, imm) {
     this.raw(0x6000 | (((imm || 0) / 4) << 6) | ((rn & 7) << 3) | (rd & 7));
+  };
+
+  /* STRH rd,[rn,#imm]（imm 为 0..62 的偶数）：内部 Flash 数据页按半字编程用 */
+  Prog.prototype.strh = function (rd, rn, imm) {
+    this.raw(0x8000 | (((imm || 0) >> 1) << 6) | ((rn & 7) << 3) | (rd & 7));
   };
 
   /* LDR rd,[rn,#imm] */
@@ -18524,6 +19491,268 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     };
   }
 
+  /* ---------- 2.3.38 高级外设示例 ---------- */
+
+  /* TIM1 互补 PWM + 死区 + 刹车：
+     部分重映射（AFIO_MAPR.TIM1_REMAP=01）：CH1 PA8 / CH1N PA7，CH2 PA9 / CH2N PB0，
+     CH3 PA10 / CH3N PB1，BKIN PA6（低有效，板载 UI 的「刹车」按钮驱动）。
+     72 MHz / 72 / 1000 = 1 kHz，三路主输出 60% / 40% / 20%，互补输出反相；
+     DTG=100（约 1.39 µs 死区），BDTR 打开 MOE | AOE | BKE，刹车释放后下个更新自动恢复。 */
+  function buildTim1() {
+    var p = new Prog();
+    setupClock(p);
+    p.ldr(0, 0x40021018);       /* RCC_APB2ENR */
+    p.ldr(1, (1 << 0) | (1 << 2) | (1 << 3) | (1 << 11));  /* AFIO | IOPA | IOPB | TIM1 */
+    p.str(1, 0);
+    p.ldr(0, 0x40010004);       /* AFIO_MAPR */
+    p.ldr(1, 0x00004000);       /* TIM1_REMAP=01 部分重映射 */
+    p.str(1, 0);
+    p.ldr(0, 0x40010800);       /* GPIOA_CRL：PA7(CH1N) 复用推挽，PA6(BKIN) 浮空输入 */
+    p.ldr(1, 0xB4444444);
+    p.str(1, 0);
+    p.ldr(0, 0x40010804);       /* GPIOA_CRH：PA8/PA9/PA10 复用推挽 50 MHz */
+    p.ldr(1, 0x4444BBBB);
+    p.str(1, 0);
+    p.ldr(0, 0x40010C00);       /* GPIOB_CRL：PB0/PB1(CH2N/CH3N) 复用推挽 50 MHz */
+    p.ldr(1, 0x444444BB);
+    p.str(1, 0);
+
+    p.ldr(0, 0x40012C00);       /* TIM1 基址 */
+    p.ldr(1, 71);
+    p.str(1, 0, 0x28);          /* PSC：72 MHz / 72 = 1 MHz */
+    p.ldr(1, 999);
+    p.str(1, 0, 0x2C);          /* ARR：1 MHz / 1000 = 1 kHz */
+    p.ldr(1, 600);
+    p.str(1, 0, 0x34);          /* CCR1：60% */
+    p.ldr(1, 400);
+    p.str(1, 0, 0x38);          /* CCR2：40% */
+    p.ldr(1, 200);
+    p.str(1, 0, 0x3C);          /* CCR3：20% */
+    p.ldr(1, 0x6868);
+    p.str(1, 0, 0x18);          /* CCMR1：CH1/CH2 PWM1 + 预装载 */
+    p.ldr(1, 0x0068);
+    p.str(1, 0, 0x1C);          /* CCMR2：CH3 PWM1 + 预装载 */
+    p.ldr(1, 0x0555);
+    p.str(1, 0, 0x20);          /* CCER：CH1/2/3 主输出 + 互补输出使能 */
+    p.ldr(1, 0xD064);           /* BDTR：MOE | AOE | BKE | DTG=0x64（100 拍死区） */
+    p.str(1, 0, 0x44);
+    p.ldr(1, 1);
+    p.str(1, 0, 0x14);          /* EGR：UG 装载影子寄存器 */
+    p.ldr(1, 1);
+    p.str(1, 0, 0x0C);          /* DIER：UIE */
+    p.ldr(1, 0x0081);
+    p.str(1, 0, 0x00);          /* CR1：CEN | ARPE */
+
+    p.ldr(0, 0xE000E100);       /* NVIC_ISER0 */
+    p.ldr(1, 1 << 25);          /* TIM1_UP_IRQn = 25 */
+    p.str(1, 0);
+    p.label('loop');
+    p.b('loop');
+
+    var h = new Prog(HANDLER_BASE);
+    h.ldr(0, 0x40012C10);       /* TIM1_SR */
+    h.movs(1, 0);
+    h.str(1, 0, 0);
+    h.ldr(0, 0x20000000);
+    h.ldrReg(1, 0, 0);
+    h.adds(1, 1);
+    h.str(1, 0, 0);
+    h.bx(14);
+    return {
+      name: 'TIM1 互补 PWM',
+      flash: image(CODE_BASE, { 41: HANDLER_BASE }, [chunk(CODE_BASE, p), chunk(HANDLER_BASE, h)])
+    };
+  }
+
+  /* 独立看门狗 IWDG：LSI 40 kHz / 32 = 1250 Hz，RLR=187 → 约 150 ms 超时。
+     主循环每约 10 ms 翻转 PC13 并喂狗一次，喂狗次数存 0x20000000；
+     按住 PA0（板载按键）时跳过喂狗，约 150 ms 后看门狗复位，复位原因记为 IWDG。 */
+  function buildIwdg() {
+    var p = new Prog();
+    setupClock(p);
+    p.ldr(0, 0x40021018);       /* RCC_APB2ENR */
+    p.ldr(1, (1 << 2) | (1 << 4));   /* IOPAEN | IOPCEN */
+    p.str(1, 0);
+    p.ldr(0, 0x40010800);       /* GPIOA_CRL：PA0 上拉输入，其余浮空 */
+    p.ldr(1, 0x44444448);
+    p.str(1, 0);
+    p.ldr(0, 0x40010810);       /* GPIOA_BSRR：PA0 上拉 */
+    p.ldr(1, 1);
+    p.str(1, 0);
+    p.ldr(0, 0x40011004);       /* GPIOC_CRH：PC13 推挽输出 */
+    p.ldr(1, 0x44244444);
+    p.str(1, 0);
+
+    p.ldr(0, 0x40003000);       /* r0 = IWDG 基址 */
+    p.ldr(1, 0x5555);
+    p.str(1, 0, 0);             /* KR：解锁 PR/RLR */
+    p.ldr(1, 3);
+    p.str(1, 0, 4);             /* PR=/32 → 1250 Hz */
+    p.ldr(1, 187);
+    p.str(1, 0, 8);             /* RLR=187 → 188 / 1250 ≈ 150 ms */
+    p.ldr(1, 0xAAAA);
+    p.str(1, 0, 0);             /* KR：装载计数器 */
+    p.ldr(1, 0xCCCC);
+    p.str(1, 0, 0);             /* KR：启动看门狗 */
+
+    p.label('loop');
+    p.ldr(2, 300000);           /* 约 10 ms 软件延时 */
+    p.label('delay');
+    p.subs(2, 1);
+    p.bne('delay');
+    p.ldr(3, 0x4001100C);       /* GPIOC_ODR：翻转 PC13 心跳灯 */
+    p.ldrReg(4, 3, 0);
+    p.ldr(5, 1 << 13);
+    p.eors(4, 5);
+    p.str(4, 3, 0);
+    p.ldr(3, 0x40010808);       /* GPIOA_IDR：读 PA0 */
+    p.ldrReg(4, 3, 0);
+    p.lsls(4, 4, 31);           /* bit0 挪到最高位；按下=0 → Z=1 */
+    p.cmp(4, 0);
+    p.beq('skipfeed');          /* 按住 PA0 不喂狗 */
+    p.ldr(0, 0x40003000);
+    p.ldr(1, 0xAAAA);
+    p.str(1, 0, 0);             /* 喂狗 */
+    p.ldr(0, 0x20000000);
+    p.ldrReg(1, 0, 0);
+    p.adds(1, 1);
+    p.str(1, 0, 0);             /* 喂狗计数加一 */
+    p.label('skipfeed');
+    p.b('loop');
+    return {
+      name: 'IWDG',
+      flash: image(CODE_BASE, {}, [chunk(CODE_BASE, p)])
+    };
+  }
+
+  /* 内部 RTC：LSE 32.768 kHz，PRL=0x7FFF → 1 Hz；CNT 从 0 开始，ALR=1。
+     CRH 打开 SECIE | ALRIE，RTC 中断（IRQ 3 → 异常 19）每秒进入一次：
+     清标志、翻转 PC13、秒中断次数存 0x20000000；第 1 秒同时命中闹钟。 */
+  function buildRtcAlarm() {
+    var p = new Prog();
+    setupClock(p);
+    p.ldr(0, 0x40021018);       /* RCC_APB2ENR */
+    p.ldr(1, 1 << 4);           /* IOPCEN */
+    p.str(1, 0);
+    p.ldr(0, 0x40011004);       /* GPIOC_CRH：PC13 推挽输出 */
+    p.ldr(1, 0x44244444);
+    p.str(1, 0);
+    p.ldr(0, 0x40021020);       /* RCC_BDCR：RTCEN | RTCSEL=LSE | LSEON */
+    p.ldr(1, 0x00008101);
+    p.str(1, 0);
+
+    p.ldr(0, 0x40002800);       /* r0 = RTC 基址 */
+    p.ldr(1, 0x10);
+    p.str(1, 0, 4);             /* CRL：CNF=1 进入配置模式 */
+    p.movs(1, 0);
+    p.str(1, 0, 8);             /* PRLH=0 */
+    p.ldr(1, 0x7FFF);
+    p.str(1, 0, 0x0C);          /* PRLL=0x7FFF → 32768 分频 */
+    p.movs(1, 0);
+    p.str(1, 0, 0x18);          /* CNTH=0 */
+    p.str(1, 0, 0x1C);          /* CNTL=0 */
+    p.str(1, 0, 0x20);          /* ALRH=0 */
+    p.ldr(1, 1);
+    p.str(1, 0, 0x24);          /* ALRL=1：1 秒后闹钟 */
+    p.movs(1, 0);
+    p.str(1, 0, 4);             /* CRL：CNF=0，清标志 */
+    p.ldr(1, 6);
+    p.str(1, 0, 0);             /* CRH：ALRIE | SECIE */
+    p.ldr(0, 0xE000E100);       /* NVIC_ISER0 */
+    p.ldr(1, 1 << 3);           /* RTC_IRQn = 3 */
+    p.str(1, 0);
+    p.label('loop');
+    p.b('loop');
+
+    var h = new Prog(HANDLER_BASE);
+    h.ldr(0, 0x40002800);       /* RTC 基址 */
+    h.movs(1, 0);
+    h.str(1, 0, 4);             /* CRL 写 0：清 SECF/ALRF/OWF，保持 CNF=0 */
+    h.ldr(0, 0x20000000);
+    h.ldrReg(1, 0, 0);
+    h.adds(1, 1);
+    h.str(1, 0, 0);             /* 秒中断计数加一 */
+    h.ldr(0, 0x4001100C);       /* GPIOC_ODR：翻转 PC13 */
+    h.ldrReg(1, 0, 0);
+    h.ldr(2, 1 << 13);
+    h.eors(1, 2);
+    h.str(1, 0, 0);
+    h.bx(14);
+    return {
+      name: '内部 RTC 闹钟',
+      flash: image(CODE_BASE, { 19: HANDLER_BASE }, [chunk(CODE_BASE, p), chunk(HANDLER_BASE, h)])
+    };
+  }
+
+  /* 内部 Flash 数据页（0x0800FC00 末页 1 KB）模拟 EEPROM：
+     上电读数据页首字；若为擦除态 0xFFFFFFFF，则直接编程半字「计数=1、魔数=0xA55A」；
+     否则计数加一，先按页擦除（PER + STRT），再编程计数与魔数。
+     计数保存到 SRAM 0x20000000 并点亮 PC13。重新复位/重新装载示例后，数据页保留，计数递增。 */
+  function buildFlashEeprom() {
+    var p = new Prog();
+    setupClock(p);
+    p.ldr(0, 0x40021018);       /* RCC_APB2ENR */
+    p.ldr(1, 1 << 4);           /* IOPCEN */
+    p.str(1, 0);
+    p.ldr(0, 0x40011004);       /* GPIOC_CRH：PC13 推挽输出 */
+    p.ldr(1, 0x44244444);
+    p.str(1, 0);
+
+    p.ldr(0, 0x40022000);       /* r0 = FLASH_R_BASE */
+    p.ldr(1, 0x45670123);
+    p.str(1, 0, 4);             /* KEYR 解锁序列第一字 */
+    p.ldr(1, 0xCDEF89AB);
+    p.str(1, 0, 4);             /* KEYR 解锁序列第二字 → LOCK=0 */
+    p.ldr(2, 0x0800FC00);       /* r2 = 数据页起始地址 */
+    p.ldrReg(3, 2, 0);          /* 读首字 */
+    p.ldr(4, 0xFFFFFFFF);
+    p.eors(3, 4);
+    p.cmp(3, 0);
+    p.beq('erased');            /* 擦除态：首次写入 */
+
+    /* 已写：计数加一，擦除整页后重写 */
+    p.ldrReg(3, 2, 0);
+    p.adds(3, 1);               /* 低 16 位计数 +1（高 16 位为魔数） */
+    p.ldr(1, 0x02);
+    p.str(1, 0, 0x10);          /* CR：PER */
+    p.ldr(1, 0x0800FC00);
+    p.str(1, 0, 0x14);          /* AR：页地址 */
+    p.ldr(1, 0x42);
+    p.str(1, 0, 0x10);          /* CR：PER | STRT 启动页擦除 */
+    p.ldr(1, 0x20);
+    p.str(1, 0, 0x0C);          /* SR：写 1 清 EOP */
+    p.ldr(1, 0x01);
+    p.str(1, 0, 0x10);          /* CR：PG */
+    p.strh(3, 2, 0);            /* 编程数据页半字 0：计数 */
+    p.ldr(5, 0xA55A);
+    p.strh(5, 2, 2);            /* 编程数据页半字 1：魔数 */
+    p.b('done');
+
+    p.label('erased');
+    p.ldr(1, 0x01);
+    p.str(1, 0, 0x10);          /* CR：PG */
+    p.movs(3, 1);
+    p.strh(3, 2, 0);            /* 计数 = 1 */
+    p.ldr(5, 0xA55A);
+    p.strh(5, 2, 2);            /* 魔数 = 0xA55A */
+
+    p.label('done');
+    p.ldr(6, 0x20000000);
+    p.ldrReg(3, 2, 0);          /* 重新读出数据页首字（完整 32 位） */
+    p.str(3, 6, 0);             /* 保存到 SRAM 0x20000000 供面板查看 */
+    p.ldr(1, 0x80);
+    p.str(1, 0, 0x10);          /* CR：重新上锁 */
+    p.ldr(0, 0x40011010);       /* GPIOC_BSRR：点亮 PC13 */
+    p.ldr(1, 1 << 29);
+    p.str(1, 0, 0);
+    p.label('loop');
+    p.b('loop');
+    return {
+      name: '内部 Flash 数据页',
+      flash: image(CODE_BASE, {}, [chunk(CODE_BASE, p)])
+    };
+  }
+
   return {
     buildBlink: buildBlink,
     buildHello: buildHello,
@@ -18540,7 +19769,11 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     buildMatrix: buildMatrix,
     buildRtc: buildRtc,
     buildDht: buildDht,
-    buildDs18b20: buildDs18b20
+    buildDs18b20: buildDs18b20,
+    buildTim1: buildTim1,
+    buildIwdg: buildIwdg,
+    buildRtcAlarm: buildRtcAlarm,
+    buildFlashEeprom: buildFlashEeprom
   };
 });
 /* 把预览面板里的示例固件导出成一份 ARM 集成环境能打开的工程包：
@@ -18558,7 +19791,7 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
   /* -------------- 寄存器头：结构与位定义 -------------- */
   var REGS_HEADER = [
     '/* stm32f103_regs.h — STM32F103C8 最小寄存器定义（手写，未引入厂商库）',
-    ' * 只覆盖本工程用到的外设：RCC / FLASH / GPIO / AFIO / EXTI / TIM2-4 / ADC1 / USART1-3 / SPI1 / I2C1 / SysTick / SCB。',
+    ' * 只覆盖本工程用到的外设：RCC / FLASH / GPIO / AFIO / EXTI / TIM1-4 / IWDG / RTC / ADC1 / USART1-3 / SPI1 / I2C1 / SysTick / SCB。',
     ' * 地址与位定义跟着参考手册走，和虚拟开发板的内核模型是同一套。 */',
     '#ifndef STM32F103_REGS_H',
     '#define STM32F103_REGS_H',
@@ -18588,9 +19821,18 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     '',
     'typedef struct {',
     '    volatile uint32_t CR1, CR2, SMCR, DIER, SR, EGR, CCMR1, CCMR2;',
-    '    volatile uint32_t CCER, CNT, PSC, ARR, CCR1, CCR2, CCR3, CCR4;',
-    '    volatile uint32_t DCR, DMAR;',
+    '    volatile uint32_t CCER, CNT, PSC, ARR, RCR, CCR1, CCR2, CCR3, CCR4;',
+    '    volatile uint32_t BDTR, DCR, DMAR;',
     '} TIM_TypeDef;',
+    '',
+    'typedef struct {',
+    '    volatile uint32_t KR, PR, RLR, SR;',
+    '} IWDG_TypeDef;',
+    '',
+    'typedef struct {',
+    '    volatile uint32_t CRH, CRL, PRLH, PRLL, DIVH, DIVL;',
+    '    volatile uint32_t CNTH, CNTL, ALRH, ALRL;',
+    '} RTC_TypeDef;',
     '',
     'typedef struct {',
     '    volatile uint32_t SR, CR1, CR2, SMPR1, SMPR2;',
@@ -18627,9 +19869,12 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     '#define GPIOC    ((GPIO_TypeDef *)  0x40011000UL)',
     '#define AFIO     ((AFIO_TypeDef *)  0x40010000UL)',
     '#define EXTI     ((EXTI_TypeDef *)  0x40010400UL)',
+    '#define TIM1     ((TIM_TypeDef *)   0x40012C00UL)',
     '#define TIM2     ((TIM_TypeDef *)   0x40000000UL)',
     '#define TIM3     ((TIM_TypeDef *)   0x40000400UL)',
     '#define TIM4     ((TIM_TypeDef *)   0x40000800UL)',
+    '#define IWDG     ((IWDG_TypeDef *)  0x40003000UL)',
+    '#define RTC      ((RTC_TypeDef *)   0x40002800UL)',
     '#define ADC1     ((ADC_TypeDef *)   0x40012400UL)',
     '#define USART1   ((USART_TypeDef *) 0x40013800UL)',
     '#define USART2   ((USART_TypeDef *) 0x40004400UL)',
@@ -18667,6 +19912,7 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     '#define RCC_APB2ENR_ADC1EN   0x00000200UL',
     '#define RCC_APB2ENR_SPI1EN   0x00001000UL',
     '#define RCC_APB2ENR_USART1EN 0x00004000UL',
+    '#define RCC_APB2ENR_TIM1EN   0x00000800UL',
     '#define RCC_APB1ENR_TIM2EN   0x00000001UL',
     '#define RCC_APB1ENR_TIM3EN   0x00000002UL',
     '#define RCC_APB1ENR_TIM4EN   0x00000004UL',
@@ -18677,6 +19923,40 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     '/* FLASH_ACR：72 MHz 要 2 个等待周期，并打开预取缓冲 */',
     '#define FLASH_ACR_LATENCY_2  0x00000002UL',
     '#define FLASH_ACR_PRFTBE     0x00000010UL',
+    '',
+    '/* FLASH 控制器：解锁 → 擦除/编程半字 → 上锁；末页保留作掉电保存数据页 */',
+    '#define FLASH_KEY1           0x45670123UL',
+    '#define FLASH_KEY2           0xCDEF89ABUL',
+    '#define FLASH_CR_PG          0x00000001UL',
+    '#define FLASH_CR_PER         0x00000002UL',
+    '#define FLASH_CR_MER         0x00000004UL',
+    '#define FLASH_CR_STRT        0x00000040UL',
+    '#define FLASH_CR_LOCK        0x00000080UL',
+    '#define FLASH_SR_BSY         0x00000001UL',
+    '#define FLASH_SR_PGERR       0x00000004UL',
+    '#define FLASH_SR_WRPRTERR    0x00000010UL',
+    '#define FLASH_SR_EOP         0x00000020UL',
+    '#define FLASH_PAGE_SIZE      1024UL',
+    '#define FLASH_DATA_PAGE      0x0800FC00UL   /* 末页 1 KB 保留作 EEPROM 数据页 */',
+    '',
+    '/* AFIO_MAPR：TIM1 重映射位 [15:14] */',
+    '#define AFIO_MAPR_TIM1_PARTIAL  0x00004000UL   /* 部分重映射：CH1N~3N 到 PA7/PB0/PB1，BKIN 到 PA6 */',
+    '',
+    '/* RCC_BDCR / 内部 RTC 与独立看门狗 */',
+    '#define RCC_BDCR_LSEON       0x00000001UL',
+    '#define RCC_BDCR_RTCSEL_LSE  0x00000100UL',
+    '#define RCC_BDCR_RTCEN       0x00008000UL',
+    '#define RTC_CRL_SECF         0x00000001UL',
+    '#define RTC_CRL_ALRF         0x00000002UL',
+    '#define RTC_CRL_OWF          0x00000004UL',
+    '#define RTC_CRL_CNF          0x00000010UL',
+    '#define RTC_CRL_RTOFF        0x00000020UL',
+    '#define RTC_CRH_SECIE        0x00000004UL',
+    '#define RTC_CRH_ALRIE        0x00000002UL',
+    '#define RTC_CRH_OWIE         0x00000001UL',
+    '#define IWDG_KEY_UNLOCK      0x00005555UL',
+    '#define IWDG_KEY_RELOAD      0x0000AAAAUL',
+    '#define IWDG_KEY_START       0x0000CCCCUL',
     '',
     '/* GPIO：CRL 管 PA0~PA7，CRH 管 PA8~PA15；每个引脚 4 位 = CNF[1:0] + MODE[1:0]',
     ' *   MODE=00 输入 / 01 输出 10 MHz / 10 输出 2 MHz / 11 输出 50 MHz',
@@ -18700,6 +19980,9 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     '#define GPIOB_CRH_DISPLAY_BUZZ  0x33334444UL   /* PB12~PB15(74HC595 + 蜂鸣器) 推挽输出 50 MHz */',
     '#define GPIOC_CRH_DHT11         0x34444444UL   /* PC15(DHT11 DATA) 推挽输出 50 MHz */',
     '#define GPIOC_CRH_DS18B20       0x43444444UL   /* PC14(DS18B20 DQ) 推挽输出 50 MHz */',
+    '#define GPIOA_CRL_TIM1_PARTIAL  0xB4444444UL   /* PA7(CH1N) 复用推挽 50 MHz，PA6(BKIN) 浮空 */',
+    '#define GPIOA_CRH_TIM1_MAIN     0x4444BBBBUL   /* PA8~PA10(CH1~CH3) 复用推挽 50 MHz */',
+    '#define GPIOB_CRL_TIM1_COMP     0x444444BBUL   /* PB0/PB1(CH2N/CH3N) 复用推挽 50 MHz */',
     '',
     '/* GPIO_BSRR */',
     '#define GPIO_BSRR_BS13      0x00002000UL',
@@ -18718,10 +20001,18 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     '#define TIM_CCMR1_OC2_PWM1  0x00006800UL',
     '#define TIM_CCMR1_OC12_PWM1 0x00006868UL',
     '#define TIM_CCMR2_OC34_PWM1 0x00006868UL',
+    '#define TIM_CCMR2_OC3_PWM1  0x00000068UL',
     '#define TIM_CCER_CC234E     0x00001110UL',
     '#define TIM_CCER_CC12E      0x00000011UL',
     '#define TIM_CCER_CC34E      0x00001100UL',
     '#define TIM_EGR_UG          0x00000001UL',
+    '#define TIM_CCER_CC123E     0x00000111UL   /* 主输出 CH1~CH3 使能 */',
+    '#define TIM_CCER_CC123NE    0x00000444UL   /* 互补输出 CH1N~CH3N 使能 */',
+    '#define TIM_CCER_CC123_ALL  0x00000555UL   /* 主输出 + 互补输出全部使能 */',
+    '#define TIM_BDTR_DTG_100    0x00000064UL   /* 死区 100 拍，约 1.39 µs @72 MHz */',
+    '#define TIM_BDTR_BKE        0x00001000UL',
+    '#define TIM_BDTR_AOE        0x00004000UL',
+    '#define TIM_BDTR_MOE        0x00008000UL',
     '',
     '/* ADC */',
     '#define ADC_CR2_ADON        0x00000001UL',
@@ -18789,6 +20080,10 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     '',
     '/* 中断号（和启动文件里的向量表顺序对应） */',
     '#define EXTI0_IRQn   6',
+    '#define RTC_IRQn     3',
+    '#define TIM1_BRK_IRQn 24',
+    '#define TIM1_UP_IRQn 25',
+    '#define TIM1_CC_IRQn 27',
     '#define TIM2_IRQn    28',
     '#define TIM3_IRQn    29',
     '#define TIM4_IRQn    30',
@@ -19791,7 +21086,213 @@ function demoTim34() {
     };
   }
 
-  var DEMOS = [demoBlink(), demoHello(), demoSystick(), demoPwm(), demoExti(), demoAdc(), demoSpi(), demoI2c(), demoUart2(), demoTim34(), demoUartRx(), demoDisplay(), demoMatrix(), demoRtc(), demoDht11(), demoDs18b20()];
+  function demoTim1() {
+    return {
+      id: 'tim1',
+      title: 'TIM1 互补 PWM、死区与刹车',
+      devices: 'RCC / AFIO / GPIO / TIM1',
+      body: [
+        'static volatile uint32_t tim1_updates;',
+        '',
+        'void TIM1_UP_IRQHandler(void)',
+        '{',
+        '    TIM1->SR = 0;                    /* 写 0 清 UIF 与 CCxIF */',
+        '    tim1_updates++;',
+        '}',
+        '',
+        '/* 部分重映射：CH1 PA8 / CH1N PA7，CH2 PA9 / CH2N PB0，CH3 PA10 / CH3N PB1',
+        ' * 72 MHz / 72 / 1000 = 1 kHz；三路占空比 60% / 40% / 20%；',
+        ' * BDTR 打开 MOE | AOE | BKE，DTG=100 → 约 1.39 µs 死区，BKIN 低有效。 */',
+        'static void tim1_init(void)',
+        '{',
+        '    RCC->APB2ENR |= RCC_APB2ENR_AFIOEN | RCC_APB2ENR_IOPAEN',
+        '                 | RCC_APB2ENR_IOPBEN | RCC_APB2ENR_TIM1EN;',
+        '    AFIO->MAPR = (AFIO->MAPR & ~0x0000C000UL) | AFIO_MAPR_TIM1_PARTIAL;',
+        '    GPIOA->CRL = GPIOA_CRL_TIM1_PARTIAL;',
+        '    GPIOA->CRH = GPIOA_CRH_TIM1_MAIN;',
+        '    GPIOB->CRL = GPIOB_CRL_TIM1_COMP;',
+        '',
+        '    TIM1->PSC = 71;                  /* 72 MHz / 72 = 1 MHz */',
+        '    TIM1->ARR = 999;                 /* 1 MHz / 1000 = 1 kHz */',
+        '    TIM1->CCR1 = 600;                /* 60% */',
+        '    TIM1->CCR2 = 400;                /* 40% */',
+        '    TIM1->CCR3 = 200;                /* 20% */',
+        '    TIM1->CCMR1 = TIM_CCMR1_OC12_PWM1;',
+        '    TIM1->CCMR2 = TIM_CCMR2_OC3_PWM1;',
+        '    TIM1->CCER = TIM_CCER_CC123_ALL;  /* 主输出与互补输出全部使能 */',
+        '    TIM1->BDTR = TIM_BDTR_MOE | TIM_BDTR_AOE | TIM_BDTR_BKE | TIM_BDTR_DTG_100;',
+        '    TIM1->EGR = TIM_EGR_UG;          /* 装载 PSC/ARR/CCR 影子寄存器 */',
+        '    TIM1->DIER = TIM_DIER_UIE;',
+        '    NVIC_ISER0 = 1UL << TIM1_UP_IRQn;',
+        '    TIM1->CR1 = TIM_CR1_CEN | TIM_CR1_ARPE;',
+        '}',
+        '',
+        'int main(void)',
+        '{',
+        '    clock_72mhz();',
+        '    tim1_init();',
+        '',
+        '    for (;;) { }',
+        '}'
+      ]
+    };
+  }
+
+  function demoIwdg() {
+    return {
+      id: 'iwdg',
+      title: 'IWDG 独立看门狗',
+      devices: 'RCC / GPIO / IWDG',
+      body: [
+        'static volatile uint32_t feed_count;',
+        '',
+        '/* LSI 40 kHz / 32 = 1250 Hz，RLR=187 → 约 150 ms 超时；',
+        ' * 主循环每约 10 ms 喂狗一次并翻转 PC13；按住 PA0 时跳过喂狗，超时后看门狗复位。 */',
+        'static void iwdg_init(void)',
+        '{',
+        '    RCC->APB2ENR |= RCC_APB2ENR_IOPAEN | RCC_APB2ENR_IOPCEN;',
+        '    GPIOA->CRL = GPIOA_CRL_KEY_PULLUP;',
+        '    GPIOA->BSRR = 1UL << 0;          /* PA0 内部上拉 */',
+        '    GPIOC->CRH = GPIOC_CRH_LED_PP;',
+        '',
+        '    IWDG->KR = IWDG_KEY_UNLOCK;',
+        '    IWDG->PR = 3;                    /* /32 */',
+        '    IWDG->RLR = 187;                 /* (187+1)/1250 ≈ 150 ms */',
+        '    IWDG->KR = IWDG_KEY_RELOAD;',
+        '    IWDG->KR = IWDG_KEY_START;',
+        '}',
+        '',
+        'int main(void)',
+        '{',
+        '    clock_72mhz();',
+        '    iwdg_init();',
+        '',
+        '    for (;;) {',
+        '        delay_cycles(720000UL);      /* 约 10 ms */',
+        '        GPIOC->ODR ^= (1UL << 13);',
+        '        if (GPIOA->IDR & 1UL) {      /* PA0 未按下才喂狗 */',
+        '            IWDG->KR = IWDG_KEY_RELOAD;',
+        '            feed_count++;',
+        '        }',
+        '    }',
+        '}'
+      ]
+    };
+  }
+
+  function demoRtcAlarm() {
+    return {
+      id: 'rtcalarm',
+      title: '内部 RTC 秒中断与闹钟',
+      devices: 'RCC / GPIO / RTC / NVIC',
+      body: [
+        'static volatile uint32_t second_irqs;',
+        'static volatile uint32_t alarm_hits;',
+        '',
+        'void RTC_IRQHandler(void)',
+        '{',
+        '    uint32_t flags = RTC->CRL;',
+        '    RTC->CRL = 0;                    /* 写 0 清 SECF/ALRF/OWF，保持 CNF=0 */',
+        '    if (flags & RTC_CRL_ALRF) alarm_hits++;',
+        '    second_irqs++;',
+        '    GPIOC->ODR ^= (1UL << 13);',
+        '}',
+        '',
+        '/* LSE 32.768 kHz，PRL=0x7FFF → 1 Hz；CNT=0，ALR=1（1 秒后闹钟）。 */',
+        'static void rtc_init(void)',
+        '{',
+        '    RCC->APB2ENR |= RCC_APB2ENR_IOPCEN;',
+        '    GPIOC->CRH = GPIOC_CRH_LED_PP;',
+        '    RCC->BDCR = RCC_BDCR_LSEON | RCC_BDCR_RTCSEL_LSE | RCC_BDCR_RTCEN;',
+        '',
+        '    RTC->CRL = RTC_CRL_CNF;          /* 进入配置模式 */',
+        '    RTC->PRLH = 0;',
+        '    RTC->PRLL = 0x7FFF;              /* 32768 分频 → 1 Hz */',
+        '    RTC->CNTH = 0;',
+        '    RTC->CNTL = 0;',
+        '    RTC->ALRH = 0;',
+        '    RTC->ALRL = 1;                   /* 第 1 秒触发闹钟 */',
+        '    RTC->CRL = 0;                    /* 退出配置模式并清标志 */',
+        '    RTC->CRH = RTC_CRH_ALRIE | RTC_CRH_SECIE;',
+        '    NVIC_ISER0 = 1UL << RTC_IRQn;',
+        '}',
+        '',
+        'int main(void)',
+        '{',
+        '    clock_72mhz();',
+        '    rtc_init();',
+        '',
+        '    for (;;) { }',
+        '}'
+      ]
+    };
+  }
+
+  function demoFlashEeprom() {
+    return {
+      id: 'flasheeprom',
+      title: '内部 Flash 末页模拟 EEPROM',
+      devices: 'RCC / GPIO / FLASH',
+      body: [
+        'static volatile uint32_t boot_count;',
+        'static volatile uint32_t boot_magic;',
+        '',
+        'static void flash_unlock(void)',
+        '{',
+        '    FLASH->KEYR = FLASH_KEY1;',
+        '    FLASH->KEYR = FLASH_KEY2;',
+        '}',
+        '',
+        'static void flash_erase_page(uint32_t addr)',
+        '{',
+        '    FLASH->CR = FLASH_CR_PER;',
+        '    FLASH->AR = addr;',
+        '    FLASH->CR = FLASH_CR_PER | FLASH_CR_STRT;',
+        '    while (FLASH->SR & FLASH_SR_BSY) { }',
+        '    FLASH->SR = FLASH_SR_EOP;        /* 写 1 清 EOP */',
+        '}',
+        '',
+        'static void flash_program_half(uint32_t addr, uint16_t value)',
+        '{',
+        '    FLASH->CR = FLASH_CR_PG;',
+        '    *(volatile uint16_t *)addr = value;',
+        '    while (FLASH->SR & FLASH_SR_BSY) { }',
+        '    FLASH->SR = FLASH_SR_EOP;',
+        '}',
+        '',
+        '/* 末页 0x0800FC00 保留作 EEPROM：首半字是上电次数，次半字是魔数 0xA55A。',
+        ' * 每次上电若未擦除则计数加一，先按页擦除再编程两个半字；数据跨复位保留。 */',
+        'int main(void)',
+        '{',
+        '    uint32_t word;',
+        '    uint16_t count;',
+        '',
+        '    clock_72mhz();',
+        '    RCC->APB2ENR |= RCC_APB2ENR_IOPCEN;',
+        '    GPIOC->CRH = GPIOC_CRH_LED_PP;',
+        '',
+        '    flash_unlock();',
+        '    word = *(volatile uint32_t *)FLASH_DATA_PAGE;',
+        '    if (word == 0xFFFFFFFFUL) {',
+        '        count = 1;',
+        '    } else {',
+        '        count = (uint16_t)((word & 0xFFFFUL) + 1UL);',
+        '        flash_erase_page(FLASH_DATA_PAGE);',
+        '    }',
+        '    flash_program_half(FLASH_DATA_PAGE, count);',
+        '    flash_program_half(FLASH_DATA_PAGE + 2, 0xA55A);',
+        '    FLASH->CR = FLASH_CR_LOCK;       /* 重新上锁 */',
+        '',
+        '    boot_count = count;',
+        '    boot_magic = 0xA55AUL;',
+        '    GPIOC->BSRR = 1UL << (13 + 16);  /* 拉低 PC13 点亮 */',
+        '    for (;;) { }',
+        '}'
+      ]
+    };
+  }
+
+  var DEMOS = [demoBlink(), demoHello(), demoSystick(), demoPwm(), demoExti(), demoAdc(), demoSpi(), demoI2c(), demoUart2(), demoTim34(), demoUartRx(), demoDisplay(), demoMatrix(), demoRtc(), demoDht11(), demoDs18b20(), demoTim1(), demoIwdg(), demoRtcAlarm(), demoFlashEeprom()];
 
   function demoById(id) {
     var key = String(id || '').toLowerCase();
@@ -20402,7 +21903,10 @@ function demoTim34() {
   function loadInto(vm, result) {
     if (!result || !result.ok) throw new Error('固件没有通过校验，不能装载');
     var flash = vm.cpu.flash;
+    /* 末页 1 KB 是掉电保存数据页：装载新固件时不清掉已保存的数据 */
+    var savedData = flash.slice(0xFC00, 0x10000);
     for (var i = 0; i < flash.length; i++) flash[i] = 0;
+    flash.set(savedData, 0xFC00);
     var segs = result.segments;
     for (var s = 0; s < segs.length; s++) {
       var seg = segs[s];
@@ -20819,6 +22323,8 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
       for (var r0 = 0; r0 < rows0.length; r0++) rows0[r0].classList.remove('on');
       paintEe(null);
       renderTimers(null);
+      renderTim1(null);
+      renderSys(null);
       renderBoardDevices(null);
       return;
     }
@@ -20877,6 +22383,8 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
     if (udot) udot.className = 'ba-dot' + (portsOn ? ' on' : '');
     setText('ba-uart-tag', portsOn ? portsOn + ' 路使能' : '未使能');
     renderTimers(vm);
+    renderTim1(vm);
+    renderSys(vm);
     renderBoardDevices(vm);
   }
 
@@ -21088,6 +22596,168 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
     var dot = $('ba-tim-dot');
     if (dot) dot.className = 'ba-dot' + (running ? ' on' : '');
     setText('ba-tim-tag', running ? running + ' 路运行' : '未使能');
+  }
+
+  function fmtFreqText(f) {
+    if (!f) return '—';
+    return f >= 1000 ? (f / 1000).toFixed(2).replace(/\.?0+$/, '') + ' kHz' : f.toFixed(1) + ' Hz';
+  }
+
+  /* TIM1 高级定时器卡片：频率/死区/MOE/刹车 + 三路主输出与互补输出 */
+  function renderTim1(vm) {
+    var info = vm && vm.tim1Info ? vm.tim1Info() : null;
+    var btn = $('ba-tim1-break');
+    if (!info) {
+      var dot0 = $('ba-tim1-dot'); if (dot0) dot0.className = 'ba-dot';
+      var tag0 = $('ba-tim1-tag'); if (tag0) { tag0.textContent = '未使能'; tag0.classList.remove('on'); }
+      setText('ba-tim1-freq', '—'); setText('ba-tim1-up', '0'); setText('ba-tim1-dead', '—');
+      setText('ba-tim1-moe', '关断'); setText('ba-tim1-remap', '无'); setText('ba-tim1-brk', '释放');
+      for (var j = 0; j < 3; j++) {
+        setText('ba-t1-mp' + j, '—'); setText('ba-t1-md' + j, '—');
+        setText('ba-t1-np' + j, '—'); setText('ba-t1-nd' + j, '—');
+        var c0 = $('ba-t1-c' + j); if (c0) { c0.classList.remove('is-off'); }
+      }
+      if (btn) { btn.setAttribute('aria-pressed', 'false'); btn.textContent = '刹车'; }
+      return;
+    }
+    var dot = $('ba-tim1-dot');
+    if (dot) dot.className = 'ba-dot' + (info.running ? ' on' : '');
+    var tag = $('ba-tim1-tag');
+    if (tag) {
+      tag.textContent = !info.clock ? '未使能' : (!info.supported ? '不支持' : (info.running ? '运行中' : '已暂停'));
+      tag.classList.toggle('on', !!info.running);
+    }
+    setText('ba-tim1-freq', info.running ? fmtFreqText(info.freq) : '—');
+    setText('ba-tim1-up', String(info.updates));
+    setText('ba-tim1-dead', info.deadTicks ? info.deadTicks + ' 拍 · ' + info.deadUs.toFixed(2) + ' µs' : '0 拍');
+    var moeEl = $('ba-tim1-moe');
+    var outOff = !info.moe || info.breakActive;
+    setText('ba-tim1-moe', outOff ? (info.breakActive ? '刹车关断' : '关断') : '使能');
+    if (moeEl) moeEl.classList.toggle('is-warn', outOff);
+    setText('ba-tim1-remap', info.remap === 0 ? '无 · 默认引脚' : (info.remap === 1 ? '部分重映射' : '完全（不支持）'));
+    var brkEl = $('ba-tim1-brk');
+    setText('ba-tim1-brk', info.breakActive ? '有效' : '释放');
+    if (brkEl) brkEl.classList.toggle('is-warn', !!info.breakActive);
+    if (btn) {
+      btn.setAttribute('aria-pressed', info.breakActive ? 'true' : 'false');
+      btn.textContent = info.breakActive ? '释放刹车' : '刹车';
+      btn.disabled = !info.bke;
+      btn.title = info.bke ? '拉低 BKIN（' + info.pins.bkin + '）触发刹车' : '当前固件未设置 BDTR.BKE，刹车输入未开启';
+    }
+    for (var i = 0; i < 3; i++) {
+      var ch = info.channels[i];
+      var comp = ch.comp;
+      var active = !!(info.moe && !info.breakActive && info.running);
+      var mainP = 'P' + ch.port + ch.pin;
+      var compP = comp && comp.port !== '-' ? 'P' + comp.port + comp.pin : '—';
+      setText('ba-t1-mp' + i, mainP);
+      setText('ba-t1-np' + i, compP);
+      var duty = ch.duty >= 0 ? Math.round(ch.duty * 100) : null;
+      var mainTxt = '—';
+      if (active && ch.enabled) {
+        if (!ch.driven) mainTxt = '未驱动';
+        else mainTxt = duty !== null ? duty + '%' : (ch.level ? '高' : '低');
+      }
+      var compTxt = '—';
+      if (active && comp && comp.enabled) {
+        if (!comp.driven) compTxt = '未驱动';
+        else compTxt = duty !== null ? (100 - duty) + '%' : (comp.level ? '高' : '低');
+      }
+      setText('ba-t1-md' + i, mainTxt);
+      setText('ba-t1-nd' + i, compTxt);
+      var cell = $('ba-t1-c' + i);
+      if (cell) {
+        cell.classList.toggle('is-off', !(active && ch.enabled));
+        var m = cell.querySelector('.main');
+        var cm = cell.querySelector('.comp');
+        if (m) m.classList.toggle('on', !!(ch.driven && active));
+        if (cm) cm.classList.toggle('on', !!(comp && comp.driven && active));
+      }
+    }
+  }
+
+  function causeText(c) {
+    if (c === 'iwdg') return 'IWDG';
+    if (c === 'software') return '软件';
+    return '上电';
+  }
+
+  /* 系统外设卡片：IWDG / 内部 RTC / 内部 Flash 数据页 */
+  function renderSys(vm) {
+    var wi = vm && vm.iwdgInfo ? vm.iwdgInfo() : null;
+    var rtc = vm && vm.rtcPeriphInfo ? vm.rtcPeriphInfo() : null;
+    var fl = vm && vm.flashInfo ? vm.flashInfo() : null;
+    var sysDot = $('ba-sys-dot');
+    if (sysDot) sysDot.className = 'ba-dot' + ((wi && wi.started) || (rtc && rtc.enabled) || (fl && !fl.locked) ? ' on' : '');
+
+    if (!wi) {
+      setText('ba-iwdg-timeout', '—'); setText('ba-iwdg-remain', '—');
+      setText('ba-iwdg-cnt', '0 / 0'); setText('ba-iwdg-cause', '上电');
+    } else {
+      setText('ba-iwdg-timeout', wi.timeoutMs.toFixed(0) + ' ms');
+      setText('ba-iwdg-remain', wi.started ? wi.remainingMs.toFixed(0) + ' ms' : '—');
+      setText('ba-iwdg-cnt', wi.reloads + ' / ' + wi.resets);
+      setText('ba-iwdg-cause', causeText(wi.lastCause));
+      var bar = $('ba-iwdg-bar');
+      if (bar) {
+        var ratio = wi.started && wi.timeoutMs ? wi.remainingMs / wi.timeoutMs : 0;
+        ratio = Math.max(0, Math.min(1, ratio));
+        bar.style.width = (ratio * 100).toFixed(1) + '%';
+        bar.classList.toggle('is-warn', wi.started && ratio < 0.35);
+      }
+      var feed = $('ba-iwdg-feed');
+      if (feed) feed.disabled = !wi.started;
+    }
+    if (!rtc) {
+      setText('ba-irtc-tag', '未选时钟'); setText('ba-irtc-src', '—'); setText('ba-irtc-cnt', '0');
+      setText('ba-irtc-alr', '0'); setText('ba-irtc-sec', '0 s / 0');
+    } else {
+      var rt = $('ba-irtc-tag');
+      if (rt) { rt.textContent = rtc.enabled ? '运行中' : '未选时钟'; rt.classList.toggle('on', !!rtc.enabled); }
+      setText('ba-irtc-src', rtc.enabled ? rtc.source : '未选时钟');
+      setText('ba-irtc-cnt', String(rtc.cnt));
+      setText('ba-irtc-alr', String(rtc.alr));
+      setText('ba-irtc-sec', rtc.seconds + ' s / ' + rtc.alarms);
+      var flags = [['ba-irtc-secf', 'SECF', rtc.secf], ['ba-irtc-alrf', 'ALRF', rtc.alrf], ['ba-irtc-owf', 'OWF', rtc.owf]];
+      for (var i = 0; i < flags.length; i++) {
+        var fe = $(flags[i][0]);
+        if (!fe) continue;
+        fe.textContent = flags[i][1] + ' ' + (flags[i][2] ? '1' : '0');
+        fe.classList.toggle('on', !!flags[i][2]);
+      }
+    }
+    if (!fl) {
+      setText('ba-flash-locked', '已锁定'); setText('ba-flash-boot', '— / —'); setText('ba-flash-ops', '0 / 0');
+      setText('ba-flash-word', 'FF FF FF FF'); setText('ba-flash-nonff', '已写 0 B'); setText('ba-flash-last', '擦除态');
+    } else {
+      var lk = $('ba-flash-locked');
+      if (lk) lk.textContent = fl.locked ? '已锁定' : '已解锁';
+      var bytes = fl.dataFirst || [];
+      setText('ba-flash-word', (bytes[0] | 0).toString(16).toUpperCase().padStart(2, '0') + ' '
+        + (bytes[1] | 0).toString(16).toUpperCase().padStart(2, '0') + ' '
+        + (bytes[2] | 0).toString(16).toUpperCase().padStart(2, '0') + ' '
+        + (bytes[3] | 0).toString(16).toUpperCase().padStart(2, '0'));
+      if (fl.dataNonFF === 0) {
+        setText('ba-flash-boot', '— / —');
+      } else {
+        var count = (bytes[0] || 0) | ((bytes[1] || 0) << 8);
+        var magic = ((bytes[2] || 0) | ((bytes[3] || 0) << 8)).toString(16).toUpperCase().padStart(4, '0');
+        setText('ba-flash-boot', '#' + count + ' / 0x' + magic);
+      }
+      setText('ba-flash-ops', fl.programs + ' / ' + fl.erases);
+      setText('ba-flash-nonff', '已写 ' + fl.dataNonFF + ' B');
+      setText('ba-flash-last', fl.lastOp || '擦除态');
+    }
+    var sysTag = $('ba-iwdg-tag');
+    if (sysTag) {
+      var sysTxt = '未启动';
+      var sysOn = false;
+      if (wi && wi.started) { sysTxt = '运行中'; sysOn = true; }
+      else if (rtc && rtc.enabled) { sysTxt = 'RTC 运行中'; sysOn = true; }
+      else if (fl && fl.dataNonFF > 0) { sysTxt = 'Flash 已保存'; sysOn = true; }
+      sysTag.textContent = sysTxt;
+      sysTag.classList.toggle('on', sysOn);
+    }
   }
 
   /* 按键状态一律从内核读，点击区只是把手势转成 press/release */
@@ -27353,6 +29023,50 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     '注入': 'Inject',
     '三路串口支持发送与接收；TX / RX 分开计数，RX 可注入字节，日志按端口前缀显示。': 'All three USARTs support TX and RX; TX/RX counted separately, RX accepts injected bytes, log prefixed per port.',
     '定时器 TIM2 / 3 / 4': 'Timers TIM2 / 3 / 4',
+    'TIM1 互补 PWM': 'TIM1 Complementary PWM',
+    'IWDG 看门狗': 'IWDG Watchdog',
+    '内部 RTC 闹钟': 'Internal RTC Alarm',
+    'Flash 数据页': 'Flash Data Page',
+    'TIM1 · 互补 PWM / 死区 / 刹车': 'TIM1 · Complementary PWM / Dead-time / Break',
+    '刹车': 'Break',
+    '释放刹车': 'Release Break',
+    '主输出 MOE': 'Main output MOE',
+    '重映射': 'Remap',
+    '刹车输入 BKIN': 'Break input BKIN',
+    '关断': 'Off',
+    '使能': 'On',
+    '释放': 'Released',
+    '有效': 'Active',
+    '无': 'None',
+    '无 · 默认引脚': 'None · default pins',
+    '部分重映射': 'Partial remap',
+    '完全（不支持）': 'Full (unsupported)',
+    '主': 'Main',
+    '互补': 'Comp',
+    '部分重映射：主输出 CH1~3 → PA8~PA10，互补 CH1N~3N → PA7 / PB0 / PB1，BKIN = PA6（低有效）。占空比、死区与 MOE 实时反映寄存器状态；点「刹车」拉低 BKIN，AOE 在下一个更新事件自动恢复输出。': 'Partial remap: main outputs CH1~3 → PA8~PA10, complementary CH1N~3N → PA7 / PB0 / PB1, BKIN = PA6 (active low). Duty, dead-time and MOE reflect live registers; click "Break" to pull BKIN low, and AOE restores outputs on the next update event.',
+    '系统外设 · IWDG / 内部 RTC / 内部 Flash': 'System Peripherals · IWDG / Internal RTC / Internal Flash',
+    'IWDG 独立看门狗': 'IWDG Watchdog',
+    '超时': 'Timeout',
+    '剩余': 'Remaining',
+    '喂狗 / 复位': 'Reloads / Resets',
+    '最近复位': 'Last reset',
+    '上电': 'Power-on',
+    '喂狗': 'Reload',
+    'LSI 40 kHz；IWDG 示例按住 PA0 停止喂狗，约 150 ms 后复位。': 'LSI 40 kHz; in the IWDG example hold PA0 to stop reloading and reset after about 150 ms.',
+    '内部 RTC · 秒/闹钟': 'Internal RTC · Seconds / Alarm',
+    '未选时钟': 'No clock',
+    '时钟': 'Clock',
+    '秒计数': 'Seconds cnt',
+    '闹钟值': 'Alarm',
+    '已走 / 命中': 'Elapsed / Hits',
+    'BDCR 选 LSE / LSI / HSE÷128；CRL.CNF=1 写预分频、计数与闹钟。': 'BDCR selects LSE / LSI / HSE÷128; set CRL.CNF=1 to write prescaler, counter and alarm.',
+    '内部 Flash 数据页': 'Internal Flash Data Page',
+    '上电计数 / 魔数': 'Boot count / Magic',
+    '编程 / 擦除': 'Programs / Erases',
+    '首字（hex）': 'First word (hex)',
+    '已锁定': 'Locked',
+    '已解锁': 'Unlocked',
+    '末页 1 KB 保留作掉电保存区；复位或重新装载示例后内容保留。': 'The last 1 KB page is reserved for power-loss storage; contents survive reset or demo reload.',
     '频率': 'Freq',
     '更新': 'Updates',
     '不支持': 'Unsupported',
@@ -40755,6 +42469,27 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     }
     var rtcSync = $('ba-rtc-sync');
     if (rtcSync) rtcSync.onclick = armBoardRtcSync;
+    var tim1Brk = $('ba-tim1-break');
+    if (tim1Brk) tim1Brk.onclick = function () {
+      if (!armBoard.vm || !armBoard.vm.tim1Info) return;
+      var info = armBoard.vm.tim1Info();
+      if (!info.bke) return;
+      armBoard.vm.setTim1Break(!info.breakActive);
+      armBoardRender();
+    };
+    var iwdgFeed = $('ba-iwdg-feed');
+    if (iwdgFeed) iwdgFeed.onclick = function () {
+      if (!armBoard.vm || !armBoard.vm.iwdgFeed) return;
+      armBoard.vm.iwdgFeed();
+      armBoardRender();
+    };
+    var flashClear = $('ba-flash-clear');
+    if (flashClear) flashClear.onclick = function () {
+      if (!armBoard.vm || !armBoard.vm.flashClearDataPage) return;
+      armBoard.vm.flashClearDataPage();
+      armBoardRender();
+      log('已清空内部 Flash 数据页 0x0800FC00：1 KB 恢复为 0xFF。');
+    };
     var tempRange = $('ba-sensor-temp');
     var humRange = $('ba-sensor-hum');
     if (tempRange) tempRange.oninput = armBoardSensorInput;
@@ -41001,6 +42736,18 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     } else if (name === 'ds18b20') {
       pkg = window.STM32DEMO.buildDs18b20();
       armBoard.hint = '示例：PC14 1-Wire 复位 + 0xCC/0x44 转换，再复位读 DS18B20 9 字节暂存器到 0x20000000。';
+    } else if (name === 'tim1') {
+      pkg = window.STM32DEMO.buildTim1();
+      armBoard.hint = '示例：TIM1 部分重映射互补 PWM（1 kHz，CH1~CH3 60% / 40% / 20%，死区约 1.39 µs）；点「刹车」拉低 BKIN。';
+    } else if (name === 'iwdg') {
+      pkg = window.STM32DEMO.buildIwdg();
+      armBoard.hint = '示例：IWDG 约 150 ms 超时；主循环每约 10 ms 喂狗一次，按住 PA0 停止喂狗后触发看门狗复位。';
+    } else if (name === 'rtcalarm') {
+      pkg = window.STM32DEMO.buildRtcAlarm();
+      armBoard.hint = '示例：内部 RTC 选 LSE 32.768 kHz、1 Hz 计数；打开秒中断与闹钟（ALR=1），每秒进 RTC 中断并翻转 PC13。';
+    } else if (name === 'flasheeprom') {
+      pkg = window.STM32DEMO.buildFlashEeprom();
+      armBoard.hint = '示例：内部 Flash 末页 0x0800FC00 保存上电计数与魔数 0xA55A；复位或重新运行后计数递增。';
     } else {
       name = 'blink';
       pkg = window.STM32DEMO.buildBlink();

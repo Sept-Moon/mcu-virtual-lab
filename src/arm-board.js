@@ -348,6 +348,8 @@
       for (var r0 = 0; r0 < rows0.length; r0++) rows0[r0].classList.remove('on');
       paintEe(null);
       renderTimers(null);
+      renderTim1(null);
+      renderSys(null);
       renderBoardDevices(null);
       return;
     }
@@ -406,6 +408,8 @@
     if (udot) udot.className = 'ba-dot' + (portsOn ? ' on' : '');
     setText('ba-uart-tag', portsOn ? portsOn + ' 路使能' : '未使能');
     renderTimers(vm);
+    renderTim1(vm);
+    renderSys(vm);
     renderBoardDevices(vm);
   }
 
@@ -617,6 +621,168 @@
     var dot = $('ba-tim-dot');
     if (dot) dot.className = 'ba-dot' + (running ? ' on' : '');
     setText('ba-tim-tag', running ? running + ' 路运行' : '未使能');
+  }
+
+  function fmtFreqText(f) {
+    if (!f) return '—';
+    return f >= 1000 ? (f / 1000).toFixed(2).replace(/\.?0+$/, '') + ' kHz' : f.toFixed(1) + ' Hz';
+  }
+
+  /* TIM1 高级定时器卡片：频率/死区/MOE/刹车 + 三路主输出与互补输出 */
+  function renderTim1(vm) {
+    var info = vm && vm.tim1Info ? vm.tim1Info() : null;
+    var btn = $('ba-tim1-break');
+    if (!info) {
+      var dot0 = $('ba-tim1-dot'); if (dot0) dot0.className = 'ba-dot';
+      var tag0 = $('ba-tim1-tag'); if (tag0) { tag0.textContent = '未使能'; tag0.classList.remove('on'); }
+      setText('ba-tim1-freq', '—'); setText('ba-tim1-up', '0'); setText('ba-tim1-dead', '—');
+      setText('ba-tim1-moe', '关断'); setText('ba-tim1-remap', '无'); setText('ba-tim1-brk', '释放');
+      for (var j = 0; j < 3; j++) {
+        setText('ba-t1-mp' + j, '—'); setText('ba-t1-md' + j, '—');
+        setText('ba-t1-np' + j, '—'); setText('ba-t1-nd' + j, '—');
+        var c0 = $('ba-t1-c' + j); if (c0) { c0.classList.remove('is-off'); }
+      }
+      if (btn) { btn.setAttribute('aria-pressed', 'false'); btn.textContent = '刹车'; }
+      return;
+    }
+    var dot = $('ba-tim1-dot');
+    if (dot) dot.className = 'ba-dot' + (info.running ? ' on' : '');
+    var tag = $('ba-tim1-tag');
+    if (tag) {
+      tag.textContent = !info.clock ? '未使能' : (!info.supported ? '不支持' : (info.running ? '运行中' : '已暂停'));
+      tag.classList.toggle('on', !!info.running);
+    }
+    setText('ba-tim1-freq', info.running ? fmtFreqText(info.freq) : '—');
+    setText('ba-tim1-up', String(info.updates));
+    setText('ba-tim1-dead', info.deadTicks ? info.deadTicks + ' 拍 · ' + info.deadUs.toFixed(2) + ' µs' : '0 拍');
+    var moeEl = $('ba-tim1-moe');
+    var outOff = !info.moe || info.breakActive;
+    setText('ba-tim1-moe', outOff ? (info.breakActive ? '刹车关断' : '关断') : '使能');
+    if (moeEl) moeEl.classList.toggle('is-warn', outOff);
+    setText('ba-tim1-remap', info.remap === 0 ? '无 · 默认引脚' : (info.remap === 1 ? '部分重映射' : '完全（不支持）'));
+    var brkEl = $('ba-tim1-brk');
+    setText('ba-tim1-brk', info.breakActive ? '有效' : '释放');
+    if (brkEl) brkEl.classList.toggle('is-warn', !!info.breakActive);
+    if (btn) {
+      btn.setAttribute('aria-pressed', info.breakActive ? 'true' : 'false');
+      btn.textContent = info.breakActive ? '释放刹车' : '刹车';
+      btn.disabled = !info.bke;
+      btn.title = info.bke ? '拉低 BKIN（' + info.pins.bkin + '）触发刹车' : '当前固件未设置 BDTR.BKE，刹车输入未开启';
+    }
+    for (var i = 0; i < 3; i++) {
+      var ch = info.channels[i];
+      var comp = ch.comp;
+      var active = !!(info.moe && !info.breakActive && info.running);
+      var mainP = 'P' + ch.port + ch.pin;
+      var compP = comp && comp.port !== '-' ? 'P' + comp.port + comp.pin : '—';
+      setText('ba-t1-mp' + i, mainP);
+      setText('ba-t1-np' + i, compP);
+      var duty = ch.duty >= 0 ? Math.round(ch.duty * 100) : null;
+      var mainTxt = '—';
+      if (active && ch.enabled) {
+        if (!ch.driven) mainTxt = '未驱动';
+        else mainTxt = duty !== null ? duty + '%' : (ch.level ? '高' : '低');
+      }
+      var compTxt = '—';
+      if (active && comp && comp.enabled) {
+        if (!comp.driven) compTxt = '未驱动';
+        else compTxt = duty !== null ? (100 - duty) + '%' : (comp.level ? '高' : '低');
+      }
+      setText('ba-t1-md' + i, mainTxt);
+      setText('ba-t1-nd' + i, compTxt);
+      var cell = $('ba-t1-c' + i);
+      if (cell) {
+        cell.classList.toggle('is-off', !(active && ch.enabled));
+        var m = cell.querySelector('.main');
+        var cm = cell.querySelector('.comp');
+        if (m) m.classList.toggle('on', !!(ch.driven && active));
+        if (cm) cm.classList.toggle('on', !!(comp && comp.driven && active));
+      }
+    }
+  }
+
+  function causeText(c) {
+    if (c === 'iwdg') return 'IWDG';
+    if (c === 'software') return '软件';
+    return '上电';
+  }
+
+  /* 系统外设卡片：IWDG / 内部 RTC / 内部 Flash 数据页 */
+  function renderSys(vm) {
+    var wi = vm && vm.iwdgInfo ? vm.iwdgInfo() : null;
+    var rtc = vm && vm.rtcPeriphInfo ? vm.rtcPeriphInfo() : null;
+    var fl = vm && vm.flashInfo ? vm.flashInfo() : null;
+    var sysDot = $('ba-sys-dot');
+    if (sysDot) sysDot.className = 'ba-dot' + ((wi && wi.started) || (rtc && rtc.enabled) || (fl && !fl.locked) ? ' on' : '');
+
+    if (!wi) {
+      setText('ba-iwdg-timeout', '—'); setText('ba-iwdg-remain', '—');
+      setText('ba-iwdg-cnt', '0 / 0'); setText('ba-iwdg-cause', '上电');
+    } else {
+      setText('ba-iwdg-timeout', wi.timeoutMs.toFixed(0) + ' ms');
+      setText('ba-iwdg-remain', wi.started ? wi.remainingMs.toFixed(0) + ' ms' : '—');
+      setText('ba-iwdg-cnt', wi.reloads + ' / ' + wi.resets);
+      setText('ba-iwdg-cause', causeText(wi.lastCause));
+      var bar = $('ba-iwdg-bar');
+      if (bar) {
+        var ratio = wi.started && wi.timeoutMs ? wi.remainingMs / wi.timeoutMs : 0;
+        ratio = Math.max(0, Math.min(1, ratio));
+        bar.style.width = (ratio * 100).toFixed(1) + '%';
+        bar.classList.toggle('is-warn', wi.started && ratio < 0.35);
+      }
+      var feed = $('ba-iwdg-feed');
+      if (feed) feed.disabled = !wi.started;
+    }
+    if (!rtc) {
+      setText('ba-irtc-tag', '未选时钟'); setText('ba-irtc-src', '—'); setText('ba-irtc-cnt', '0');
+      setText('ba-irtc-alr', '0'); setText('ba-irtc-sec', '0 s / 0');
+    } else {
+      var rt = $('ba-irtc-tag');
+      if (rt) { rt.textContent = rtc.enabled ? '运行中' : '未选时钟'; rt.classList.toggle('on', !!rtc.enabled); }
+      setText('ba-irtc-src', rtc.enabled ? rtc.source : '未选时钟');
+      setText('ba-irtc-cnt', String(rtc.cnt));
+      setText('ba-irtc-alr', String(rtc.alr));
+      setText('ba-irtc-sec', rtc.seconds + ' s / ' + rtc.alarms);
+      var flags = [['ba-irtc-secf', 'SECF', rtc.secf], ['ba-irtc-alrf', 'ALRF', rtc.alrf], ['ba-irtc-owf', 'OWF', rtc.owf]];
+      for (var i = 0; i < flags.length; i++) {
+        var fe = $(flags[i][0]);
+        if (!fe) continue;
+        fe.textContent = flags[i][1] + ' ' + (flags[i][2] ? '1' : '0');
+        fe.classList.toggle('on', !!flags[i][2]);
+      }
+    }
+    if (!fl) {
+      setText('ba-flash-locked', '已锁定'); setText('ba-flash-boot', '— / —'); setText('ba-flash-ops', '0 / 0');
+      setText('ba-flash-word', 'FF FF FF FF'); setText('ba-flash-nonff', '已写 0 B'); setText('ba-flash-last', '擦除态');
+    } else {
+      var lk = $('ba-flash-locked');
+      if (lk) lk.textContent = fl.locked ? '已锁定' : '已解锁';
+      var bytes = fl.dataFirst || [];
+      setText('ba-flash-word', (bytes[0] | 0).toString(16).toUpperCase().padStart(2, '0') + ' '
+        + (bytes[1] | 0).toString(16).toUpperCase().padStart(2, '0') + ' '
+        + (bytes[2] | 0).toString(16).toUpperCase().padStart(2, '0') + ' '
+        + (bytes[3] | 0).toString(16).toUpperCase().padStart(2, '0'));
+      if (fl.dataNonFF === 0) {
+        setText('ba-flash-boot', '— / —');
+      } else {
+        var count = (bytes[0] || 0) | ((bytes[1] || 0) << 8);
+        var magic = ((bytes[2] || 0) | ((bytes[3] || 0) << 8)).toString(16).toUpperCase().padStart(4, '0');
+        setText('ba-flash-boot', '#' + count + ' / 0x' + magic);
+      }
+      setText('ba-flash-ops', fl.programs + ' / ' + fl.erases);
+      setText('ba-flash-nonff', '已写 ' + fl.dataNonFF + ' B');
+      setText('ba-flash-last', fl.lastOp || '擦除态');
+    }
+    var sysTag = $('ba-iwdg-tag');
+    if (sysTag) {
+      var sysTxt = '未启动';
+      var sysOn = false;
+      if (wi && wi.started) { sysTxt = '运行中'; sysOn = true; }
+      else if (rtc && rtc.enabled) { sysTxt = 'RTC 运行中'; sysOn = true; }
+      else if (fl && fl.dataNonFF > 0) { sysTxt = 'Flash 已保存'; sysOn = true; }
+      sysTag.textContent = sysTxt;
+      sysTag.classList.toggle('on', sysOn);
+    }
   }
 
   /* 按键状态一律从内核读，点击区只是把手势转成 press/release */

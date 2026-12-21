@@ -1205,6 +1205,10 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
           <button type="button" data-ba-demo="rtc">RTC 时钟</button>
           <button type="button" data-ba-demo="dht">DHT11 温湿度</button>
           <button type="button" data-ba-demo="ds18b20">DS18B20 温度</button>
+          <button type="button" data-ba-demo="tim1">TIM1 互补 PWM</button>
+          <button type="button" data-ba-demo="iwdg">IWDG 看门狗</button>
+          <button type="button" data-ba-demo="rtcalarm">内部 RTC 闹钟</button>
+          <button type="button" data-ba-demo="flasheeprom">Flash 数据页</button>
         </div>
         <div class="ba-periph">
           <section class="ba-card" aria-label="I2C1 与 AT24C02">
@@ -1349,6 +1353,87 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                   <span id="ba-t4-c2"><b>CH3</b><i id="ba-t4-p2">PB8</i><em id="ba-t4-d2">—</em></span>
                   <span id="ba-t4-c3"><b>CH4</b><i id="ba-t4-p3">PB9</i><em id="ba-t4-d3">—</em></span>
                 </div>
+              </div>
+            </div>
+          </section>
+          <section class="ba-card ba-card-wide" aria-label="TIM1 高级定时器">
+            <div class="ba-card-h">
+              <span class="ba-card-t"><i class="ba-dot" id="ba-tim1-dot"></i>TIM1 · 互补 PWM / 死区 / 刹车</span>
+              <div class="ba-disp-tools">
+                <button type="button" id="ba-tim1-break" class="ba-mini-btn danger" aria-pressed="false">刹车</button>
+                <span class="ba-chip-tag" id="ba-tim1-tag">未使能</span>
+              </div>
+            </div>
+            <div class="ba-tim1-meta">
+              <span><i>频率</i><b id="ba-tim1-freq">—</b></span>
+              <span><i>更新</i><b id="ba-tim1-up">0</b></span>
+              <span><i>死区</i><b id="ba-tim1-dead">—</b></span>
+              <span><i>主输出 MOE</i><b id="ba-tim1-moe">关断</b></span>
+              <span><i>重映射</i><b id="ba-tim1-remap">无</b></span>
+              <span><i>刹车输入 BKIN</i><b id="ba-tim1-brk">释放</b></span>
+            </div>
+            <div class="ba-tim1-chs">
+              <div class="ba-tim1-ch" id="ba-t1-c0">
+                <b>CH1</b><span class="main"><i>主</i><em id="ba-t1-mp0">PA8</em><u id="ba-t1-md0">—</u></span>
+                <span class="comp"><i>互补</i><em id="ba-t1-np0">PA7</em><u id="ba-t1-nd0">—</u></span>
+              </div>
+              <div class="ba-tim1-ch" id="ba-t1-c1">
+                <b>CH2</b><span class="main"><i>主</i><em id="ba-t1-mp1">PA9</em><u id="ba-t1-md1">—</u></span>
+                <span class="comp"><i>互补</i><em id="ba-t1-np1">PB0</em><u id="ba-t1-nd1">—</u></span>
+              </div>
+              <div class="ba-tim1-ch" id="ba-t1-c2">
+                <b>CH3</b><span class="main"><i>主</i><em id="ba-t1-mp2">PA10</em><u id="ba-t1-md2">—</u></span>
+                <span class="comp"><i>互补</i><em id="ba-t1-np2">PB1</em><u id="ba-t1-nd2">—</u></span>
+              </div>
+            </div>
+            <p class="ba-rtc-note" id="ba-tim1-note">部分重映射：主输出 CH1~3 → PA8~PA10，互补 CH1N~3N → PA7 / PB0 / PB1，BKIN = PA6（低有效）。占空比、死区与 MOE 实时反映寄存器状态；点「刹车」拉低 BKIN，AOE 在下一个更新事件自动恢复输出。</p>
+          </section>
+          <section class="ba-card ba-card-wide" aria-label="IWDG、内部 RTC 与内部 Flash">
+            <div class="ba-card-h">
+              <span class="ba-card-t"><i class="ba-dot" id="ba-sys-dot"></i>系统外设 · IWDG / 内部 RTC / 内部 Flash</span>
+              <span class="ba-chip-tag" id="ba-iwdg-tag">未启动</span>
+            </div>
+            <div class="ba-sys-row">
+              <div class="ba-sys-cell">
+                <div class="ba-sys-h"><b>IWDG 独立看门狗</b><button type="button" id="ba-iwdg-feed" class="ba-mini-btn">喂狗</button></div>
+                <div class="ba-sys-meta">
+                  <span><i>超时</i><b id="ba-iwdg-timeout">—</b></span>
+                  <span><i>剩余</i><b id="ba-iwdg-remain">—</b></span>
+                  <span><i>喂狗 / 复位</i><b id="ba-iwdg-cnt">0 / 0</b></span>
+                  <span><i>最近复位</i><b id="ba-iwdg-cause">上电</b></span>
+                </div>
+                <div class="ba-bar"><i id="ba-iwdg-bar"></i></div>
+                <p class="ba-sys-note">LSI 40 kHz；IWDG 示例按住 PA0 停止喂狗，约 150 ms 后复位。</p>
+              </div>
+              <div class="ba-sys-cell">
+                <div class="ba-sys-h"><b>内部 RTC · 秒/闹钟</b><span class="ba-chip-tag" id="ba-irtc-tag">未选时钟</span></div>
+                <div class="ba-sys-meta">
+                  <span><i>时钟</i><b id="ba-irtc-src">—</b></span>
+                  <span><i>秒计数</i><b id="ba-irtc-cnt">0</b></span>
+                  <span><i>闹钟值</i><b id="ba-irtc-alr">0</b></span>
+                  <span><i>已走 / 命中</i><b id="ba-irtc-sec">0 s / 0</b></span>
+                </div>
+                <div class="ba-flags">
+                  <span id="ba-irtc-secf">SECF 0</span>
+                  <span id="ba-irtc-alrf">ALRF 0</span>
+                  <span id="ba-irtc-owf">OWF 0</span>
+                </div>
+                <p class="ba-sys-note">BDCR 选 LSE / LSI / HSE÷128；CRL.CNF=1 写预分频、计数与闹钟。</p>
+              </div>
+              <div class="ba-sys-cell">
+                <div class="ba-sys-h"><b>内部 Flash 数据页</b><button type="button" id="ba-flash-clear" class="ba-mini-btn">清空</button></div>
+                <div class="ba-sys-meta">
+                  <span><i>地址</i><b>0x0800FC00</b></span>
+                  <span><i>上电计数 / 魔数</i><b id="ba-flash-boot">— / —</b></span>
+                  <span><i>编程 / 擦除</i><b id="ba-flash-ops">0 / 0</b></span>
+                  <span><i>首字（hex）</i><b id="ba-flash-word">FF FF FF FF</b></span>
+                </div>
+                <div class="ba-flash-meta">
+                  <span id="ba-flash-locked">已锁定</span>
+                  <span id="ba-flash-nonff">已写 0 B</span>
+                  <span id="ba-flash-last">擦除态</span>
+                </div>
+                <p class="ba-sys-note">末页 1 KB 保留作掉电保存区；复位或重新装载示例后内容保留。</p>
               </div>
             </div>
           </section>
