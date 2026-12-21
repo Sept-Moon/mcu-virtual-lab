@@ -569,6 +569,73 @@ async function overlays(page) {
     '点「同步本机时间」把 RTC 校到当前时间', JSON.stringify(syncUi));
   ok(syncRes && syncRes.time !== undefined, '校时后卡片立即刷新', JSON.stringify(syncRes));
 
+  /* 7.13 板载传感器：滑杆调温湿度、DHT11 40 位读取、DS18B20 9 字节暂存器 */
+  await page.evaluate(() => {
+    const tr = document.getElementById('ba-sensor-temp');
+    const hr = document.getElementById('ba-sensor-hum');
+    tr.value = '26'; tr.dispatchEvent(new Event('input', { bubbles: true }));
+    hr.value = '68'; hr.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await sleep(200);
+  const sensorSet = await page.evaluate(() => ({
+    dsTemp: document.getElementById('ba-ds-temp').textContent,
+    dhtVal: document.getElementById('ba-dht-val').textContent,
+    tempVal: document.getElementById('ba-sensor-temp-val').textContent,
+    humVal: document.getElementById('ba-sensor-hum-val').textContent,
+    dsPart: document.getElementById('ba-ds-part').textContent,
+    dhtPart: document.getElementById('ba-dht-part').textContent,
+    dotOn: document.getElementById('ba-sensor-dot').classList.contains('on')
+  }));
+  ok(sensorSet.dsTemp === '26.0 °C' && sensorSet.dhtVal === '26 °C · 68 %RH' &&
+    sensorSet.tempVal === '26 °C' && sensorSet.humVal === '68 %',
+    '温湿度滑杆联动：26 °C / 68 %RH', JSON.stringify(sensorSet).slice(0, 180));
+  ok(sensorSet.dsPart === '26 °C' && sensorSet.dhtPart === '26 °C · 68 %' && sensorSet.dotOn,
+    '状态条同步 DS18B20 / DHT11 环境读数', JSON.stringify([sensorSet.dsPart, sensorSet.dhtPart]));
+
+  await page.evaluate(() => document.querySelector('[data-ba-demo="dht"]').click());
+  await sleep(1600);
+  const dhtUi = await page.evaluate(() => ({
+    count: document.getElementById('ba-dht-count').textContent,
+    dsCount: document.getElementById('ba-ds-count').textContent,
+    tag: document.getElementById('ba-sensor-tag').textContent,
+    dhtVal: document.getElementById('ba-dht-val').textContent,
+    log: document.getElementById('ba-log').textContent
+  }));
+  ok(dhtUi.count === '读取 1 次 · 最近 44 00 1A 00 5E',
+    'DHT11 示例读 5 字节：68% / 26°C / 校验和 5E', dhtUi.count);
+  ok(dhtUi.dhtVal === '26 °C · 68 %RH' && dhtUi.tag === '已就绪' && /DHT11/.test(dhtUi.log),
+    'DHT11 读完后卡片保持 26 °C · 68 %RH 并回到已就绪', dhtUi.tag + ' / ' + dhtUi.dhtVal);
+
+  await page.evaluate(() => document.querySelector('#ba-pins [data-pin="C15"]').click());
+  await sleep(120);
+  const c15Detail = await page.evaluate(() => document.getElementById('ba-detail').textContent);
+  ok(/DHT11_DATA/.test(c15Detail), '点 PC15 显示 DHT11_DATA', c15Detail);
+
+  await page.evaluate(() => {
+    const tr = document.getElementById('ba-sensor-temp');
+    tr.value = '31'; tr.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await sleep(150);
+  await page.evaluate(() => document.querySelector('[data-ba-demo="ds18b20"]').click());
+  await sleep(1800);
+  const dsUi = await page.evaluate(() => ({
+    dsTemp: document.getElementById('ba-ds-temp').textContent,
+    dhtVal: document.getElementById('ba-dht-val').textContent,
+    count: document.getElementById('ba-ds-count').textContent,
+    tag: document.getElementById('ba-sensor-tag').textContent,
+    part: document.getElementById('ba-ds-part').textContent,
+    log: document.getElementById('ba-log').textContent
+  }));
+  ok(dsUi.dsTemp === '31.0 °C' && dsUi.dhtVal === '31 °C · 68 %RH' && dsUi.part === '31 °C',
+    '改温到 31 °C 后两个传感器读数同步', dsUi.dsTemp + ' / ' + dsUi.dhtVal);
+  ok(dsUi.count === '复位 2 · 转换 1 · 读取 1' && dsUi.tag === '已就绪' && /DS18B20/.test(dsUi.log),
+    'DS18B20 示例完成 2 次复位、1 次转换、读 1 次暂存器', dsUi.count);
+
+  await page.evaluate(() => document.querySelector('#ba-pins [data-pin="C14"]').click());
+  await sleep(120);
+  const c14Detail = await page.evaluate(() => document.getElementById('ba-detail').textContent);
+  ok(/DS18B20_DQ/.test(c14Detail), '点 PC14 显示 DS18B20_DQ', c14Detail);
+
   /* 8. 从自绘菜单切回 8051：板子整块还原，也不弹东西 */
   await switchChipByMenu(page, 'stc15f2k60s2');
   s = await page.evaluate(() => ({

@@ -1392,7 +1392,7 @@ window.addEventListener('message', function (e) {
   </div>
   <div class="head-right">
     <span class="head-note">电阻电容电感 · 二极管三极管 · 电路定理</span>
-    <span class="build-tag" id="build-tag">构建 12-21 14:16</span>
+    <span class="build-tag" id="build-tag">构建 12-21 14:37</span>
   </div>
 </header>
 
@@ -17066,6 +17066,14 @@ window.addEventListener('message', function (e) {
     '数码管 + 蜂鸣': '7-seg + Buzzer',
     '8×8 点阵': '8×8 Matrix',
     'RTC 时钟': 'RTC Clock',
+    'DHT11 温湿度': 'DHT11 Temp/Humidity',
+    '板载传感器 · 温湿度': 'On-board Sensors · Temp/Humidity',
+    '读取中': 'Reading',
+    'DS18B20 · 1-Wire 温度（PC14）': 'DS18B20 · 1-Wire Temp (PC14)',
+    'DHT11 · 单总线温湿度（PC15）': 'DHT11 · 1-Wire Temp/Humidity (PC15)',
+    '环境温度': 'Ambient temp',
+    '环境湿度': 'Ambient humidity',
+    '两个传感器共用环境温度；拖动滑杆改变温湿度后运行对应示例即可读取新的温度/湿度数据。引脚详情标 PC14=DS18B20_DQ、PC15=DHT11_DATA。': 'Both sensors share the ambient temperature; drag the sliders and run the matching example to read the new values. Pin details show PC14=DS18B20_DQ and PC15=DHT11_DATA.',
     '板载显示 · 蜂鸣器': 'On-board Display · Buzzer',
     '8 位七段数码管': '8-digit 7-seg display',
     '8×8 点阵屏': '8×8 LED matrix',
@@ -17451,6 +17459,8 @@ window.addEventListener('message', function (e) {
     [/^收 (\d+) B$/, 'RX $1 B'],
     [/^鸣响$/, 'Beeping'],
     [/^鸣响 (.+)$/, 'Beeping $1'],
+    [/^复位 (\d+) · 转换 (\d+) · 读取 (\d+)$/, 'RST $1 · Conv $2 · Read $3'],
+    [/^读取 (\d+) 次 · 最近 (.+)$/, 'Read $1 · last $2'],
     [/^行 (\d+)，列 (\d+)$/, 'Ln $1, Col $2'],
     [/^(\d+) 条语句$/, '$1 statements'],
     [/^(\d+) 讲$/, '$1 lessons'],

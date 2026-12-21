@@ -321,6 +321,45 @@ function withVectors(reset, handler15) {
   ok(rtcV.rtcInfo().reads === 3 && rtcV.i2cInfo().reads === 3 && rtcV.i2cInfo().nacks === 0 &&
     rtcV.i2cInfo().speedHz === 100000, 'RTC 示例在 100 kHz I2C 上连续读 3 字节、0 NACK');
 
+  /* DHT11 示例：PC15 起始 20ms + 读 40 位到 SRAM，校验和写 0x20000014 */
+  const dhtV = new STM32F103();
+  dhtV.setSensorTemp(26);
+  dhtV.setSensorHumidity(65);
+  dhtV.load(demo.buildDht().flash);
+  dhtV.run(1000000);
+  const dhtWords = [0, 4, 8, 12, 16, 20].map(function (o) { return dhtV.cpu.read32(0x20000000 + o); });
+  ok(dhtV.cpu.error === null && dhtV.board.faults.length === 0, 'DHT11 示例固件执行无错误、无告警');
+  ok(dhtWords.join(',') === '65,0,26,0,91,1', 'DHT11 示例读出 65% / 26°C，校验和 91 通过（标志 1），实际 ' + dhtWords.join(','));
+  ok(dhtV.sensorInfo().dht11.reads === 1 && dhtV.sensorInfo().dht11.lastBytes.join(',') === '65,0,26,0,91',
+    'DHT11 内核只响应 1 次并记录 5 字节快照');
+
+  /* DS18B20 示例：复位 + 0xCC/0x44 + 0xCC/0xBE，读 9 字节暂存器到 SRAM */
+  const dsV = new STM32F103();
+  dsV.setSensorTemp(31);
+  dsV.load(demo.buildDs18b20().flash);
+  dsV.run(1200000);
+  const dsWords = [];
+  for (let oi = 0; oi < 9; oi++) dsWords.push(dsV.cpu.read32(0x20000000 + oi * 4));
+  function crc8Ref(arr) {
+    let crc = 0;
+    for (let bi = 0; bi < arr.length; bi++) {
+      let b = arr[bi] & 0xFF;
+      for (let k = 0; k < 8; k++) {
+        const mix = (crc ^ b) & 1;
+        crc = (crc >> 1) ^ (mix ? 0x8C : 0);
+        b >>= 1;
+      }
+    }
+    return crc & 0xFF;
+  }
+  const dsRef = [0xF0, 0x01, 0x4B, 0x46, 0x7F, 0xFF, 0x0C, 0x10];
+  dsRef.push(crc8Ref(dsRef));
+  ok(dsV.cpu.error === null && dsV.board.faults.length === 0, 'DS18B20 示例固件执行无错误、无告警');
+  ok(dsWords.join(',') === dsRef.join(','), 'DS18B20 暂存器 9 字节与 31°C 参考值/CRC8 一致：' + dsWords.join(','));
+  const dsInfo = dsV.sensorInfo().ds18b20;
+  ok(dsInfo.resets === 2 && dsInfo.converts === 1 && dsInfo.reads === 1 && dsInfo.state === 'idle',
+    'DS18B20 示例完成 2 次复位、1 次转换、1 次读暂存器并回到 idle');
+
   const y = demo.buildSystick();
   const s = new STM32F103();
   s.load(y.flash);
@@ -1614,6 +1653,41 @@ const SPI_CR1_562K = 0x374;
     rw.rtcInfo().month === 2 && rw.rtcInfo().date <= 29, '写日期/月份自动按当月天数收口');
 }
 
+/* ---------- 板载传感器环境（DS18B20 / DHT11 共用） ---------- */
+{
+  const se = new STM32F103();
+  const si0 = se.sensorInfo();
+  ok(si0.tempC === 25 && si0.humidity === 60 && si0.dht11.reads === 0 && si0.ds18b20.reads === 0,
+    '传感器环境默认 25 °C / 60 %RH，初始无读取记录');
+  se.setSensorTemp(-5);
+  ok(se.sensorInfo().tempC === 0, '温度下限钳到 0 °C');
+  se.setSensorTemp(99);
+  ok(se.sensorInfo().tempC === 50, '温度上限钳到 50 °C');
+  se.setSensorTemp(32.6);
+  se.setSensorHumidity(10);
+  ok(se.sensorInfo().tempC === 33 && se.sensorInfo().humidity === 20, '温度四舍五入到 33、湿度下限钳到 20 %');
+  se.setSensorHumidity(95);
+  ok(se.sensorInfo().humidity === 90, '湿度上限钳到 90 %');
+  se.setSensorHumidity(72);
+  se.reset();
+  ok(se.sensorInfo().tempC === 33 && se.sensorInfo().humidity === 72 &&
+    se.sensorInfo().dht11.reads === 0 && se.sensorInfo().ds18b20.resets === 0,
+    'MCU 复位保留物理环境温湿度，协议空闲计数保持 0');
+  se.dht.reads = 2;
+  se.dht.lastBytes = [33, 0, 33, 0, 66];
+  se.ds18b20.resets = 3;
+  se.reset();
+  ok(se.sensorInfo().dht11.reads === 2 && se.sensorInfo().ds18b20.resets === 3 &&
+    se.sensorInfo().dht11.lastBytes.join(',') === '33,0,33,0,66' && se.sensorInfo().dht11.state === 'idle',
+    'MCU 复位保留传感器累计读取统计与最近字节，正在进行的协议状态回 idle');
+  /* DS18B20 12 位暂存器编码：33 °C → 33×16=528=0x0210 */
+  const scratch = se.dsScratchpad();
+  ok(scratch[0] === 0x10 && scratch[1] === 0x02 && scratch[2] === 0x4B &&
+    scratch[4] === 0x7F && scratch[8] === 0xE6, 'DS18B20 暂存器：33 °C 编码 0x0210、配置 0x7F、CRC 0xE6');
+  se.write32(RCC + 0x18, 1 << 4);
+  ok(se.pinLevel('C', 14) === 1 && se.pinLevel('C', 15) === 1, '打开 GPIOC 时钟后两路单总线由外部上拉读回高电平');
+}
+
 /* ---------- MDK-ARM 工程导出 ---------- */
 {
   const exp = require('./src/stm32-export.js');
@@ -1635,7 +1709,7 @@ const SPI_CR1_562K = 0x374;
   }
 
   const ids = exp.demoIds;
-  ok(ids.join(',') === 'blink,uart,systick,pwm,exti,adc,spi,i2c,uart2,tim34,uartrx,display,matrix,rtc', '十四个示例都能导出：' + ids.join(','));
+  ok(ids.join(',') === 'blink,uart,systick,pwm,exti,adc,spi,i2c,uart2,tim34,uartrx,display,matrix,rtc,dht11,ds18b20', '十六个示例都能导出：' + ids.join(','));
 
   const spi = exp.build('spi');
   ok(spi.base === 'stm32f103c8-spi', '工程名带示例后缀：' + spi.base);
@@ -1802,6 +1876,20 @@ const SPI_CR1_562K = 0x374;
     'RTC 导出按 0x68 读秒/分/时寄存器');
   ok(rtcMain.indexOf('usart1_putc(\'R\')') > 0 && rtcMain.indexOf('put_bcd(hour)') > 0 &&
     rtcMain.indexOf('usart1_putc(\':\')') > 0, 'RTC 导出把 BCD 时分秒转 ASCII 从 USART1 输出');
+
+  const dhtMain = exp.build('dht11').files[1].content;
+  ok(exp.regsHeader.indexOf('#define GPIOC_CRH_DHT11         0x34444444UL') > 0 &&
+    dhtMain.indexOf('GPIOC_CRH_DHT11') > 0 && dhtMain.indexOf('72000UL * 20UL') > 0,
+    'DHT11 导出：PC15 推挽输出并保持起始低电平 20 ms');
+  ok(dhtMain.indexOf('static uint8_t dht_read_byte(void)') > 0 && dhtMain.indexOf('dht_bytes[4]') > 0 &&
+    dhtMain.indexOf('sum == dht_bytes[4]') > 0, 'DHT11 导出读 5 字节并比较校验和');
+
+  const dsMain = exp.build('ds18b20').files[1].content;
+  ok(exp.regsHeader.indexOf('#define GPIOC_CRH_DS18B20       0x43444444UL') > 0 &&
+    dsMain.indexOf('GPIOC_CRH_DS18B20') > 0, 'DS18B20 导出：PC14 推挽输出宏与寄存器头一致');
+  ok(dsMain.indexOf('ow_reset()') > 0 && dsMain.indexOf('ow_write_byte(0xCC)') > 0 &&
+    dsMain.indexOf('ow_write_byte(0x44)') > 0 && dsMain.indexOf('ow_write_byte(0xBE)') > 0 &&
+    dsMain.indexOf('ow_read_byte()') > 0, 'DS18B20 导出包含复位、跳过 ROM、转换、读暂存器时序');
 
   /* 说明文档：不许出现厂商名（器件型号和工程格式必填字段之外） */
   ids.forEach(function (id) {

@@ -89,6 +89,16 @@
     this.items.push({ k: 'bcc', label: label });
   };
 
+  /* BEQ（相等 / Z=1） */
+  Prog.prototype.beq = function (label) {
+    this.items.push({ k: 'beq', label: label });
+  };
+
+  /* ADDS Rd, Rn, Rm（arm.js 的 3 寄存器 ADD 编码） */
+  Prog.prototype.addReg = function (rd, rn, rm) {
+    this.raw(0x1800 | ((rm & 7) << 6) | ((rn & 7) << 3) | (rd & 7));
+  };
+
   Prog.prototype.assemble = function () {
     var addr = this.base;
     var i, it;
@@ -129,7 +139,8 @@
         words.push(0xE000 | (half & 0x7FF));
       } else {
         if (half < -256 || half > 255) throw new Error('条件分支超出范围：' + it.label);
-        words.push((it.k === 'bcc' ? 0xD300 : 0xD100) | (half & 0xFF));
+        var condBits = { bne: 0xD100, beq: 0xD000, bcc: 0xD300 };
+        words.push((condBits[it.k] || 0xD100) | (half & 0xFF));
       }
     }
     var total = litStart + lits.length * 4;
@@ -1099,6 +1110,218 @@
     };
   }
 
+  /* 72 MHz 下延时约 us 微秒：SUBS(1)+BNE(3)=4 周期/拍 */
+  function emitDelayUs(p, tag, us) {
+    var n = Math.max(1, Math.round(us * 72 / 4));
+    p.ldr(1, n);
+    p.label(tag);
+    p.subs(1, 1);
+    p.bne(tag);
+  }
+
+  /* DHT11 温湿度：PC15 单总线。起始拉低 20 ms，释放后按「等低→等高→延时 40us→采样」
+     读 40 位（每字节高位先发）存到 0x20000000 起 5 个字，最后一个字是校验和；
+     再把前 4 字节求和取低 8 位与校验和比较，结果写入 0x20000014（1=通过）。 */
+  function buildDht() {
+    var p = new Prog();
+    setupClock(p);
+    p.ldr(0, 0x40021018);       /* RCC_APB2ENR：GPIOCEN */
+    p.ldr(1, 1 << 4);
+    p.str(1, 0);
+    p.ldr(0, 0x40011004);       /* GPIOC_CRH：PC15 推挽输出 50 MHz，PC14 浮空 */
+    p.ldr(1, 0x34444444);
+    p.str(1, 0);
+    p.ldr(0, 0x4001100C);       /* r0 = GPIOC_ODR */
+    p.movs(1, 0);
+    p.str(1, 0, 0);             /* PC15 拉低，起始信号 */
+    emitDelayUs(p, 'dhtstart', 20000);
+    p.ldr(1, 1 << 15);
+    p.str(1, 0, 0);             /* 释放，外部上拉拉高 */
+    p.ldr(7, 0x40011008);       /* r7 = GPIOC_IDR */
+
+    /* 等传感器响应低电平（80us），再等它拉高（80us） */
+    p.label('dhtwl0');
+    p.ldrReg(3, 7, 0);
+    p.lsls(3, 3, 16);           /* PC15 → bit31 */
+    p.lsrs(3, 3, 31);           /* 清掉其它引脚位，只留 0/1 */
+    p.cmp(3, 0);
+    p.bne('dhtwl0');
+    p.label('dhtwh0');
+    p.ldrReg(3, 7, 0);
+    p.lsls(3, 3, 16);
+    p.lsrs(3, 3, 31);
+    p.cmp(3, 0);
+    p.beq('dhtwh0');
+
+    p.ldr(6, 0x20000000);       /* SRAM 存储指针 */
+    p.movs(4, 5);               /* 5 字节 */
+    p.label('dhtbyte');
+    p.movs(5, 0);               /* 当前字节 */
+    p.movs(2, 8);               /* 8 位 */
+    p.label('dhtbit');
+    p.label('dhtwl');
+    p.ldrReg(3, 7, 0);
+    p.lsls(3, 3, 16);
+    p.lsrs(3, 3, 31);
+    p.cmp(3, 0);
+    p.bne('dhtwl');             /* 等 50us 低电平结束 */
+    p.label('dhtwh');
+    p.ldrReg(3, 7, 0);
+    p.lsls(3, 3, 16);
+    p.lsrs(3, 3, 31);
+    p.cmp(3, 0);
+    p.beq('dhtwh');             /* 等高电平开始 */
+    emitDelayUs(p, 'dhtdl', 40);   /* 40us 后采样：高=1，低=0 */
+    p.ldrReg(3, 7, 0);
+    p.lsls(3, 3, 16);
+    p.lsrs(3, 3, 31);
+    p.lsls(5, 5, 1);
+    p.cmp(3, 0);
+    p.beq('dhtnoadd');
+    p.adds(5, 1);
+    p.label('dhtnoadd');
+    p.subs(2, 1);
+    p.bne('dhtbit');
+    p.str(5, 6, 0);
+    p.adds(6, 4);
+    p.subs(4, 1);
+    p.bne('dhtbyte');
+
+    /* 校验和：sum(bytes[0..3]) & 0xFF == bytes[4] */
+    p.ldr(0, 0x20000000);
+    p.ldrReg(1, 0, 0x00);
+    p.ldrReg(2, 0, 0x04);
+    p.addReg(1, 1, 2);
+    p.ldrReg(2, 0, 0x08);
+    p.addReg(1, 1, 2);
+    p.ldrReg(2, 0, 0x0C);
+    p.addReg(1, 1, 2);
+    p.lsls(1, 1, 24);
+    p.lsrs(1, 1, 24);
+    p.ldrReg(2, 0, 0x10);
+    p.lsls(2, 2, 24);
+    p.lsrs(2, 2, 24);
+    p.movs(4, 0);
+    p.eors(2, 1);               /* 相等则 Z=1 */
+    p.bne('dhtfail');
+    p.movs(4, 1);
+    p.label('dhtfail');
+    p.str(4, 0, 0x14);          /* 0x20000014：校验结果 1/0 */
+    p.label('dhtdone');
+    p.b('dhtdone');
+    return {
+      name: 'DHT11',
+      flash: image(CODE_BASE, {}, [chunk(CODE_BASE, p)])
+    };
+  }
+
+  /* DS18B20 1-Wire：PC14。复位（480us）+ 0xCC/0x44 启动转换，再复位 + 0xCC/0xBE
+     读 9 字节暂存器（LSB 先发），逐位反转后存到 0x20000000 起 9 个字。 */
+  function emitOwWriteByte(p, tag, value) {
+    p.movs(5, value);
+    p.movs(2, 8);
+    p.label(tag + 'loop');
+    p.lsls(3, 5, 31);           /* 取 r5 最低位到 bit31 */
+    p.cmp(3, 0);
+    p.beq(tag + 'zero');
+    /* 写 1：拉低 6us → 释放 → 等 64us（总槽约 70us） */
+    p.movs(1, 0);
+    p.str(1, 0, 0);
+    emitDelayUs(p, tag + 'd1', 6);
+    p.str(6, 0, 0);             /* r6 = 高电平掩码 1<<14 */
+    emitDelayUs(p, tag + 'd2', 64);
+    p.b(tag + 'next');
+    p.label(tag + 'zero');
+    /* 写 0：拉低 60us → 释放 → 等 10us */
+    p.movs(1, 0);
+    p.str(1, 0, 0);
+    emitDelayUs(p, tag + 'd3', 60);
+    p.str(6, 0, 0);
+    emitDelayUs(p, tag + 'd4', 10);
+    p.label(tag + 'next');
+    p.lsrs(5, 5, 1);            /* LSB 先发 */
+    p.subs(2, 1);
+    p.bne(tag + 'loop');
+  }
+
+  function buildDs18b20() {
+    var p = new Prog();
+    setupClock(p);
+    p.ldr(0, 0x40021018);       /* RCC_APB2ENR：GPIOCEN */
+    p.ldr(1, 1 << 4);
+    p.str(1, 0);
+    p.ldr(0, 0x40011004);       /* GPIOC_CRH：PC14 推挽输出 50 MHz */
+    p.ldr(1, 0x43444444);
+    p.str(1, 0);
+    p.ldr(0, 0x4001100C);       /* r0 = GPIOC_ODR */
+    p.ldr(6, 1 << 14);          /* r6 = 释放高电平掩码 */
+    p.str(6, 0, 0);             /* 先释放总线 */
+
+    /* 第一次复位脉冲：拉低 480us → 释放 → 等 70us 采样存在脉冲 → 补 410us */
+    p.movs(1, 0);
+    p.str(1, 0, 0);
+    emitDelayUs(p, 'owr0a', 480);
+    p.str(6, 0, 0);
+    emitDelayUs(p, 'owr0b', 70);
+    emitDelayUs(p, 'owr0c', 410);
+    emitOwWriteByte(p, 'oww1', 0xCC);   /* Skip ROM */
+    emitOwWriteByte(p, 'oww2', 0x44);   /* Convert T */
+
+    /* 第二次复位脉冲，准备读暂存器 */
+    p.movs(1, 0);
+    p.str(1, 0, 0);
+    emitDelayUs(p, 'owr1a', 480);
+    p.str(6, 0, 0);
+    emitDelayUs(p, 'owr1b', 70);
+    emitDelayUs(p, 'owr1c', 410);
+    emitOwWriteByte(p, 'oww3', 0xCC);
+    emitOwWriteByte(p, 'oww4', 0xBE);   /* Read Scratchpad */
+
+    /* 读 9 字节：每个读槽拉低 6us → 释放 → 等 9us 采样（距下降沿 15us）→ 45us 收尾 */
+    p.ldr(6, 0x20000000);
+    p.ldr(7, 0x40011008);       /* GPIOC_IDR */
+    p.movs(4, 9);
+    p.label('owrbyte');
+    p.movs(5, 0);
+    p.movs(2, 8);
+    p.label('owrbit');
+    p.movs(1, 0);
+    p.str(1, 0, 0);
+    emitDelayUs(p, 'owrd0', 6);
+    p.ldr(1, 1 << 14);
+    p.str(1, 0, 0);
+    emitDelayUs(p, 'owrd1', 9);
+    p.ldrReg(3, 7, 0);
+    p.lsls(3, 3, 17);           /* PC14 → bit31 */
+    p.lsrs(3, 3, 31);           /* 采样位 0/1 */
+    p.lsls(5, 5, 1);
+    p.addReg(5, 5, 3);          /* 先按接收顺序累加（高位先入） */
+    emitDelayUs(p, 'owrd2', 45);
+    p.subs(2, 1);
+    p.bne('owrbit');
+    /* 接收顺序是 LSB 先，反转 8 位还原成正常字节 */
+    p.movs(3, 0);
+    p.movs(2, 8);
+    p.label('owrev');
+    p.lsls(3, 3, 1);
+    p.lsrs(5, 5, 1);            /* 移出的 LSB 进进位标志 */
+    p.bcc('owrev0');
+    p.adds(3, 1);
+    p.label('owrev0');
+    p.subs(2, 1);
+    p.bne('owrev');
+    p.str(3, 6, 0);
+    p.adds(6, 4);
+    p.subs(4, 1);
+    p.bne('owrbyte');
+    p.label('owdone');
+    p.b('owdone');
+    return {
+      name: 'DS18B20',
+      flash: image(CODE_BASE, {}, [chunk(CODE_BASE, p)])
+    };
+  }
+
   return {
     buildBlink: buildBlink,
     buildHello: buildHello,
@@ -1113,6 +1336,8 @@
     buildUartRx: buildUartRx,
     buildDisplay: buildDisplay,
     buildMatrix: buildMatrix,
-    buildRtc: buildRtc
+    buildRtc: buildRtc,
+    buildDht: buildDht,
+    buildDs18b20: buildDs18b20
   };
 });

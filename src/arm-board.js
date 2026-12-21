@@ -44,7 +44,8 @@
   /* 板载显示/发声器件的固定接线：引脚详情里直接标出用途，和内核 SEG595_PINS / BUZZER_PIN 一致 */
   var DEVICE_PIN_ROLES = {
     A8: '74HC138_A', A11: '74HC138_B', A12: '74HC138_C',
-    B12: '74HC595_SER', B13: '74HC595_SRCLK', B14: '74HC595_RCLK', B15: 'BUZZER'
+    B12: '74HC595_SER', B13: '74HC595_SRCLK', B14: '74HC595_RCLK', B15: 'BUZZER',
+    C14: 'DS18B20_DQ', C15: 'DHT11_DATA'
   };
 
   var cells = null;
@@ -505,6 +506,7 @@
     var dot = $('ba-disp-dot');
     if (dot) dot.className = 'ba-dot' + ((showing || active) ? ' on' : '');
     renderRtc(vm);
+    renderSensors(vm);
   }
 
   function hex2(n) {
@@ -539,6 +541,50 @@
       tag.classList.toggle('on', info.running);
     }
     if (dot) dot.className = 'ba-dot' + (info.running ? ' on' : '');
+  }
+
+  /* 板载传感器：DS18B20 / DHT11 环境温湿度、滑杆、读取计数与最近字节 */
+  function renderSensors(vm) {
+    var info = vm && vm.sensorInfo ? vm.sensorInfo() : null;
+    var tag = $('ba-sensor-tag');
+    var dot = $('ba-sensor-dot');
+    if (!info) {
+      setText('ba-ds-temp', '—');
+      setText('ba-dht-val', '—');
+      setText('ba-sensor-temp-val', '—');
+      setText('ba-sensor-hum-val', '—');
+      setText('ba-ds-count', '—');
+      setText('ba-dht-count', '—');
+      setText('ba-ds-part', '—');
+      setText('ba-dht-part', '—');
+      if (tag) { tag.textContent = '—'; tag.classList.remove('on'); }
+      if (dot) dot.className = 'ba-dot';
+      return;
+    }
+    var ts = $('ba-sensor-temp');
+    var hs = $('ba-sensor-hum');
+    if (ts && Number(ts.value) !== info.tempC) ts.value = String(info.tempC);
+    if (hs && Number(hs.value) !== info.humidity) hs.value = String(info.humidity);
+    var ds = info.ds18b20;
+    var dh = info.dht11;
+    setText('ba-ds-temp', info.tempC.toFixed(1) + ' °C');
+    setText('ba-dht-val', info.tempC + ' °C · ' + info.humidity + ' %RH');
+    setText('ba-sensor-temp-val', info.tempC + ' °C');
+    setText('ba-sensor-hum-val', info.humidity + ' %');
+    setText('ba-ds-count', '复位 ' + ds.resets + ' · 转换 ' + ds.converts + ' · 读取 ' + ds.reads);
+    var bytes = dh.lastBytes && dh.lastBytes.length
+      ? dh.lastBytes.map(hex2).join(' ')
+      : '—';
+    setText('ba-dht-count', '读取 ' + dh.reads + ' 次 · 最近 ' + bytes);
+    setText('ba-ds-part', info.tempC + ' °C');
+    setText('ba-dht-part', info.tempC + ' °C · ' + info.humidity + ' %');
+    var active = !!(dh.active || ds.state === 'presence' || ds.state === 'romCmd' ||
+      ds.state === 'funcCmd' || ds.state === 'read');
+    if (tag) {
+      tag.textContent = active ? '读取中' : '已就绪';
+      tag.classList.toggle('on', active);
+    }
+    if (dot) dot.className = 'ba-dot on';
   }
 
   /* TIM2 / TIM3 / TIM4 三颗定时器的频率、更新次数与四路通道占空比 */

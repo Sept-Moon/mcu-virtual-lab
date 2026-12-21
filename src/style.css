@@ -5212,6 +5212,44 @@ button.ba-pad-cell { cursor: pointer; }
   .ba-rtc-row { grid-template-columns: 1fr; }
   .ba-rtc-meta { grid-template-columns: 1fr 1fr; }
 }
+/* 板载温湿度传感器卡片：DS18B20 / DHT11 两栏，各带读数、滑杆与计数 */
+.ba-sensor-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ba-sensor-cell {
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid rgba(var(--fg-rgb), var(--hair));
+  border-radius: var(--r-xs);
+  background: rgba(0, 0, 0, .16);
+}
+.ba-sensor-cell i { display: block; font-style: normal; font-size: var(--fs-1); letter-spacing: .03em; color: var(--faint); }
+.ba-sensor-cell b {
+  display: block;
+  margin: 3px 0 5px;
+  font-family: var(--mono);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #8fd0ff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ba-sensor-slider { display: flex; align-items: center; gap: 6px; margin: 4px 0 5px; font-size: var(--fs-1); color: var(--faint); }
+.ba-sensor-slider span { flex: none; }
+.ba-sensor-slider input[type="range"] { flex: 1; min-width: 0; height: 16px; accent-color: var(--accent); }
+.ba-sensor-slider em { flex: none; min-width: 34px; text-align: right; font-style: normal; font-family: var(--mono); color: var(--muted); }
+.ba-sensor-cell > span {
+  display: block;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 560px) {
+  .ba-sensor-row { grid-template-columns: 1fr; }
+}
 .ba-i2c-meta {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

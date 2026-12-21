@@ -12556,8 +12556,21 @@
     }
     var rtcSync = $('ba-rtc-sync');
     if (rtcSync) rtcSync.onclick = armBoardRtcSync;
+    var tempRange = $('ba-sensor-temp');
+    var humRange = $('ba-sensor-hum');
+    if (tempRange) tempRange.oninput = armBoardSensorInput;
+    if (humRange) humRange.oninput = armBoardSensorInput;
 
     return true;
+  }
+
+  function armBoardSensorInput() {
+    if (!armBoard.vm || !armBoard.vm.setSensorTemp) return;
+    var tr = $('ba-sensor-temp');
+    var hr = $('ba-sensor-hum');
+    if (tr) armBoard.vm.setSensorTemp(Number(tr.value));
+    if (hr) armBoard.vm.setSensorHumidity(Number(hr.value));
+    armBoardRender();
   }
 
   function armBoardSyncDisplayTabs() {
@@ -12781,6 +12794,12 @@
     } else if (name === 'rtc') {
       pkg = window.STM32DEMO.buildRtc();
       armBoard.hint = '示例：I2C1 100 kHz 读取板载 RTC（0x68）秒/分/时 BCD，USART1 输出 RTC HH:MM:SS。';
+    } else if (name === 'dht') {
+      pkg = window.STM32DEMO.buildDht();
+      armBoard.hint = '示例：PC15 单总线读 DHT11 40 位（PC15 先拉低 20 ms），5 字节存入 0x20000000 并校验和。';
+    } else if (name === 'ds18b20') {
+      pkg = window.STM32DEMO.buildDs18b20();
+      armBoard.hint = '示例：PC14 1-Wire 复位 + 0xCC/0x44 转换，再复位读 DS18B20 9 字节暂存器到 0x20000000。';
     } else {
       name = 'blink';
       pkg = window.STM32DEMO.buildBlink();

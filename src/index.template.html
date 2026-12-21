@@ -1140,6 +1140,8 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <span class="ba-part"><i id="ba-disp-part-label">数码管</i><b id="ba-seg-part">—</b></span>
               <span class="ba-part"><i>蜂鸣器</i><b id="ba-buzz-part">停止</b></span>
               <span class="ba-part"><i>RTC</i><b id="ba-rtc-part">12:00:00</b></span>
+              <span class="ba-part"><i>DS18B20</i><b id="ba-ds-part">25 °C</b></span>
+              <span class="ba-part"><i>DHT11</i><b id="ba-dht-part">25 °C · 60 %</b></span>
             </div>
             <div class="ba-tree">
               <i>时钟树</i>
@@ -1173,6 +1175,8 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
           <button type="button" data-ba-demo="display">数码管 + 蜂鸣</button>
           <button type="button" data-ba-demo="matrix">8×8 点阵</button>
           <button type="button" data-ba-demo="rtc">RTC 时钟</button>
+          <button type="button" data-ba-demo="dht">DHT11 温湿度</button>
+          <button type="button" data-ba-demo="ds18b20">DS18B20 温度</button>
         </div>
         <div class="ba-periph">
           <section class="ba-card" aria-label="I2C1 与 AT24C02">
@@ -1254,6 +1258,33 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               </div>
             </div>
             <p class="ba-rtc-note">RTC 由纽扣电池供电，MCU 复位后继续走时；秒/分/时/日/月/年为 BCD 寄存器，可点「同步本机时间」校时。</p>
+          </section>
+          <section class="ba-card ba-card-wide" aria-label="板载温湿度传感器">
+            <div class="ba-card-h">
+              <span class="ba-card-t"><i class="ba-dot" id="ba-sensor-dot"></i>板载传感器 · 温湿度</span>
+              <span class="ba-chip-tag" id="ba-sensor-tag">已就绪</span>
+            </div>
+            <div class="ba-sensor-row">
+              <div class="ba-sensor-cell">
+                <i>DS18B20 · 1-Wire 温度（PC14）</i>
+                <b id="ba-ds-temp">25.0 °C</b>
+                <label class="ba-sensor-slider"><span>环境温度</span>
+                  <input id="ba-sensor-temp" type="range" min="0" max="50" step="1" value="25" aria-label="环境温度">
+                  <em id="ba-sensor-temp-val">25 °C</em>
+                </label>
+                <span id="ba-ds-count">复位 0 · 转换 0 · 读取 0</span>
+              </div>
+              <div class="ba-sensor-cell">
+                <i>DHT11 · 单总线温湿度（PC15）</i>
+                <b id="ba-dht-val">25 °C · 60 %RH</b>
+                <label class="ba-sensor-slider"><span>环境湿度</span>
+                  <input id="ba-sensor-hum" type="range" min="20" max="90" step="1" value="60" aria-label="环境湿度">
+                  <em id="ba-sensor-hum-val">60 %</em>
+                </label>
+                <span id="ba-dht-count">读取 0 次 · 最近 —</span>
+              </div>
+            </div>
+            <p class="ba-rtc-note">两个传感器共用环境温度；拖动滑杆改变温湿度后运行对应示例即可读取新的温度/湿度数据。引脚详情标 PC14=DS18B20_DQ、PC15=DHT11_DATA。</p>
           </section>
           <section class="ba-card ba-card-wide" aria-label="定时器 TIM2、TIM3、TIM4">
             <div class="ba-card-h">

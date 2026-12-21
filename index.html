@@ -5237,6 +5237,44 @@ button.ba-pad-cell { cursor: pointer; }
   .ba-rtc-row { grid-template-columns: 1fr; }
   .ba-rtc-meta { grid-template-columns: 1fr 1fr; }
 }
+/* 板载温湿度传感器卡片：DS18B20 / DHT11 两栏，各带读数、滑杆与计数 */
+.ba-sensor-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ba-sensor-cell {
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid rgba(var(--fg-rgb), var(--hair));
+  border-radius: var(--r-xs);
+  background: rgba(0, 0, 0, .16);
+}
+.ba-sensor-cell i { display: block; font-style: normal; font-size: var(--fs-1); letter-spacing: .03em; color: var(--faint); }
+.ba-sensor-cell b {
+  display: block;
+  margin: 3px 0 5px;
+  font-family: var(--mono);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #8fd0ff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ba-sensor-slider { display: flex; align-items: center; gap: 6px; margin: 4px 0 5px; font-size: var(--fs-1); color: var(--faint); }
+.ba-sensor-slider span { flex: none; }
+.ba-sensor-slider input[type="range"] { flex: 1; min-width: 0; height: 16px; accent-color: var(--accent); }
+.ba-sensor-slider em { flex: none; min-width: 34px; text-align: right; font-style: normal; font-family: var(--mono); color: var(--muted); }
+.ba-sensor-cell > span {
+  display: block;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 560px) {
+  .ba-sensor-row { grid-template-columns: 1fr; }
+}
 .ba-i2c-meta {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -7145,6 +7183,8 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <span class="ba-part"><i id="ba-disp-part-label">数码管</i><b id="ba-seg-part">—</b></span>
               <span class="ba-part"><i>蜂鸣器</i><b id="ba-buzz-part">停止</b></span>
               <span class="ba-part"><i>RTC</i><b id="ba-rtc-part">12:00:00</b></span>
+              <span class="ba-part"><i>DS18B20</i><b id="ba-ds-part">25 °C</b></span>
+              <span class="ba-part"><i>DHT11</i><b id="ba-dht-part">25 °C · 60 %</b></span>
             </div>
             <div class="ba-tree">
               <i>时钟树</i>
@@ -7178,6 +7218,8 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
           <button type="button" data-ba-demo="display">数码管 + 蜂鸣</button>
           <button type="button" data-ba-demo="matrix">8×8 点阵</button>
           <button type="button" data-ba-demo="rtc">RTC 时钟</button>
+          <button type="button" data-ba-demo="dht">DHT11 温湿度</button>
+          <button type="button" data-ba-demo="ds18b20">DS18B20 温度</button>
         </div>
         <div class="ba-periph">
           <section class="ba-card" aria-label="I2C1 与 AT24C02">
@@ -7259,6 +7301,33 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               </div>
             </div>
             <p class="ba-rtc-note">RTC 由纽扣电池供电，MCU 复位后继续走时；秒/分/时/日/月/年为 BCD 寄存器，可点「同步本机时间」校时。</p>
+          </section>
+          <section class="ba-card ba-card-wide" aria-label="板载温湿度传感器">
+            <div class="ba-card-h">
+              <span class="ba-card-t"><i class="ba-dot" id="ba-sensor-dot"></i>板载传感器 · 温湿度</span>
+              <span class="ba-chip-tag" id="ba-sensor-tag">已就绪</span>
+            </div>
+            <div class="ba-sensor-row">
+              <div class="ba-sensor-cell">
+                <i>DS18B20 · 1-Wire 温度（PC14）</i>
+                <b id="ba-ds-temp">25.0 °C</b>
+                <label class="ba-sensor-slider"><span>环境温度</span>
+                  <input id="ba-sensor-temp" type="range" min="0" max="50" step="1" value="25" aria-label="环境温度">
+                  <em id="ba-sensor-temp-val">25 °C</em>
+                </label>
+                <span id="ba-ds-count">复位 0 · 转换 0 · 读取 0</span>
+              </div>
+              <div class="ba-sensor-cell">
+                <i>DHT11 · 单总线温湿度（PC15）</i>
+                <b id="ba-dht-val">25 °C · 60 %RH</b>
+                <label class="ba-sensor-slider"><span>环境湿度</span>
+                  <input id="ba-sensor-hum" type="range" min="20" max="90" step="1" value="60" aria-label="环境湿度">
+                  <em id="ba-sensor-hum-val">60 %</em>
+                </label>
+                <span id="ba-dht-count">读取 0 次 · 最近 —</span>
+              </div>
+            </div>
+            <p class="ba-rtc-note">两个传感器共用环境温度；拖动滑杆改变温湿度后运行对应示例即可读取新的温度/湿度数据。引脚详情标 PC14=DS18B20_DQ、PC15=DHT11_DATA。</p>
           </section>
           <section class="ba-card ba-card-wide" aria-label="定时器 TIM2、TIM3、TIM4">
             <div class="ba-card-h">
@@ -13892,6 +13961,20 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
   function rtcToBcd(n) { return ((Math.floor(n / 10) << 4) | (n % 10)) & 0xFF; }
   function rtcFromBcd(v) { return Math.floor((v & 0xF0) / 16) * 10 + (v & 0x0F); }
   function rtcDaysInMonth(y, mo) { return new Date(Date.UTC(y, mo, 0)).getUTCDate(); }
+  var DS18B20_PIN = ['C', 14];
+  var DHT11_PIN = ['C', 15];
+  function owCrc8(bytes) {
+    var crc = 0;
+    for (var i = 0; i < bytes.length; i++) {
+      var b = bytes[i] & 0xFF;
+      for (var k = 0; k < 8; k++) {
+        var mix = (crc ^ b) & 1;
+        crc = (crc >> 1) ^ (mix ? 0x8C : 0);
+        b >>= 1;
+      }
+    }
+    return crc & 0xFF;
+  }
   var TIM2_BASE = 0x40000000;
   var TIM3_BASE = 0x40000400;
   var TIM4_BASE = 0x40000800;
@@ -14171,6 +14254,26 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
         });
       }
     }
+    /* 板载传感器：环境温湿度由界面滑杆/测试设置，累计读取统计由板级分析器记录；
+       MCU 复位保留环境与累计统计，只清空正在进行的单总线协议状态。 */
+    if (!this.env) this.env = { tempC: 25, humidity: 60 };
+    var prevDht = this.dht;
+    var prevDs = this.ds18b20;
+    this.dht = {
+      hostLow: false, lowStart: null, state: 'idle',
+      spans: [], end: 0,
+      reads: prevDht ? prevDht.reads : 0,
+      lastBytes: prevDht ? prevDht.lastBytes.slice() : []
+    };
+    this.ds18b20 = {
+      hostLow: false, fall: 0, state: 'idle',
+      presenceStart: 0, presenceUntil: 0, readLowUntil: 0,
+      bitBuf: 0, bitCount: 0, readBit: 0,
+      scratch: prevDs ? prevDs.scratch.slice() : [],
+      resets: prevDs ? prevDs.resets : 0,
+      converts: prevDs ? prevDs.converts : 0,
+      reads: prevDs ? prevDs.reads : 0
+    };
     this.nvic = { iser: 0, iser1: 0, ispr: 0, ispr1: 0, ipr: {} };
     this.vtor = FLASH_BASE;
     this.pendingSysTick = false;
@@ -14428,6 +14531,13 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
   /* 单引脚的有效电平：与 IDR 同一口径，EXTI 采样也走这里 */
   STM32F103.prototype.pinLevel = function (port, pin) {
     if (!this.gpio[port] || !this.gpioClockOn(port)) return 0;
+    /* PC14=DS18B20 DQ、PC15=DHT11 DATA：外部上拉，读回时要叠加传感器拉低 */
+    if (port === 'C' && (pin === 14 || pin === 15)) {
+      this.tickSensors();
+      var sensorLow = pin === 15 ? this.dhtBusLow(this.cycles) : this.dsBusLow(this.cycles);
+      if (sensorLow) return 0;
+      return this.sensorHostLow(port, pin) ? 0 : 1;
+    }
     /* 独立按键按下就是把这一脚接地 */
     if (this.board.keys[port + pin]) return 0;
     var level = this.driveLevel(port, pin);
@@ -14490,6 +14600,7 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     g.odr &= 0xFFFF;
     this.updateLed();
     this.tickBoard();
+    this.tickSensors();
     this.extiSample();
   };
 
@@ -14589,6 +14700,180 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
       if (last > first && hz > 0) freq = (b.recent.length - 1) * hz / (2 * (last - first));
     }
     return { active: active, freq: Math.round(freq), edges: b.edges, level: b.level };
+  };
+
+  /* 单总线传感器引脚：外部上拉，MCU 输出低=P 拉低，输出高/输入=释放；
+     释放后总线电平由传感器是否拉低决定。 */
+  STM32F103.prototype.sensorHostLow = function (port, pin) {
+    var g = this.gpio[port];
+    if (!g || !this.gpioClockOn(port)) return false;
+    var m = this.pinMode(port, pin);
+    if (m.mode === 0) return false;
+    return (g.odr & (1 << pin)) === 0;
+  };
+
+  STM32F103.prototype.usTicks = function (us) {
+    return Math.max(1, Math.round(this.hclk() * us / 1000000));
+  };
+
+  STM32F103.prototype.dhtBusLow = function (now) {
+    var d = this.dht;
+    if (d.state !== 'responding') return false;
+    for (var i = 0; i < d.spans.length; i++) {
+      if (now >= d.spans[i][0] && now < d.spans[i][1]) return true;
+    }
+    return false;
+  };
+
+  STM32F103.prototype.dhtStartResponse = function (releaseCycles) {
+    var d = this.dht;
+    var h = Math.max(20, Math.min(90, Math.round(this.env.humidity)));
+    var t = Math.max(0, Math.min(50, Math.round(this.env.tempC)));
+    var bytes = [h, 0, t, 0, 0];
+    bytes[4] = (bytes[0] + bytes[1] + bytes[2] + bytes[3]) & 0xFF;
+    var u = function (n) { return Math.max(1, Math.round(this.hclk() * n / 1000000)); }.bind(this);
+    var t0 = releaseCycles + u(30);
+    var spans = [[t0, t0 + u(80)]];
+    var cur = t0 + u(160);                     /* 响应低 80us + 高 80us */
+    for (var bi = 0; bi < bytes.length; bi++) {
+      for (var bit = 7; bit >= 0; bit--) {     /* DHT11 每字节高位先发 */
+        var v = (bytes[bi] >> bit) & 1;
+        spans.push([cur, cur + u(50)]);
+        cur += u(50) + (v ? u(70) : u(26));
+      }
+    }
+    d.state = 'responding';
+    d.spans = spans;
+    d.end = cur;
+    d.lastBytes = bytes;
+    d.reads++;
+  };
+
+  STM32F103.prototype.dsBusLow = function (now) {
+    var s = this.ds18b20;
+    if (s.state === 'presence' && now >= s.presenceStart && now < s.presenceUntil) return true;
+    if (s.readLowUntil && now < s.readLowUntil) return true;
+    return false;
+  };
+
+  STM32F103.prototype.dsScratchpad = function () {
+    var t = Math.round(this.env.tempC * 16) & 0xFFFF;   /* 12 位分辨率，0.0625 °C/LSB */
+    var arr = [t & 0xFF, (t >> 8) & 0xFF, 0x4B, 0x46, 0x7F, 0xFF, 0x0C, 0x10];
+    arr.push(owCrc8(arr));
+    return arr;
+  };
+
+  STM32F103.prototype.tickSensors = function () {
+    var now = this.cycles;
+    /* ---------- DHT11（PC15） ---------- */
+    var d = this.dht;
+    if (d.state === 'responding' && now >= d.end) {
+      d.state = 'idle';
+      d.spans = [];
+    }
+    var dLow = this.sensorHostLow(DHT11_PIN[0], DHT11_PIN[1]);
+    if (dLow !== d.hostLow) {
+      if (dLow) {
+        if (d.state === 'idle') d.lowStart = now;
+      } else {
+        if (d.state === 'idle' && d.lowStart !== null) {
+          var held = now - d.lowStart;
+          if (held >= this.usTicks(15000)) this.dhtStartResponse(now);
+        }
+        d.lowStart = null;
+      }
+      d.hostLow = dLow;
+    }
+    /* ---------- DS18B20（PC14，1-Wire） ---------- */
+    var s = this.ds18b20;
+    if (s.readLowUntil && now >= s.readLowUntil) s.readLowUntil = 0;
+    if (s.state === 'presence' && now >= s.presenceUntil) {
+      s.state = 'romCmd';
+      s.bitBuf = 0;
+      s.bitCount = 0;
+    }
+    var sLow = this.sensorHostLow(DS18B20_PIN[0], DS18B20_PIN[1]);
+    if (sLow !== s.hostLow) {
+      if (sLow) {
+        s.hostLow = true;
+        s.fall = now;
+        if (s.state === 'read') {
+          var bidx = s.readBit >> 3;
+          var pos = s.readBit & 7;
+          if (bidx < s.scratch.length) {
+            var bitv = (s.scratch[bidx] >> pos) & 1;   /* 暂存器 LSB 先发 */
+            s.readLowUntil = bitv ? 0 : (now + this.usTicks(30));
+          }
+          s.readBit++;
+          if (s.readBit >= 72) {
+            s.state = 'idle';
+            s.reads++;
+          }
+        }
+      } else {
+        s.hostLow = false;
+        var dur = now - s.fall;
+        if (dur >= this.usTicks(200)) {                /* 复位脉冲 ≥ 200us（标准 480us） */
+          s.state = 'presence';
+          s.presenceStart = now + this.usTicks(30);
+          s.presenceUntil = now + this.usTicks(150);
+          s.readLowUntil = 0;
+          s.bitBuf = 0;
+          s.bitCount = 0;
+          s.readBit = 0;
+          s.resets++;
+        } else if (s.state === 'romCmd' || s.state === 'funcCmd') {
+          var wbit = dur < this.usTicks(30) ? 1 : 0;   /* 短低=写 1，长低=写 0 */
+          if (wbit) s.bitBuf |= 1 << s.bitCount;
+          s.bitCount++;
+          if (s.bitCount === 8) {
+            var cmd = s.bitBuf & 0xFF;
+            if (s.state === 'romCmd') {
+              if (cmd === 0xCC) {
+                s.state = 'funcCmd';
+                s.bitBuf = 0;
+                s.bitCount = 0;
+              } else {
+                s.state = 'idle';
+              }
+            } else if (cmd === 0x44) {
+              s.converts++;
+              s.state = 'idle';
+            } else if (cmd === 0xBE) {
+              s.scratch = this.dsScratchpad();
+              s.readBit = 0;
+              s.state = 'read';
+            } else {
+              s.state = 'idle';
+            }
+          }
+        }
+      }
+    }
+  };
+
+  STM32F103.prototype.setSensorTemp = function (c) {
+    this.env.tempC = Math.max(0, Math.min(50, Math.round(c)));
+  };
+
+  STM32F103.prototype.setSensorHumidity = function (h) {
+    this.env.humidity = Math.max(20, Math.min(90, Math.round(h)));
+  };
+
+  STM32F103.prototype.sensorInfo = function () {
+    var d = this.dht, s = this.ds18b20;
+    return {
+      tempC: this.env.tempC,
+      humidity: this.env.humidity,
+      dht11: {
+        state: d.state, reads: d.reads, active: d.state === 'responding',
+        lastBytes: d.lastBytes.slice()
+      },
+      ds18b20: {
+        state: s.state, resets: s.resets, converts: s.converts, reads: s.reads,
+        scratch: s.scratch.slice()
+      }
+    };
   };
 
   /* 8×8 点阵与 8 位数码管共用 74HC595 锁存缓冲：8 行对应 segments[0..7]，每行 bit7→bit0 为左→右列 */
@@ -16354,6 +16639,7 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     this.tickAdc(cycles);
     this.tickSpi(cycles);
     this.tickBoard();
+    this.tickSensors();
     this.checkInterrupt();
   };
 
@@ -16530,7 +16816,9 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     HSI_HZ: HSI_HZ,
     SEG595_PINS: SEG595_PINS,
     BUZZER_PIN: BUZZER_PIN,
-    SEG_CHARS: SEG_CHARS
+    SEG_CHARS: SEG_CHARS,
+    DS18B20_PIN: DS18B20_PIN,
+    DHT11_PIN: DHT11_PIN
   };
 });
 /* ==========================================================================
@@ -16624,6 +16912,16 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     this.items.push({ k: 'bcc', label: label });
   };
 
+  /* BEQ（相等 / Z=1） */
+  Prog.prototype.beq = function (label) {
+    this.items.push({ k: 'beq', label: label });
+  };
+
+  /* ADDS Rd, Rn, Rm（arm.js 的 3 寄存器 ADD 编码） */
+  Prog.prototype.addReg = function (rd, rn, rm) {
+    this.raw(0x1800 | ((rm & 7) << 6) | ((rn & 7) << 3) | (rd & 7));
+  };
+
   Prog.prototype.assemble = function () {
     var addr = this.base;
     var i, it;
@@ -16664,7 +16962,8 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
         words.push(0xE000 | (half & 0x7FF));
       } else {
         if (half < -256 || half > 255) throw new Error('条件分支超出范围：' + it.label);
-        words.push((it.k === 'bcc' ? 0xD300 : 0xD100) | (half & 0xFF));
+        var condBits = { bne: 0xD100, beq: 0xD000, bcc: 0xD300 };
+        words.push((condBits[it.k] || 0xD100) | (half & 0xFF));
       }
     }
     var total = litStart + lits.length * 4;
@@ -17634,6 +17933,218 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     };
   }
 
+  /* 72 MHz 下延时约 us 微秒：SUBS(1)+BNE(3)=4 周期/拍 */
+  function emitDelayUs(p, tag, us) {
+    var n = Math.max(1, Math.round(us * 72 / 4));
+    p.ldr(1, n);
+    p.label(tag);
+    p.subs(1, 1);
+    p.bne(tag);
+  }
+
+  /* DHT11 温湿度：PC15 单总线。起始拉低 20 ms，释放后按「等低→等高→延时 40us→采样」
+     读 40 位（每字节高位先发）存到 0x20000000 起 5 个字，最后一个字是校验和；
+     再把前 4 字节求和取低 8 位与校验和比较，结果写入 0x20000014（1=通过）。 */
+  function buildDht() {
+    var p = new Prog();
+    setupClock(p);
+    p.ldr(0, 0x40021018);       /* RCC_APB2ENR：GPIOCEN */
+    p.ldr(1, 1 << 4);
+    p.str(1, 0);
+    p.ldr(0, 0x40011004);       /* GPIOC_CRH：PC15 推挽输出 50 MHz，PC14 浮空 */
+    p.ldr(1, 0x34444444);
+    p.str(1, 0);
+    p.ldr(0, 0x4001100C);       /* r0 = GPIOC_ODR */
+    p.movs(1, 0);
+    p.str(1, 0, 0);             /* PC15 拉低，起始信号 */
+    emitDelayUs(p, 'dhtstart', 20000);
+    p.ldr(1, 1 << 15);
+    p.str(1, 0, 0);             /* 释放，外部上拉拉高 */
+    p.ldr(7, 0x40011008);       /* r7 = GPIOC_IDR */
+
+    /* 等传感器响应低电平（80us），再等它拉高（80us） */
+    p.label('dhtwl0');
+    p.ldrReg(3, 7, 0);
+    p.lsls(3, 3, 16);           /* PC15 → bit31 */
+    p.lsrs(3, 3, 31);           /* 清掉其它引脚位，只留 0/1 */
+    p.cmp(3, 0);
+    p.bne('dhtwl0');
+    p.label('dhtwh0');
+    p.ldrReg(3, 7, 0);
+    p.lsls(3, 3, 16);
+    p.lsrs(3, 3, 31);
+    p.cmp(3, 0);
+    p.beq('dhtwh0');
+
+    p.ldr(6, 0x20000000);       /* SRAM 存储指针 */
+    p.movs(4, 5);               /* 5 字节 */
+    p.label('dhtbyte');
+    p.movs(5, 0);               /* 当前字节 */
+    p.movs(2, 8);               /* 8 位 */
+    p.label('dhtbit');
+    p.label('dhtwl');
+    p.ldrReg(3, 7, 0);
+    p.lsls(3, 3, 16);
+    p.lsrs(3, 3, 31);
+    p.cmp(3, 0);
+    p.bne('dhtwl');             /* 等 50us 低电平结束 */
+    p.label('dhtwh');
+    p.ldrReg(3, 7, 0);
+    p.lsls(3, 3, 16);
+    p.lsrs(3, 3, 31);
+    p.cmp(3, 0);
+    p.beq('dhtwh');             /* 等高电平开始 */
+    emitDelayUs(p, 'dhtdl', 40);   /* 40us 后采样：高=1，低=0 */
+    p.ldrReg(3, 7, 0);
+    p.lsls(3, 3, 16);
+    p.lsrs(3, 3, 31);
+    p.lsls(5, 5, 1);
+    p.cmp(3, 0);
+    p.beq('dhtnoadd');
+    p.adds(5, 1);
+    p.label('dhtnoadd');
+    p.subs(2, 1);
+    p.bne('dhtbit');
+    p.str(5, 6, 0);
+    p.adds(6, 4);
+    p.subs(4, 1);
+    p.bne('dhtbyte');
+
+    /* 校验和：sum(bytes[0..3]) & 0xFF == bytes[4] */
+    p.ldr(0, 0x20000000);
+    p.ldrReg(1, 0, 0x00);
+    p.ldrReg(2, 0, 0x04);
+    p.addReg(1, 1, 2);
+    p.ldrReg(2, 0, 0x08);
+    p.addReg(1, 1, 2);
+    p.ldrReg(2, 0, 0x0C);
+    p.addReg(1, 1, 2);
+    p.lsls(1, 1, 24);
+    p.lsrs(1, 1, 24);
+    p.ldrReg(2, 0, 0x10);
+    p.lsls(2, 2, 24);
+    p.lsrs(2, 2, 24);
+    p.movs(4, 0);
+    p.eors(2, 1);               /* 相等则 Z=1 */
+    p.bne('dhtfail');
+    p.movs(4, 1);
+    p.label('dhtfail');
+    p.str(4, 0, 0x14);          /* 0x20000014：校验结果 1/0 */
+    p.label('dhtdone');
+    p.b('dhtdone');
+    return {
+      name: 'DHT11',
+      flash: image(CODE_BASE, {}, [chunk(CODE_BASE, p)])
+    };
+  }
+
+  /* DS18B20 1-Wire：PC14。复位（480us）+ 0xCC/0x44 启动转换，再复位 + 0xCC/0xBE
+     读 9 字节暂存器（LSB 先发），逐位反转后存到 0x20000000 起 9 个字。 */
+  function emitOwWriteByte(p, tag, value) {
+    p.movs(5, value);
+    p.movs(2, 8);
+    p.label(tag + 'loop');
+    p.lsls(3, 5, 31);           /* 取 r5 最低位到 bit31 */
+    p.cmp(3, 0);
+    p.beq(tag + 'zero');
+    /* 写 1：拉低 6us → 释放 → 等 64us（总槽约 70us） */
+    p.movs(1, 0);
+    p.str(1, 0, 0);
+    emitDelayUs(p, tag + 'd1', 6);
+    p.str(6, 0, 0);             /* r6 = 高电平掩码 1<<14 */
+    emitDelayUs(p, tag + 'd2', 64);
+    p.b(tag + 'next');
+    p.label(tag + 'zero');
+    /* 写 0：拉低 60us → 释放 → 等 10us */
+    p.movs(1, 0);
+    p.str(1, 0, 0);
+    emitDelayUs(p, tag + 'd3', 60);
+    p.str(6, 0, 0);
+    emitDelayUs(p, tag + 'd4', 10);
+    p.label(tag + 'next');
+    p.lsrs(5, 5, 1);            /* LSB 先发 */
+    p.subs(2, 1);
+    p.bne(tag + 'loop');
+  }
+
+  function buildDs18b20() {
+    var p = new Prog();
+    setupClock(p);
+    p.ldr(0, 0x40021018);       /* RCC_APB2ENR：GPIOCEN */
+    p.ldr(1, 1 << 4);
+    p.str(1, 0);
+    p.ldr(0, 0x40011004);       /* GPIOC_CRH：PC14 推挽输出 50 MHz */
+    p.ldr(1, 0x43444444);
+    p.str(1, 0);
+    p.ldr(0, 0x4001100C);       /* r0 = GPIOC_ODR */
+    p.ldr(6, 1 << 14);          /* r6 = 释放高电平掩码 */
+    p.str(6, 0, 0);             /* 先释放总线 */
+
+    /* 第一次复位脉冲：拉低 480us → 释放 → 等 70us 采样存在脉冲 → 补 410us */
+    p.movs(1, 0);
+    p.str(1, 0, 0);
+    emitDelayUs(p, 'owr0a', 480);
+    p.str(6, 0, 0);
+    emitDelayUs(p, 'owr0b', 70);
+    emitDelayUs(p, 'owr0c', 410);
+    emitOwWriteByte(p, 'oww1', 0xCC);   /* Skip ROM */
+    emitOwWriteByte(p, 'oww2', 0x44);   /* Convert T */
+
+    /* 第二次复位脉冲，准备读暂存器 */
+    p.movs(1, 0);
+    p.str(1, 0, 0);
+    emitDelayUs(p, 'owr1a', 480);
+    p.str(6, 0, 0);
+    emitDelayUs(p, 'owr1b', 70);
+    emitDelayUs(p, 'owr1c', 410);
+    emitOwWriteByte(p, 'oww3', 0xCC);
+    emitOwWriteByte(p, 'oww4', 0xBE);   /* Read Scratchpad */
+
+    /* 读 9 字节：每个读槽拉低 6us → 释放 → 等 9us 采样（距下降沿 15us）→ 45us 收尾 */
+    p.ldr(6, 0x20000000);
+    p.ldr(7, 0x40011008);       /* GPIOC_IDR */
+    p.movs(4, 9);
+    p.label('owrbyte');
+    p.movs(5, 0);
+    p.movs(2, 8);
+    p.label('owrbit');
+    p.movs(1, 0);
+    p.str(1, 0, 0);
+    emitDelayUs(p, 'owrd0', 6);
+    p.ldr(1, 1 << 14);
+    p.str(1, 0, 0);
+    emitDelayUs(p, 'owrd1', 9);
+    p.ldrReg(3, 7, 0);
+    p.lsls(3, 3, 17);           /* PC14 → bit31 */
+    p.lsrs(3, 3, 31);           /* 采样位 0/1 */
+    p.lsls(5, 5, 1);
+    p.addReg(5, 5, 3);          /* 先按接收顺序累加（高位先入） */
+    emitDelayUs(p, 'owrd2', 45);
+    p.subs(2, 1);
+    p.bne('owrbit');
+    /* 接收顺序是 LSB 先，反转 8 位还原成正常字节 */
+    p.movs(3, 0);
+    p.movs(2, 8);
+    p.label('owrev');
+    p.lsls(3, 3, 1);
+    p.lsrs(5, 5, 1);            /* 移出的 LSB 进进位标志 */
+    p.bcc('owrev0');
+    p.adds(3, 1);
+    p.label('owrev0');
+    p.subs(2, 1);
+    p.bne('owrev');
+    p.str(3, 6, 0);
+    p.adds(6, 4);
+    p.subs(4, 1);
+    p.bne('owrbyte');
+    p.label('owdone');
+    p.b('owdone');
+    return {
+      name: 'DS18B20',
+      flash: image(CODE_BASE, {}, [chunk(CODE_BASE, p)])
+    };
+  }
+
   return {
     buildBlink: buildBlink,
     buildHello: buildHello,
@@ -17648,7 +18159,9 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     buildUartRx: buildUartRx,
     buildDisplay: buildDisplay,
     buildMatrix: buildMatrix,
-    buildRtc: buildRtc
+    buildRtc: buildRtc,
+    buildDht: buildDht,
+    buildDs18b20: buildDs18b20
   };
 });
 /* 把预览面板里的示例固件导出成一份 ARM 集成环境能打开的工程包：
@@ -17806,6 +18319,8 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     '#define GPIOC_CRH_LED_PP        0x44244444UL   /* PC13 推挽输出 2 MHz */',
     '#define GPIOA_CRH_DIGIT_SEL     0x44433443UL   /* PA8/PA11/PA12(74HC138 A/B/C) 推挽输出 50 MHz */',
     '#define GPIOB_CRH_DISPLAY_BUZZ  0x33334444UL   /* PB12~PB15(74HC595 + 蜂鸣器) 推挽输出 50 MHz */',
+    '#define GPIOC_CRH_DHT11         0x34444444UL   /* PC15(DHT11 DATA) 推挽输出 50 MHz */',
+    '#define GPIOC_CRH_DS18B20       0x43444444UL   /* PC14(DS18B20 DQ) 推挽输出 50 MHz */',
     '',
     '/* GPIO_BSRR */',
     '#define GPIO_BSRR_BS13      0x00002000UL',
@@ -18776,7 +19291,128 @@ function demoTim34() {
     };
   }
 
-  var DEMOS = [demoBlink(), demoHello(), demoSystick(), demoPwm(), demoExti(), demoAdc(), demoSpi(), demoI2c(), demoUart2(), demoTim34(), demoUartRx(), demoDisplay(), demoMatrix(), demoRtc()];
+  function demoDht11() {
+    return {
+      id: 'dht11',
+      title: 'DHT11 温湿度单总线读取',
+      devices: 'RCC / GPIO（PC15 单总线时序）',
+      body: [
+        'static uint8_t dht_bytes[5];',
+        '',
+        'static void delay_us(uint32_t us)',
+        '{',
+        '    delay_cycles(72UL * us);            /* 粗略微秒延时（72 MHz 目标） */',
+        '}',
+        '',
+        'static uint8_t dht_read_byte(void)',
+        '{',
+        '    uint8_t v = 0;',
+        '    uint8_t i;',
+        '    for (i = 0; i < 8; i++) {',
+        '        while (GPIOC->IDR & (1UL << 15)) { }   /* 等 50us 低电平结束 */',
+        '        while (!(GPIOC->IDR & (1UL << 15))) { } /* 等高电平开始 */',
+        '        delay_us(40);                          /* 40us 后高=1 低=0 */',
+        '        v = (uint8_t)((v << 1) | ((GPIOC->IDR >> 15) & 1U));',
+        '    }',
+        '    return v;',
+        '}',
+        '',
+        'int main(void)',
+        '{',
+        '    uint8_t i;',
+        '    uint8_t sum;',
+        '    clock_72mhz();',
+        '    RCC->APB2ENR |= RCC_APB2ENR_IOPCEN;',
+        '    GPIOC->CRH = GPIOC_CRH_DHT11;',
+        '    GPIOC->ODR &= ~(1UL << 15);        /* 起始：PC15 拉低 20 ms */',
+        '    delay_cycles(72000UL * 20UL);',
+        '    GPIOC->ODR |= 1UL << 15;           /* 释放，外部上拉 */',
+        '    while (GPIOC->IDR & (1UL << 15)) { }    /* 等 80us 响应低 */',
+        '    while (!(GPIOC->IDR & (1UL << 15))) { } /* 等 80us 响应高结束 */',
+        '    for (i = 0; i < 5; i++) dht_bytes[i] = dht_read_byte();',
+        '    sum = (uint8_t)(dht_bytes[0] + dht_bytes[1] + dht_bytes[2] + dht_bytes[3]);',
+        '    if (sum == dht_bytes[4]) {',
+        '        GPIOC->BSRR = 1UL << (13 + 16);    /* 校验通过：点亮 PC13 */',
+        '    }',
+        '    for (;;) { }',
+        '}'
+      ]
+    };
+  }
+
+  function demoDs18b20() {
+    return {
+      id: 'ds18b20',
+      title: 'DS18B20 1-Wire 温度读取',
+      devices: 'RCC / GPIO（PC14 单总线时序）',
+      body: [
+        'static void delay_us(uint32_t us)',
+        '{',
+        '    delay_cycles(72UL * us);',
+        '}',
+        '',
+        'static void ow_low(void)  { GPIOC->ODR &= ~(1UL << 14); }',
+        'static void ow_high(void) { GPIOC->ODR |= (1UL << 14); }',
+        '',
+        'static void ow_reset(void)',
+        '{',
+        '    ow_low();',
+        '    delay_us(480);',
+        '    ow_high();',
+        '    delay_us(70);                       /* 存在脉冲采样窗口 */',
+        '    delay_us(410);',
+        '}',
+        '',
+        'static void ow_write_byte(uint8_t value)',
+        '{',
+        '    uint8_t i;',
+        '    for (i = 0; i < 8; i++) {',
+        '        if (value & 1U) {',
+        '            ow_low(); delay_us(6); ow_high(); delay_us(64);',
+        '        } else {',
+        '            ow_low(); delay_us(60); ow_high(); delay_us(10);',
+        '        }',
+        '        value >>= 1;                    /* LSB 先发 */',
+        '    }',
+        '}',
+        '',
+        'static uint8_t ow_read_byte(void)',
+        '{',
+        '    uint8_t v = 0;',
+        '    uint8_t i;',
+        '    for (i = 0; i < 8; i++) {',
+        '        ow_low(); delay_us(6); ow_high(); delay_us(9);   /* 15us 处采样 */',
+        '        if (GPIOC->IDR & (1UL << 14)) v |= (uint8_t)(1U << i);',
+        '        delay_us(45);',
+        '    }',
+        '    return v;',
+        '}',
+        '',
+        'int main(void)',
+        '{',
+        '    uint8_t sp[9];',
+        '    uint8_t i;',
+        '    uint16_t raw;',
+        '    clock_72mhz();',
+        '    RCC->APB2ENR |= RCC_APB2ENR_IOPCEN;',
+        '    GPIOC->CRH = GPIOC_CRH_DS18B20;',
+        '    ow_high();',
+        '    ow_reset();',
+        '    ow_write_byte(0xCC);                /* Skip ROM */',
+        '    ow_write_byte(0x44);                /* Convert T */',
+        '    ow_reset();',
+        '    ow_write_byte(0xCC);',
+        '    ow_write_byte(0xBE);                /* Read Scratchpad */',
+        '    for (i = 0; i < 9; i++) sp[i] = ow_read_byte();',
+        '    raw = (uint16_t)(sp[0] | ((uint16_t)sp[1] << 8));',
+        '    (void)raw;                          /* 温度 = raw / 16 °C */',
+        '    for (;;) { }',
+        '}'
+      ]
+    };
+  }
+
+  var DEMOS = [demoBlink(), demoHello(), demoSystick(), demoPwm(), demoExti(), demoAdc(), demoSpi(), demoI2c(), demoUart2(), demoTim34(), demoUartRx(), demoDisplay(), demoMatrix(), demoRtc(), demoDht11(), demoDs18b20()];
 
   function demoById(id) {
     var key = String(id || '').toLowerCase();
@@ -19500,7 +20136,8 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
   /* 板载显示/发声器件的固定接线：引脚详情里直接标出用途，和内核 SEG595_PINS / BUZZER_PIN 一致 */
   var DEVICE_PIN_ROLES = {
     A8: '74HC138_A', A11: '74HC138_B', A12: '74HC138_C',
-    B12: '74HC595_SER', B13: '74HC595_SRCLK', B14: '74HC595_RCLK', B15: 'BUZZER'
+    B12: '74HC595_SER', B13: '74HC595_SRCLK', B14: '74HC595_RCLK', B15: 'BUZZER',
+    C14: 'DS18B20_DQ', C15: 'DHT11_DATA'
   };
 
   var cells = null;
@@ -19961,6 +20598,7 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
     var dot = $('ba-disp-dot');
     if (dot) dot.className = 'ba-dot' + ((showing || active) ? ' on' : '');
     renderRtc(vm);
+    renderSensors(vm);
   }
 
   function hex2(n) {
@@ -19995,6 +20633,50 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
       tag.classList.toggle('on', info.running);
     }
     if (dot) dot.className = 'ba-dot' + (info.running ? ' on' : '');
+  }
+
+  /* 板载传感器：DS18B20 / DHT11 环境温湿度、滑杆、读取计数与最近字节 */
+  function renderSensors(vm) {
+    var info = vm && vm.sensorInfo ? vm.sensorInfo() : null;
+    var tag = $('ba-sensor-tag');
+    var dot = $('ba-sensor-dot');
+    if (!info) {
+      setText('ba-ds-temp', '—');
+      setText('ba-dht-val', '—');
+      setText('ba-sensor-temp-val', '—');
+      setText('ba-sensor-hum-val', '—');
+      setText('ba-ds-count', '—');
+      setText('ba-dht-count', '—');
+      setText('ba-ds-part', '—');
+      setText('ba-dht-part', '—');
+      if (tag) { tag.textContent = '—'; tag.classList.remove('on'); }
+      if (dot) dot.className = 'ba-dot';
+      return;
+    }
+    var ts = $('ba-sensor-temp');
+    var hs = $('ba-sensor-hum');
+    if (ts && Number(ts.value) !== info.tempC) ts.value = String(info.tempC);
+    if (hs && Number(hs.value) !== info.humidity) hs.value = String(info.humidity);
+    var ds = info.ds18b20;
+    var dh = info.dht11;
+    setText('ba-ds-temp', info.tempC.toFixed(1) + ' °C');
+    setText('ba-dht-val', info.tempC + ' °C · ' + info.humidity + ' %RH');
+    setText('ba-sensor-temp-val', info.tempC + ' °C');
+    setText('ba-sensor-hum-val', info.humidity + ' %');
+    setText('ba-ds-count', '复位 ' + ds.resets + ' · 转换 ' + ds.converts + ' · 读取 ' + ds.reads);
+    var bytes = dh.lastBytes && dh.lastBytes.length
+      ? dh.lastBytes.map(hex2).join(' ')
+      : '—';
+    setText('ba-dht-count', '读取 ' + dh.reads + ' 次 · 最近 ' + bytes);
+    setText('ba-ds-part', info.tempC + ' °C');
+    setText('ba-dht-part', info.tempC + ' °C · ' + info.humidity + ' %');
+    var active = !!(dh.active || ds.state === 'presence' || ds.state === 'romCmd' ||
+      ds.state === 'funcCmd' || ds.state === 'read');
+    if (tag) {
+      tag.textContent = active ? '读取中' : '已就绪';
+      tag.classList.toggle('on', active);
+    }
+    if (dot) dot.className = 'ba-dot on';
   }
 
   /* TIM2 / TIM3 / TIM4 三颗定时器的频率、更新次数与四路通道占空比 */
@@ -26178,6 +26860,14 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     '数码管 + 蜂鸣': '7-seg + Buzzer',
     '8×8 点阵': '8×8 Matrix',
     'RTC 时钟': 'RTC Clock',
+    'DHT11 温湿度': 'DHT11 Temp/Humidity',
+    '板载传感器 · 温湿度': 'On-board Sensors · Temp/Humidity',
+    '读取中': 'Reading',
+    'DS18B20 · 1-Wire 温度（PC14）': 'DS18B20 · 1-Wire Temp (PC14)',
+    'DHT11 · 单总线温湿度（PC15）': 'DHT11 · 1-Wire Temp/Humidity (PC15)',
+    '环境温度': 'Ambient temp',
+    '环境湿度': 'Ambient humidity',
+    '两个传感器共用环境温度；拖动滑杆改变温湿度后运行对应示例即可读取新的温度/湿度数据。引脚详情标 PC14=DS18B20_DQ、PC15=DHT11_DATA。': 'Both sensors share the ambient temperature; drag the sliders and run the matching example to read the new values. Pin details show PC14=DS18B20_DQ and PC15=DHT11_DATA.',
     '板载显示 · 蜂鸣器': 'On-board Display · Buzzer',
     '8 位七段数码管': '8-digit 7-seg display',
     '8×8 点阵屏': '8×8 LED matrix',
@@ -26563,6 +27253,8 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     [/^收 (\d+) B$/, 'RX $1 B'],
     [/^鸣响$/, 'Beeping'],
     [/^鸣响 (.+)$/, 'Beeping $1'],
+    [/^复位 (\d+) · 转换 (\d+) · 读取 (\d+)$/, 'RST $1 · Conv $2 · Read $3'],
+    [/^读取 (\d+) 次 · 最近 (.+)$/, 'Read $1 · last $2'],
     [/^行 (\d+)，列 (\d+)$/, 'Ln $1, Col $2'],
     [/^(\d+) 条语句$/, '$1 statements'],
     [/^(\d+) 讲$/, '$1 lessons'],
@@ -39336,8 +40028,21 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     }
     var rtcSync = $('ba-rtc-sync');
     if (rtcSync) rtcSync.onclick = armBoardRtcSync;
+    var tempRange = $('ba-sensor-temp');
+    var humRange = $('ba-sensor-hum');
+    if (tempRange) tempRange.oninput = armBoardSensorInput;
+    if (humRange) humRange.oninput = armBoardSensorInput;
 
     return true;
+  }
+
+  function armBoardSensorInput() {
+    if (!armBoard.vm || !armBoard.vm.setSensorTemp) return;
+    var tr = $('ba-sensor-temp');
+    var hr = $('ba-sensor-hum');
+    if (tr) armBoard.vm.setSensorTemp(Number(tr.value));
+    if (hr) armBoard.vm.setSensorHumidity(Number(hr.value));
+    armBoardRender();
   }
 
   function armBoardSyncDisplayTabs() {
@@ -39561,6 +40266,12 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     } else if (name === 'rtc') {
       pkg = window.STM32DEMO.buildRtc();
       armBoard.hint = '示例：I2C1 100 kHz 读取板载 RTC（0x68）秒/分/时 BCD，USART1 输出 RTC HH:MM:SS。';
+    } else if (name === 'dht') {
+      pkg = window.STM32DEMO.buildDht();
+      armBoard.hint = '示例：PC15 单总线读 DHT11 40 位（PC15 先拉低 20 ms），5 字节存入 0x20000000 并校验和。';
+    } else if (name === 'ds18b20') {
+      pkg = window.STM32DEMO.buildDs18b20();
+      armBoard.hint = '示例：PC14 1-Wire 复位 + 0xCC/0x44 转换，再复位读 DS18B20 9 字节暂存器到 0x20000000。';
     } else {
       name = 'blink';
       pkg = window.STM32DEMO.buildBlink();

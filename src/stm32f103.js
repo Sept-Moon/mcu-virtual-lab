@@ -47,6 +47,20 @@
   function rtcToBcd(n) { return ((Math.floor(n / 10) << 4) | (n % 10)) & 0xFF; }
   function rtcFromBcd(v) { return Math.floor((v & 0xF0) / 16) * 10 + (v & 0x0F); }
   function rtcDaysInMonth(y, mo) { return new Date(Date.UTC(y, mo, 0)).getUTCDate(); }
+  var DS18B20_PIN = ['C', 14];
+  var DHT11_PIN = ['C', 15];
+  function owCrc8(bytes) {
+    var crc = 0;
+    for (var i = 0; i < bytes.length; i++) {
+      var b = bytes[i] & 0xFF;
+      for (var k = 0; k < 8; k++) {
+        var mix = (crc ^ b) & 1;
+        crc = (crc >> 1) ^ (mix ? 0x8C : 0);
+        b >>= 1;
+      }
+    }
+    return crc & 0xFF;
+  }
   var TIM2_BASE = 0x40000000;
   var TIM3_BASE = 0x40000400;
   var TIM4_BASE = 0x40000800;
@@ -326,6 +340,26 @@
         });
       }
     }
+    /* 板载传感器：环境温湿度由界面滑杆/测试设置，累计读取统计由板级分析器记录；
+       MCU 复位保留环境与累计统计，只清空正在进行的单总线协议状态。 */
+    if (!this.env) this.env = { tempC: 25, humidity: 60 };
+    var prevDht = this.dht;
+    var prevDs = this.ds18b20;
+    this.dht = {
+      hostLow: false, lowStart: null, state: 'idle',
+      spans: [], end: 0,
+      reads: prevDht ? prevDht.reads : 0,
+      lastBytes: prevDht ? prevDht.lastBytes.slice() : []
+    };
+    this.ds18b20 = {
+      hostLow: false, fall: 0, state: 'idle',
+      presenceStart: 0, presenceUntil: 0, readLowUntil: 0,
+      bitBuf: 0, bitCount: 0, readBit: 0,
+      scratch: prevDs ? prevDs.scratch.slice() : [],
+      resets: prevDs ? prevDs.resets : 0,
+      converts: prevDs ? prevDs.converts : 0,
+      reads: prevDs ? prevDs.reads : 0
+    };
     this.nvic = { iser: 0, iser1: 0, ispr: 0, ispr1: 0, ipr: {} };
     this.vtor = FLASH_BASE;
     this.pendingSysTick = false;
@@ -583,6 +617,13 @@
   /* 单引脚的有效电平：与 IDR 同一口径，EXTI 采样也走这里 */
   STM32F103.prototype.pinLevel = function (port, pin) {
     if (!this.gpio[port] || !this.gpioClockOn(port)) return 0;
+    /* PC14=DS18B20 DQ、PC15=DHT11 DATA：外部上拉，读回时要叠加传感器拉低 */
+    if (port === 'C' && (pin === 14 || pin === 15)) {
+      this.tickSensors();
+      var sensorLow = pin === 15 ? this.dhtBusLow(this.cycles) : this.dsBusLow(this.cycles);
+      if (sensorLow) return 0;
+      return this.sensorHostLow(port, pin) ? 0 : 1;
+    }
     /* 独立按键按下就是把这一脚接地 */
     if (this.board.keys[port + pin]) return 0;
     var level = this.driveLevel(port, pin);
@@ -645,6 +686,7 @@
     g.odr &= 0xFFFF;
     this.updateLed();
     this.tickBoard();
+    this.tickSensors();
     this.extiSample();
   };
 
@@ -744,6 +786,180 @@
       if (last > first && hz > 0) freq = (b.recent.length - 1) * hz / (2 * (last - first));
     }
     return { active: active, freq: Math.round(freq), edges: b.edges, level: b.level };
+  };
+
+  /* 单总线传感器引脚：外部上拉，MCU 输出低=P 拉低，输出高/输入=释放；
+     释放后总线电平由传感器是否拉低决定。 */
+  STM32F103.prototype.sensorHostLow = function (port, pin) {
+    var g = this.gpio[port];
+    if (!g || !this.gpioClockOn(port)) return false;
+    var m = this.pinMode(port, pin);
+    if (m.mode === 0) return false;
+    return (g.odr & (1 << pin)) === 0;
+  };
+
+  STM32F103.prototype.usTicks = function (us) {
+    return Math.max(1, Math.round(this.hclk() * us / 1000000));
+  };
+
+  STM32F103.prototype.dhtBusLow = function (now) {
+    var d = this.dht;
+    if (d.state !== 'responding') return false;
+    for (var i = 0; i < d.spans.length; i++) {
+      if (now >= d.spans[i][0] && now < d.spans[i][1]) return true;
+    }
+    return false;
+  };
+
+  STM32F103.prototype.dhtStartResponse = function (releaseCycles) {
+    var d = this.dht;
+    var h = Math.max(20, Math.min(90, Math.round(this.env.humidity)));
+    var t = Math.max(0, Math.min(50, Math.round(this.env.tempC)));
+    var bytes = [h, 0, t, 0, 0];
+    bytes[4] = (bytes[0] + bytes[1] + bytes[2] + bytes[3]) & 0xFF;
+    var u = function (n) { return Math.max(1, Math.round(this.hclk() * n / 1000000)); }.bind(this);
+    var t0 = releaseCycles + u(30);
+    var spans = [[t0, t0 + u(80)]];
+    var cur = t0 + u(160);                     /* 响应低 80us + 高 80us */
+    for (var bi = 0; bi < bytes.length; bi++) {
+      for (var bit = 7; bit >= 0; bit--) {     /* DHT11 每字节高位先发 */
+        var v = (bytes[bi] >> bit) & 1;
+        spans.push([cur, cur + u(50)]);
+        cur += u(50) + (v ? u(70) : u(26));
+      }
+    }
+    d.state = 'responding';
+    d.spans = spans;
+    d.end = cur;
+    d.lastBytes = bytes;
+    d.reads++;
+  };
+
+  STM32F103.prototype.dsBusLow = function (now) {
+    var s = this.ds18b20;
+    if (s.state === 'presence' && now >= s.presenceStart && now < s.presenceUntil) return true;
+    if (s.readLowUntil && now < s.readLowUntil) return true;
+    return false;
+  };
+
+  STM32F103.prototype.dsScratchpad = function () {
+    var t = Math.round(this.env.tempC * 16) & 0xFFFF;   /* 12 位分辨率，0.0625 °C/LSB */
+    var arr = [t & 0xFF, (t >> 8) & 0xFF, 0x4B, 0x46, 0x7F, 0xFF, 0x0C, 0x10];
+    arr.push(owCrc8(arr));
+    return arr;
+  };
+
+  STM32F103.prototype.tickSensors = function () {
+    var now = this.cycles;
+    /* ---------- DHT11（PC15） ---------- */
+    var d = this.dht;
+    if (d.state === 'responding' && now >= d.end) {
+      d.state = 'idle';
+      d.spans = [];
+    }
+    var dLow = this.sensorHostLow(DHT11_PIN[0], DHT11_PIN[1]);
+    if (dLow !== d.hostLow) {
+      if (dLow) {
+        if (d.state === 'idle') d.lowStart = now;
+      } else {
+        if (d.state === 'idle' && d.lowStart !== null) {
+          var held = now - d.lowStart;
+          if (held >= this.usTicks(15000)) this.dhtStartResponse(now);
+        }
+        d.lowStart = null;
+      }
+      d.hostLow = dLow;
+    }
+    /* ---------- DS18B20（PC14，1-Wire） ---------- */
+    var s = this.ds18b20;
+    if (s.readLowUntil && now >= s.readLowUntil) s.readLowUntil = 0;
+    if (s.state === 'presence' && now >= s.presenceUntil) {
+      s.state = 'romCmd';
+      s.bitBuf = 0;
+      s.bitCount = 0;
+    }
+    var sLow = this.sensorHostLow(DS18B20_PIN[0], DS18B20_PIN[1]);
+    if (sLow !== s.hostLow) {
+      if (sLow) {
+        s.hostLow = true;
+        s.fall = now;
+        if (s.state === 'read') {
+          var bidx = s.readBit >> 3;
+          var pos = s.readBit & 7;
+          if (bidx < s.scratch.length) {
+            var bitv = (s.scratch[bidx] >> pos) & 1;   /* 暂存器 LSB 先发 */
+            s.readLowUntil = bitv ? 0 : (now + this.usTicks(30));
+          }
+          s.readBit++;
+          if (s.readBit >= 72) {
+            s.state = 'idle';
+            s.reads++;
+          }
+        }
+      } else {
+        s.hostLow = false;
+        var dur = now - s.fall;
+        if (dur >= this.usTicks(200)) {                /* 复位脉冲 ≥ 200us（标准 480us） */
+          s.state = 'presence';
+          s.presenceStart = now + this.usTicks(30);
+          s.presenceUntil = now + this.usTicks(150);
+          s.readLowUntil = 0;
+          s.bitBuf = 0;
+          s.bitCount = 0;
+          s.readBit = 0;
+          s.resets++;
+        } else if (s.state === 'romCmd' || s.state === 'funcCmd') {
+          var wbit = dur < this.usTicks(30) ? 1 : 0;   /* 短低=写 1，长低=写 0 */
+          if (wbit) s.bitBuf |= 1 << s.bitCount;
+          s.bitCount++;
+          if (s.bitCount === 8) {
+            var cmd = s.bitBuf & 0xFF;
+            if (s.state === 'romCmd') {
+              if (cmd === 0xCC) {
+                s.state = 'funcCmd';
+                s.bitBuf = 0;
+                s.bitCount = 0;
+              } else {
+                s.state = 'idle';
+              }
+            } else if (cmd === 0x44) {
+              s.converts++;
+              s.state = 'idle';
+            } else if (cmd === 0xBE) {
+              s.scratch = this.dsScratchpad();
+              s.readBit = 0;
+              s.state = 'read';
+            } else {
+              s.state = 'idle';
+            }
+          }
+        }
+      }
+    }
+  };
+
+  STM32F103.prototype.setSensorTemp = function (c) {
+    this.env.tempC = Math.max(0, Math.min(50, Math.round(c)));
+  };
+
+  STM32F103.prototype.setSensorHumidity = function (h) {
+    this.env.humidity = Math.max(20, Math.min(90, Math.round(h)));
+  };
+
+  STM32F103.prototype.sensorInfo = function () {
+    var d = this.dht, s = this.ds18b20;
+    return {
+      tempC: this.env.tempC,
+      humidity: this.env.humidity,
+      dht11: {
+        state: d.state, reads: d.reads, active: d.state === 'responding',
+        lastBytes: d.lastBytes.slice()
+      },
+      ds18b20: {
+        state: s.state, resets: s.resets, converts: s.converts, reads: s.reads,
+        scratch: s.scratch.slice()
+      }
+    };
   };
 
   /* 8×8 点阵与 8 位数码管共用 74HC595 锁存缓冲：8 行对应 segments[0..7]，每行 bit7→bit0 为左→右列 */
@@ -2509,6 +2725,7 @@
     this.tickAdc(cycles);
     this.tickSpi(cycles);
     this.tickBoard();
+    this.tickSensors();
     this.checkInterrupt();
   };
 
@@ -2685,6 +2902,8 @@
     HSI_HZ: HSI_HZ,
     SEG595_PINS: SEG595_PINS,
     BUZZER_PIN: BUZZER_PIN,
-    SEG_CHARS: SEG_CHARS
+    SEG_CHARS: SEG_CHARS,
+    DS18B20_PIN: DS18B20_PIN,
+    DHT11_PIN: DHT11_PIN
   };
 });
