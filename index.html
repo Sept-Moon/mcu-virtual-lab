@@ -4988,6 +4988,9 @@ button.ba-pad-cell { cursor: pointer; }
 .ba-art .ba-seg.on { fill: #ff5b4c; }
 .ba-art .ba-seg-dot { fill: #55584f; transition: fill .05s linear; }
 .ba-art .ba-seg-dot.on { fill: #ff5b4c; }
+/* 8×8 点阵：默认暗格，点亮格覆写为亮红 */
+.ba-art .ba-mdot { fill: #282d34; transition: fill .06s linear; }
+.ba-art .ba-mdot.on { fill: #ff5b4c; }
 .ba-buzz-wave {
   opacity: 0;
   transform-origin: 175px 470px;
@@ -5139,7 +5142,22 @@ button.ba-pad-cell { cursor: pointer; }
   white-space: nowrap;
 }
 .ba-chip-tag.on { border-color: rgba(63, 154, 214, .45); color: var(--accent); background: rgba(63, 154, 214, .1); }
-/* 板载显示与蜂鸣器卡片：左边数码管读数，右边蜂鸣器状态 */
+.ba-disp-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px; }
+.ba-disp-tab {
+  padding: 1px 7px;
+  border: 1px solid rgba(var(--fg-rgb), var(--hair));
+  border-radius: var(--r-full);
+  background: transparent;
+  color: var(--faint);
+  font: inherit;
+  font-size: var(--fs-1);
+  line-height: 1.5;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ba-disp-tab:hover { color: var(--ink); }
+.ba-disp-tab.on { border-color: rgba(63, 154, 214, .45); color: var(--accent); background: rgba(63, 154, 214, .1); }
+/* 板载显示与蜂鸣器卡片：左边数码管/点阵读数，右边蜂鸣器状态 */
 .ba-disp-row { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 10px; }
 .ba-disp-cell {
   min-width: 0;
@@ -5176,6 +5194,48 @@ button.ba-pad-cell { cursor: pointer; }
 .ba-disp-cell.buzz.on b { color: var(--accent); }
 @media (max-width: 560px) {
   .ba-disp-row { grid-template-columns: 1fr; }
+}
+/* 板载 RTC 卡片：左侧虚拟时钟，右侧总线/计数/BCD 寄存器 */
+.ba-rtc-row { display: grid; grid-template-columns: minmax(170px, auto) minmax(0, 1fr); gap: 10px; align-items: stretch; }
+.ba-rtc-clock {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid rgba(var(--fg-rgb), var(--hair));
+  border-radius: var(--r-xs);
+  background: rgba(0, 0, 0, .16);
+}
+.ba-rtc-clock b {
+  font-family: var(--mono);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: .08em;
+  color: #8fd0ff;
+  text-shadow: 0 0 14px rgba(63, 154, 214, .32);
+  white-space: nowrap;
+}
+.ba-rtc-clock span { margin-top: 3px; font-family: var(--mono); font-size: var(--fs-1); color: var(--faint); }
+.ba-rtc-meta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 10px; align-content: center; }
+.ba-rtc-meta span { min-width: 0; }
+.ba-rtc-meta i { display: block; font-style: normal; font-size: var(--fs-1); color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ba-rtc-meta b {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--mono);
+  font-size: var(--fs-1);
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ba-rtc-note { margin: 0; font-size: var(--fs-1); line-height: 1.55; color: var(--faint); }
+@media (max-width: 560px) {
+  .ba-rtc-row { grid-template-columns: 1fr; }
+  .ba-rtc-meta { grid-template-columns: 1fr 1fr; }
 }
 .ba-i2c-meta {
   display: grid;
@@ -6525,70 +6585,70 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
 <circle cx="711" cy="187" r="2.4"/>
 </g>
 <g fill="#282d34">
-<circle cx="572" cy="46" r="6"/>
-<circle cx="590" cy="46" r="6"/>
-<circle cx="608" cy="46" r="6"/>
-<circle cx="626" cy="46" r="6"/>
-<circle cx="644" cy="46" r="6"/>
-<circle cx="662" cy="46" r="6"/>
-<circle cx="680" cy="46" r="6"/>
-<circle cx="698" cy="46" r="6"/>
-<circle cx="572" cy="64" r="6"/>
-<circle cx="590" cy="64" r="6"/>
-<circle cx="608" cy="64" r="6"/>
-<circle cx="626" cy="64" r="6"/>
-<circle cx="644" cy="64" r="6"/>
-<circle cx="662" cy="64" r="6"/>
-<circle cx="680" cy="64" r="6"/>
-<circle cx="698" cy="64" r="6"/>
-<circle cx="572" cy="82" r="6"/>
-<circle cx="590" cy="82" r="6"/>
-<circle cx="608" cy="82" r="6"/>
-<circle cx="626" cy="82" r="6"/>
-<circle cx="644" cy="82" r="6"/>
-<circle cx="662" cy="82" r="6"/>
-<circle cx="680" cy="82" r="6"/>
-<circle cx="698" cy="82" r="6"/>
-<circle cx="572" cy="100" r="6"/>
-<circle cx="590" cy="100" r="6"/>
-<circle cx="608" cy="100" r="6"/>
-<circle cx="626" cy="100" r="6"/>
-<circle cx="644" cy="100" r="6"/>
-<circle cx="662" cy="100" r="6"/>
-<circle cx="680" cy="100" r="6"/>
-<circle cx="698" cy="100" r="6"/>
-<circle cx="572" cy="118" r="6"/>
-<circle cx="590" cy="118" r="6"/>
-<circle cx="608" cy="118" r="6"/>
-<circle cx="626" cy="118" r="6"/>
-<circle cx="644" cy="118" r="6"/>
-<circle cx="662" cy="118" r="6"/>
-<circle cx="680" cy="118" r="6"/>
-<circle cx="698" cy="118" r="6"/>
-<circle cx="572" cy="136" r="6"/>
-<circle cx="590" cy="136" r="6"/>
-<circle cx="608" cy="136" r="6"/>
-<circle cx="626" cy="136" r="6"/>
-<circle cx="644" cy="136" r="6"/>
-<circle cx="662" cy="136" r="6"/>
-<circle cx="680" cy="136" r="6"/>
-<circle cx="698" cy="136" r="6"/>
-<circle cx="572" cy="154" r="6"/>
-<circle cx="590" cy="154" r="6"/>
-<circle cx="608" cy="154" r="6"/>
-<circle cx="626" cy="154" r="6"/>
-<circle cx="644" cy="154" r="6"/>
-<circle cx="662" cy="154" r="6"/>
-<circle cx="680" cy="154" r="6"/>
-<circle cx="698" cy="154" r="6"/>
-<circle cx="572" cy="172" r="6"/>
-<circle cx="590" cy="172" r="6"/>
-<circle cx="608" cy="172" r="6"/>
-<circle cx="626" cy="172" r="6"/>
-<circle cx="644" cy="172" r="6"/>
-<circle cx="662" cy="172" r="6"/>
-<circle cx="680" cy="172" r="6"/>
-<circle cx="698" cy="172" r="6"/>
+<circle class="ba-mdot" data-row="0" data-col="0" cx="572" cy="46" r="6"/>
+<circle class="ba-mdot" data-row="0" data-col="1" cx="590" cy="46" r="6"/>
+<circle class="ba-mdot" data-row="0" data-col="2" cx="608" cy="46" r="6"/>
+<circle class="ba-mdot" data-row="0" data-col="3" cx="626" cy="46" r="6"/>
+<circle class="ba-mdot" data-row="0" data-col="4" cx="644" cy="46" r="6"/>
+<circle class="ba-mdot" data-row="0" data-col="5" cx="662" cy="46" r="6"/>
+<circle class="ba-mdot" data-row="0" data-col="6" cx="680" cy="46" r="6"/>
+<circle class="ba-mdot" data-row="0" data-col="7" cx="698" cy="46" r="6"/>
+<circle class="ba-mdot" data-row="1" data-col="0" cx="572" cy="64" r="6"/>
+<circle class="ba-mdot" data-row="1" data-col="1" cx="590" cy="64" r="6"/>
+<circle class="ba-mdot" data-row="1" data-col="2" cx="608" cy="64" r="6"/>
+<circle class="ba-mdot" data-row="1" data-col="3" cx="626" cy="64" r="6"/>
+<circle class="ba-mdot" data-row="1" data-col="4" cx="644" cy="64" r="6"/>
+<circle class="ba-mdot" data-row="1" data-col="5" cx="662" cy="64" r="6"/>
+<circle class="ba-mdot" data-row="1" data-col="6" cx="680" cy="64" r="6"/>
+<circle class="ba-mdot" data-row="1" data-col="7" cx="698" cy="64" r="6"/>
+<circle class="ba-mdot" data-row="2" data-col="0" cx="572" cy="82" r="6"/>
+<circle class="ba-mdot" data-row="2" data-col="1" cx="590" cy="82" r="6"/>
+<circle class="ba-mdot" data-row="2" data-col="2" cx="608" cy="82" r="6"/>
+<circle class="ba-mdot" data-row="2" data-col="3" cx="626" cy="82" r="6"/>
+<circle class="ba-mdot" data-row="2" data-col="4" cx="644" cy="82" r="6"/>
+<circle class="ba-mdot" data-row="2" data-col="5" cx="662" cy="82" r="6"/>
+<circle class="ba-mdot" data-row="2" data-col="6" cx="680" cy="82" r="6"/>
+<circle class="ba-mdot" data-row="2" data-col="7" cx="698" cy="82" r="6"/>
+<circle class="ba-mdot" data-row="3" data-col="0" cx="572" cy="100" r="6"/>
+<circle class="ba-mdot" data-row="3" data-col="1" cx="590" cy="100" r="6"/>
+<circle class="ba-mdot" data-row="3" data-col="2" cx="608" cy="100" r="6"/>
+<circle class="ba-mdot" data-row="3" data-col="3" cx="626" cy="100" r="6"/>
+<circle class="ba-mdot" data-row="3" data-col="4" cx="644" cy="100" r="6"/>
+<circle class="ba-mdot" data-row="3" data-col="5" cx="662" cy="100" r="6"/>
+<circle class="ba-mdot" data-row="3" data-col="6" cx="680" cy="100" r="6"/>
+<circle class="ba-mdot" data-row="3" data-col="7" cx="698" cy="100" r="6"/>
+<circle class="ba-mdot" data-row="4" data-col="0" cx="572" cy="118" r="6"/>
+<circle class="ba-mdot" data-row="4" data-col="1" cx="590" cy="118" r="6"/>
+<circle class="ba-mdot" data-row="4" data-col="2" cx="608" cy="118" r="6"/>
+<circle class="ba-mdot" data-row="4" data-col="3" cx="626" cy="118" r="6"/>
+<circle class="ba-mdot" data-row="4" data-col="4" cx="644" cy="118" r="6"/>
+<circle class="ba-mdot" data-row="4" data-col="5" cx="662" cy="118" r="6"/>
+<circle class="ba-mdot" data-row="4" data-col="6" cx="680" cy="118" r="6"/>
+<circle class="ba-mdot" data-row="4" data-col="7" cx="698" cy="118" r="6"/>
+<circle class="ba-mdot" data-row="5" data-col="0" cx="572" cy="136" r="6"/>
+<circle class="ba-mdot" data-row="5" data-col="1" cx="590" cy="136" r="6"/>
+<circle class="ba-mdot" data-row="5" data-col="2" cx="608" cy="136" r="6"/>
+<circle class="ba-mdot" data-row="5" data-col="3" cx="626" cy="136" r="6"/>
+<circle class="ba-mdot" data-row="5" data-col="4" cx="644" cy="136" r="6"/>
+<circle class="ba-mdot" data-row="5" data-col="5" cx="662" cy="136" r="6"/>
+<circle class="ba-mdot" data-row="5" data-col="6" cx="680" cy="136" r="6"/>
+<circle class="ba-mdot" data-row="5" data-col="7" cx="698" cy="136" r="6"/>
+<circle class="ba-mdot" data-row="6" data-col="0" cx="572" cy="154" r="6"/>
+<circle class="ba-mdot" data-row="6" data-col="1" cx="590" cy="154" r="6"/>
+<circle class="ba-mdot" data-row="6" data-col="2" cx="608" cy="154" r="6"/>
+<circle class="ba-mdot" data-row="6" data-col="3" cx="626" cy="154" r="6"/>
+<circle class="ba-mdot" data-row="6" data-col="4" cx="644" cy="154" r="6"/>
+<circle class="ba-mdot" data-row="6" data-col="5" cx="662" cy="154" r="6"/>
+<circle class="ba-mdot" data-row="6" data-col="6" cx="680" cy="154" r="6"/>
+<circle class="ba-mdot" data-row="6" data-col="7" cx="698" cy="154" r="6"/>
+<circle class="ba-mdot" data-row="7" data-col="0" cx="572" cy="172" r="6"/>
+<circle class="ba-mdot" data-row="7" data-col="1" cx="590" cy="172" r="6"/>
+<circle class="ba-mdot" data-row="7" data-col="2" cx="608" cy="172" r="6"/>
+<circle class="ba-mdot" data-row="7" data-col="3" cx="626" cy="172" r="6"/>
+<circle class="ba-mdot" data-row="7" data-col="4" cx="644" cy="172" r="6"/>
+<circle class="ba-mdot" data-row="7" data-col="5" cx="662" cy="172" r="6"/>
+<circle class="ba-mdot" data-row="7" data-col="6" cx="680" cy="172" r="6"/>
+<circle class="ba-mdot" data-row="7" data-col="7" cx="698" cy="172" r="6"/>
 </g>
 <text x="635" y="211" text-anchor="middle" font-size="6.2" fill="#e8f2ff" fill-opacity=".75" font-family="monospace">8x8 MATRIX</text>
 </g>
@@ -7082,8 +7142,9 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <span class="ba-part"><i>USART2</i><b id="ba-baud2">—</b></span>
               <span class="ba-part"><i>USART3</i><b id="ba-baud3">—</b></span>
               <span class="ba-part"><i>AT24C02</i><b id="ba-i2c-part">74 FF</b></span>
-              <span class="ba-part"><i>数码管</i><b id="ba-seg-part">—</b></span>
+              <span class="ba-part"><i id="ba-disp-part-label">数码管</i><b id="ba-seg-part">—</b></span>
               <span class="ba-part"><i>蜂鸣器</i><b id="ba-buzz-part">停止</b></span>
+              <span class="ba-part"><i>RTC</i><b id="ba-rtc-part">12:00:00</b></span>
             </div>
             <div class="ba-tree">
               <i>时钟树</i>
@@ -7115,6 +7176,8 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
           <button type="button" data-ba-demo="tim34">TIM3/4 PWM</button>
           <button type="button" data-ba-demo="uartrx">USART1 RX 回显</button>
           <button type="button" data-ba-demo="display">数码管 + 蜂鸣</button>
+          <button type="button" data-ba-demo="matrix">8×8 点阵</button>
+          <button type="button" data-ba-demo="rtc">RTC 时钟</button>
         </div>
         <div class="ba-periph">
           <section class="ba-card" aria-label="I2C1 与 AT24C02">
@@ -7154,16 +7217,20 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
             </div>
             <p class="ba-uart-note">三路串口支持发送与接收；TX / RX 分开计数，RX 可注入字节，日志按端口前缀显示。</p>
           </section>
-          <section class="ba-card ba-card-wide" aria-label="板载数码管与蜂鸣器">
+          <section class="ba-card ba-card-wide" aria-label="板载数码管、点阵与蜂鸣器">
             <div class="ba-card-h">
-              <span class="ba-card-t"><i class="ba-dot" id="ba-disp-dot"></i>板载数码管 · 蜂鸣器</span>
-              <span class="ba-chip-tag" id="ba-disp-tag">未点亮</span>
+              <span class="ba-card-t"><i class="ba-dot" id="ba-disp-dot"></i>板载显示 · 蜂鸣器</span>
+              <div class="ba-disp-tools">
+                <button type="button" class="ba-disp-tab on" data-ba-display="seg">数码管</button>
+                <button type="button" class="ba-disp-tab" data-ba-display="matrix">8×8 点阵</button>
+                <span class="ba-chip-tag" id="ba-disp-tag">未点亮</span>
+              </div>
             </div>
             <div class="ba-disp-row">
               <div class="ba-disp-cell" id="ba-disp-cell">
-                <i>8 位七段数码管</i>
+                <i id="ba-disp-label">8 位七段数码管</i>
                 <b id="ba-seg-text">—</b>
-                <span>74HC595 段选 · 74HC138 位选 · PB12–14 / PA8·11·12</span>
+                <span>74HC595 段/行数据 · 74HC138 位/行选 · PB12–14 / PA8·11·12</span>
               </div>
               <div class="ba-disp-cell buzz" id="ba-buzz-cell">
                 <i>无源蜂鸣器</i>
@@ -7171,6 +7238,27 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                 <span>PB15 翻转驱动 · 最近边沿估算频率</span>
               </div>
             </div>
+          </section>
+          <section class="ba-card ba-card-wide" aria-label="板载 RTC 实时时钟">
+            <div class="ba-card-h">
+              <span class="ba-card-t"><i class="ba-dot" id="ba-rtc-dot"></i>板载 RTC · 0x68</span>
+              <div class="ba-disp-tools">
+                <button type="button" id="ba-rtc-sync" class="ba-mini-btn">同步本机时间</button>
+                <span class="ba-chip-tag" id="ba-rtc-tag">走时中</span>
+              </div>
+            </div>
+            <div class="ba-rtc-row">
+              <div class="ba-rtc-clock">
+                <b id="ba-rtc-time">12:00:00</b>
+                <span id="ba-rtc-date">2026-12-21</span>
+              </div>
+              <div class="ba-rtc-meta">
+                <span><i>总线</i><b id="ba-rtc-bus">I2C1 · PB6/PB7</b></span>
+                <span><i>读 / 写</i><b id="ba-rtc-cnt">0 / 0</b></span>
+                <span><i>BCD 秒/分/时 · 日/月/年</i><b id="ba-rtc-regs">00 00 12 · 21 12 26</b></span>
+              </div>
+            </div>
+            <p class="ba-rtc-note">RTC 由纽扣电池供电，MCU 复位后继续走时；秒/分/时/日/月/年为 BCD 寄存器，可点「同步本机时间」校时。</p>
           </section>
           <section class="ba-card ba-card-wide" aria-label="定时器 TIM2、TIM3、TIM4">
             <div class="ba-card-h">
@@ -13011,8 +13099,8 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     if ((hw & 0xE000) === 0x0000 && (hw & 0x1800) !== 0x1800) {
       shift = (hw >>> 11) & 3;
       amount = (hw >>> 6) & 0x1F;
-      rm = hw & 7;
-      rd = (hw >>> 3) & 7;
+      rd = hw & 7;
+      rm = (hw >>> 3) & 7;
       val = this.get(rm);
       res = this.shiftValue(val, shift, amount);
       this.set(rd, res.value);
@@ -13787,6 +13875,23 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
   var I2C1_EV_IRQN = 31;
   var I2C1_ER_IRQN = 32;
   var I2C_EEPROM_ADDR = 0x50;
+  var I2C_RTC_ADDR = 0x68;
+  var RTC_DEFAULT_TIME = [2026, 12, 21, 12, 0, 0];
+  var RTC_EPOCH_MS = Date.UTC(2000, 0, 1);
+  function rtcToSec(y, mo, d, h, mi, s) {
+    return Math.round((Date.UTC(y, mo - 1, d, h, mi, s) - RTC_EPOCH_MS) / 1000);
+  }
+  function rtcParts(sec) {
+    var dt = new Date(RTC_EPOCH_MS + sec * 1000);
+    return {
+      year: dt.getUTCFullYear(), month: dt.getUTCMonth() + 1, date: dt.getUTCDate(),
+      hours: dt.getUTCHours(), minutes: dt.getUTCMinutes(), seconds: dt.getUTCSeconds(),
+      weekday: dt.getUTCDay() || 7
+    };
+  }
+  function rtcToBcd(n) { return ((Math.floor(n / 10) << 4) | (n % 10)) & 0xFF; }
+  function rtcFromBcd(v) { return Math.floor((v & 0xF0) / 16) * 10 + (v & 0x0F); }
+  function rtcDaysInMonth(y, mo) { return new Date(Date.UTC(y, mo, 0)).getUTCDate(); }
   var TIM2_BASE = 0x40000000;
   var TIM3_BASE = 0x40000400;
   var TIM4_BASE = 0x40000800;
@@ -13932,6 +14037,27 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
   /* ---------- 复位 ---------- */
 
   STM32F103.prototype.reset = function () {
+    /* 板载 RTC 由纽扣电池供电：MCU 复位不清时间，只把走时基准对齐到新的 cycles=0 */
+    if (this.rtc) {
+      if (!this.rtc.halted) {
+        var rtcHz = this.hclk();
+        if (rtcHz > 0 && this.cycles > this.rtc.baseCycles) {
+          var rtcEl = Math.floor((this.cycles - this.rtc.baseCycles) / rtcHz);
+          if (rtcEl > 0) {
+            this.rtc.baseSec += rtcEl;
+            this.rtc.baseCycles += rtcEl * rtcHz;
+          }
+        }
+      }
+      this.rtc.baseCycles = 0;
+    } else {
+      this.rtc = {
+        baseSec: rtcToSec(RTC_DEFAULT_TIME[0], RTC_DEFAULT_TIME[1], RTC_DEFAULT_TIME[2],
+          RTC_DEFAULT_TIME[3], RTC_DEFAULT_TIME[4], RTC_DEFAULT_TIME[5]),
+        baseCycles: 0, halted: false, weekday: 1, reads: 0, writes: 0, control: 0
+      };
+      this.rtc.weekday = rtcParts(this.rtc.baseSec).weekday;
+    }
     this.rcc = {
       cr: 0x00000083,      /* HSION=1、HSITRIM=16、HSIRDY=1 */
       cfgr: 0x00000000,
@@ -13961,7 +14087,7 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     }
     this.i2c = {
       cr1: 0, cr2: 0, oar1: 0, oar2: 0, dr: 0, sr1: 0, sr2: 0, ccr: 0, trise: 2, fltr: 0,
-      mode: 'idle', active: false, txNext: 'word', wordAddr: 0, addrPending: false, sr1AddrSeen: false,
+      mode: 'idle', active: false, slave: null, txNext: 'word', wordAddr: 0, addrPending: false, sr1AddrSeen: false,
       writeUntil: 0, writes: 0, reads: 0, nacks: 0, events: 0, log: [], lastOp: null
     };
     /* FLASH 接口：只模拟 ACR 的预取与等待周期，SR 恒为「不忙」。
@@ -14463,6 +14589,18 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
       if (last > first && hz > 0) freq = (b.recent.length - 1) * hz / (2 * (last - first));
     }
     return { active: active, freq: Math.round(freq), edges: b.edges, level: b.level };
+  };
+
+  /* 8×8 点阵与 8 位数码管共用 74HC595 锁存缓冲：8 行对应 segments[0..7]，每行 bit7→bit0 为左→右列 */
+  STM32F103.prototype.matrixInfo = function () {
+    var d = this.display;
+    var rows = [];
+    var lit = 0;
+    for (var r = 0; r < 8; r++) {
+      rows.push(d.seg[r]);
+      for (var c = 0; c < 8; c++) if (d.seg[r] & (1 << c)) lit++;
+    }
+    return { rows: rows, lit: lit, writes: d.latches };
   };
 
   /* 复用推挽输出：MODE≠00 且 CNF=10 */
@@ -15316,6 +15454,7 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     var i = this.i2c;
     i.active = true;
     i.mode = 'addr';
+    i.slave = null;
     i.addrPending = false;
     i.sr1AddrSeen = false;
     i.sr1 &= ~(0x0002 | 0x0004 | 0x0040 | 0x0080 | 0x0400);   /* 清 ADDR/BTF/RxNE/TxE/AF */
@@ -15349,22 +15488,31 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
       var addr7 = byte >>> 1;
       var rw = byte & 1;
       var busyUntil = this.cycles < i.writeUntil;
-      if (addr7 !== I2C_EEPROM_ADDR || busyUntil) {
+      var isRtc = addr7 === I2C_RTC_ADDR;
+      var isEe = addr7 === I2C_EEPROM_ADDR && !busyUntil;
+      if (!isRtc && !isEe) {
         this.i2cNack();
         this.i2cLog({ kind: rw ? 'nack-r' : 'nack-w', addr: addr7, value: byte, cycles: this.cycles });
         return;
       }
+      i.slave = isRtc ? 'rtc' : 'eeprom';
       i.sr1 &= ~0x0001;
       i.sr1 |= 0x0002;                               /* ADDR：地址已发完并收到 ACK */
       i.addrPending = true;
       i.sr1AddrSeen = false;
       if (rw) {
+        var atRead = i.wordAddr & 0xFF;
         i.mode = 'rx';
-        i.dr = this.eepromData[i.wordAddr];
-        i.wordAddr = (i.wordAddr + 1) & 0xFF;
+        if (isRtc) {
+          i.dr = this.rtcReadReg(atRead);
+          this.rtc.reads++;
+        } else {
+          i.dr = this.eepromData[atRead];
+        }
+        i.wordAddr = (atRead + 1) & 0xFF;
         i.sr1 |= 0x0040;                             /* RxNE：首字节已到 */
         i.reads++;
-        this.i2cLog({ kind: 'read', addr: i.wordAddr === 0 ? 0xFF : (i.wordAddr - 1) & 0xFF, value: i.dr, cycles: this.cycles });
+        this.i2cLog({ kind: 'read', addr: atRead, value: i.dr, cycles: this.cycles });
       } else {
         i.mode = 'tx';
         i.txNext = 'word';
@@ -15381,11 +15529,16 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
         i.sr1 |= 0x0080 | 0x0004;
         this.i2cLog({ kind: 'word', addr: byte, value: null, cycles: this.cycles });
       } else {
-        var at = i.wordAddr;
-        this.eepromData[at] = byte;
+        var at = i.wordAddr & 0xFF;
+        if (i.slave === 'rtc') {
+          this.rtcWriteReg(at, byte);
+          this.rtc.writes++;
+        } else {
+          this.eepromData[at] = byte;
+          i.writeUntil = this.cycles + Math.round(this.hclk() * 0.001);  /* 教学用 1 ms 写周期 */
+        }
         i.wordAddr = (at + 1) & 0xFF;
         i.writes++;
-        i.writeUntil = this.cycles + Math.round(this.hclk() * 0.001);  /* 教学用 1 ms 写周期 */
         i.sr1 |= 0x0080 | 0x0004;                    /* TxE + BTF：字节已被从机接收 */
         this.i2cLog({ kind: 'write', addr: at, value: byte, cycles: this.cycles });
       }
@@ -15407,8 +15560,13 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
           i.sr1 &= ~(0x0040 | 0x0004);               /* 读 DR 清 RxNE 与 BTF */
           /* ACK=1 且还在主机接收态：硬件继续把下一字节搬进 DR */
           if ((i.cr1 & 0x0400) && i.active && i.mode === 'rx') {
-            var at = i.wordAddr;
-            i.dr = this.eepromData[at];
+            var at = i.wordAddr & 0xFF;
+            if (i.slave === 'rtc') {
+              i.dr = this.rtcReadReg(at);
+              this.rtc.reads++;
+            } else {
+              i.dr = this.eepromData[at];
+            }
             i.wordAddr = (at + 1) & 0xFF;
             i.sr1 |= 0x0040;
             i.reads++;
@@ -15498,6 +15656,107 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     this.i2cLog({ kind: 'clear', addr: 0, value: null, cycles: this.cycles });
   };
 
+  /* ---------- 板载 I2C RTC（地址 0x68，DS1307 兼容寄存器布局，纽扣电池供电） ---------- */
+
+  STM32F103.prototype.rtcNowSec = function () {
+    var r = this.rtc;
+    if (!r) return 0;
+    if (r.halted) return r.baseSec;
+    var hz = this.hclk();
+    if (!(hz > 0)) return r.baseSec;
+    var d = this.cycles - r.baseCycles;
+    return d > 0 ? r.baseSec + Math.floor(d / hz) : r.baseSec;
+  };
+
+  /* 直接校时（板级界面/测试用）；走总线时写寄存器 0x00~0x06 效果相同 */
+  STM32F103.prototype.rtcSetTime = function (y, mo, d, h, mi, s) {
+    var r = this.rtc;
+    if (!r) return;
+    r.baseSec = rtcToSec(y, mo, d, h, mi, s);
+    r.baseCycles = this.cycles;
+    r.halted = false;
+    r.weekday = rtcParts(r.baseSec).weekday;
+  };
+
+  STM32F103.prototype.rtcReadReg = function (reg) {
+    var r = this.rtc;
+    var p = rtcParts(this.rtcNowSec());
+    switch (reg & 0xFF) {
+      case 0x00: return rtcToBcd(p.seconds) | (r.halted ? 0x80 : 0);
+      case 0x01: return rtcToBcd(p.minutes);
+      case 0x02: return rtcToBcd(p.hours);
+      case 0x03: return r.weekday & 0x07;
+      case 0x04: return rtcToBcd(p.date);
+      case 0x05: return rtcToBcd(p.month);
+      case 0x06: return rtcToBcd(p.year % 100);
+      case 0x07: return r.control & 0xFF;
+      default: return 0;
+    }
+  };
+
+  STM32F103.prototype.rtcWriteReg = function (reg, value) {
+    var r = this.rtc;
+    var v = value & 0xFF;
+    var p = rtcParts(this.rtcNowSec());
+    switch (reg & 0xFF) {
+      case 0x00:
+        r.halted = (v & 0x80) !== 0;                 /* bit7 CH：1 = 停振 */
+        p.seconds = Math.min(59, rtcFromBcd(v & 0x7F));
+        break;
+      case 0x01:
+        p.minutes = Math.min(59, rtcFromBcd(v & 0x7F));
+        break;
+      case 0x02:
+        p.hours = Math.min(23, rtcFromBcd(v & 0x3F));   /* 只建模 24 小时制 */
+        break;
+      case 0x03:
+        r.weekday = (v & 0x07) || 7;
+        return;
+      case 0x04: {
+        var dd = rtcFromBcd(v & 0x3F);
+        p.date = Math.max(1, Math.min(dd || 1, rtcDaysInMonth(p.year, p.month)));
+        break;
+      }
+      case 0x05: {
+        var mo = rtcFromBcd(v & 0x1F);
+        p.month = Math.max(1, Math.min(mo || 1, 12));
+        p.date = Math.min(p.date, rtcDaysInMonth(p.year, p.month));
+        break;
+      }
+      case 0x06:
+        p.year = 2000 + (rtcFromBcd(v) % 100);
+        p.date = Math.min(p.date, rtcDaysInMonth(p.year, p.month));
+        break;
+      case 0x07:
+        r.control = v;
+        return;
+      default:
+        return;
+    }
+    r.baseSec = rtcToSec(p.year, p.month, p.date, p.hours, p.minutes, p.seconds);
+    r.baseCycles = this.cycles;
+  };
+
+  STM32F103.prototype.rtcInfo = function () {
+    var r = this.rtc;
+    var p = rtcParts(this.rtcNowSec());
+    function p2(n) { return n < 10 ? '0' + n : String(n); }
+    var regs = [];
+    for (var k = 0; k < 8; k++) regs.push(this.rtcReadReg(k));
+    return {
+      running: !r.halted,
+      year: p.year, month: p.month, date: p.date, weekday: r.weekday,
+      hours: p.hours, minutes: p.minutes, seconds: p.seconds,
+      dateText: String(p.year) + '-' + p2(p.month) + '-' + p2(p.date),
+      timeText: p2(p.hours) + ':' + p2(p.minutes) + ':' + p2(p.seconds),
+      text: String(p.year) + '-' + p2(p.month) + '-' + p2(p.date) + ' ' + p2(p.hours) + ':' + p2(p.minutes) + ':' + p2(p.seconds),
+      registers: regs,
+      control: r.control,
+      reads: r.reads,
+      writes: r.writes
+    };
+  };
+
   /* 给界面用的只读快照 */
   STM32F103.prototype.i2cInfo = function () {
     var i = this.i2c;
@@ -15520,6 +15779,8 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
       wordAddr: i.wordAddr,
       writeBusy: this.cycles < i.writeUntil,
       address: I2C_EEPROM_ADDR,
+      rtcAddress: I2C_RTC_ADDR,
+      slave: i.slave,
       writes: i.writes,
       reads: i.reads,
       nacks: i.nacks,
@@ -16240,6 +16501,7 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     I2C1_EV_IRQN: I2C1_EV_IRQN,
     I2C1_ER_IRQN: I2C1_ER_IRQN,
     I2C_EEPROM_ADDR: I2C_EEPROM_ADDR,
+    I2C_RTC_ADDR: I2C_RTC_ADDR,
     TIM2_BASE: TIM2_BASE,
     TIM3_BASE: TIM3_BASE,
     TIM4_BASE: TIM4_BASE,
@@ -17211,6 +17473,167 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     };
   }
 
+  /* 8×8 点阵：与数码管共用 74HC595（PB12/PB13/PB14）+ 74HC138（PA8/PA11/PA12）
+     的显示总线，逐行移入 8 个行图案并锁存。行字节 bit7→bit0 对应屏幕左→右列，
+     图案是一颗 8×8 爱心（40 个点亮像素）。 */
+  function buildMatrix() {
+    var p = new Prog();
+    setupClock(p);
+    p.ldr(0, 0x40021018);       /* RCC_APB2ENR */
+    p.ldr(1, (1 << 2) | (1 << 3));   /* IOPAEN | IOPBEN */
+    p.str(1, 0);
+    p.ldr(0, 0x40010804);       /* GPIOA_CRH：PA8/PA11/PA12 推挽输出 50 MHz */
+    p.ldr(1, 0x44433443);
+    p.str(1, 0);
+    p.ldr(0, 0x40010C04);       /* GPIOB_CRH：PB12~PB15 推挽输出 50 MHz */
+    p.ldr(1, 0x33334444);
+    p.str(1, 0);
+
+    p.ldr(7, 0x40010C10);       /* r7 = GPIOB_BSRR */
+    p.ldr(4, 0x4001080C);       /* r4 = GPIOA_ODR（位选输出） */
+    var rows = [0x66, 0xFF, 0xFF, 0xFF, 0x7E, 0x3C, 0x18, 0x00];
+    for (var i = 0; i < 8; i++) {
+      var sel = ((i & 1) ? (1 << 8) : 0) | ((i & 2) ? (1 << 11) : 0) | ((i & 4) ? (1 << 12) : 0);
+      p.ldr(1, sel);
+      p.str(1, 4, 0);           /* A0/A1/A2 → 选中第 i 行 */
+      p.movs(5, rows[i]);
+      p.lsls(5, 5, 24);         /* 行图案挪到高 8 位，之后逐位左移进进位 */
+      p.movs(6, 8);
+      var tag = 'm' + i;
+      p.label(tag + 'bit');
+      p.lsls(5, 5, 1);
+      p.bcc(tag + 'zero');
+      p.ldr(1, 1 << 12);        /* SER=1 */
+      p.str(1, 7, 0);
+      p.b(tag + 'ds');
+      p.label(tag + 'zero');
+      p.ldr(1, 1 << (12 + 16)); /* SER=0 */
+      p.str(1, 7, 0);
+      p.label(tag + 'ds');
+      p.ldr(1, 1 << 13);        /* SRCLK 上升沿移入 */
+      p.str(1, 7, 0);
+      p.ldr(1, 1 << (13 + 16));
+      p.str(1, 7, 0);
+      p.subs(6, 1);
+      p.bne(tag + 'bit');
+      p.ldr(1, 1 << 14);        /* RCLK 上升沿锁存到点阵行输出 */
+      p.str(1, 7, 0);
+      p.ldr(1, 1 << (14 + 16));
+      p.str(1, 7, 0);
+    }
+    p.label('end');
+    p.b('end');
+    return {
+      name: '8×8 点阵',
+      flash: image(CODE_BASE, {}, [chunk(CODE_BASE, p)])
+    };
+  }
+
+  /* 输出两个 ASCII 数字（BCD 字节的高/低半字节），r0 指向 USART1_DR */
+  function emitRtcDigits(p, reg) {
+    p.lsrs(5, reg, 4);
+    p.lsls(5, 5, 28);
+    p.lsrs(5, 5, 28);
+    p.adds(5, 48);
+    p.str(5, 0, 0);
+    p.lsls(5, reg, 28);
+    p.lsrs(5, 5, 28);
+    p.adds(5, 48);
+    p.str(5, 0, 0);
+  }
+
+  function emitRtcChar(p, code) {
+    p.movs(5, code);
+    p.str(5, 0, 0);
+  }
+
+  /* I2C RTC（0x68，DS1307 兼容寄存器）：配置 I2C1 100 kHz + USART1 115200，
+     从寄存器 0x00 起连续读秒/分/时 3 个 BCD 字节，存到 0x20000000 起三字，
+     再把时:分:秒按 ASCII 从 USART1 输出（如 RTC 12:00:00\r\n）。 */
+  function buildRtc() {
+    var p = new Prog();
+    setupClock(p);
+    p.ldr(0, 0x40021018);       /* RCC_APB2ENR */
+    p.ldr(1, (1 << 2) | (1 << 3) | (1 << 14));   /* IOPAEN | IOPBEN | USART1EN */
+    p.str(1, 0);
+    p.ldr(0, 0x4002101C);       /* RCC_APB1ENR */
+    p.ldr(1, 1 << 21);          /* I2C1EN */
+    p.str(1, 0);
+    p.ldr(0, 0x40010804);       /* GPIOA_CRH：PA9 TX 复用推挽，PA10 浮空 */
+    p.ldr(1, 0x444444B4);
+    p.str(1, 0);
+    p.ldr(0, 0x40010C00);       /* GPIOB_CRL：PB6/PB7 复用开漏 50 MHz */
+    p.ldr(1, 0xFF444444);
+    p.str(1, 0);
+    p.ldr(0, 0x40013808);       /* USART1_BRR：72 MHz / 115200 */
+    p.ldr(1, 0x271);
+    p.str(1, 0);
+    p.ldr(0, 0x4001380C);       /* USART1_CR1：UE | TE */
+    p.ldr(1, 0x2008);
+    p.str(1, 0);
+
+    p.ldr(0, 0x40005400);       /* I2C1 基址 */
+    p.ldr(1, 0x24);             /* CR2.FREQ = 36 MHz */
+    p.str(1, 0, 0x04);
+    p.ldr(1, 180);              /* CCR = 180 → 100 kHz */
+    p.str(1, 0, 0x1C);
+    p.ldr(1, 37);               /* TRISE = 36 + 1 */
+    p.str(1, 0, 0x20);
+    p.ldr(1, 0x0401);           /* CR1：PE | ACK */
+    p.str(1, 0, 0x00);
+
+    p.ldr(1, 0x0501);           /* START */
+    p.str(1, 0, 0x00);
+    waitI2cBit(p, 'rsb1', 0);
+    p.ldr(1, 0xD0);             /* 0x68<<1：写地址 */
+    p.str(1, 0, 0x10);
+    waitI2cBit(p, 'rad1', 1);
+    p.ldrReg(1, 0, 0x14);       /* 读 SR1 再读 SR2 清 ADDR */
+    p.ldrReg(1, 0, 0x18);
+    p.movs(1, 0);               /* 字地址 0x00：秒寄存器 */
+    p.str(1, 0, 0x10);
+    waitI2cBit(p, 'rtx1', 7);
+    p.ldr(1, 0x0501);           /* 重复 START */
+    p.str(1, 0, 0x00);
+    waitI2cBit(p, 'rsb2', 0);
+    p.ldr(1, 0xD1);             /* 0x68<<1 | 1：读地址 */
+    p.str(1, 0, 0x10);
+    waitI2cBit(p, 'rad2', 1);
+    p.ldrReg(1, 0, 0x14);
+    p.ldrReg(1, 0, 0x18);
+    p.ldrReg(2, 0, 0x10);       /* DR → r2：秒（自动预取分） */
+    p.ldrReg(3, 0, 0x10);       /* DR → r3：分（自动预取时） */
+    p.ldr(1, 0x0001);           /* 清 ACK：最后 1 字节回 NACK */
+    p.str(1, 0, 0x00);
+    p.ldrReg(4, 0, 0x10);       /* DR → r4：时 */
+    p.ldr(1, 0x0201);           /* PE | STOP */
+    p.str(1, 0, 0x00);
+
+    p.ldr(6, 0x20000000);
+    p.str(2, 6, 0);             /* SRAM 记录原始 BCD：秒 / 分 / 时 */
+    p.str(3, 6, 4);
+    p.str(4, 6, 8);
+
+    p.ldr(0, 0x40013804);       /* USART1_DR */
+    emitRtcChar(p, 82);         /* R */
+    emitRtcChar(p, 84);         /* T */
+    emitRtcChar(p, 67);         /* C */
+    emitRtcChar(p, 32);         /* 空格 */
+    emitRtcDigits(p, 4);        /* 时 */
+    emitRtcChar(p, 58);         /* : */
+    emitRtcDigits(p, 3);        /* 分 */
+    emitRtcChar(p, 58);         /* : */
+    emitRtcDigits(p, 2);        /* 秒 */
+    emitRtcChar(p, 13);
+    emitRtcChar(p, 10);
+    p.label('end');
+    p.b('end');
+    return {
+      name: 'RTC 时钟',
+      flash: image(CODE_BASE, {}, [chunk(CODE_BASE, p)])
+    };
+  }
+
   return {
     buildBlink: buildBlink,
     buildHello: buildHello,
@@ -17223,7 +17646,9 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     buildUart2: buildUart2,
     buildTim34: buildTim34,
     buildUartRx: buildUartRx,
-    buildDisplay: buildDisplay
+    buildDisplay: buildDisplay,
+    buildMatrix: buildMatrix,
+    buildRtc: buildRtc
   };
 });
 /* 把预览面板里的示例固件导出成一份 ARM 集成环境能打开的工程包：
@@ -17422,8 +17847,13 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     '#define USART_SR_TXE        0x00000080UL',
     '#define USART_SR_RXNE       0x00000020UL',
     '',
-    '/* I2C1 与板载 AT24C02（7 位地址 0x50） */',
+    '/* I2C1 与板载 AT24C02（7 位地址 0x50）+ 板载 RTC（7 位地址 0x68） */',
     '#define I2C_EEPROM_ADDR     0x50UL',
+    '#define I2C_RTC_ADDR        0x68UL',
+    '#define RTC_REG_SECONDS     0x00UL',
+    '#define RTC_REG_MINUTES     0x01UL',
+    '#define RTC_REG_HOURS       0x02UL',
+    '#define RTC_REG_CONTROL     0x07UL',
     '#define I2C_CR1_PE          0x00000001UL',
     '#define I2C_CR1_START       0x00000100UL',
     '#define I2C_CR1_STOP        0x00000200UL',
@@ -18220,7 +18650,133 @@ function demoTim34() {
     };
   }
 
-  var DEMOS = [demoBlink(), demoHello(), demoSystick(), demoPwm(), demoExti(), demoAdc(), demoSpi(), demoI2c(), demoUart2(), demoTim34(), demoUartRx(), demoDisplay()];
+  function demoMatrix() {
+    return {
+      id: 'matrix',
+      title: '74HC595 + 74HC138 8×8 点阵',
+      devices: 'RCC / GPIO（595 + 138 显示总线 → 8×8 点阵）',
+      body: [
+        '/* 8 行图案：位 7→位 0 对应左→右列，组成 8×8 爱心（40 个亮点） */',
+        'static const uint8_t heart_rows[8] = { 0x66, 0xFF, 0xFF, 0xFF, 0x7E, 0x3C, 0x18, 0x00 };',
+        '',
+        'static void board_init(void)',
+        '{',
+        '    RCC->APB2ENR |= RCC_APB2ENR_IOPAEN | RCC_APB2ENR_IOPBEN;',
+        '    GPIOA->CRH = GPIOA_CRH_DIGIT_SEL;',
+        '    GPIOB->CRH = GPIOB_CRH_DISPLAY_BUZZ;',
+        '}',
+        '',
+        'static void row_show(uint8_t row, uint8_t pattern)',
+        '{',
+        '    uint8_t i;',
+        '    GPIOA->ODR = ((row & 1UL) ? (1UL << 8) : 0UL) |',
+        '                 ((row & 2UL) ? (1UL << 11) : 0UL) |',
+        '                 ((row & 4UL) ? (1UL << 12) : 0UL);',
+        '    for (i = 0; i < 8; i++) {',
+        '        if (pattern & (0x80U >> i)) GPIOB->BSRR = 1UL << 12;',
+        '        else GPIOB->BSRR = 1UL << (12 + 16);',
+        '        GPIOB->BSRR = 1UL << 13;',
+        '        GPIOB->BSRR = 1UL << (13 + 16);',
+        '    }',
+        '    GPIOB->BSRR = 1UL << 14;',
+        '    GPIOB->BSRR = 1UL << (14 + 16);',
+        '}',
+        '',
+        'int main(void)',
+        '{',
+        '    uint8_t r;',
+        '    clock_72mhz();',
+        '    board_init();',
+        '    for (r = 0; r < 8; r++) row_show(r, heart_rows[r]);',
+        '    for (;;) { }',
+        '}'
+      ]
+    };
+  }
+
+  function demoRtc() {
+    return {
+      id: 'rtc',
+      title: 'I2C RTC 0x68 读取时间',
+      devices: 'RCC / GPIO / I2C1 / USART1',
+      body: [
+        'static void usart1_init(void)',
+        '{',
+        '    RCC->APB2ENR |= RCC_APB2ENR_IOPAEN | RCC_APB2ENR_USART1EN;',
+        '    GPIOA->CRH = GPIOA_CRH_USART1_AF;',
+        '    USART1->BRR = 0x271;',
+        '    USART1->CR1 = USART_CR1_UE | USART_CR1_TE;',
+        '}',
+        '',
+        'static void usart1_putc(char c)',
+        '{',
+        '    while (!(USART1->SR & USART_SR_TXE)) { }',
+        '    USART1->DR = (uint8_t)c;',
+        '}',
+        '',
+        '/* 100 kHz I2C1：PB6=SCL、PB7=SDA，总线上挂 AT24C02（0x50）与 RTC（0x68） */',
+        'static void i2c1_init(void)',
+        '{',
+        '    RCC->APB2ENR |= RCC_APB2ENR_IOPBEN;',
+        '    RCC->APB1ENR |= RCC_APB1ENR_I2C1EN;',
+        '    GPIOB->CRL = GPIOB_CRL_I2C1_OD;',
+        '    I2C1->CR2 = I2C_CR2_FREQ_36;',
+        '    I2C1->CCR = I2C_CCR_STD_100K;',
+        '    I2C1->TRISE = I2C_TRISE_36MHZ;',
+        '    I2C1->CR1 = I2C_CR1_PE | I2C_CR1_ACK;',
+        '}',
+        '',
+        'static uint8_t rtc_read(uint8_t reg)',
+        '{',
+        '    uint8_t value;',
+        '    I2C1->CR1 = I2C_CR1_PE | I2C_CR1_ACK | I2C_CR1_START;',
+        '    while (!(I2C1->SR1 & I2C_SR1_SB)) { }',
+        '    I2C1->DR = (uint8_t)(I2C_RTC_ADDR << 1);',
+        '    while (!(I2C1->SR1 & I2C_SR1_ADDR)) { }',
+        '    (void)I2C1->SR1;',
+        '    (void)I2C1->SR2;',
+        '    I2C1->DR = reg;',
+        '    while (!(I2C1->SR1 & I2C_SR1_TXE)) { }',
+        '',
+        '    I2C1->CR1 = I2C_CR1_PE | I2C_CR1_ACK | I2C_CR1_START;',
+        '    while (!(I2C1->SR1 & I2C_SR1_SB)) { }',
+        '    I2C1->DR = (uint8_t)((I2C_RTC_ADDR << 1) | 1U);',
+        '    while (!(I2C1->SR1 & I2C_SR1_ADDR)) { }',
+        '    (void)I2C1->SR1;',
+        '    (void)I2C1->SR2;',
+        '    while (!(I2C1->SR1 & I2C_SR1_RXNE)) { }',
+        '    I2C1->CR1 = I2C_CR1_PE;           /* 清 ACK */',
+        '    value = (uint8_t)I2C1->DR;',
+        '    I2C1->CR1 = I2C_CR1_PE | I2C_CR1_STOP;',
+        '    I2C1->CR1 = I2C_CR1_PE | I2C_CR1_ACK;',
+        '    return value;',
+        '}',
+        '',
+        'static void put_bcd(uint8_t bcd)',
+        '{',
+        '    usart1_putc((char)(\'0\' + ((bcd >> 4) & 0x0FU)));',
+        '    usart1_putc((char)(\'0\' + (bcd & 0x0FU)));',
+        '}',
+        '',
+        'int main(void)',
+        '{',
+        '    uint8_t sec, min, hour;',
+        '    clock_72mhz();',
+        '    i2c1_init();',
+        '    usart1_init();',
+        '    sec = rtc_read(RTC_REG_SECONDS);',
+        '    min = rtc_read(RTC_REG_MINUTES);',
+        '    hour = rtc_read(RTC_REG_HOURS);',
+        '    usart1_putc(\'R\'); usart1_putc(\'T\'); usart1_putc(\'C\'); usart1_putc(\' \');',
+        '    put_bcd(hour); usart1_putc(\':\'); put_bcd(min); usart1_putc(\':\'); put_bcd(sec);',
+        '    usart1_putc(\'\\r\'); usart1_putc(\'\\n\');',
+        '    for (;;) { }',
+        '}'
+      ]
+    };
+  }
+
+  var DEMOS = [demoBlink(), demoHello(), demoSystick(), demoPwm(), demoExti(), demoAdc(), demoSpi(), demoI2c(), demoUart2(), demoTim34(), demoUartRx(), demoDisplay(), demoMatrix(), demoRtc()];
 
   function demoById(id) {
     var key = String(id || '').toLowerCase();
@@ -18952,7 +19508,9 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
   var eeCells = [];
   var segCells = null;
   var dotCells = null;
+  var mdotCells = null;
   var buzzWave = null;
+  var displayMode = 'seg';
   var eeSelected = 0;
   var eeSnap = '';
   var selected = '';
@@ -19312,6 +19870,7 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
     if (!host) return;
     segCells = host.querySelectorAll('.ba-seg');
     dotCells = host.querySelectorAll('.ba-seg-dot');
+    mdotCells = host.querySelectorAll('.ba-mdot');
     buzzWave = $('ba-buzz-wave');
   }
 
@@ -19322,18 +19881,20 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
       : Math.round(f) + ' Hz';
   }
 
-  /* 板面 8 位七段数码管 + 蜂鸣器：段码/位选从内核显示缓冲来，蜂鸣器看边沿估算的频率 */
+  /* 板面 8 位数码管 / 8×8 点阵（共用 74HC595+74HC138 缓冲）+ 蜂鸣器 */
   function renderBoardDevices(vm) {
     boardParts();
+    var isMatrix = displayMode === 'matrix';
     var info = vm && vm.displayInfo ? vm.displayInfo() : null;
     var seg = info ? info.segments : null;
+    var mInfo = vm && vm.matrixInfo ? vm.matrixInfo() : null;
     var i;
     if (segCells) {
       for (i = 0; i < segCells.length; i++) {
         var cell = segCells[i];
         var dg = Number(cell.getAttribute('data-digit'));
         var sb = Number(cell.getAttribute('data-seg'));
-        var on = !!(seg && (seg[dg] & (1 << sb)));
+        var on = !isMatrix && !!(seg && (seg[dg] & (1 << sb)));
         if (on !== cell._on) {
           cell._on = on;
           cell.classList.toggle('on', on);
@@ -19344,19 +19905,43 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
       for (i = 0; i < dotCells.length; i++) {
         var dc = dotCells[i];
         var dd = Number(dc.getAttribute('data-digit'));
-        var don = !!(seg && (seg[dd] & 0x80));
+        var don = !isMatrix && !!(seg && (seg[dd] & 0x80));
         if (don !== dc._on) {
           dc._on = don;
           dc.classList.toggle('on', don);
         }
       }
     }
+    if (mdotCells) {
+      var rows = mInfo ? mInfo.rows : null;
+      for (i = 0; i < mdotCells.length; i++) {
+        var mc = mdotCells[i];
+        var mr = Number(mc.getAttribute('data-row'));
+        var mcol = Number(mc.getAttribute('data-col'));
+        var mon = isMatrix && !!(rows && (rows[mr] & (1 << (7 - mcol))));
+        if (mon !== mc._on) {
+          mc._on = mon;
+          mc.classList.toggle('on', mon);
+        }
+      }
+    }
+    var showing = !!(info && info.writes > 0);
     var lit = info ? info.lit : 0;
-    var dispText = info && lit ? (info.text.trim() || '—') : '—';
+    var mLit = mInfo ? mInfo.lit : 0;
+    var dispText;
+    if (isMatrix) {
+      dispText = showing ? mLit + ' / 64' : '—';
+      setText('ba-disp-label', '8×8 点阵屏');
+      setText('ba-disp-part-label', '点阵');
+    } else {
+      dispText = showing && lit ? (info.text.trim() || '—') : '—';
+      setText('ba-disp-label', '8 位七段数码管');
+      setText('ba-disp-part-label', '数码管');
+    }
     setText('ba-seg-text', dispText);
     setText('ba-seg-part', dispText);
     var dispCell = $('ba-disp-cell');
-    if (dispCell) dispCell.classList.toggle('lit', lit > 0);
+    if (dispCell) dispCell.classList.toggle('lit', showing && (isMatrix ? mLit > 0 : lit > 0));
 
     var bz = vm && vm.buzzerInfo ? vm.buzzerInfo() : null;
     var active = !!(bz && bz.active);
@@ -19368,7 +19953,6 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
     if (buzzCell) buzzCell.classList.toggle('on', active);
     if (buzzWave) buzzWave.classList.toggle('on', active);
 
-    var showing = !!(info && info.writes > 0);
     var tag = $('ba-disp-tag');
     if (tag) {
       tag.textContent = showing ? '显示中' : (active ? '鸣响' : '未点亮');
@@ -19376,6 +19960,41 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
     }
     var dot = $('ba-disp-dot');
     if (dot) dot.className = 'ba-dot' + ((showing || active) ? ' on' : '');
+    renderRtc(vm);
+  }
+
+  function hex2(n) {
+    return (n & 0xFF).toString(16).toUpperCase().padStart(2, '0');
+  }
+
+  /* 板载 I2C RTC（0x68）：虚拟时钟 + 总线读写计数 + BCD 寄存器快照 */
+  function renderRtc(vm) {
+    var info = vm && vm.rtcInfo ? vm.rtcInfo() : null;
+    var tag = $('ba-rtc-tag');
+    var dot = $('ba-rtc-dot');
+    if (!info) {
+      setText('ba-rtc-time', '--:--:--');
+      setText('ba-rtc-date', '—');
+      setText('ba-rtc-part', '—');
+      setText('ba-rtc-cnt', '0 / 0');
+      setText('ba-rtc-regs', '—');
+      setText('ba-rtc-bus', 'I2C1 · PB6/PB7');
+      if (tag) { tag.textContent = '—'; tag.classList.remove('on'); }
+      if (dot) dot.className = 'ba-dot';
+      return;
+    }
+    setText('ba-rtc-time', info.timeText);
+    setText('ba-rtc-date', info.dateText);
+    setText('ba-rtc-part', info.timeText);
+    setText('ba-rtc-cnt', info.reads + ' / ' + info.writes);
+    var r = info.registers;
+    setText('ba-rtc-regs', hex2(r[0]) + ' ' + hex2(r[1]) + ' ' + hex2(r[2]) + ' · ' +
+      hex2(r[4]) + ' ' + hex2(r[5]) + ' ' + hex2(r[6]));
+    if (tag) {
+      tag.textContent = info.running ? '走时中' : '已停振';
+      tag.classList.toggle('on', info.running);
+    }
+    if (dot) dot.className = 'ba-dot' + (info.running ? ' on' : '');
   }
 
   /* TIM2 / TIM3 / TIM4 三颗定时器的频率、更新次数与四路通道占空比 */
@@ -19548,8 +20167,8 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
     if (DEVICE_PIN_ROLES[selected]) text += ' · ' + DEVICE_PIN_ROLES[selected];
     var i2c = vm.i2cInfo ? vm.i2cInfo() : null;
     if (i2c && i2c.enabled) {
-      if (i2c.pins.scl[0] === port && i2c.pins.scl[1] === pin) text += ' · I2C1_SCL → AT24C02';
-      if (i2c.pins.sda[0] === port && i2c.pins.sda[1] === pin) text += ' · I2C1_SDA → AT24C02';
+      if (i2c.pins.scl[0] === port && i2c.pins.scl[1] === pin) text += ' · I2C1_SCL → AT24C02 / RTC';
+      if (i2c.pins.sda[0] === port && i2c.pins.sda[1] === pin) text += ' · I2C1_SDA → AT24C02 / RTC';
     }
     for (var un = 1; un <= 3; un++) {
       var ui = vm.usartInfo ? vm.usartInfo(un) : null;
@@ -19570,6 +20189,7 @@ window.ARM_GEOM = {"_comment":"STM32 开发板板面几何的唯一数据源。t
   function render(vm, st) {
     currentVm = vm;
     st = st || {};
+    displayMode = st.displayMode === 'matrix' ? 'matrix' : 'seg';
     setText('ba-clk', '');
     setText('ba-cycles', '');
     setText('ba-time', '');
@@ -25556,15 +26176,26 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     'TIM3/4 PWM': 'TIM3/4 PWM',
     'USART1 RX 回显': 'USART1 RX Echo',
     '数码管 + 蜂鸣': '7-seg + Buzzer',
-    '板载数码管 · 蜂鸣器': 'On-board 7-seg · Buzzer',
+    '8×8 点阵': '8×8 Matrix',
+    'RTC 时钟': 'RTC Clock',
+    '板载显示 · 蜂鸣器': 'On-board Display · Buzzer',
     '8 位七段数码管': '8-digit 7-seg display',
-    '74HC595 段选 · 74HC138 位选 · PB12–14 / PA8·11·12': '74HC595 segments · 74HC138 digit select · PB12–14 / PA8·11·12',
+    '8×8 点阵屏': '8×8 LED matrix',
+    '点阵': 'Matrix',
+    '74HC595 段/行数据 · 74HC138 位/行选 · PB12–14 / PA8·11·12': '74HC595 seg/row data · 74HC138 digit/row select · PB12–14 / PA8·11·12',
     '无源蜂鸣器': 'Passive buzzer',
     'PB15 翻转驱动 · 最近边沿估算频率': 'Driven by PB15 toggling · frequency from recent edges',
     '未点亮': 'Off',
     '显示中': 'Showing',
     '停止': 'Stopped',
     '数码管': '7-seg',
+    '板载 RTC · 0x68': 'On-board RTC · 0x68',
+    '同步本机时间': 'Sync local time',
+    '走时中': 'Running',
+    '已停振': 'Halted',
+    '读 / 写': 'Read / Write',
+    'BCD 秒/分/时 · 日/月/年': 'BCD sec/min/hr · date/month/year',
+    'RTC 由纽扣电池供电，MCU 复位后继续走时；秒/分/时/日/月/年为 BCD 寄存器，可点「同步本机时间」校时。': 'The RTC is coin-cell backed and keeps running across MCU reset; seconds/minutes/hours/date/month/year are BCD registers. Click "Sync local time" to set it.',
     '未使能': 'Disabled',
     '引脚': 'Pins',
     '速率': 'Speed',
@@ -30470,6 +31101,7 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     built: false,
     vm: null,
     demo: 'blink',
+    displayMode: 'seg',
     running: false,
     raf: 0,
     hint: '',
@@ -38696,8 +39328,37 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     if (urxInput) urxInput.onkeydown = function (ev) {
       if (ev && ev.key === 'Enter') { ev.preventDefault(); armBoardInjectRx(); }
     };
+    var dispTabs = document.querySelectorAll('[data-ba-display]');
+    for (var dt = 0; dt < dispTabs.length; dt++) {
+      dispTabs[dt].onclick = function () {
+        armBoardSetDisplayMode(this.getAttribute('data-ba-display'));
+      };
+    }
+    var rtcSync = $('ba-rtc-sync');
+    if (rtcSync) rtcSync.onclick = armBoardRtcSync;
 
     return true;
+  }
+
+  function armBoardSyncDisplayTabs() {
+    var tabs = document.querySelectorAll('[data-ba-display]');
+    for (var i = 0; i < tabs.length; i++) {
+      tabs[i].classList.toggle('on', tabs[i].getAttribute('data-ba-display') === armBoard.displayMode);
+    }
+  }
+
+  function armBoardSetDisplayMode(mode) {
+    armBoard.displayMode = mode === 'matrix' ? 'matrix' : 'seg';
+    armBoardSyncDisplayTabs();
+    armBoardRender();
+  }
+
+  function armBoardRtcSync() {
+    if (!armBoard.vm || !armBoard.vm.rtcSetTime) return;
+    var d = new Date();
+    armBoard.vm.rtcSetTime(d.getFullYear(), d.getMonth() + 1, d.getDate(),
+      d.getHours(), d.getMinutes(), d.getSeconds());
+    armBoardRender();
   }
 
   /* 串口卡片里的 RX 测试：把输入文本注入 USART1 接收队列，是否回显由固件决定 */
@@ -38821,7 +39482,10 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
 
   function armBoardRender() {
     if (!window.ArmBoard) return;
-    window.ArmBoard.render(armBoard.vm, { running: armBoard.running, hint: armBoard.hint, key: armBoard.vm && armBoard.vm.board.key });
+    window.ArmBoard.render(armBoard.vm, {
+      running: armBoard.running, hint: armBoard.hint,
+      key: armBoard.vm && armBoard.vm.board.key, displayMode: armBoard.displayMode
+    });
     window.ArmBoard.setRunning(armBoard.running);
   }
 
@@ -38891,12 +39555,20 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     } else if (name === 'display') {
       pkg = window.STM32DEMO.buildDisplay();
       armBoard.hint = '示例：74HC595 + 74HC138 扫描显示 12345678；PB15 翻转驱动蜂鸣器约 1 kHz。';
+    } else if (name === 'matrix') {
+      pkg = window.STM32DEMO.buildMatrix();
+      armBoard.hint = '示例：74HC595 + 74HC138 逐行扫描 8×8 点阵，点亮 40 个像素的爱心。';
+    } else if (name === 'rtc') {
+      pkg = window.STM32DEMO.buildRtc();
+      armBoard.hint = '示例：I2C1 100 kHz 读取板载 RTC（0x68）秒/分/时 BCD，USART1 输出 RTC HH:MM:SS。';
     } else {
       name = 'blink';
       pkg = window.STM32DEMO.buildBlink();
       armBoard.hint = '示例：GPIOC 时钟 + PC13 推挽输出，主循环翻转。';
     }
     armBoard.demo = name;
+    armBoard.displayMode = name === 'matrix' ? 'matrix' : 'seg';
+    armBoardSyncDisplayTabs();
     armBoard.fw = null;
     if (window.ArmBoard) {
       window.ArmBoard.setFirmware(null);

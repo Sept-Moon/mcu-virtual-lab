@@ -938,6 +938,167 @@
     };
   }
 
+  /* 8×8 点阵：与数码管共用 74HC595（PB12/PB13/PB14）+ 74HC138（PA8/PA11/PA12）
+     的显示总线，逐行移入 8 个行图案并锁存。行字节 bit7→bit0 对应屏幕左→右列，
+     图案是一颗 8×8 爱心（40 个点亮像素）。 */
+  function buildMatrix() {
+    var p = new Prog();
+    setupClock(p);
+    p.ldr(0, 0x40021018);       /* RCC_APB2ENR */
+    p.ldr(1, (1 << 2) | (1 << 3));   /* IOPAEN | IOPBEN */
+    p.str(1, 0);
+    p.ldr(0, 0x40010804);       /* GPIOA_CRH：PA8/PA11/PA12 推挽输出 50 MHz */
+    p.ldr(1, 0x44433443);
+    p.str(1, 0);
+    p.ldr(0, 0x40010C04);       /* GPIOB_CRH：PB12~PB15 推挽输出 50 MHz */
+    p.ldr(1, 0x33334444);
+    p.str(1, 0);
+
+    p.ldr(7, 0x40010C10);       /* r7 = GPIOB_BSRR */
+    p.ldr(4, 0x4001080C);       /* r4 = GPIOA_ODR（位选输出） */
+    var rows = [0x66, 0xFF, 0xFF, 0xFF, 0x7E, 0x3C, 0x18, 0x00];
+    for (var i = 0; i < 8; i++) {
+      var sel = ((i & 1) ? (1 << 8) : 0) | ((i & 2) ? (1 << 11) : 0) | ((i & 4) ? (1 << 12) : 0);
+      p.ldr(1, sel);
+      p.str(1, 4, 0);           /* A0/A1/A2 → 选中第 i 行 */
+      p.movs(5, rows[i]);
+      p.lsls(5, 5, 24);         /* 行图案挪到高 8 位，之后逐位左移进进位 */
+      p.movs(6, 8);
+      var tag = 'm' + i;
+      p.label(tag + 'bit');
+      p.lsls(5, 5, 1);
+      p.bcc(tag + 'zero');
+      p.ldr(1, 1 << 12);        /* SER=1 */
+      p.str(1, 7, 0);
+      p.b(tag + 'ds');
+      p.label(tag + 'zero');
+      p.ldr(1, 1 << (12 + 16)); /* SER=0 */
+      p.str(1, 7, 0);
+      p.label(tag + 'ds');
+      p.ldr(1, 1 << 13);        /* SRCLK 上升沿移入 */
+      p.str(1, 7, 0);
+      p.ldr(1, 1 << (13 + 16));
+      p.str(1, 7, 0);
+      p.subs(6, 1);
+      p.bne(tag + 'bit');
+      p.ldr(1, 1 << 14);        /* RCLK 上升沿锁存到点阵行输出 */
+      p.str(1, 7, 0);
+      p.ldr(1, 1 << (14 + 16));
+      p.str(1, 7, 0);
+    }
+    p.label('end');
+    p.b('end');
+    return {
+      name: '8×8 点阵',
+      flash: image(CODE_BASE, {}, [chunk(CODE_BASE, p)])
+    };
+  }
+
+  /* 输出两个 ASCII 数字（BCD 字节的高/低半字节），r0 指向 USART1_DR */
+  function emitRtcDigits(p, reg) {
+    p.lsrs(5, reg, 4);
+    p.lsls(5, 5, 28);
+    p.lsrs(5, 5, 28);
+    p.adds(5, 48);
+    p.str(5, 0, 0);
+    p.lsls(5, reg, 28);
+    p.lsrs(5, 5, 28);
+    p.adds(5, 48);
+    p.str(5, 0, 0);
+  }
+
+  function emitRtcChar(p, code) {
+    p.movs(5, code);
+    p.str(5, 0, 0);
+  }
+
+  /* I2C RTC（0x68，DS1307 兼容寄存器）：配置 I2C1 100 kHz + USART1 115200，
+     从寄存器 0x00 起连续读秒/分/时 3 个 BCD 字节，存到 0x20000000 起三字，
+     再把时:分:秒按 ASCII 从 USART1 输出（如 RTC 12:00:00\r\n）。 */
+  function buildRtc() {
+    var p = new Prog();
+    setupClock(p);
+    p.ldr(0, 0x40021018);       /* RCC_APB2ENR */
+    p.ldr(1, (1 << 2) | (1 << 3) | (1 << 14));   /* IOPAEN | IOPBEN | USART1EN */
+    p.str(1, 0);
+    p.ldr(0, 0x4002101C);       /* RCC_APB1ENR */
+    p.ldr(1, 1 << 21);          /* I2C1EN */
+    p.str(1, 0);
+    p.ldr(0, 0x40010804);       /* GPIOA_CRH：PA9 TX 复用推挽，PA10 浮空 */
+    p.ldr(1, 0x444444B4);
+    p.str(1, 0);
+    p.ldr(0, 0x40010C00);       /* GPIOB_CRL：PB6/PB7 复用开漏 50 MHz */
+    p.ldr(1, 0xFF444444);
+    p.str(1, 0);
+    p.ldr(0, 0x40013808);       /* USART1_BRR：72 MHz / 115200 */
+    p.ldr(1, 0x271);
+    p.str(1, 0);
+    p.ldr(0, 0x4001380C);       /* USART1_CR1：UE | TE */
+    p.ldr(1, 0x2008);
+    p.str(1, 0);
+
+    p.ldr(0, 0x40005400);       /* I2C1 基址 */
+    p.ldr(1, 0x24);             /* CR2.FREQ = 36 MHz */
+    p.str(1, 0, 0x04);
+    p.ldr(1, 180);              /* CCR = 180 → 100 kHz */
+    p.str(1, 0, 0x1C);
+    p.ldr(1, 37);               /* TRISE = 36 + 1 */
+    p.str(1, 0, 0x20);
+    p.ldr(1, 0x0401);           /* CR1：PE | ACK */
+    p.str(1, 0, 0x00);
+
+    p.ldr(1, 0x0501);           /* START */
+    p.str(1, 0, 0x00);
+    waitI2cBit(p, 'rsb1', 0);
+    p.ldr(1, 0xD0);             /* 0x68<<1：写地址 */
+    p.str(1, 0, 0x10);
+    waitI2cBit(p, 'rad1', 1);
+    p.ldrReg(1, 0, 0x14);       /* 读 SR1 再读 SR2 清 ADDR */
+    p.ldrReg(1, 0, 0x18);
+    p.movs(1, 0);               /* 字地址 0x00：秒寄存器 */
+    p.str(1, 0, 0x10);
+    waitI2cBit(p, 'rtx1', 7);
+    p.ldr(1, 0x0501);           /* 重复 START */
+    p.str(1, 0, 0x00);
+    waitI2cBit(p, 'rsb2', 0);
+    p.ldr(1, 0xD1);             /* 0x68<<1 | 1：读地址 */
+    p.str(1, 0, 0x10);
+    waitI2cBit(p, 'rad2', 1);
+    p.ldrReg(1, 0, 0x14);
+    p.ldrReg(1, 0, 0x18);
+    p.ldrReg(2, 0, 0x10);       /* DR → r2：秒（自动预取分） */
+    p.ldrReg(3, 0, 0x10);       /* DR → r3：分（自动预取时） */
+    p.ldr(1, 0x0001);           /* 清 ACK：最后 1 字节回 NACK */
+    p.str(1, 0, 0x00);
+    p.ldrReg(4, 0, 0x10);       /* DR → r4：时 */
+    p.ldr(1, 0x0201);           /* PE | STOP */
+    p.str(1, 0, 0x00);
+
+    p.ldr(6, 0x20000000);
+    p.str(2, 6, 0);             /* SRAM 记录原始 BCD：秒 / 分 / 时 */
+    p.str(3, 6, 4);
+    p.str(4, 6, 8);
+
+    p.ldr(0, 0x40013804);       /* USART1_DR */
+    emitRtcChar(p, 82);         /* R */
+    emitRtcChar(p, 84);         /* T */
+    emitRtcChar(p, 67);         /* C */
+    emitRtcChar(p, 32);         /* 空格 */
+    emitRtcDigits(p, 4);        /* 时 */
+    emitRtcChar(p, 58);         /* : */
+    emitRtcDigits(p, 3);        /* 分 */
+    emitRtcChar(p, 58);         /* : */
+    emitRtcDigits(p, 2);        /* 秒 */
+    emitRtcChar(p, 13);
+    emitRtcChar(p, 10);
+    p.label('end');
+    p.b('end');
+    return {
+      name: 'RTC 时钟',
+      flash: image(CODE_BASE, {}, [chunk(CODE_BASE, p)])
+    };
+  }
+
   return {
     buildBlink: buildBlink,
     buildHello: buildHello,
@@ -950,6 +1111,8 @@
     buildUart2: buildUart2,
     buildTim34: buildTim34,
     buildUartRx: buildUartRx,
-    buildDisplay: buildDisplay
+    buildDisplay: buildDisplay,
+    buildMatrix: buildMatrix,
+    buildRtc: buildRtc
   };
 });

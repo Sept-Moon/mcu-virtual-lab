@@ -52,7 +52,9 @@
   var eeCells = [];
   var segCells = null;
   var dotCells = null;
+  var mdotCells = null;
   var buzzWave = null;
+  var displayMode = 'seg';
   var eeSelected = 0;
   var eeSnap = '';
   var selected = '';
@@ -412,6 +414,7 @@
     if (!host) return;
     segCells = host.querySelectorAll('.ba-seg');
     dotCells = host.querySelectorAll('.ba-seg-dot');
+    mdotCells = host.querySelectorAll('.ba-mdot');
     buzzWave = $('ba-buzz-wave');
   }
 
@@ -422,18 +425,20 @@
       : Math.round(f) + ' Hz';
   }
 
-  /* 板面 8 位七段数码管 + 蜂鸣器：段码/位选从内核显示缓冲来，蜂鸣器看边沿估算的频率 */
+  /* 板面 8 位数码管 / 8×8 点阵（共用 74HC595+74HC138 缓冲）+ 蜂鸣器 */
   function renderBoardDevices(vm) {
     boardParts();
+    var isMatrix = displayMode === 'matrix';
     var info = vm && vm.displayInfo ? vm.displayInfo() : null;
     var seg = info ? info.segments : null;
+    var mInfo = vm && vm.matrixInfo ? vm.matrixInfo() : null;
     var i;
     if (segCells) {
       for (i = 0; i < segCells.length; i++) {
         var cell = segCells[i];
         var dg = Number(cell.getAttribute('data-digit'));
         var sb = Number(cell.getAttribute('data-seg'));
-        var on = !!(seg && (seg[dg] & (1 << sb)));
+        var on = !isMatrix && !!(seg && (seg[dg] & (1 << sb)));
         if (on !== cell._on) {
           cell._on = on;
           cell.classList.toggle('on', on);
@@ -444,19 +449,43 @@
       for (i = 0; i < dotCells.length; i++) {
         var dc = dotCells[i];
         var dd = Number(dc.getAttribute('data-digit'));
-        var don = !!(seg && (seg[dd] & 0x80));
+        var don = !isMatrix && !!(seg && (seg[dd] & 0x80));
         if (don !== dc._on) {
           dc._on = don;
           dc.classList.toggle('on', don);
         }
       }
     }
+    if (mdotCells) {
+      var rows = mInfo ? mInfo.rows : null;
+      for (i = 0; i < mdotCells.length; i++) {
+        var mc = mdotCells[i];
+        var mr = Number(mc.getAttribute('data-row'));
+        var mcol = Number(mc.getAttribute('data-col'));
+        var mon = isMatrix && !!(rows && (rows[mr] & (1 << (7 - mcol))));
+        if (mon !== mc._on) {
+          mc._on = mon;
+          mc.classList.toggle('on', mon);
+        }
+      }
+    }
+    var showing = !!(info && info.writes > 0);
     var lit = info ? info.lit : 0;
-    var dispText = info && lit ? (info.text.trim() || '—') : '—';
+    var mLit = mInfo ? mInfo.lit : 0;
+    var dispText;
+    if (isMatrix) {
+      dispText = showing ? mLit + ' / 64' : '—';
+      setText('ba-disp-label', '8×8 点阵屏');
+      setText('ba-disp-part-label', '点阵');
+    } else {
+      dispText = showing && lit ? (info.text.trim() || '—') : '—';
+      setText('ba-disp-label', '8 位七段数码管');
+      setText('ba-disp-part-label', '数码管');
+    }
     setText('ba-seg-text', dispText);
     setText('ba-seg-part', dispText);
     var dispCell = $('ba-disp-cell');
-    if (dispCell) dispCell.classList.toggle('lit', lit > 0);
+    if (dispCell) dispCell.classList.toggle('lit', showing && (isMatrix ? mLit > 0 : lit > 0));
 
     var bz = vm && vm.buzzerInfo ? vm.buzzerInfo() : null;
     var active = !!(bz && bz.active);
@@ -468,7 +497,6 @@
     if (buzzCell) buzzCell.classList.toggle('on', active);
     if (buzzWave) buzzWave.classList.toggle('on', active);
 
-    var showing = !!(info && info.writes > 0);
     var tag = $('ba-disp-tag');
     if (tag) {
       tag.textContent = showing ? '显示中' : (active ? '鸣响' : '未点亮');
@@ -476,6 +504,41 @@
     }
     var dot = $('ba-disp-dot');
     if (dot) dot.className = 'ba-dot' + ((showing || active) ? ' on' : '');
+    renderRtc(vm);
+  }
+
+  function hex2(n) {
+    return (n & 0xFF).toString(16).toUpperCase().padStart(2, '0');
+  }
+
+  /* 板载 I2C RTC（0x68）：虚拟时钟 + 总线读写计数 + BCD 寄存器快照 */
+  function renderRtc(vm) {
+    var info = vm && vm.rtcInfo ? vm.rtcInfo() : null;
+    var tag = $('ba-rtc-tag');
+    var dot = $('ba-rtc-dot');
+    if (!info) {
+      setText('ba-rtc-time', '--:--:--');
+      setText('ba-rtc-date', '—');
+      setText('ba-rtc-part', '—');
+      setText('ba-rtc-cnt', '0 / 0');
+      setText('ba-rtc-regs', '—');
+      setText('ba-rtc-bus', 'I2C1 · PB6/PB7');
+      if (tag) { tag.textContent = '—'; tag.classList.remove('on'); }
+      if (dot) dot.className = 'ba-dot';
+      return;
+    }
+    setText('ba-rtc-time', info.timeText);
+    setText('ba-rtc-date', info.dateText);
+    setText('ba-rtc-part', info.timeText);
+    setText('ba-rtc-cnt', info.reads + ' / ' + info.writes);
+    var r = info.registers;
+    setText('ba-rtc-regs', hex2(r[0]) + ' ' + hex2(r[1]) + ' ' + hex2(r[2]) + ' · ' +
+      hex2(r[4]) + ' ' + hex2(r[5]) + ' ' + hex2(r[6]));
+    if (tag) {
+      tag.textContent = info.running ? '走时中' : '已停振';
+      tag.classList.toggle('on', info.running);
+    }
+    if (dot) dot.className = 'ba-dot' + (info.running ? ' on' : '');
   }
 
   /* TIM2 / TIM3 / TIM4 三颗定时器的频率、更新次数与四路通道占空比 */
@@ -648,8 +711,8 @@
     if (DEVICE_PIN_ROLES[selected]) text += ' · ' + DEVICE_PIN_ROLES[selected];
     var i2c = vm.i2cInfo ? vm.i2cInfo() : null;
     if (i2c && i2c.enabled) {
-      if (i2c.pins.scl[0] === port && i2c.pins.scl[1] === pin) text += ' · I2C1_SCL → AT24C02';
-      if (i2c.pins.sda[0] === port && i2c.pins.sda[1] === pin) text += ' · I2C1_SDA → AT24C02';
+      if (i2c.pins.scl[0] === port && i2c.pins.scl[1] === pin) text += ' · I2C1_SCL → AT24C02 / RTC';
+      if (i2c.pins.sda[0] === port && i2c.pins.sda[1] === pin) text += ' · I2C1_SDA → AT24C02 / RTC';
     }
     for (var un = 1; un <= 3; un++) {
       var ui = vm.usartInfo ? vm.usartInfo(un) : null;
@@ -670,6 +733,7 @@
   function render(vm, st) {
     currentVm = vm;
     st = st || {};
+    displayMode = st.displayMode === 'matrix' ? 'matrix' : 'seg';
     setText('ba-clk', '');
     setText('ba-cycles', '');
     setText('ba-time', '');

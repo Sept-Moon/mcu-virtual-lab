@@ -242,8 +242,8 @@
     if ((hw & 0xE000) === 0x0000 && (hw & 0x1800) !== 0x1800) {
       shift = (hw >>> 11) & 3;
       amount = (hw >>> 6) & 0x1F;
-      rm = hw & 7;
-      rd = (hw >>> 3) & 7;
+      rd = hw & 7;
+      rm = (hw >>> 3) & 7;
       val = this.get(rm);
       res = this.shiftValue(val, shift, amount);
       this.set(rd, res.value);

@@ -297,6 +297,30 @@ function withVectors(reset, handler15) {
   ok(bInfo.active && bInfo.freq >= 950 && bInfo.freq <= 1050 && bInfo.edges >= 4,
     'PB15 方波频率约 1 kHz，实测 ' + bInfo.freq + ' Hz / ' + bInfo.edges + ' 个边沿');
 
+  /* 8×8 点阵示例：复用 595/138 总线，8 行爱心图案共 40 点 */
+  const mv = new STM32F103();
+  mv.load(demo.buildMatrix().flash);
+  mv.run(1600);
+  const mInfo = mv.matrixInfo();
+  ok(mv.cpu.error === null && mv.board.faults.length === 0, '8×8 点阵示例固件执行无错误、无告警');
+  ok(mInfo.rows.join(',') === '102,255,255,255,126,60,24,0' && mInfo.lit === 40,
+    '8×8 点阵 8 行爱心图案，40 个像素点亮');
+  ok(mInfo.writes === 8 && mv.displayInfo().writes === 8, '点阵逐行锁存 8 次，与数码管共用显示缓冲');
+
+  /* RTC 示例：I2C1 连续读 0x68 的秒/分/时 BCD，USART1 输出 RTC HH:MM:SS */
+  const rtcV = new STM32F103();
+  rtcV.rtcSetTime(2026, 12, 21, 9, 8, 7);
+  rtcV.load(demo.buildRtc().flash);
+  ok(rtcV.rtcInfo().timeText === '09:08:07', '载入新固件复位后 RTC 时间不丢（纽扣电池供电）');
+  rtcV.run(6000);
+  const rtcText = rtcV.board.tx.map(function (x) { return String.fromCharCode(x.byte); }).join('');
+  ok(rtcV.cpu.error === null && rtcV.board.faults.length === 0, 'RTC 示例固件执行无错误、无告警');
+  ok(rtcText === 'RTC 09:08:07\r\n', 'RTC 示例经 USART1 输出 RTC 09:08:07，实际 ' + JSON.stringify(rtcText));
+  ok(rtcV.cpu.read32(0x20000000) === 7 && rtcV.cpu.read32(0x20000004) === 8 &&
+    rtcV.cpu.read32(0x20000008) === 9, 'RTC 示例把原始 BCD 秒/分/时存到 SRAM 0x20000000 起');
+  ok(rtcV.rtcInfo().reads === 3 && rtcV.i2cInfo().reads === 3 && rtcV.i2cInfo().nacks === 0 &&
+    rtcV.i2cInfo().speedHz === 100000, 'RTC 示例在 100 kHz I2C 上连续读 3 字节、0 NACK');
+
   const y = demo.buildSystick();
   const s = new STM32F103();
   s.load(y.flash);
@@ -1541,6 +1565,55 @@ const SPI_CR1_562K = 0x374;
     '复位清空显示缓冲与蜂鸣器边沿');
 }
 
+/* ---------- 板载 I2C RTC（0x68） ---------- */
+{
+  const RTC_I2C = 0x40005400;
+  const rt = new STM32F103();
+  const ri0 = rt.rtcInfo();
+  ok(ri0.text === '2026-12-21 12:00:00' && ri0.running && ri0.registers[2] === 0x12 &&
+    ri0.registers[4] === 0x21 && ri0.registers[5] === 0x12 && ri0.registers[6] === 0x26,
+    'RTC 默认 2026-12-21 12:00:00（BCD 寄存器 12/21/12/26）');
+  rt.rtcSetTime(2026, 12, 31, 23, 59, 59);
+  rt.advance(rt.hclk());
+  ok(rt.rtcInfo().text === '2027-01-01 00:00:00', 'RTC 跨年进位：12-31 23:59:59 → 2027-01-01 00:00:00');
+  rt.rtcSetTime(2024, 2, 28, 23, 59, 59);
+  rt.advance(rt.hclk());
+  ok(rt.rtcInfo().dateText === '2024-02-29', 'RTC 闰年 2 月 28 日次日为 2 月 29 日');
+  rt.rtcSetTime(2026, 12, 21, 9, 8, 7);
+  rt.advance(rt.hclk() * 3);
+  rt.reset();
+  ok(rt.rtcInfo().timeText === '09:08:10', 'MCU 复位保留 RTC 走时：3 秒后复位读回 09:08:10');
+
+  rt.rtcWriteReg(0, 0x80 | 0x30);               /* CH=1 停振，秒=30 */
+  ok(!rt.rtcInfo().running && rt.rtcInfo().timeText === '09:08:30' && (rt.rtcReadReg(0) & 0x80) !== 0,
+    '写秒寄存器 bit7=1 停振，秒值生效');
+  rt.advance(rt.hclk() * 5);
+  ok(rt.rtcInfo().timeText === '09:08:30', '停振期间不随周期前进');
+  rt.rtcWriteReg(0, 0x31);                      /* 清 CH 继续走时 */
+  rt.advance(rt.hclk());
+  ok(rt.rtcInfo().running && rt.rtcInfo().timeText === '09:08:32', '清 CH 后从 09:08:31 恢复走时到 09:08:32');
+
+  /* 走 I2C 总线写 RTC 寄存器 0x01（分）= 0x45，再读回 */
+  const rw = new STM32F103();
+  rw.write32(RCC + 0x1C, 1 << 21);
+  rw.write32(RTC_I2C + 0x04, 36);
+  rw.write32(RTC_I2C + 0x1C, 180);
+  rw.write32(RTC_I2C + 0x20, 37);
+  rw.write32(RTC_I2C, 0x0401);
+  rw.write32(RTC_I2C, 0x0501);
+  rw.write32(RTC_I2C + 0x10, 0xD0);
+  rw.read32(RTC_I2C + 0x14);
+  rw.read32(RTC_I2C + 0x18);
+  rw.write32(RTC_I2C + 0x10, 0x01);             /* 字地址：分寄存器 */
+  rw.write32(RTC_I2C + 0x10, 0x45);             /* BCD 45 分 */
+  rw.write32(RTC_I2C, 0x0601);                  /* STOP */
+  ok(rw.rtcInfo().minutes === 45 && rw.rtcInfo().writes === 1 && rw.i2cInfo().nacks === 0,
+    'I2C 总线上向 0x68 写分寄存器 0x45 生效，写计数 1');
+  ok(rw.i2cInfo().rtcAddress === 0x68 && rw.i2cInfo().address === 0x50, 'i2cInfo 同时给出 AT24C02 与 RTC 地址');
+  ok(rw.rtcWriteReg(0x04, 0x31) === undefined && rw.rtcWriteReg(0x05, 0x02) === undefined &&
+    rw.rtcInfo().month === 2 && rw.rtcInfo().date <= 29, '写日期/月份自动按当月天数收口');
+}
+
 /* ---------- MDK-ARM 工程导出 ---------- */
 {
   const exp = require('./src/stm32-export.js');
@@ -1562,7 +1635,7 @@ const SPI_CR1_562K = 0x374;
   }
 
   const ids = exp.demoIds;
-  ok(ids.join(',') === 'blink,uart,systick,pwm,exti,adc,spi,i2c,uart2,tim34,uartrx,display', '十二个示例都能导出：' + ids.join(','));
+  ok(ids.join(',') === 'blink,uart,systick,pwm,exti,adc,spi,i2c,uart2,tim34,uartrx,display,matrix,rtc', '十四个示例都能导出：' + ids.join(','));
 
   const spi = exp.build('spi');
   ok(spi.base === 'stm32f103c8-spi', '工程名带示例后缀：' + spi.base);
@@ -1714,6 +1787,21 @@ const SPI_CR1_562K = 0x374;
   ok(dispMain.indexOf('GPIOB->BSRR = 1UL << 12;') > 0 && dispMain.indexOf('GPIOB->BSRR = 1UL << 13;') > 0 &&
     dispMain.indexOf('GPIOB->BSRR = 1UL << 14;') > 0 && dispMain.indexOf('GPIOB->BSRR = 1UL << 15;') > 0,
     '数码管导出按 595 串行/移位/锁存与 PB15 蜂鸣器时序写 BSRR');
+
+  const mxMain = exp.build('matrix').files[1].content;
+  ok(mxMain.indexOf('heart_rows[8] = { 0x66, 0xFF, 0xFF, 0xFF, 0x7E, 0x3C, 0x18, 0x00 }') > 0,
+    '点阵导出带 8 行爱心图案表');
+  ok(mxMain.indexOf('GPIOA_CRH_DIGIT_SEL') > 0 && mxMain.indexOf('GPIOB_CRH_DISPLAY_BUZZ') > 0 &&
+    mxMain.indexOf('row_show(r, heart_rows[r])') > 0, '点阵导出复用 595/138 总线逐行锁存');
+
+  const rtcMain = exp.build('rtc').files[1].content;
+  ok(exp.regsHeader.indexOf('#define I2C_RTC_ADDR        0x68UL') > 0 &&
+    exp.regsHeader.indexOf('#define RTC_REG_SECONDS     0x00UL') > 0, '寄存器头补 RTC 地址 0x68 与寄存器宏');
+  ok(rtcMain.indexOf('I2C_RTC_ADDR') > 0 && rtcMain.indexOf('RTC_REG_HOURS') > 0 &&
+    rtcMain.indexOf('RTC_REG_MINUTES') > 0 && rtcMain.indexOf('RTC_REG_SECONDS') > 0,
+    'RTC 导出按 0x68 读秒/分/时寄存器');
+  ok(rtcMain.indexOf('usart1_putc(\'R\')') > 0 && rtcMain.indexOf('put_bcd(hour)') > 0 &&
+    rtcMain.indexOf('usart1_putc(\':\')') > 0, 'RTC 导出把 BCD 时分秒转 ASCII 从 USART1 输出');
 
   /* 说明文档：不许出现厂商名（器件型号和工程格式必填字段之外） */
   ids.forEach(function (id) {

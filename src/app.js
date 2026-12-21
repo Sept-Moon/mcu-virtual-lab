@@ -4321,6 +4321,7 @@
     built: false,
     vm: null,
     demo: 'blink',
+    displayMode: 'seg',
     running: false,
     raf: 0,
     hint: '',
@@ -12547,8 +12548,37 @@
     if (urxInput) urxInput.onkeydown = function (ev) {
       if (ev && ev.key === 'Enter') { ev.preventDefault(); armBoardInjectRx(); }
     };
+    var dispTabs = document.querySelectorAll('[data-ba-display]');
+    for (var dt = 0; dt < dispTabs.length; dt++) {
+      dispTabs[dt].onclick = function () {
+        armBoardSetDisplayMode(this.getAttribute('data-ba-display'));
+      };
+    }
+    var rtcSync = $('ba-rtc-sync');
+    if (rtcSync) rtcSync.onclick = armBoardRtcSync;
 
     return true;
+  }
+
+  function armBoardSyncDisplayTabs() {
+    var tabs = document.querySelectorAll('[data-ba-display]');
+    for (var i = 0; i < tabs.length; i++) {
+      tabs[i].classList.toggle('on', tabs[i].getAttribute('data-ba-display') === armBoard.displayMode);
+    }
+  }
+
+  function armBoardSetDisplayMode(mode) {
+    armBoard.displayMode = mode === 'matrix' ? 'matrix' : 'seg';
+    armBoardSyncDisplayTabs();
+    armBoardRender();
+  }
+
+  function armBoardRtcSync() {
+    if (!armBoard.vm || !armBoard.vm.rtcSetTime) return;
+    var d = new Date();
+    armBoard.vm.rtcSetTime(d.getFullYear(), d.getMonth() + 1, d.getDate(),
+      d.getHours(), d.getMinutes(), d.getSeconds());
+    armBoardRender();
   }
 
   /* 串口卡片里的 RX 测试：把输入文本注入 USART1 接收队列，是否回显由固件决定 */
@@ -12672,7 +12702,10 @@
 
   function armBoardRender() {
     if (!window.ArmBoard) return;
-    window.ArmBoard.render(armBoard.vm, { running: armBoard.running, hint: armBoard.hint, key: armBoard.vm && armBoard.vm.board.key });
+    window.ArmBoard.render(armBoard.vm, {
+      running: armBoard.running, hint: armBoard.hint,
+      key: armBoard.vm && armBoard.vm.board.key, displayMode: armBoard.displayMode
+    });
     window.ArmBoard.setRunning(armBoard.running);
   }
 
@@ -12742,12 +12775,20 @@
     } else if (name === 'display') {
       pkg = window.STM32DEMO.buildDisplay();
       armBoard.hint = '示例：74HC595 + 74HC138 扫描显示 12345678；PB15 翻转驱动蜂鸣器约 1 kHz。';
+    } else if (name === 'matrix') {
+      pkg = window.STM32DEMO.buildMatrix();
+      armBoard.hint = '示例：74HC595 + 74HC138 逐行扫描 8×8 点阵，点亮 40 个像素的爱心。';
+    } else if (name === 'rtc') {
+      pkg = window.STM32DEMO.buildRtc();
+      armBoard.hint = '示例：I2C1 100 kHz 读取板载 RTC（0x68）秒/分/时 BCD，USART1 输出 RTC HH:MM:SS。';
     } else {
       name = 'blink';
       pkg = window.STM32DEMO.buildBlink();
       armBoard.hint = '示例：GPIOC 时钟 + PC13 推挽输出，主循环翻转。';
     }
     armBoard.demo = name;
+    armBoard.displayMode = name === 'matrix' ? 'matrix' : 'seg';
+    armBoardSyncDisplayTabs();
     armBoard.fw = null;
     if (window.ArmBoard) {
       window.ArmBoard.setFirmware(null);

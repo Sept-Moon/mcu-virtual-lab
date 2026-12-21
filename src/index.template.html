@@ -1137,8 +1137,9 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <span class="ba-part"><i>USART2</i><b id="ba-baud2">—</b></span>
               <span class="ba-part"><i>USART3</i><b id="ba-baud3">—</b></span>
               <span class="ba-part"><i>AT24C02</i><b id="ba-i2c-part">74 FF</b></span>
-              <span class="ba-part"><i>数码管</i><b id="ba-seg-part">—</b></span>
+              <span class="ba-part"><i id="ba-disp-part-label">数码管</i><b id="ba-seg-part">—</b></span>
               <span class="ba-part"><i>蜂鸣器</i><b id="ba-buzz-part">停止</b></span>
+              <span class="ba-part"><i>RTC</i><b id="ba-rtc-part">12:00:00</b></span>
             </div>
             <div class="ba-tree">
               <i>时钟树</i>
@@ -1170,6 +1171,8 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
           <button type="button" data-ba-demo="tim34">TIM3/4 PWM</button>
           <button type="button" data-ba-demo="uartrx">USART1 RX 回显</button>
           <button type="button" data-ba-demo="display">数码管 + 蜂鸣</button>
+          <button type="button" data-ba-demo="matrix">8×8 点阵</button>
+          <button type="button" data-ba-demo="rtc">RTC 时钟</button>
         </div>
         <div class="ba-periph">
           <section class="ba-card" aria-label="I2C1 与 AT24C02">
@@ -1209,16 +1212,20 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
             </div>
             <p class="ba-uart-note">三路串口支持发送与接收；TX / RX 分开计数，RX 可注入字节，日志按端口前缀显示。</p>
           </section>
-          <section class="ba-card ba-card-wide" aria-label="板载数码管与蜂鸣器">
+          <section class="ba-card ba-card-wide" aria-label="板载数码管、点阵与蜂鸣器">
             <div class="ba-card-h">
-              <span class="ba-card-t"><i class="ba-dot" id="ba-disp-dot"></i>板载数码管 · 蜂鸣器</span>
-              <span class="ba-chip-tag" id="ba-disp-tag">未点亮</span>
+              <span class="ba-card-t"><i class="ba-dot" id="ba-disp-dot"></i>板载显示 · 蜂鸣器</span>
+              <div class="ba-disp-tools">
+                <button type="button" class="ba-disp-tab on" data-ba-display="seg">数码管</button>
+                <button type="button" class="ba-disp-tab" data-ba-display="matrix">8×8 点阵</button>
+                <span class="ba-chip-tag" id="ba-disp-tag">未点亮</span>
+              </div>
             </div>
             <div class="ba-disp-row">
               <div class="ba-disp-cell" id="ba-disp-cell">
-                <i>8 位七段数码管</i>
+                <i id="ba-disp-label">8 位七段数码管</i>
                 <b id="ba-seg-text">—</b>
-                <span>74HC595 段选 · 74HC138 位选 · PB12–14 / PA8·11·12</span>
+                <span>74HC595 段/行数据 · 74HC138 位/行选 · PB12–14 / PA8·11·12</span>
               </div>
               <div class="ba-disp-cell buzz" id="ba-buzz-cell">
                 <i>无源蜂鸣器</i>
@@ -1226,6 +1233,27 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                 <span>PB15 翻转驱动 · 最近边沿估算频率</span>
               </div>
             </div>
+          </section>
+          <section class="ba-card ba-card-wide" aria-label="板载 RTC 实时时钟">
+            <div class="ba-card-h">
+              <span class="ba-card-t"><i class="ba-dot" id="ba-rtc-dot"></i>板载 RTC · 0x68</span>
+              <div class="ba-disp-tools">
+                <button type="button" id="ba-rtc-sync" class="ba-mini-btn">同步本机时间</button>
+                <span class="ba-chip-tag" id="ba-rtc-tag">走时中</span>
+              </div>
+            </div>
+            <div class="ba-rtc-row">
+              <div class="ba-rtc-clock">
+                <b id="ba-rtc-time">12:00:00</b>
+                <span id="ba-rtc-date">2026-12-21</span>
+              </div>
+              <div class="ba-rtc-meta">
+                <span><i>总线</i><b id="ba-rtc-bus">I2C1 · PB6/PB7</b></span>
+                <span><i>读 / 写</i><b id="ba-rtc-cnt">0 / 0</b></span>
+                <span><i>BCD 秒/分/时 · 日/月/年</i><b id="ba-rtc-regs">00 00 12 · 21 12 26</b></span>
+              </div>
+            </div>
+            <p class="ba-rtc-note">RTC 由纽扣电池供电，MCU 复位后继续走时；秒/分/时/日/月/年为 BCD 寄存器，可点「同步本机时间」校时。</p>
           </section>
           <section class="ba-card ba-card-wide" aria-label="定时器 TIM2、TIM3、TIM4">
             <div class="ba-card-h">

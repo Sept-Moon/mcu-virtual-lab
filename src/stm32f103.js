@@ -30,6 +30,23 @@
   var I2C1_EV_IRQN = 31;
   var I2C1_ER_IRQN = 32;
   var I2C_EEPROM_ADDR = 0x50;
+  var I2C_RTC_ADDR = 0x68;
+  var RTC_DEFAULT_TIME = [2026, 12, 21, 12, 0, 0];
+  var RTC_EPOCH_MS = Date.UTC(2000, 0, 1);
+  function rtcToSec(y, mo, d, h, mi, s) {
+    return Math.round((Date.UTC(y, mo - 1, d, h, mi, s) - RTC_EPOCH_MS) / 1000);
+  }
+  function rtcParts(sec) {
+    var dt = new Date(RTC_EPOCH_MS + sec * 1000);
+    return {
+      year: dt.getUTCFullYear(), month: dt.getUTCMonth() + 1, date: dt.getUTCDate(),
+      hours: dt.getUTCHours(), minutes: dt.getUTCMinutes(), seconds: dt.getUTCSeconds(),
+      weekday: dt.getUTCDay() || 7
+    };
+  }
+  function rtcToBcd(n) { return ((Math.floor(n / 10) << 4) | (n % 10)) & 0xFF; }
+  function rtcFromBcd(v) { return Math.floor((v & 0xF0) / 16) * 10 + (v & 0x0F); }
+  function rtcDaysInMonth(y, mo) { return new Date(Date.UTC(y, mo, 0)).getUTCDate(); }
   var TIM2_BASE = 0x40000000;
   var TIM3_BASE = 0x40000400;
   var TIM4_BASE = 0x40000800;
@@ -175,6 +192,27 @@
   /* ---------- 复位 ---------- */
 
   STM32F103.prototype.reset = function () {
+    /* 板载 RTC 由纽扣电池供电：MCU 复位不清时间，只把走时基准对齐到新的 cycles=0 */
+    if (this.rtc) {
+      if (!this.rtc.halted) {
+        var rtcHz = this.hclk();
+        if (rtcHz > 0 && this.cycles > this.rtc.baseCycles) {
+          var rtcEl = Math.floor((this.cycles - this.rtc.baseCycles) / rtcHz);
+          if (rtcEl > 0) {
+            this.rtc.baseSec += rtcEl;
+            this.rtc.baseCycles += rtcEl * rtcHz;
+          }
+        }
+      }
+      this.rtc.baseCycles = 0;
+    } else {
+      this.rtc = {
+        baseSec: rtcToSec(RTC_DEFAULT_TIME[0], RTC_DEFAULT_TIME[1], RTC_DEFAULT_TIME[2],
+          RTC_DEFAULT_TIME[3], RTC_DEFAULT_TIME[4], RTC_DEFAULT_TIME[5]),
+        baseCycles: 0, halted: false, weekday: 1, reads: 0, writes: 0, control: 0
+      };
+      this.rtc.weekday = rtcParts(this.rtc.baseSec).weekday;
+    }
     this.rcc = {
       cr: 0x00000083,      /* HSION=1、HSITRIM=16、HSIRDY=1 */
       cfgr: 0x00000000,
@@ -204,7 +242,7 @@
     }
     this.i2c = {
       cr1: 0, cr2: 0, oar1: 0, oar2: 0, dr: 0, sr1: 0, sr2: 0, ccr: 0, trise: 2, fltr: 0,
-      mode: 'idle', active: false, txNext: 'word', wordAddr: 0, addrPending: false, sr1AddrSeen: false,
+      mode: 'idle', active: false, slave: null, txNext: 'word', wordAddr: 0, addrPending: false, sr1AddrSeen: false,
       writeUntil: 0, writes: 0, reads: 0, nacks: 0, events: 0, log: [], lastOp: null
     };
     /* FLASH 接口：只模拟 ACR 的预取与等待周期，SR 恒为「不忙」。
@@ -706,6 +744,18 @@
       if (last > first && hz > 0) freq = (b.recent.length - 1) * hz / (2 * (last - first));
     }
     return { active: active, freq: Math.round(freq), edges: b.edges, level: b.level };
+  };
+
+  /* 8×8 点阵与 8 位数码管共用 74HC595 锁存缓冲：8 行对应 segments[0..7]，每行 bit7→bit0 为左→右列 */
+  STM32F103.prototype.matrixInfo = function () {
+    var d = this.display;
+    var rows = [];
+    var lit = 0;
+    for (var r = 0; r < 8; r++) {
+      rows.push(d.seg[r]);
+      for (var c = 0; c < 8; c++) if (d.seg[r] & (1 << c)) lit++;
+    }
+    return { rows: rows, lit: lit, writes: d.latches };
   };
 
   /* 复用推挽输出：MODE≠00 且 CNF=10 */
@@ -1559,6 +1609,7 @@
     var i = this.i2c;
     i.active = true;
     i.mode = 'addr';
+    i.slave = null;
     i.addrPending = false;
     i.sr1AddrSeen = false;
     i.sr1 &= ~(0x0002 | 0x0004 | 0x0040 | 0x0080 | 0x0400);   /* 清 ADDR/BTF/RxNE/TxE/AF */
@@ -1592,22 +1643,31 @@
       var addr7 = byte >>> 1;
       var rw = byte & 1;
       var busyUntil = this.cycles < i.writeUntil;
-      if (addr7 !== I2C_EEPROM_ADDR || busyUntil) {
+      var isRtc = addr7 === I2C_RTC_ADDR;
+      var isEe = addr7 === I2C_EEPROM_ADDR && !busyUntil;
+      if (!isRtc && !isEe) {
         this.i2cNack();
         this.i2cLog({ kind: rw ? 'nack-r' : 'nack-w', addr: addr7, value: byte, cycles: this.cycles });
         return;
       }
+      i.slave = isRtc ? 'rtc' : 'eeprom';
       i.sr1 &= ~0x0001;
       i.sr1 |= 0x0002;                               /* ADDR：地址已发完并收到 ACK */
       i.addrPending = true;
       i.sr1AddrSeen = false;
       if (rw) {
+        var atRead = i.wordAddr & 0xFF;
         i.mode = 'rx';
-        i.dr = this.eepromData[i.wordAddr];
-        i.wordAddr = (i.wordAddr + 1) & 0xFF;
+        if (isRtc) {
+          i.dr = this.rtcReadReg(atRead);
+          this.rtc.reads++;
+        } else {
+          i.dr = this.eepromData[atRead];
+        }
+        i.wordAddr = (atRead + 1) & 0xFF;
         i.sr1 |= 0x0040;                             /* RxNE：首字节已到 */
         i.reads++;
-        this.i2cLog({ kind: 'read', addr: i.wordAddr === 0 ? 0xFF : (i.wordAddr - 1) & 0xFF, value: i.dr, cycles: this.cycles });
+        this.i2cLog({ kind: 'read', addr: atRead, value: i.dr, cycles: this.cycles });
       } else {
         i.mode = 'tx';
         i.txNext = 'word';
@@ -1624,11 +1684,16 @@
         i.sr1 |= 0x0080 | 0x0004;
         this.i2cLog({ kind: 'word', addr: byte, value: null, cycles: this.cycles });
       } else {
-        var at = i.wordAddr;
-        this.eepromData[at] = byte;
+        var at = i.wordAddr & 0xFF;
+        if (i.slave === 'rtc') {
+          this.rtcWriteReg(at, byte);
+          this.rtc.writes++;
+        } else {
+          this.eepromData[at] = byte;
+          i.writeUntil = this.cycles + Math.round(this.hclk() * 0.001);  /* 教学用 1 ms 写周期 */
+        }
         i.wordAddr = (at + 1) & 0xFF;
         i.writes++;
-        i.writeUntil = this.cycles + Math.round(this.hclk() * 0.001);  /* 教学用 1 ms 写周期 */
         i.sr1 |= 0x0080 | 0x0004;                    /* TxE + BTF：字节已被从机接收 */
         this.i2cLog({ kind: 'write', addr: at, value: byte, cycles: this.cycles });
       }
@@ -1650,8 +1715,13 @@
           i.sr1 &= ~(0x0040 | 0x0004);               /* 读 DR 清 RxNE 与 BTF */
           /* ACK=1 且还在主机接收态：硬件继续把下一字节搬进 DR */
           if ((i.cr1 & 0x0400) && i.active && i.mode === 'rx') {
-            var at = i.wordAddr;
-            i.dr = this.eepromData[at];
+            var at = i.wordAddr & 0xFF;
+            if (i.slave === 'rtc') {
+              i.dr = this.rtcReadReg(at);
+              this.rtc.reads++;
+            } else {
+              i.dr = this.eepromData[at];
+            }
             i.wordAddr = (at + 1) & 0xFF;
             i.sr1 |= 0x0040;
             i.reads++;
@@ -1741,6 +1811,107 @@
     this.i2cLog({ kind: 'clear', addr: 0, value: null, cycles: this.cycles });
   };
 
+  /* ---------- 板载 I2C RTC（地址 0x68，DS1307 兼容寄存器布局，纽扣电池供电） ---------- */
+
+  STM32F103.prototype.rtcNowSec = function () {
+    var r = this.rtc;
+    if (!r) return 0;
+    if (r.halted) return r.baseSec;
+    var hz = this.hclk();
+    if (!(hz > 0)) return r.baseSec;
+    var d = this.cycles - r.baseCycles;
+    return d > 0 ? r.baseSec + Math.floor(d / hz) : r.baseSec;
+  };
+
+  /* 直接校时（板级界面/测试用）；走总线时写寄存器 0x00~0x06 效果相同 */
+  STM32F103.prototype.rtcSetTime = function (y, mo, d, h, mi, s) {
+    var r = this.rtc;
+    if (!r) return;
+    r.baseSec = rtcToSec(y, mo, d, h, mi, s);
+    r.baseCycles = this.cycles;
+    r.halted = false;
+    r.weekday = rtcParts(r.baseSec).weekday;
+  };
+
+  STM32F103.prototype.rtcReadReg = function (reg) {
+    var r = this.rtc;
+    var p = rtcParts(this.rtcNowSec());
+    switch (reg & 0xFF) {
+      case 0x00: return rtcToBcd(p.seconds) | (r.halted ? 0x80 : 0);
+      case 0x01: return rtcToBcd(p.minutes);
+      case 0x02: return rtcToBcd(p.hours);
+      case 0x03: return r.weekday & 0x07;
+      case 0x04: return rtcToBcd(p.date);
+      case 0x05: return rtcToBcd(p.month);
+      case 0x06: return rtcToBcd(p.year % 100);
+      case 0x07: return r.control & 0xFF;
+      default: return 0;
+    }
+  };
+
+  STM32F103.prototype.rtcWriteReg = function (reg, value) {
+    var r = this.rtc;
+    var v = value & 0xFF;
+    var p = rtcParts(this.rtcNowSec());
+    switch (reg & 0xFF) {
+      case 0x00:
+        r.halted = (v & 0x80) !== 0;                 /* bit7 CH：1 = 停振 */
+        p.seconds = Math.min(59, rtcFromBcd(v & 0x7F));
+        break;
+      case 0x01:
+        p.minutes = Math.min(59, rtcFromBcd(v & 0x7F));
+        break;
+      case 0x02:
+        p.hours = Math.min(23, rtcFromBcd(v & 0x3F));   /* 只建模 24 小时制 */
+        break;
+      case 0x03:
+        r.weekday = (v & 0x07) || 7;
+        return;
+      case 0x04: {
+        var dd = rtcFromBcd(v & 0x3F);
+        p.date = Math.max(1, Math.min(dd || 1, rtcDaysInMonth(p.year, p.month)));
+        break;
+      }
+      case 0x05: {
+        var mo = rtcFromBcd(v & 0x1F);
+        p.month = Math.max(1, Math.min(mo || 1, 12));
+        p.date = Math.min(p.date, rtcDaysInMonth(p.year, p.month));
+        break;
+      }
+      case 0x06:
+        p.year = 2000 + (rtcFromBcd(v) % 100);
+        p.date = Math.min(p.date, rtcDaysInMonth(p.year, p.month));
+        break;
+      case 0x07:
+        r.control = v;
+        return;
+      default:
+        return;
+    }
+    r.baseSec = rtcToSec(p.year, p.month, p.date, p.hours, p.minutes, p.seconds);
+    r.baseCycles = this.cycles;
+  };
+
+  STM32F103.prototype.rtcInfo = function () {
+    var r = this.rtc;
+    var p = rtcParts(this.rtcNowSec());
+    function p2(n) { return n < 10 ? '0' + n : String(n); }
+    var regs = [];
+    for (var k = 0; k < 8; k++) regs.push(this.rtcReadReg(k));
+    return {
+      running: !r.halted,
+      year: p.year, month: p.month, date: p.date, weekday: r.weekday,
+      hours: p.hours, minutes: p.minutes, seconds: p.seconds,
+      dateText: String(p.year) + '-' + p2(p.month) + '-' + p2(p.date),
+      timeText: p2(p.hours) + ':' + p2(p.minutes) + ':' + p2(p.seconds),
+      text: String(p.year) + '-' + p2(p.month) + '-' + p2(p.date) + ' ' + p2(p.hours) + ':' + p2(p.minutes) + ':' + p2(p.seconds),
+      registers: regs,
+      control: r.control,
+      reads: r.reads,
+      writes: r.writes
+    };
+  };
+
   /* 给界面用的只读快照 */
   STM32F103.prototype.i2cInfo = function () {
     var i = this.i2c;
@@ -1763,6 +1934,8 @@
       wordAddr: i.wordAddr,
       writeBusy: this.cycles < i.writeUntil,
       address: I2C_EEPROM_ADDR,
+      rtcAddress: I2C_RTC_ADDR,
+      slave: i.slave,
       writes: i.writes,
       reads: i.reads,
       nacks: i.nacks,
@@ -2483,6 +2656,7 @@
     I2C1_EV_IRQN: I2C1_EV_IRQN,
     I2C1_ER_IRQN: I2C1_ER_IRQN,
     I2C_EEPROM_ADDR: I2C_EEPROM_ADDR,
+    I2C_RTC_ADDR: I2C_RTC_ADDR,
     TIM2_BASE: TIM2_BASE,
     TIM3_BASE: TIM3_BASE,
     TIM4_BASE: TIM4_BASE,

@@ -200,8 +200,8 @@ def matrix_frag(g):
     out.append('<g fill="#282d34">')
     for r in range(m['n']):
         for c in range(m['n']):
-            out.append('<circle cx="%s" cy="%s" r="%s"/>'
-                       % (_n(m['x0'] + c * m['pitch']), _n(m['y0'] + r * m['pitch']), _n(m['r'])))
+            out.append('<circle class="ba-mdot" data-row="%d" data-col="%d" cx="%s" cy="%s" r="%s"/>'
+                       % (r, c, _n(m['x0'] + c * m['pitch']), _n(m['y0'] + r * m['pitch']), _n(m['r'])))
     out.append('</g>')
     c = m['caption']
     out.append('<text x="%s" y="%s" text-anchor="middle" font-size="5.6" fill="#e8f2ff" '

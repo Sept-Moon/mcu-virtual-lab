@@ -488,6 +488,87 @@ async function overlays(page) {
   const b15Detail = await page.evaluate(() => document.getElementById('ba-detail').textContent);
   ok(/BUZZER/.test(b15Detail), '点 PB15 显示 BUZZER', b15Detail);
 
+  /* 7.11 8×8 点阵示例：40 点爱心、显存共用与显示目标切换 */
+  await page.evaluate(() => document.querySelector('[data-ba-demo="matrix"]').click());
+  await sleep(1200);
+  const matrixUi = await page.evaluate(() => ({
+    label: document.getElementById('ba-disp-label').textContent,
+    partLabel: document.getElementById('ba-disp-part-label').textContent,
+    text: document.getElementById('ba-seg-text').textContent,
+    part: document.getElementById('ba-seg-part').textContent,
+    dots: document.querySelectorAll('#board-arm .ba-mdot').length,
+    onDots: document.querySelectorAll('#board-arm .ba-mdot.on').length,
+    onSegs: document.querySelectorAll('#board-arm .ba-seg.on').length,
+    tabMatrix: document.querySelector('[data-ba-display="matrix"]').classList.contains('on'),
+    tabSeg: document.querySelector('[data-ba-display="seg"]').classList.contains('on'),
+    tag: document.getElementById('ba-disp-tag').textContent,
+    lit: document.getElementById('ba-disp-cell').classList.contains('lit'),
+    log: document.getElementById('ba-log').textContent
+  }));
+  ok(matrixUi.dots === 64 && matrixUi.onDots === 40 && matrixUi.onSegs === 0,
+    '8×8 点阵共 64 格点亮 40 格，数码管段不亮', JSON.stringify(matrixUi).slice(0, 180));
+  ok(matrixUi.label === '8×8 点阵屏' && matrixUi.partLabel === '点阵' &&
+    matrixUi.text === '40 / 64' && matrixUi.part === '40 / 64',
+    '点阵读数卡显示 8×8 点阵屏 · 40 / 64', matrixUi.label + ' / ' + matrixUi.text);
+  ok(matrixUi.tabMatrix && !matrixUi.tabSeg && matrixUi.tag === '显示中' && matrixUi.lit,
+    '点阵页签高亮、卡片标题显示中', JSON.stringify([matrixUi.tabMatrix, matrixUi.tag, matrixUi.lit]));
+
+  await page.evaluate(() => document.querySelector('[data-ba-display="seg"]').click());
+  await sleep(200);
+  const backSeg = await page.evaluate(() => ({
+    onDots: document.querySelectorAll('#board-arm .ba-mdot.on').length,
+    onSegs: document.querySelectorAll('#board-arm .ba-seg.on').length,
+    label: document.getElementById('ba-disp-label').textContent,
+    tabSeg: document.querySelector('[data-ba-display="seg"]').classList.contains('on')
+  }));
+  ok(backSeg.onDots === 0 && backSeg.onSegs > 0 && backSeg.label === '8 位七段数码管' && backSeg.tabSeg,
+    '切回数码管页签：点阵熄灭、同一显示缓冲按段码点亮', JSON.stringify(backSeg).slice(0, 140));
+
+  /* 7.12 RTC 示例：I2C 0x68 连续读 3 字节、卡片时间/寄存器/计数与校时按钮 */
+  await page.evaluate(() => document.querySelector('[data-ba-demo="rtc"]').click());
+  await sleep(1200);
+  let rtcUi = await page.evaluate(() => ({
+    time: document.getElementById('ba-rtc-time').textContent,
+    date: document.getElementById('ba-rtc-date').textContent,
+    part: document.getElementById('ba-rtc-part').textContent,
+    tag: document.getElementById('ba-rtc-tag').textContent,
+    cnt: document.getElementById('ba-rtc-cnt').textContent,
+    regs: document.getElementById('ba-rtc-regs').textContent,
+    dotOn: document.getElementById('ba-rtc-dot').classList.contains('on'),
+    log: document.getElementById('ba-log').textContent,
+    onDots: document.querySelectorAll('#board-arm .ba-mdot.on').length,
+    onSegs: document.querySelectorAll('#board-arm .ba-seg.on').length
+  }));
+  ok(rtcUi.time === '12:00:00' && rtcUi.date === '2026-12-21' && rtcUi.part === '12:00:00',
+    'RTC 默认走时 2026-12-21 12:00:00，状态条同步', rtcUi.date + ' ' + rtcUi.time);
+  ok(/RTC 12:00:00/.test(rtcUi.log) && rtcUi.cnt === '3 / 0' && rtcUi.regs === '00 00 12 · 21 12 26',
+    'RTC 示例读 3 字节，日志输出 RTC 12:00:00，BCD 寄存器快照正确', rtcUi.cnt + ' / ' + rtcUi.regs);
+  ok(rtcUi.tag === '走时中' && rtcUi.dotOn && rtcUi.onDots === 0 && rtcUi.onSegs === 0,
+    'RTC 卡片走时中高亮，显示缓冲清空不误亮点阵/数码管', JSON.stringify([rtcUi.tag, rtcUi.dotOn]));
+
+  await page.evaluate(() => document.querySelector('#ba-pins [data-pin="B6"]').click());
+  await sleep(120);
+  const rtcPinDetail = await page.evaluate(() => document.getElementById('ba-detail').textContent);
+  ok(/I2C1_SCL/.test(rtcPinDetail) && /AT24C02 \/ RTC/.test(rtcPinDetail),
+    '点 PB6 显示 I2C1_SCL → AT24C02 / RTC', rtcPinDetail);
+
+  const syncRes = await page.evaluate(() => {
+    document.getElementById('ba-rtc-sync').click();
+    return {
+      time: document.getElementById('ba-rtc-time').textContent,
+      date: document.getElementById('ba-rtc-date').textContent
+    };
+  });
+  await sleep(150);
+  const syncUi = await page.evaluate(() => ({
+    time: document.getElementById('ba-rtc-time').textContent,
+    date: document.getElementById('ba-rtc-date').textContent,
+    cnt: document.getElementById('ba-rtc-cnt').textContent
+  }));
+  ok(/^\d{2}:\d{2}:\d{2}$/.test(syncUi.time) && syncUi.time !== '12:00:00' && /^\d{4}-\d{2}-\d{2}$/.test(syncUi.date),
+    '点「同步本机时间」把 RTC 校到当前时间', JSON.stringify(syncUi));
+  ok(syncRes && syncRes.time !== undefined, '校时后卡片立即刷新', JSON.stringify(syncRes));
+
   /* 8. 从自绘菜单切回 8051：板子整块还原，也不弹东西 */
   await switchChipByMenu(page, 'stc15f2k60s2');
   s = await page.evaluate(() => ({

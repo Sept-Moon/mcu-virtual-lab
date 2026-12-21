@@ -4963,6 +4963,9 @@ button.ba-pad-cell { cursor: pointer; }
 .ba-art .ba-seg.on { fill: #ff5b4c; }
 .ba-art .ba-seg-dot { fill: #55584f; transition: fill .05s linear; }
 .ba-art .ba-seg-dot.on { fill: #ff5b4c; }
+/* 8×8 点阵：默认暗格，点亮格覆写为亮红 */
+.ba-art .ba-mdot { fill: #282d34; transition: fill .06s linear; }
+.ba-art .ba-mdot.on { fill: #ff5b4c; }
 .ba-buzz-wave {
   opacity: 0;
   transform-origin: 175px 470px;
@@ -5114,7 +5117,22 @@ button.ba-pad-cell { cursor: pointer; }
   white-space: nowrap;
 }
 .ba-chip-tag.on { border-color: rgba(63, 154, 214, .45); color: var(--accent); background: rgba(63, 154, 214, .1); }
-/* 板载显示与蜂鸣器卡片：左边数码管读数，右边蜂鸣器状态 */
+.ba-disp-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px; }
+.ba-disp-tab {
+  padding: 1px 7px;
+  border: 1px solid rgba(var(--fg-rgb), var(--hair));
+  border-radius: var(--r-full);
+  background: transparent;
+  color: var(--faint);
+  font: inherit;
+  font-size: var(--fs-1);
+  line-height: 1.5;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ba-disp-tab:hover { color: var(--ink); }
+.ba-disp-tab.on { border-color: rgba(63, 154, 214, .45); color: var(--accent); background: rgba(63, 154, 214, .1); }
+/* 板载显示与蜂鸣器卡片：左边数码管/点阵读数，右边蜂鸣器状态 */
 .ba-disp-row { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 10px; }
 .ba-disp-cell {
   min-width: 0;
@@ -5151,6 +5169,48 @@ button.ba-pad-cell { cursor: pointer; }
 .ba-disp-cell.buzz.on b { color: var(--accent); }
 @media (max-width: 560px) {
   .ba-disp-row { grid-template-columns: 1fr; }
+}
+/* 板载 RTC 卡片：左侧虚拟时钟，右侧总线/计数/BCD 寄存器 */
+.ba-rtc-row { display: grid; grid-template-columns: minmax(170px, auto) minmax(0, 1fr); gap: 10px; align-items: stretch; }
+.ba-rtc-clock {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid rgba(var(--fg-rgb), var(--hair));
+  border-radius: var(--r-xs);
+  background: rgba(0, 0, 0, .16);
+}
+.ba-rtc-clock b {
+  font-family: var(--mono);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: .08em;
+  color: #8fd0ff;
+  text-shadow: 0 0 14px rgba(63, 154, 214, .32);
+  white-space: nowrap;
+}
+.ba-rtc-clock span { margin-top: 3px; font-family: var(--mono); font-size: var(--fs-1); color: var(--faint); }
+.ba-rtc-meta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 10px; align-content: center; }
+.ba-rtc-meta span { min-width: 0; }
+.ba-rtc-meta i { display: block; font-style: normal; font-size: var(--fs-1); color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ba-rtc-meta b {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--mono);
+  font-size: var(--fs-1);
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ba-rtc-note { margin: 0; font-size: var(--fs-1); line-height: 1.55; color: var(--faint); }
+@media (max-width: 560px) {
+  .ba-rtc-row { grid-template-columns: 1fr; }
+  .ba-rtc-meta { grid-template-columns: 1fr 1fr; }
 }
 .ba-i2c-meta {
   display: grid;
