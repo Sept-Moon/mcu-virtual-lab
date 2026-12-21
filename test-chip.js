@@ -1074,5 +1074,136 @@ const pwmGroup = paoPwm([
 ok(pwmGroup.seen[0] && pwmGroup.seen[0].pin === 'P3.5',
   'PWM 引脚随 P_SW1=01 切到 P3.5');
 
+/* 38. 2.3.37 T2 独立重装寄存器：运行中写 T2H/T2L 只更新下一轮重装值，不重置当前计数 */
+{
+  const hw = { onPortWrite() {}, onBitWrite() {}, readPort() { return 0xFF; }, service() {}, syncAll() {} };
+  const vm = new C51.VM('void main(){ while(1){} }', hw, null, 'stc15f2k60s2');
+  const sv = (n, v) => vm.setVar(n, v, 1);
+  sv('T2H', 0xFF); sv('T2L', 0x00); sv('AUXR', 0x10);
+  vm.vtime = 0.1;
+  const c100 = vm.timerCount('T2');
+  sv('T2L', 0x80);
+  ok(c100 === 0xFF64 && vm.timerCount('T2') === 0xFF64,
+    '运行 100µs 时计数 0xFF64；运行中写 T2L=0x80 不重置当前计数（仍为 0x'
+      + vm.timerCount('T2').toString(16).toUpperCase() + '）');
+  ok(vm.timers.T2.reload === 0xFF80, '运行中写 T2L 只更新隐藏重装值为 0xFF80');
+  vm.vtime = 0.243; vm.serviceTimers().next();
+  ok(vm.timers.T2.overflows === 0, '243µs 时原 256µs 周期还没到，不溢出');
+  vm.vtime = 0.257; vm.serviceTimers().next();
+  ok(vm.timers.T2.overflows === 1, '256µs 到点才第一次溢出（旧周期没被写操作提前）');
+  vm.vtime = 0.385; vm.serviceTimers().next();
+  ok(vm.timers.T2.overflows === 2, '第一次溢出后按新重装值 0xFF80 每 128µs 溢出，385µs 时第 2 次溢出');
+}
+
+/* 39. 2.3.37 T2 外部计数：T2_CT=1 时 P3.1/T2 每个下降沿计 1，溢出进中断 12 */
+{
+  const hw = { onPortWrite() {}, onBitWrite() {}, readPort() { return 0xFF; }, service() {}, syncAll() {} };
+  const vm = new C51.VM([
+    'unsigned char ovf;',
+    'void T2ISR() interrupt 12 { ovf++; }',
+    'void main() {',
+    '  T2_CT = 1;',
+    '  T2H = 0xFF; T2L = 0xF0;',
+    '  IE2 |= 0x04; EA = 1;',
+    '  AUXR |= 0x10;',
+    '  while (1) { }',
+    '}'
+  ].join('\n'), hw, null, 'stc15f2k60s2');
+  vm.pump(2000, 0.5);
+  ok(!vm.error && (vm.sfr.AUXR & 0x18) === 0x18,
+    'T2_CT/T2R 都置 1（AUXR=0x' + vm.sfr.AUXR.toString(16).toUpperCase() + '），T2 进入外部计数');
+  vm.injectT2Pulse(10);
+  vm.pump(2000, 0.05);
+  ok((vm.globals.ovf | 0) === 0 && vm.timerCount('T2') === 0xFFFA,
+    '注入 10 个下降沿：计数 0xFFF0→0xFFFA，还没溢出');
+  ok(vm.t2Info().edges === 10 && vm.t2Info().countMode === true,
+    't2Info 报告 10 个有效边沿、计数模式');
+  vm.injectT2Pulse(6);
+  vm.pump(2000, 0.05);
+  ok((vm.globals.ovf | 0) === 1 && vm.timerCount('T2') === 0xFFF0,
+    '再注入 6 个下降沿共 16 次：溢出进 interrupt 12（ovf=1）并重装回 0xFFF0，实际 0x'
+      + vm.timerCount('T2').toString(16).toUpperCase());
+  ok(vm.timers.T2.overflows === 1 && vm.t2Info().overflow === 1,
+    '溢出计数与 t2Info 同步为 1');
+}
+{
+  const hw = { onPortWrite() {}, onBitWrite() {}, readPort() { return 0xFF; }, service() {}, syncAll() {} };
+  const vm = new C51.VM([
+    'void main() {',
+    '  T2_CT = 1; T2H = 0xFF; T2L = 0xF0;',
+    '  while (1) { }',
+    '}'
+  ].join('\n'), hw, null, 'stc15f2k60s2');
+  vm.pump(2000, 0.5);
+  vm.injectT2Pulse(5);
+  vm.pump(500, 0.05);
+  ok(vm.timerCount('T2') === 0xFFF0 && vm.t2Info().edges === 0,
+    '计数模式但 T2R=0 时，P3.1 下降沿不累加计数');
+  vm.setVar('T2_CT', 0, 1);
+  vm.setVar('T2L', 0x00, 1);
+  vm.vtime += 0.1;
+  vm.setVar('T2R', 1, 1);
+  const before = vm.timerCount('T2');
+  vm.injectT2Pulse(5);
+  ok(vm.timerCount('T2') === before && vm.t2Info().edges === 0,
+    'T2_CT=0（定时模式）时 P3.1 外来下降沿不计数');
+}
+
+/* 40. 2.3.37 运行中切 12T/1T：先按旧分频结算再按新分频继续，不跳变 */
+{
+  const hw = { onPortWrite() {}, onBitWrite() {}, readPort() { return 0xFF; }, service() {}, syncAll() {} };
+  const vm = new C51.VM('void main(){ while(1){} }', hw, null, 'stc15f2k60s2');
+  const sv = (n, v) => vm.setVar(n, v, 1);
+  sv('TMOD', 0x01); sv('TH0', 0xFC); sv('TL0', 0x00); sv('TR0', 1);
+  vm.vtime = 0.5;
+  const c500 = vm.timerCount('T0');
+  sv('T0x12', 1);
+  ok(c500 === 65012 && vm.timerCount('T0') === 65012,
+    'T0 跑 500µs 后从 12T 切 1T：当前计数仍是 0x' + vm.timerCount('T0').toString(16).toUpperCase() + '（不跳变）');
+  vm.vtime = 0.52;
+  ok(vm.timerCount('T0') - 65012 === 240, '切换后 20µs 按 1T 只增加 240 个计数（不是 12 倍重算旧时间）');
+  vm.vtime = 0.544; vm.serviceTimers().next();
+  ok(vm.timers.T0.overflows === 1, '按新分频在约 543.7µs 溢出一次（500+43.7µs）');
+}
+
+/* 41. 2.3.37 UART1 接收溢出：RI 未清时新帧到达即丢帧并累计统计 */
+{
+  const hw = { onPortWrite() {}, onBitWrite() {}, readPort() { return 0xFF; }, service() {}, syncAll() {} };
+  const vm = new C51.VM([
+    'void main() {',
+    '  SCON = 0x50; TMOD = 0x20; TH1 = 0xFD; TR1 = 1;',
+    '  while (1) { }',
+    '}'
+  ].join('\n'), hw, null, 'stc15f2k60s2');
+  vm.pump(2000, 0.01);
+  vm.receive(0x41); vm.receive(0x42); vm.receive(0x43);
+  vm.pump(40000, 15);
+  const st = vm.serial1Stats();
+  ok(st.accepted === 1 && st.dropped === 2 && st.lastDrop && st.lastDrop.byte === 0x43,
+    'RI 一直不清：3 帧只收下 1 帧，后 2 帧溢出丢弃（accepted/dropped=' + st.accepted + '/' + st.dropped + '）');
+  ok(vm.sfr.SBUF === 0x41 && (vm.sfr.SCON & 0x01) === 1,
+    '溢出时 SBUF 仍保留第一帧 0x41、RI 保持 1（不被新帧覆盖）');
+  ok(vm.logs.some(l => /串口1 接收溢出/.test(l) && /0x42/.test(l)),
+    '首次溢出写日志提示 RI 未清并给出丢掉的字节');
+}
+{
+  const hw = { onPortWrite() {}, onBitWrite() {}, readPort() { return 0xFF; }, service() {}, syncAll() {} };
+  const vm = new C51.VM([
+    'unsigned int sum;',
+    'void UartISR() interrupt 4 { if (RI) { sum += SBUF; RI = 0; } }',
+    'void main() {',
+    '  SCON = 0x50; TMOD = 0x20; TH1 = 0xFD; TR1 = 1;',
+    '  ES = 1; EA = 1;',
+    '  while (1) { }',
+    '}'
+  ].join('\n'), hw, null, 'stc15f2k60s2');
+  vm.pump(2000, 0.01);
+  vm.receive(0x41); vm.receive(0x42); vm.receive(0x43);
+  vm.pump(40000, 15);
+  const st = vm.serial1Stats();
+  ok(st.accepted === 3 && st.dropped === 0 && (vm.globals.sum | 0) === 198,
+    '中断里及时读 SBUF 并清 RI：3 帧全部收下、无丢帧（sum=' + (vm.globals.sum | 0) + '）');
+}
+
 console.log('\n--- STC15 批次：通过 ' + pass + ' 项，失败 ' + fail + ' 项 ---');
 process.exit(fail ? 1 : 0);

@@ -347,6 +347,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
             <label class="serial-fe" id="serial-fe-wrap"><input id="serial-fe" type="checkbox" /> 错误帧</label>
             <span class="serial-fe-state" id="serial-fe-state"></span>
 <span class="serial-fe-state" id="serial-pins" hidden></span>
+            <span class="serial-fe-state" id="serial-rx-stat" hidden></span>
             <input id="serial-tx" class="serial-tx" type="text" placeholder="输入文本发到板子（写进 SBUF、置 RI）" />
             <button id="btn-serial-send" type="button">发送</button>
             <button id="btn-serial-clear" class="ghost" type="button">清空</button>
@@ -623,6 +624,25 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <div class="dev-ccp-row"><span>T1</span><b id="clock-p1">P3.4</b><em id="clock-m1">—</em><b id="clock-v1">—</b></div>
               <div class="dev-ccp-row"><span>T2</span><b id="clock-p2">P3.0</b><em id="clock-m2">—</em><b id="clock-v2">—</b></div>
               <div class="dev-ccp-row"><span>Sys</span><b id="clock-ps">P5.4</b><em id="clock-ms">—</em><b id="clock-vs">—</b></div>
+            </div>
+            <div class="dev-card" id="dev-t2-card" hidden>
+              <div class="dev-head"><b>定时器 T2 · 外部计数</b><span id="t2-out" class="dev-pill is-idle">停</span></div>
+              <div class="dev-meta"><span>引脚 <b id="t2-pin">P3.1/T2</b></span><span>计数 <b id="t2-count">0x0000</b></span></div>
+              <div class="dev-meta"><span>溢出 <b id="t2-ovf">0</b></span><span>边沿 <b id="t2-edges">0</b></span><span>重装 <b id="t2-reload">0x0000</b></span></div>
+              <div class="dev-row">
+                <button id="btn-t2-pulse" class="ghost dev-action" type="button">单步脉冲</button>
+                <label class="dev-switch" title="往 P3.1/T2 注入连续下降沿">
+                  <input id="t2-src-on" type="checkbox" />
+                  <i aria-hidden="true"></i>
+                  <span id="t2-src-state">停</span>
+                </label>
+                <select id="t2-src-hz" aria-label="脉冲源频率">
+                  <option value="100">100 Hz</option>
+                  <option value="1000" selected>1 kHz</option>
+                  <option value="10000">10 kHz</option>
+                </select>
+              </div>
+              <div class="dev-note" id="t2-note">T2_CT=0：定时模式；T2_CT=1 且 T2R=1 时对 P3.1 下降沿计数</div>
             </div>
           </div>
           <div class="dev-group">

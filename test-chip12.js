@@ -834,5 +834,23 @@ const adcSrc = [
     '.uvproj 写入 STC12 器件与寄存器头');
 }
 
+/* ---------- 17. 2.3.37 运行中切 12T/1T：计数器重基准化 ---------- */
+{
+  const vm = new C51.VM('void main(){ while(1){} }', {
+    onPortWrite() {}, onBitWrite() {}, readPort(p, v) { return v; }, service() {}, syncAll() {}
+  }, null, CHIP);
+  const sv = (n, v) => vm.setVar(n, v, 1);
+  sv('TMOD', 0x10); sv('TH1', 0xFC); sv('TL1', 0x00); sv('TR1', 1);
+  vm.vtime = 0.5;
+  const c500 = vm.timerCount('T1');
+  sv('T1x12', 1);
+  ok(c500 === 65012 && vm.timerCount('T1') === 65012,
+    'STC12 T1 跑 500µs 后切 1T：计数保持 0x' + vm.timerCount('T1').toString(16).toUpperCase() + '，不跳变');
+  vm.vtime = 0.52;
+  ok(vm.timerCount('T1') - 65012 === 240, 'STC12 切换后 20µs 只增加 240 个 1T 计数');
+  vm.vtime = 0.544; vm.serviceTimers().next();
+  ok(vm.timers.T1.overflows === 1, 'STC12 按新分频在约 543.7µs 溢出一次');
+}
+
 console.log('\n--- STC12 批次：通过 ' + pass + ' 项，失败 ' + fail + ' 项 ---');
 if (fail) process.exit(1);

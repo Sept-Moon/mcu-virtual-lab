@@ -1344,6 +1344,7 @@ main {
 .serial-fe[hidden], .serial-fe-state[hidden] { display: none; }
 .serial-fe input { margin: 0; accent-color: #e8a33d; }
 .serial-fe-state { flex: none; font: var(--fs-2) var(--mono); color: var(--muted); white-space: nowrap; }
+.serial-fe-state.is-warn { color: var(--err); }
 .serial-tx {
   flex: 0 1 240px; min-width: 120px;
   background: var(--inset); border: 1px solid rgba(var(--fg-rgb), var(--hair));
@@ -2454,6 +2455,9 @@ body.zoomed .appbar { display: none; }
 }
 .dev-pill.is-idle {
   border-color: var(--line-soft); background: rgba(var(--fg-rgb), var(--fill)); color: rgba(var(--fg-rgb), var(--a-3));
+}
+.dev-pill.is-warn {
+  border-color: rgba(232, 187, 78, .40); background: rgba(232, 187, 78, .12); color: var(--warn);
 }
 html.ios.light .dev-pill { color: #005ec7; border-color: rgba(0, 94, 199, .28); background: rgba(0, 94, 199, .10); }
 html.ios.light .dev-pill.is-idle { color: rgba(0, 0, 0, .66); border-color: var(--line-soft); background: rgba(0, 0, 0, .05); }

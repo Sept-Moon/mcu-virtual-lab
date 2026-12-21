@@ -1238,5 +1238,44 @@ void main(void) {
   ok(vm.pwm === null && vm.pwmInfo() === null, '非 STC8 芯片没有增强型 PWM 状态');
 }
 
+/* 2.3.37 STC8：T2 运行中切 12T/1T 重基准；UART1 FE 注入统一 */
+{
+  const vm = new C51.VM('void main(){ while(1){} }', {
+    onPortWrite() {}, onBitWrite() {}, readPort(p, v) { return v; }, service() {}, syncAll() {}
+  }, null, 'stc8a8k64s4a12');
+  const sv = (n, v) => vm.setVar(n, v, 1);
+  sv('T2H', 0xFF); sv('T2L', 0x00); sv('AUXR', 0x10);
+  vm.vtime = 0.1;
+  const c100 = vm.timerCount('T2');
+  sv('T2x12', 1);
+  ok(c100 === 0xFF64 && vm.timerCount('T2') === 0xFF64,
+    'STC8 T2 跑 100µs 后切 1T：计数保持 0x' + vm.timerCount('T2').toString(16).toUpperCase() + '（不按新分频重算旧时间）');
+  vm.vtime = 0.12;
+  ok(vm.timerCount('T2') - 0xFF64 === 240, 'STC8 T2 切换后 20µs 只增加 240 个 1T 计数');
+  vm.vtime = 0.257; vm.serviceTimers().next();
+  ok(vm.timers.T2.overflows === 1, 'STC8 T2 切换后在约 256µs（100µs@12T + 156µs@1T）才第一次溢出');
+}
+{
+  const vm = runVm([
+    'unsigned char got;',
+    'unsigned char fecnt;',
+    'void UartISR() interrupt 4 { if (RI) { got = SBUF; if (FE) { fecnt++; FE = 0; } RI = 0; } }',
+    'void main() {',
+    '  AUXR = 0x00; TMOD = 0x20; TH1 = 0xFD; TR1 = 1;',
+    '  SMOD0 = 1; SCON = 0x50;',
+    '  ES = 1; EA = 1;',
+    '  while (1) { }',
+    '}'
+  ].join('\n'), 1);
+  vm.receive(0x41, { fe: true });
+  pumpTo(vm, vm.vtime + 5);
+  const st = vm.serial1Stats();
+  ok(st.accepted === 1 && st.fe === 1 && st.dropped === 0,
+    'STC8 UART1 注入错误帧：serial1Stats 记收 1 帧、FE 1 帧、无丢帧');
+  ok((vm.globals.fecnt | 0) === 1 && (vm.globals.got & 0xFF) === 0x41
+    && !(vm.sfr.SCON & 0x80) && vm.uart1ModeNow() === 1,
+    'STC8 ISR 读到 0x41 与 FE=1，清 FE 后 SCON.7=0 且方式 1 不被破坏');
+}
+
 console.log('\n' + (fail ? '失败 ' + fail + ' 项' : '全部通过（' + pass + ' 项）'));
 process.exit(fail ? 1 : 0);

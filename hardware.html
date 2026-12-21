@@ -1392,7 +1392,7 @@ window.addEventListener('message', function (e) {
   </div>
   <div class="head-right">
     <span class="head-note">电阻电容电感 · 二极管三极管 · 电路定理</span>
-    <span class="build-tag" id="build-tag">构建 12-21 15:49</span>
+    <span class="build-tag" id="build-tag">构建 12-21 16:32</span>
   </div>
 </header>
 
@@ -3140,7 +3140,8 @@ window.addEventListener('message', function (e) {
       /* IE2 / AUXR 在真芯片上不可位寻址；这些别名是教学写法，
          实际等价于整字节写 IE2 / AUXR。 */
       ET2: ['IE2', 2], ESPI: ['IE2', 1], ES2: ['IE2', 0],
-      T0x12: ['AUXR', 7], T1x12: ['AUXR', 6], T2R: ['AUXR', 4], T2x12: ['AUXR', 2],
+      T0x12: ['AUXR', 7], T1x12: ['AUXR', 6], T2R: ['AUXR', 4],
+      T2_CT: ['AUXR', 3], T2x12: ['AUXR', 2],
       /* 定时器可编程时钟输出：INT_CLKO 的低三位。 */
       T0CLKO: ['INT_CLKO', 0], T1CLKO: ['INT_CLKO', 1], T2CLKO: ['INT_CLKO', 2],
       /* 串口2 / SPI 的常用位名。S2CON 与 SPSTAT/SPCTL 在真芯片上不可位寻址，
@@ -3162,7 +3163,10 @@ window.addEventListener('message', function (e) {
       T1: { idx: 1, th: 'TH1', tl: 'TL1', tfBit: 0x80, etReg: 'IE', etBit: 0x08, vec: 3,
             auto: 'mode2', divBit: 0x40 },
       T2: { idx: 2, th: 'T2H', tl: 'T2L', tfBit: 0, etReg: 'IE2', etBit: 0x04, vec: 12,
-            auto: 'always', divBit: 0x04, runBit: 0x10 }
+            auto: 'always', divBit: 0x04, runBit: 0x10,
+            /* STC15 的 T2 有隐藏重装寄存器 RL_TH2/RL_TL2：运行中写 T2H/T2L
+               只更新下一轮重装值，不重置当前计数。T2_CT=1 时对 P3.1/T2 下降沿计数。 */
+            reloadShadow: true, ctBit: 0x08, ctPin: 'P3.1' }
     },
     timerOrder: ['T0', 'T1', 'T2'],
     externals: [
@@ -3740,9 +3744,15 @@ window.addEventListener('message', function (e) {
     this.shiKe = null;                 /* 定时器中断正在补的那个准确时刻（ms） */
     this.serial = '';                  /* 串口已发送的字符（一帧发完才落进这里） */
     this.serialDirty = false;
-    this.rxQueue = [];                 /* 串口接收队列：UI 送来的字节先排队，等 RI 空了再送进去 */
+    this.rxQueue = [];                 /* 串口接收队列：UI 送来的字节按波特率逐帧到达 */
     this.serial1RxBusy = false;    /* 正在收一帧（按波特率计时） */
     this.serial1RxReady = false;   /* 一帧收完，等 serviceSerial 送进 SBUF */
+    this.serial1RxItem = null;     /* 刚收完、待送进 SBUF 的那一帧 */
+    this.serial1RxAccepted = 0;    /* 真正进了 SBUF 的接收帧数 */
+    this.serial1RxDropped = 0;     /* RI 未清时又收完一帧导致的溢出丢帧数 */
+    this.serial1LastDrop = null;   /* 最近一次溢出：{ byte, fe, at } */
+    this.serial1FeCount = 0;       /* 收到的错误帧（FE）数 */
+    this.serial1DropLogged = false;
     this.uartLevel = { U1: 1, U2: 1 };  /* 串口空闲电平，供示波器 U1/U2 泳道 */
     /* 串口2 单独一份收发缓冲：板级卡片直接看这一份，不和串口1混在一起 */
     this.serial2 = '';
@@ -3774,8 +3784,10 @@ window.addEventListener('message', function (e) {
     for (var ei = 0; ei < core.externals.length; ei++) this.extPrev[core.externals[ei].vec] = 1;
     this.timers = {};
     (core.timerOrder || Object.keys(core.timers)).forEach(function (nm) {
-      this.timers[nm] = { init: 0, t0: 0, on: false };
+      this.timers[nm] = { init: 0, t0: 0, on: false, reload: 0, extCount: 0, overflows: 0, extEdges: 0 };
     }, this);
+    /* T2 外部计数脉冲源（板级开关）：每个周期在 P3.1/T2 上产生一个下降沿 */
+    this.t2Source = { on: false, hz: 1000, gen: 0, next: Infinity };
     /* STC8 的 T0 模式 3 一旦在 ET0=1 时进入，就锁存为不可屏蔽中断；
        之后清 ET0 或 EA 都不能再关掉它。 */
     this.t0Mode3Nmi = false;
@@ -3950,6 +3962,7 @@ window.addEventListener('message', function (e) {
     var old = this.portValue(port);
     var nv = (typeof v === 'number' ? v : 0) & 0xFF;
     this.setPortValue(port, nv);
+    this.noteT2CounterEdge(port, old, nv);
     if (this.hw) this.hw.onPortWrite(port, old, nv, this);
     this.notePcaEdge(port, old, nv);
     this.noteSpiCs();
@@ -3958,6 +3971,7 @@ window.addEventListener('message', function (e) {
     var old = this.portValue(port);
     var nv = v ? (old | (1 << bit)) : (old & ~(1 << bit));
     this.setPortValue(port, nv);
+    this.noteT2CounterEdge(port, old, nv);
     if (this.hw) {
       this.hw.onBitWrite(port, bit, v ? 1 : 0, this);
       this.hw.onPortWrite(port, old, nv, this);
@@ -3971,6 +3985,7 @@ window.addEventListener('message', function (e) {
     var old = this.portValue(port);
     var nv = v ? (old | (1 << bit)) : (old & ~(1 << bit));
     this.setPortValue(port, nv);
+    this.noteT2CounterEdge(port, old, nv);
     this.notePcaEdge(port, old, nv, pcaValue);
   };
   /* 读端口：矩阵键盘这类外设会在"读"的瞬间把某些位拉低，
@@ -4021,19 +4036,132 @@ window.addEventListener('message', function (e) {
     /* 经典 8051 模式 0 是 13 位（TH 8 位 + TL 低 5 位），模式 2 是 8 位自动重装 */
     return m === 2 ? 256 : (m === 0 ? 8192 : 65536);
   };
-  /* 每微秒多少个计数：12 分频是 1，1T 是 12（12MHz 下） */
-  VM.prototype.timerCountsPerUs = function (nm) {
+  /* 每微秒多少个计数：12 分频是 1，1T 是 12（12MHz 下）。
+     auxr 可传入旧分频值，用于运行中切换 12T/1T 时按旧速率结算当前计数。 */
+  VM.prototype.timerCountsPerUs = function (nm, auxr) {
     var t = this.core.timers[nm];
     var div = 12;
-    if (t.divBit != null && (this.sfr.AUXR & t.divBit)) div = 1;
+    var reg = auxr === undefined ? this.sfr.AUXR : auxr;
+    if (t.divBit != null && (reg & t.divBit)) div = 1;
     return this.core.clockHz / div / 1e6;
+  };
+  VM.prototype.timerIsCounter = function (nm) {
+    var t = this.core.timers[nm];
+    return !!(t && t.ctBit != null && (this.sfr.AUXR & t.ctBit));
   };
   VM.prototype.timerCount = function (nm) {
     var tm = this.timers[nm];
     if (!tm.on) return tm.init;
+    if (this.timerIsCounter(nm)) return tm.init + (tm.extCount || 0);
     /* +1e-6：vtime 是 0.05ms 步进的浮点数，(vtime-t0)*1000 常算成 1999.9999，
        Math.floor 一取就少 1 个计数，1ms 定时器因此跑成 1002µs */
     return tm.init + Math.floor((this.vtime - tm.t0) * 1000 * this.timerCountsPerUs(nm) + 1e-6);
+  };
+  /* AUXR 的 T0x12/T1x12/T2x12 或 T2_CT 在运行中变化：
+     先用旧分频/旧模式把当前计数结算出来，再以当前时刻为新起点按新规则继续，
+     避免之前跑过的时间被按新分频重新算一遍（会瞬间多出 11 倍计数或清零）。 */
+  VM.prototype.rebaseTimersForAuxr = function (prevAuxr, newAuxr) {
+    var order = this.core.timerOrder || [];
+    for (var i = 0; i < order.length; i++) {
+      var nm = order[i], t = this.core.timers[nm], tm = this.timers[nm];
+      if (!t || !tm || !tm.on) continue;
+      var wasCounter = t.ctBit != null && !!(prevAuxr & t.ctBit);
+      var isCounter = t.ctBit != null && !!(newAuxr & t.ctBit);
+      var divChanged = t.divBit != null && !!((prevAuxr ^ newAuxr) & t.divBit);
+      if (wasCounter === isCounter && !(divChanged && !isCounter)) continue;
+      var span = this.timerSpan(nm), cur;
+      if (wasCounter) cur = tm.init + (tm.extCount || 0);
+      else {
+        var cpu = this.timerCountsPerUs(nm, prevAuxr);
+        cur = tm.init + Math.floor((this.vtime - tm.t0) * 1000 * cpu + 1e-6);
+      }
+      cur = ((cur % span) + span) % span;
+      tm.init = cur;
+      tm.extCount = 0;
+      tm.t0 = this.vtime;
+    }
+  };
+  /* P3.1/T2 的下降沿计数入口：写端口、板级按键/脉冲源都会经过这里。 */
+  VM.prototype.noteT2CounterEdge = function (port, old, nv) {
+    var t = this.core.timers && this.core.timers.T2;
+    if (!t || t.ctBit == null) return;
+    var m = /^P([0-7])\.([0-7])$/.exec(t.ctPin || 'P3.1');
+    if (!m || port !== ('P' + m[1])) return;
+    var bit = +m[2];
+    if (!((old >> bit) & 1) || ((nv >> bit) & 1)) return;   /* 只数 1→0 下降沿 */
+    if (!(this.sfr.AUXR & t.ctBit)) return;
+    var tm = this.timers.T2;
+    if (!tm || !tm.on) return;
+    tm.extCount = (tm.extCount || 0) + 1;
+    tm.extEdges = (tm.extEdges || 0) + 1;
+  };
+  /* 板级单步脉冲：在 P3.1/T2 上产生 n 个高→低跳变（每个下降沿计 1 次），
+     结束后恢复原来的引脚电平。 */
+  VM.prototype.injectT2Pulse = function (n) {
+    var t = this.core.timers && this.core.timers.T2;
+    if (!t || t.ctBit == null) return 0;
+    var count = n == null ? 1 : (n | 0);
+    if (count < 1) return 0;
+    var old = (this.portValue('P3') >> 1) & 1;
+    for (var i = 0; i < count; i++) {
+      this.setInputBit('P3', 1, 1);
+      this.setInputBit('P3', 1, 0);
+      if (old) this.setInputBit('P3', 1, 1);
+    }
+    return count;
+  };
+  VM.prototype.setT2PulseSource = function (opt) {
+    var t = this.core.timers && this.core.timers.T2;
+    if (!t || t.ctBit == null) return false;
+    opt = opt || {};
+    var s = this.t2Source || (this.t2Source = { on: false, hz: 1000, gen: 0, next: Infinity });
+    var hz = opt.hz != null ? +opt.hz : s.hz;
+    if (!(hz > 0) || !isFinite(hz)) hz = 1000;
+    var wasOn = s.on, changed = !wasOn || hz !== s.hz;
+    s.hz = hz;
+    s.on = !!opt.on;
+    if (!s.on) {
+      if (wasOn) s.gen = (s.gen || 0) + 1;
+      s.next = Infinity;
+      return true;
+    }
+    if (changed) {
+      s.gen = (s.gen || 0) + 1;
+      s.next = this.vtime + 1000 / hz;
+      this.scheduleT2Pulse();
+    }
+    return true;
+  };
+  VM.prototype.scheduleT2Pulse = function () {
+    var s = this.t2Source;
+    if (!s || !s.on) return;
+    var at = s.next, gen = s.gen, self = this;
+    this.scheduleEvent(at, function () {
+      if (!self.t2Source || self.t2Source.gen !== gen || !self.t2Source.on) return;
+      self.injectT2Pulse(1);
+      self.t2Source.next = at + 1000 / self.t2Source.hz;
+      self.scheduleT2Pulse();
+    });
+  };
+  VM.prototype.t2Info = function () {
+    var t = this.core.timers && this.core.timers.T2;
+    var tm = this.timers && this.timers.T2;
+    if (!t || !tm || t.ctBit == null) return null;
+    var span = this.timerSpan('T2');
+    var rawReload = (((this.sfr.T2H & 0xFF) << 8) | (this.sfr.T2L & 0xFF)) % span;
+    var s = this.t2Source || {};
+    return {
+      available: true,
+      pin: t.ctPin || 'P3.1',
+      countMode: !!(this.sfr.AUXR & t.ctBit),
+      running: !!tm.on,
+      count: Math.floor(this.timerCount('T2')) % span,
+      reload: tm.reload != null ? tm.reload : rawReload,
+      overflow: tm.overflows || 0,
+      edges: tm.extEdges || 0,
+      sourceOn: !!s.on,
+      sourceHz: s.hz || 1000
+    };
   };
   VM.prototype.readTimerByte = function (name) {
     var tb = this.core.timerByte[name], nm = tb[0], hi = tb[1];
@@ -4050,6 +4178,14 @@ window.addEventListener('message', function (e) {
     var tm = this.timers[nm], t = this.core.timers[nm];
     var span = this.timerSpan(nm), mode = this.timerMode(nm);
     var cur;
+    if (t.reloadShadow) {
+      /* 独立重装寄存器：写哪一半都只更新重装值；停止时顺便作为当前初值，
+         运行中不打断当前这一轮计数，等下次溢出才按新值重装。 */
+      cur = ((((this.sfr[t.th] & 0xFF) << 8) | (this.sfr[t.tl] & 0xFF)) % span);
+      tm.reload = cur;
+      if (!tm.on) tm.init = cur;
+      return;
+    }
     if (t.auto === 'always' || this.timerAuto16(nm)) {
       /* T2 和 STC8 模式 0 的初值都是 TH/TL 拼出来的 16 位，写哪一半都要重新拼 */
       cur = ((((this.sfr[t.th] & 0xFF) << 8) | (this.sfr[t.tl] & 0xFF)) % span);
@@ -4077,7 +4213,11 @@ window.addEventListener('message', function (e) {
     if (on && this.timerMode3Stop(nm)) { tm.on = false; return; }
     if (on) {
       var auto16 = this.timerAuto16(nm);
-      if (t.auto === 'always' || auto16) {
+      if (t.reloadShadow) {
+        tm.reload = ((((this.sfr[t.th] & 0xFF) << 8) | (this.sfr[t.tl] & 0xFF)) % this.timerSpan(nm));
+        tm.init = tm.reload;
+        tm.extCount = 0;
+      } else if (t.auto === 'always' || auto16) {
         tm.init = (((this.sfr[t.th] & 0xFF) << 8) | (this.sfr[t.tl] & 0xFF)) % this.timerSpan(nm);
       } else {
         var mode = this.timerMode(nm);
@@ -4085,10 +4225,16 @@ window.addEventListener('message', function (e) {
         var lo = this.sfr[t.tl] & 0xFF;
         tm.init = (mode === 2 ? lo : (mode === 0 ? ((hi << 5) | (lo & 0x1F)) : ((hi << 8) | lo))) % this.timerSpan(nm);
       }
+      tm.extCount = tm.extCount || 0;
       tm.t0 = this.vtime;
       tm.on = true;
     } else {
-      tm.init = this.timerCount(nm) % this.timerSpan(nm);
+      if (this.timerIsCounter(nm)) {
+        tm.init = (tm.init + (tm.extCount || 0)) % this.timerSpan(nm);
+        tm.extCount = 0;
+      } else {
+        tm.init = this.timerCount(nm) % this.timerSpan(nm);
+      }
       tm.on = false;
     }
   };
@@ -4167,6 +4313,7 @@ window.addEventListener('message', function (e) {
       if (!tm.on || this.timerMode3Stop(nm)) continue;
       var span = this.timerSpan(nm);
       var cpu = this.timerCountsPerUs(nm);
+      var extMode = this.timerIsCounter(nm);
       var clockOn = !!(this.core.clockOut && this.core.clockOut[nm]
         && (this.sfr[this.clockOutReg()] & this.core.clockOut[nm].bit));
       /* 一次服务要把欠下的溢出补齐：Delay 按 1ms 切片，100µs 的定时器
@@ -4180,15 +4327,31 @@ window.addEventListener('message', function (e) {
       if (nm === 'T2' && this.pwm && this.pwm.enabled && (this.pwm.cks & 0x10)) {
         this.pwm.t2Pending++;            /* PWMCKS.SELT2=1：T2 溢出就是 PWM 的一个计数 */
       }
+      tm.overflows = (tm.overflows || 0) + 1;
       /* 一次只消化“一个周期”：起点往前挪 一个周期 的微秒数。
          不能直接贴到当前时刻——Delay 一次跨 1ms 时欠了十次中断，
-         贴过去就把其中九次吞掉了（100µs 定时器会退化成 1kHz）。 */
-      tm.t0 += (span - tm.init) / (1000 * cpu);
-      if (t.auto === 'always' || this.timerAuto16(nm)) {
-        tm.init = (((this.sfr[t.th] & 0xFF) << 8) | (this.sfr[t.tl] & 0xFF)) % span;
-      } else if (this.timerMode(nm) === 2) {
-        tm.init = this.sfr[t.th] & 0xFF;
-      } else tm.init = 0;
+         贴过去就把其中九次吞掉了（100µs 定时器会退化成 1kHz）。
+         外部计数模式下不按时间推进，而是扣掉这段时间窗里已经数到的边沿。 */
+      if (extMode) {
+        var usedEdges = Math.max(0, span - tm.init);
+        tm.extCount = Math.max(0, (tm.extCount || 0) - usedEdges);
+        if (t.reloadShadow) {
+          tm.init = tm.reload != null ? tm.reload
+            : ((((this.sfr[t.th] & 0xFF) << 8) | (this.sfr[t.tl] & 0xFF)) % span);
+        } else {
+          tm.init = ((((this.sfr[t.th] & 0xFF) << 8) | (this.sfr[t.tl] & 0xFF)) % span);
+        }
+      } else {
+        tm.t0 += (span - tm.init) / (1000 * cpu);
+        if (t.reloadShadow) {
+          tm.init = tm.reload != null ? tm.reload
+            : ((((this.sfr[t.th] & 0xFF) << 8) | (this.sfr[t.tl] & 0xFF)) % span);
+        } else if (t.auto === 'always' || this.timerAuto16(nm)) {
+          tm.init = (((this.sfr[t.th] & 0xFF) << 8) | (this.sfr[t.tl] & 0xFF)) % span;
+        } else if (this.timerMode(nm) === 2) {
+          tm.init = this.sfr[t.th] & 0xFF;
+        } else tm.init = 0;
+      }
       /* 可编程时钟输出不依赖中断：每次溢出都翻转对应引脚。 */
       if (clockOn) this.toggleClockOutput(nm);
       var ie = this.sfr.IE, f = this.isr[vec];
@@ -4268,15 +4431,55 @@ window.addEventListener('message', function (e) {
   };
 
   /* ---------------- 串口接收 ----------------
-     UI 把字节放进 rxQueue；每条语句检查一次：RI 是 0（上一字节已被程序
-     读走并清零）就把下一字节送进 SBUF、置 RI=1；开了 ES+EA 且有 interrupt 4
-     就直接转进串口中断（真硬件收完一字节也这么干）。
+     UI 把字节放进 rxQueue；接收按当前波特率逐帧计时，一帧收完的时刻：
+      - RI=0：成功进 SBUF、置 RI=1，开了 ES+EA 且有 interrupt 4 就直接进中断；
+      - RI=1：说明程序还没读走上一帧，本帧溢出丢失，累计 serial1RxDropped，
+        不覆盖 SBUF，也不动原来的 RI。
      receive(byte, { fe: true }) 注入一帧帧错误：SMOD0=1 时置 SCON.7(FE)，
      SMOD0=0 时先挂起，等切到 FE 可见再置位。
   ------------------------------------------------------------------ */
   VM.prototype.receive = function (byte, opts) {
     var fe = !!(opts && typeof opts === 'object' && opts.fe);
     if (this.rxQueue.length < 64) this.rxQueue.push({ byte: byte & 0xFF, fe: fe });
+  };
+  VM.prototype.serial1Stats = function () {
+    return {
+      accepted: this.serial1RxAccepted || 0,
+      dropped: this.serial1RxDropped || 0,
+      lastDrop: this.serial1LastDrop || null,
+      fe: this.serial1FeCount || 0,
+      pending: this.rxQueue.length,
+      busy: !!this.serial1RxBusy
+    };
+  };
+  VM.prototype.serial1DropFrame = function (item) {
+    this.serial1RxDropped = (this.serial1RxDropped || 0) + 1;
+    this.serial1LastDrop = { byte: item.byte & 0xFF, fe: !!item.fe, at: this.vtime };
+    if (!this.serial1DropLogged) {
+      this.serial1DropLogged = true;
+      var hs = ('0' + (item.byte & 0xFF).toString(16).toUpperCase()).slice(-2);
+      this.log('串口1 接收溢出：RI 还没清又收完一帧 0x' + hs + '，本帧被丢弃；'
+        + '程序要及时读 SBUF 并清 RI（累计 ' + this.serial1RxDropped + ' 帧）。');
+    }
+  };
+  VM.prototype.serial1Deliver = function (item) {
+    if (this.sfr.SCON & 0x01) { this.serial1DropFrame(item); return false; }
+    this.sfr.SBUF = item.byte & 0xFF;
+    this.sfr.SCON |= 0x01;                            /* RI = 1 */
+    this.serial1RxAccepted = (this.serial1RxAccepted || 0) + 1;
+    if (item.fe && this.core.uart1Fe) {
+      this.serial1FeCount = (this.serial1FeCount || 0) + 1;
+      if (this.sfr.PCON & 0x40) this.sfr.SCON |= 0x80; /* SMOD0=1：SCON.7 = FE */
+      else this.uart1FePending = true;
+    }
+    return true;
+  };
+  VM.prototype.serial1FrameDone = function (item) {
+    this.serial1RxBusy = false;
+    /* 到点先看 RI：真硬件收完一帧时 RI 还置着，这帧就丢了，不会排队等 RI 清 */
+    if (this.sfr.SCON & 0x01) { this.serial1DropFrame(item); return; }
+    this.serial1RxItem = item;
+    this.serial1RxReady = true;
   };
   VM.prototype.serial1FrameMs = function () {
     var mode = this.uart1ModeNow();
@@ -4287,38 +4490,30 @@ window.addEventListener('message', function (e) {
   };
   VM.prototype.serviceSerial = function* () {
     if (this.inIsr) return;
-    var s = this.sfr, trig = false, self = this;
+    var trig = false, self = this;
     if (this.serial1RxReady) {
-      if (!this.rxQueue.length || (s.SCON & 0x01)) return;   /* RI 还置着，等程序先消化 */
+      var item = this.serial1RxItem;
       this.serial1RxReady = false;
-      var item = this.rxQueue.shift();
-      var b = item && typeof item === 'object' ? item.byte : item;
-      var fe = !!(item && typeof item === 'object' && item.fe);
-      this.sfr.SBUF = b;
-      this.sfr.SCON |= 0x01;                            /* RI = 1 */
-      if (fe && this.core.uart1Fe) {
-        if (this.sfr.PCON & 0x40) this.sfr.SCON |= 0x80; /* SMOD0=1：SCON.7 = FE */
-        else this.uart1FePending = true;
+      this.serial1RxItem = null;
+      if (item && this.serial1Deliver(item)) trig = true;
+    }
+    if (trig) {
+      var f = this.isr[4], ie = this.sfr.IE;
+      if ((ie & 0x80) && (ie & 0x10) && f) {
+        this.inIsr = true;
+        try { yield* this.callFunction(f.name, [], this.line); }
+        finally { this.inIsr = false; }
       }
-      trig = true;
-    } else if (this.rxQueue.length && !this.serial1RxBusy && !(s.SCON & 0x01)) {
-      /* 接收也按波特率走：先排一帧的时间，到点再送进 SBUF。 */
+    }
+    /* 上一帧交付/中断处理完，再按波特率排下一帧；RI 没清也不会停收，
+       只是到点时被算作溢出丢帧。 */
+    if (!this.serial1RxBusy && this.rxQueue.length) {
+      var next = this.rxQueue.shift();
       this.serial1RxBusy = true;
-      var arrive = function () {
-        self.serial1RxBusy = false;
-        self.serial1RxReady = true;
-      };
+      var arrive = function () { self.serial1FrameDone(next); };
       var fm = this.serial1FrameMs();
       if (fm > 0) this.scheduleEvent(this.vtime + fm, arrive);
       else arrive();
-      return;
-    }
-    if (!trig) return;
-    var f = this.isr[4], ie = this.sfr.IE;
-    if ((ie & 0x80) && (ie & 0x10) && f) {
-      this.inIsr = true;
-      try { yield* this.callFunction(f.name, [], this.line); }
-      finally { this.inIsr = false; }
     }
   };
 
@@ -5431,6 +5626,7 @@ window.addEventListener('message', function (e) {
     }
     var oldB = this.sfr[ba[0]];
     this.sfr[ba[0]] = val ? (oldB | (1 << ba[1])) : (oldB & ~(1 << ba[1]));
+    if (ba[0] === 'AUXR') this.rebaseTimersForAuxr(oldB == null ? 0 : oldB, this.sfr.AUXR);
     if (name === 'TR0') this.switchTimer('T0', !!val);
     else if (name === 'TR1') this.switchTimer('T1', !!val);
     else if (name === 'T2R') this.switchTimer('T2', !!val);
@@ -5531,6 +5727,8 @@ window.addEventListener('message', function (e) {
       return;
     }
     var prev = this.sfr[name];
+    /* AUXR 的 T0x12/T1x12/T2x12/T2_CT 变化前先按旧速率结算计数 */
+    if (name === 'AUXR') this.rebaseTimersForAuxr(prev == null ? 0 : prev, val & 0xFF);
     this.sfr[name] = val & 0xFF;
     /* STC8 T0 模式 3：整字节写 IE 打开 ET0 也要锁存 NMI。 */
     if (name === 'IE' && (val & 0x02)) this.armT0Mode3Nmi();
@@ -5555,8 +5753,8 @@ window.addEventListener('message', function (e) {
       this.switchTimer('T0', false); if (t0) this.switchTimer('T0', true);
       this.switchTimer('T1', false); if (t1) this.switchTimer('T1', true);
     } else if (name === 'AUXR' && this.timers.T2) {
-      /* STC15 的 T2 没有 TR2 位，跑不跑看 AUXR.4 */
-      this.switchTimer('T2', !!(val & 0x10));
+      /* 定时器 T2 的启停看 AUXR.4（T2R）；T2_CT/T2x12 的变化已在上面重基准 */
+      this.switchTimer('T2', !!(val & ((this.core.timers.T2 && this.core.timers.T2.runBit) || 0x10)));
     } else if (name === 'P_SW1' && this.core.spi && this.core.spi.switchMask) {
       this.afterPinSwitch();
       if (this.core.pca && (val & this.core.pca.switchMask) === this.core.pca.switchMask
@@ -6636,7 +6834,7 @@ window.addEventListener('message', function (e) {
       if (this.core.pca) yield* this.servicePca();
       if (this.core.pwm) yield* this.servicePwm();
       if (this.core.cmp) yield* this.serviceCmp();
-      if (this.rxQueue.length) yield* this.serviceSerial();
+      if (this.rxQueue.length || this.serial1RxBusy || this.serial1RxReady) yield* this.serviceSerial();
       if (this.core.uart2) yield* this.serviceSerial2();
       if (this.core.spi) yield* this.serviceSpi();
     }
@@ -17404,6 +17602,15 @@ window.addEventListener('message', function (e) {
     '选一组通道，按当前 PWM 时钟算双沿死区': 'Pick a channel group and compute dual-edge dead time from the PWM clock',
     '每个周期在 T1 翻低、T2 翻高；右侧数字是中断 22 里该通道的触发次数': 'Each period drives T1 low and T2 high; the number on the right is the trigger count in interrupt 22',
     '可编程时钟输出': 'Programmable clock output',
+    '定时器 T2 · 外部计数': 'Timer T2 · External counter',
+    '计数': 'Count',
+    '溢出': 'Overflow',
+    '边沿': 'Edges',
+    '重装': 'Reload',
+    '单步脉冲': 'Single pulse',
+    '往 P3.1/T2 注入连续下降沿': 'Inject continuous falling edges on P3.1/T2',
+    '脉冲源频率': 'Pulse source frequency',
+    'T2_CT=0：定时模式；T2_CT=1 且 T2R=1 时对 P3.1 下降沿计数': 'T2_CT=0: timer mode; T2_CT=1 with T2R=1 counts falling edges on P3.1',
     '看门狗': 'Watchdog',
     '看门狗 · EEPROM · 比较器': 'Watchdog · EEPROM · Comparator',
     '片内 ADC': 'On-chip ADC',

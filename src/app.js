@@ -1135,7 +1135,8 @@
   /* ---------------- 板载器件：DS1302 时钟 / XPT2046 模数 ---------------- */
   var devState = { pot: 50, ntc: 25, ldr: 500, ext: 2.5, temp: 25, batt: true,
     adc: new Array(16).fill(0), spiMode: 'flash',
-    pcaSignal: { channel: 0, hz: 100, on: false } };   /* 片内 ADC 最多 16 路；SPI 从机默认 Flash */
+    pcaSignal: { channel: 0, hz: 100, on: false },
+    t2Pulse: { hz: 1000, on: false } };   /* 片内 ADC 最多 16 路；SPI 从机默认 Flash */
   try {
     if (localStorage.getItem('c51lab.spimode') === 'loop') devState.spiMode = 'loop';
   } catch (e) { /* 隐私模式忽略 */ }
@@ -1223,6 +1224,20 @@
     hw.setSpiMode(devState.spiMode);
     for (var i = 0; i < 16; i++) hw.setAdc(i, devState.adc[i] || 0);
     applyPcaSignal();
+    applyT2PulseSource();
+  }
+  function applyT2PulseSource() {
+    if (vm && vm.setT2PulseSource) vm.setT2PulseSource(devState.t2Pulse);
+  }
+  function setT2PulseSource(hz, on) {
+    var s = devState.t2Pulse;
+    if (hz != null) s.hz = +hz;
+    if (on != null) s.on = !!on;
+    applyT2PulseSource();
+    var fr = $('t2-src-hz'), sw = $('t2-src-on');
+    if (fr && String(fr.value) !== String(s.hz)) fr.value = String(s.hz);
+    if (sw && sw.checked !== s.on) sw.checked = s.on;
+    renderDevices();
   }
   /* 波形源属于虚拟板，不属于某次编译；新建 VM 后按面板设置重新接上 */
   function applyPcaSignal() {
@@ -1945,6 +1960,44 @@
           clkOut.textContent = anyClk ? '输出中' : '停';
           if (clkOut.classList) clkOut.classList.toggle('is-idle', !anyClk);
         }
+
+        /* 定时器 T2 外部计数（STC15）：P3.1/T2 下降沿、独立重装值、溢出次数 */
+        var t2 = vm && vm.t2Info ? vm.t2Info() : null;
+        var t2Card = $('dev-t2-card');
+        if (t2Card) t2Card.hidden = !t2;
+        if (t2) {
+          var t2En = !!(window.I18N && window.I18N.isEn && window.I18N.isEn());
+          var t2Out = $('t2-out'), t2Pin = $('t2-pin'), t2Count = $('t2-count'),
+            t2Ovf = $('t2-ovf'), t2Edges = $('t2-edges'), t2Reload = $('t2-reload'),
+            t2Note = $('t2-note'), t2SrcOn = $('t2-src-on'), t2SrcState = $('t2-src-state');
+          if (t2Out) {
+            t2Out.textContent = t2.running ? (t2.countMode ? (t2En ? 'Counting' : '计数中') : (t2En ? 'Running' : '运行中')) : (t2En ? 'Stopped' : '停');
+            t2Out.classList.toggle('is-idle', !t2.running);
+            t2Out.classList.toggle('is-warn', t2.running && !t2.countMode);
+          }
+          if (t2Pin) t2Pin.textContent = t2.pin + '/T2';
+          if (t2Count) t2Count.textContent = '0x' + ('000' + t2.count.toString(16).toUpperCase()).slice(-4);
+          if (t2Ovf) t2Ovf.textContent = String(t2.overflow);
+          if (t2Edges) t2Edges.textContent = String(t2.edges);
+          if (t2Reload) t2Reload.textContent = '0x' + ('000' + t2.reload.toString(16).toUpperCase()).slice(-4);
+          if (t2SrcOn && t2SrcOn.checked !== !!devState.t2Pulse.on) t2SrcOn.checked = !!devState.t2Pulse.on;
+          if (t2SrcState) t2SrcState.textContent = devState.t2Pulse.on ? (t2En ? 'On' : '开') : (t2En ? 'Off' : '停');
+          if (t2Note) {
+            if (!t2.countMode) {
+              t2Note.textContent = t2En
+                ? 'Timer mode (T2_CT=0); set AUXR.3/T2_CT=1 to count falling edges on P3.1'
+                : '定时模式（T2_CT=0）；把 AUXR.3 / T2_CT 置 1 才对 P3.1 下降沿计数';
+            } else if (!t2.running) {
+              t2Note.textContent = t2En
+                ? 'Counter mode, T2R=0: set T2R=1 to start counting P3.1 falling edges'
+                : '计数模式，但 T2R=0：置 T2R=1 后才开始数 P3.1 下降沿';
+            } else {
+              t2Note.textContent = t2En
+                ? 'Counting falling edges on P3.1/T2 · reload 0x' + ('000' + t2.reload.toString(16).toUpperCase()).slice(-4)
+                : '正在对 P3.1/T2 下降沿计数 · 重装 0x' + ('000' + t2.reload.toString(16).toUpperCase()).slice(-4);
+            }
+          }
+        }
       }
     }
   }
@@ -2140,6 +2193,43 @@
       pcaSigHz.value = String(devState.pcaSignal.hz);
       pcaSigHz.addEventListener('change', function () {
         setPcaSignal(null, +pcaSigHz.value, null);
+        renderDevices();
+      });
+    }
+
+    /* 定时器 T2 外部计数：单步脉冲与连续脉冲源（都打到 P3.1/T2） */
+    var btnT2Pulse = $('btn-t2-pulse');
+    if (btnT2Pulse && btnT2Pulse.addEventListener) {
+      btnT2Pulse.addEventListener('click', function () {
+        if (!vm || !vm.injectT2Pulse) {
+          log('当前芯片没有 T2 外部计数（只有 STC15 的 T2 在 T2_CT=1 时对 P3.1 下降沿计数）。', 'warn');
+          return;
+        }
+        vm.injectT2Pulse(1);
+        renderDevices();
+        var ti = vm.t2Info ? vm.t2Info() : null;
+        log('已向 P3.1/T2 注入 1 个下降沿'
+          + (ti ? '：当前计数 0x' + ('000' + ti.count.toString(16).toUpperCase()).slice(-4)
+            + '，溢出 ' + ti.overflow + ' 次 ' + (ti.countMode && ti.running ? '' : '（还没进计数模式或 T2R=0，不会累加）') : '')
+          + '。', 'dim');
+      });
+    }
+    var t2SrcOn = $('t2-src-on');
+    if (t2SrcOn && t2SrcOn.addEventListener) {
+      t2SrcOn.checked = !!devState.t2Pulse.on;
+      t2SrcOn.addEventListener('change', function () {
+        setT2PulseSource(null, t2SrcOn.checked);
+        var s = devState.t2Pulse;
+        log(s.on
+          ? 'T2 外部脉冲源已打开：P3.1/T2 每秒输入 ' + (s.hz >= 1000 ? (s.hz / 1000) + ' kHz' : s.hz + ' Hz') + ' 个下降沿。'
+          : 'T2 外部脉冲源已关闭。', 'dim');
+      });
+    }
+    var t2SrcHz = $('t2-src-hz');
+    if (t2SrcHz && t2SrcHz.addEventListener) {
+      t2SrcHz.value = String(devState.t2Pulse.hz);
+      t2SrcHz.addEventListener('change', function () {
+        setT2PulseSource(+t2SrcHz.value, null);
         renderDevices();
       });
     }
@@ -10820,8 +10910,9 @@
   }
   /* FE 不是串口输出，单独刷新；帧循环里串口标签打开时每帧调用都只是改一两个字符 */
   function updateSerialFe() {
-    var feWrap = $('serial-fe-wrap'), feState = $('serial-fe-state'), pins = $('serial-pins');
-    if (!feWrap && !feState && !pins) return;
+    var feWrap = $('serial-fe-wrap'), feState = $('serial-fe-state'), pins = $('serial-pins'),
+      rxStat = $('serial-rx-stat');
+    if (!feWrap && !feState && !pins && !rxStat) return;
     var feSupported = !!(vm && vm.core && vm.core.uart1Fe);
     if (feWrap) feWrap.hidden = !feSupported;
     if (feState) {
@@ -10841,6 +10932,24 @@
       if (up) {
         var ptext = 'RxD ' + up.rxd + ' · TxD ' + up.txd;
         if (pins.textContent !== ptext) pins.textContent = ptext;
+      }
+    }
+    /* UART1 接收统计：进了 SBUF 的帧数 / RI 未清导致的溢出丢帧数 */
+    if (rxStat) {
+      var hasStat = !!(vm && typeof vm.serial1Stats === 'function');
+      rxStat.hidden = !hasStat;
+      if (hasStat) {
+        var st = vm.serial1Stats();
+        var en = !!(window.I18N && window.I18N.isEn && window.I18N.isEn());
+        var stText = en
+          ? 'RX ' + st.accepted + ' · Drops ' + st.dropped
+          : '收 ' + st.accepted + ' · 丢帧 ' + st.dropped;
+        if (rxStat.textContent !== stText) rxStat.textContent = stText;
+        rxStat.classList.toggle('is-warn', st.dropped > 0);
+        var stTitle = en
+          ? 'UART1 receive statistics: frames delivered to SBUF / frames lost because RI was still set'
+          : 'UART1 接收统计：成功写进 SBUF 的帧数 / RI 未清时溢出丢失的帧数';
+        if (rxStat.title !== stTitle) rxStat.title = stTitle;
       }
     }
   }

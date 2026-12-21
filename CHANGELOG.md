@@ -1,5 +1,42 @@
 # 更新记录
 
+## 2.3.37 — 2026-12-21（STC 定时器边界补齐：T2 独立重装 / 外部计数 · 12T↔1T 重基准 · UART1 接收溢出统计）
+
+这一版把 STC 定时器与串口剩下几条边界补齐：STC15 T2 建模隐藏重装寄存器与 P3.1/T2 外部计数，并在开发板加「定时器 T2 · 外部计数」卡片；STC12/STC15/STC8 运行中切换 12T/1T 时先按旧分频结算再重基准；UART1 的 `RI` 未清丢帧纳入统计并在串口卡显示 `收 N · 丢帧 M`，STC8 的 FE 注入也统一到同一套串口卡。
+
+### 定时器 T2 重装寄存器与外部计数（STC15）
+
+- `src/vm.js` STC15 核表 `T2` 增加 `reloadShadow: true`、`ctBit: 0x08`、`ctPin: 'P3.1'`，并新增位别名 `T2_CT`（`AUXR.3`）。T2 运行时改 `T2H/T2L` 只更新隐藏重装值 `tm.reload`，不再重置当前计数；停止时写入同时更新当前初值与重装值，溢出时从 `tm.reload` 装载。
+- `AUXR.3=T2_CT=1` 且 `T2R=1` 时，T2 对 P3.1/T2 的下降沿计数：程序写 P3.1、板级按钮、脉冲源都经 `noteT2CounterEdge()` 累加；`T2_CT=0` 或 `T2R=0` 不计数。T2 溢出按重装值装载并进入向量 12，计数不受 `T2x12` 分频影响。
+- 新增 `injectT2Pulse(n)`、`setT2PulseSource({ on, hz })`、`t2Info()`（`pin/countMode/running/count/reload/overflow/edges/sourceOn/sourceHz`）；单步脉冲会恢复 P3.1 原电平。
+- `serviceTimers` 支持外部计数模式：按边沿数扣减溢出窗口并把 `tm.overflows` 计入统计，不再用时间推进外部计数；T2 定时/计数模式切换时也先结算当前计数。
+
+### 运行中切 12T/1T 重基准化（STC12 / STC15 / STC8）
+
+- 新增 `timerCountsPerUs(nm, auxr)` 旧分频重载与 `rebaseTimersForAuxr(prevAuxr, newAuxr)`：`writeSfr('AUXR')` 与 `T0x12/T1x12/T2x12/T2_CT/T2R` 位别名写入时，先用旧分频（或旧计数模式）把当前计数值结算出来，再以当前时刻为新起点按新分频继续，切换瞬间计数不跳变。
+- 例如 STC15 T0 12T 跑 500µs 后切 1T：计数保持 `0xFDF4`，20µs 后只增加 240，约 543.7µs 才第一次溢出；STC8 T2 100µs@12T 切 1T 保持 `0xFF64`，约 256µs 首次溢出。
+
+### UART1 接收溢出与 FE 统一
+
+- `receive()` 仍把字节放进 `rxQueue`，`serviceSerial()` 改为按当前波特率逐帧排到达：一帧收完的时刻若 `RI` 已置位，本帧直接丢弃（不覆盖 `SBUF`、不动 `RI`），累计 `serial1RxDropped` 与 `serial1LastDrop`，首次溢出写一条 `串口1 接收溢出` 日志；`RI=0` 时正常进 `SBUF` 并置 `RI`/触发中断 4。
+- 新增 `serial1Stats()` 返回 `accepted/dropped/lastDrop/fe/pending/busy`；`serial1FeCount` 统计成功投递的错误帧。STC12/STC15/STC8 共用该路径，STC8 UART1 FE 注入（`SMOD0=1` 置 `SCON.7`，ISR 清 FE 不破坏方式 1）补回归。
+- 串口页工具条新增 `#serial-rx-stat`，实时显示 `收 N · 丢帧 M`（有丢帧时红色警告），悬停给出统计口径；`tick()` 在队列、收帧中或待交付时都调用 `serviceSerial()`。
+
+### 开发板 UI
+
+- 侧栏新增 `#dev-t2-card`「定时器 T2 · 外部计数」（仅 STC15 显示）：显示 `P3.1/T2`、当前计数、隐藏重装值、溢出次数、有效边沿数、运行/计数状态与动态说明；提供「单步脉冲」按钮与 100 Hz / 1 kHz / 10 kHz 脉冲源开关。
+- 串口卡新增接收/丢帧统计胶囊与悬停说明；中英文文案、样式（`.serial-fe-state.is-warn`、`.dev-pill.is-warn`）同步补齐。
+
+### 验收
+
+- `python build.py`：`index.html` 2106.6 KB、`hardware.html` 828.6 KB；`npm run lint` 通过。
+- `node test-chip.js`：**195 通过 / 0 失败**（新增 T2 运行中写 T2L 只改重装值；16 个下降沿溢出进 interrupt 12；T2_CT=0/T2R=0 不计数；T0 切 1T 重基准；UART1 收 3 帧丢 2 帧统计与日志、ISR 清 RI 3 帧全收）。
+- `node test-chip12.js`：**129 通过 / 0 失败**（新增 T1 运行中 12T→1T 重基准）。
+- `node test-chip8.js`：**250 通过 / 0 失败**（新增 T2 运行中 12T→1T 重基准；UART1 错误帧 FE 注入与 `serial1Stats().fe`）。
+- 新增 `tools/check-t2-serial-ui.js`（`npm run test:t2-serial-ui`，已接入 `npm run test:ui`）：**14 项全过**，覆盖 T2 卡片仅 STC15 显示、P3.1/T2 与 0xFFF0 初值/重装、单步 3 次 `0xFFF3`、累计 16 沿溢出 1 次重装、1 kHz 脉冲源持续增长、串口卡 `收 1 · 丢帧 2` 标红、错误帧控件与 FE 状态、悬停说明、390 宽不溢出。
+- 既有 `npm test` 全绿：编码 30、导出 15、讲义 201、VM 159、STC15 195、STC12 129、STC8 250、ARM 38、STM32 682、时序 13、UI 冒烟、诊断 22、持久化 15、工具链 7、ARM 工具链 38；`node tools/check-i18n-ui.js` 全过。
+- `sw.js` 缓存版本 `c51lab-v87`；桌面版安装包待用户确认推送 tag 后由 Release 工作流生成。
+
 ## 2.3.36 — 2026-12-21（STC8 扩展口 P4～P7 上板与存储容量 / XRAM 边界检查）
 
 这一版把 STC8 的 P4～P7 从「只在 SFR 层读写」接到开发板：板面右侧新增 4×8 扩展排针，可悬停/点击看实时电平；同时给四颗 8051 核表补上容量元数据，新增「存储器与容量」卡片与 XRAM 越界拦截。
