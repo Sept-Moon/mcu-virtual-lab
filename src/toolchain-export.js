@@ -109,6 +109,33 @@
         + '`S2CON/S2BUF`、`SPCTL/SPSTAT/SPDAT`、ADC 与 PCA 等）'
         + '和 `P00`～`P77` 位名；标准 8051 SFR 仍来自 `<8051.h>`。'
         + '源码可直接 `#include <STC8A8K64S4A12.H>`；不要同时手动重复声明同名 `sfr` / `sbit`。'
+    },
+    stc8h8k64u: {
+      id: 'stc8h8k64u',
+      name: 'STC8H8K64U',
+      device: 'STC8H8K64U',
+      vendor: 'STC',
+      cpu: 'IRAM(0-0xFF) XRAM(0-0x1FFF) IROM(0-0xFFFF) CLOCK(24000000)',
+      registerFile: 'STC8H8K64U.H',
+      includePath: '.\\include',
+      startup: '"LIB\\STARTUP.A51" ("Standard 8051 Startup Code")',
+      rom: 0xFFFF,
+      xram: 0x1FFF,
+      flash: '64 KB',
+      sram: '8 KB XRAM + 256 B IRAM',
+      downloader: '串口下载工具',
+      compatHeader: true,
+      compatInclude: 'STC8H8K64U.H',
+      c51Header: true,
+      keilHint: '工程器件已设为 `STC8H8K64U`（64 KB Flash、8 KB XRAM、256 B IRAM、24 MHz）。'
+        + '包内 `include/STC8H8K64U.H` 提供 P0～P7、端口模式、T0～T4、UART1～4、SPI、I2C、15+1 路 ADC、'
+        + 'PWMA/PWMB、MDU16、看门狗、IAP/EEPROM 与比较器的常用 SFR、位名和 XFR 绝对地址宏；'
+        + '`include/REGX52.H` 只是转到这个头的垫片。'
+        + '访问 0xFC00～0xFFFF 的扩展 SFR 前需置 `P_SW2 |= 0x80`（EAXFR=1）。',
+      sdccHint: 'SDCC 包附带 `include/STC8H8K64U.H`，按芯片资料提供 STC8H 扩展 SFR'
+        + '（`P4`～`P7`、端口模式、`T0`～`T4`、`S2CON`～`S4CON`、`SPCTL/SPSTAT/SPDAT`、ADC、SPI、I2C、IAP、比较器等）'
+        + '与 XFR 绝对地址宏（时钟、IO 上拉、I2C、定时器预分频、ADC 时序、MDU16 等）；标准 8051 SFR 来自 `<8051.h>`。'
+        + '源码可直接 `#include <STC8H8K64U.H>`；访问 XFR 前需置 `P_SW2 |= 0x80`。'
     }
   };
 
@@ -264,6 +291,124 @@
     return out;
   }
 
+  var STC8H_C51_SFRS = [
+    ['P0', 0x80], ['SP', 0x81], ['DPL', 0x82], ['DPH', 0x83],
+    ['S4CON', 0x84], ['S4BUF', 0x85], ['PCON', 0x87],
+    ['TCON', 0x88], ['TMOD', 0x89], ['TL0', 0x8A], ['TL1', 0x8B], ['TH0', 0x8C], ['TH1', 0x8D],
+    ['AUXR', 0x8E], ['INTCLKO', 0x8F],
+    ['P1', 0x90], ['P1M1', 0x91], ['P1M0', 0x92], ['P0M1', 0x93], ['P0M0', 0x94],
+    ['P2M1', 0x95], ['P2M0', 0x96],
+    ['SCON', 0x98], ['SBUF', 0x99], ['S2CON', 0x9A], ['S2BUF', 0x9B],
+    ['P2', 0xA0], ['P_SW1', 0xA2], ['IE', 0xA8], ['SADDR', 0xA9],
+    ['S3CON', 0xAC], ['S3BUF', 0xAD], ['IE2', 0xAF],
+    ['P3', 0xB0], ['P3M1', 0xB1], ['P3M0', 0xB2], ['P4M1', 0xB3], ['P4M0', 0xB4],
+    ['IP2', 0xB5], ['IPH2', 0xB6], ['IPH', 0xB7], ['IP', 0xB8], ['SADEN', 0xB9], ['P_SW2', 0xBA],
+    ['ADC_CONTR', 0xBC], ['ADC_RES', 0xBD], ['ADC_RESL', 0xBE],
+    ['P4', 0xC0], ['WDT_CONTR', 0xC1], ['IAP_DATA', 0xC2], ['IAP_ADDRH', 0xC3],
+    ['IAP_ADDRL', 0xC4], ['IAP_CMD', 0xC5], ['IAP_TRIG', 0xC6], ['IAP_CONTR', 0xC7],
+    ['P5', 0xC8], ['P5M1', 0xC9], ['P5M0', 0xCA], ['P6M1', 0xCB], ['P6M0', 0xCC],
+    ['SPSTAT', 0xCD], ['SPCTL', 0xCE], ['SPDAT', 0xCF],
+    ['PSW', 0xD0], ['T4T3M', 0xD1], ['T4H', 0xD2], ['T4L', 0xD3],
+    ['T3H', 0xD4], ['T3L', 0xD5], ['T2H', 0xD6], ['T2L', 0xD7],
+    ['ADCCFG', 0xDE], ['P7M1', 0xE1], ['P7M0', 0xE2],
+    ['CMPCR1', 0xE6], ['CMPCR2', 0xE7], ['P6', 0xE8], ['AUXINTIF', 0xEF],
+    ['B', 0xF0], ['IAP_TPS', 0xF5], ['P7', 0xF8]
+  ];
+
+  var STC8H_C51_BITS = [
+    ['TF1', 'TCON', 7], ['TR1', 'TCON', 6], ['TF0', 'TCON', 5], ['TR0', 'TCON', 4],
+    ['IE1', 'TCON', 3], ['IT1', 'TCON', 2], ['IE0', 'TCON', 1], ['IT0', 'TCON', 0],
+    ['SM0', 'SCON', 7], ['SM1', 'SCON', 6], ['SM2', 'SCON', 5], ['REN', 'SCON', 4],
+    ['TB8', 'SCON', 3], ['RB8', 'SCON', 2], ['TI', 'SCON', 1], ['RI', 'SCON', 0],
+    ['EA', 'IE', 7], ['ELVD', 'IE', 6], ['EADC', 'IE', 5], ['ES', 'IE', 4],
+    ['ET1', 'IE', 3], ['EX1', 'IE', 2], ['ET0', 'IE', 1], ['EX0', 'IE', 0],
+    ['PS', 'IP', 4], ['PT1', 'IP', 3], ['PX1', 'IP', 2], ['PT0', 'IP', 1], ['PX0', 'IP', 0],
+    ['CY', 'PSW', 7], ['AC', 'PSW', 6], ['F0', 'PSW', 5], ['RS1', 'PSW', 4],
+    ['RS0', 'PSW', 3], ['OV', 'PSW', 2], ['F1', 'PSW', 1], ['P', 'PSW', 0]
+  ];
+
+  var STC8H_C51_MACROS = [
+    ['ET3', '0x20'], ['ET4', '0x40'], ['ES3', '0x08'], ['ES4', '0x10'],
+    ['ET2', '0x04'], ['ESPI', '0x02'], ['ES2', '0x01'],
+    ['T2IF', '0x01'], ['T3IF', '0x02'], ['T4IF', '0x04'],
+    ['T0CLKO', '0x01'], ['T1CLKO', '0x02'], ['T2CLKO', '0x04'],
+    ['T3CLKO', '0x08'], ['T4CLKO', '0x80'],
+    ['T3R', '0x08'], ['T3_C_T', '0x04'], ['T3x12', '0x02'],
+    ['T4R', '0x80'], ['T4_C_T', '0x40'], ['T4x12', '0x20'],
+    ['EAXFR', '0x80'],
+    ['ADC_POWER', '0x80'], ['ADC_START', '0x40'], ['ADC_FLAG', '0x20']
+  ];
+
+  var STC8H_C51_XSFRS = [
+    ['CLKSEL', 0xFE00], ['CLKDIV', 0xFE01], ['HIRCCR', 0xFE02], ['XOSCCR', 0xFE03],
+    ['IRC32KCR', 0xFE04], ['MCLKOCR', 0xFE05], ['IRCDB', 0xFE06], ['IRC48MCR', 0xFE07],
+    ['P0PU', 0xFE10], ['P1PU', 0xFE11], ['P2PU', 0xFE12], ['P3PU', 0xFE13],
+    ['P4PU', 0xFE14], ['P5PU', 0xFE15], ['P6PU', 0xFE16], ['P7PU', 0xFE17],
+    ['I2CCFG', 0xFE80], ['I2CMSCR', 0xFE81], ['I2CMSST', 0xFE82], ['I2CSLST', 0xFE83],
+    ['I2CSLADR', 0xFE85], ['I2CTXD', 0xFE86], ['I2CRXD', 0xFE87],
+    ['TM2PS', 0xFEA2], ['TM3PS', 0xFEA3], ['TM4PS', 0xFEA4],
+    ['ADCTIM', 0xFEA8], ['T3T4PIN', 0xFEAC], ['ADCEXCFG', 0xFEAD],
+    ['MD3', 0xFCF0], ['MD2', 0xFCF1], ['MD1', 0xFCF2], ['MD0', 0xFCF3],
+    ['MD5', 0xFCF4], ['MD4', 0xFCF5], ['ARCON', 0xFCF6], ['OPCON', 0xFCF7],
+    /* 高级 PWM：PWMA 0xFEC0 起，PWMB 0xFEE0 起 */
+    ['PWMA_CR1', 0xFEC0], ['PWMA_CR2', 0xFEC1], ['PWMA_IER', 0xFEC4], ['PWMA_SR1', 0xFEC5],
+    ['PWMA_SR2', 0xFEC6], ['PWMA_EGR', 0xFEC7], ['PWMA_CCMR1', 0xFEC8], ['PWMA_CCMR2', 0xFEC9],
+    ['PWMA_CCMR3', 0xFECA], ['PWMA_CCMR4', 0xFECB], ['PWMA_CCER1', 0xFECC], ['PWMA_CCER2', 0xFECD],
+    ['PWMA_CNTRH', 0xFECE], ['PWMA_CNTRL', 0xFECF], ['PWMA_PSCR', 0xFED0],
+    ['PWMA_ARRH', 0xFED2], ['PWMA_ARRL', 0xFED3],
+    ['PWMA_CCR1H', 0xFED5], ['PWMA_CCR1L', 0xFED6], ['PWMA_CCR2H', 0xFED7], ['PWMA_CCR2L', 0xFED8],
+    ['PWMA_CCR3H', 0xFED9], ['PWMA_CCR3L', 0xFEDA], ['PWMA_CCR4H', 0xFEDB], ['PWMA_CCR4L', 0xFEDC],
+    ['PWMA_BKR', 0xFEDD], ['PWMA_DTR', 0xFEDE],
+    ['PWMB_CR1', 0xFEE0], ['PWMB_CR2', 0xFEE1], ['PWMB_IER', 0xFEE4], ['PWMB_SR1', 0xFEE5],
+    ['PWMB_SR2', 0xFEE6], ['PWMB_EGR', 0xFEE7], ['PWMB_CCMR1', 0xFEE8], ['PWMB_CCMR2', 0xFEE9],
+    ['PWMB_CCMR3', 0xFEEA], ['PWMB_CCMR4', 0xFEEB], ['PWMB_CCER1', 0xFEEC], ['PWMB_CCER2', 0xFEED],
+    ['PWMB_CNTRH', 0xFEEE], ['PWMB_CNTRL', 0xFEEF], ['PWMB_PSCR', 0xFEF0],
+    ['PWMB_ARRH', 0xFEF2], ['PWMB_ARRL', 0xFEF3],
+    ['PWMB_CCR5H', 0xFEF5], ['PWMB_CCR5L', 0xFEF6], ['PWMB_CCR6H', 0xFEF7], ['PWMB_CCR6L', 0xFEF8],
+    ['PWMB_CCR7H', 0xFEF9], ['PWMB_CCR7L', 0xFEFA], ['PWMB_CCR8H', 0xFEFB], ['PWMB_CCR8L', 0xFEFC],
+    ['PWMB_BKR', 0xFEFD], ['PWMB_DTR', 0xFEFE]
+  ];
+
+  function stc8hC51Header() {
+    var out = '/* MCU 实验台导出：STC8H8K64U 的 C51 寄存器头。\n'
+      + '   覆盖 P0～P7、端口模式、T0～T4、UART1～4、SPI、I2C、ADC、\n'
+      + '   PWMA/PWMB、MDU16、看门狗、IAP/EEPROM 与比较器。\n'
+      + '   地址按芯片资料整理；访问 0xFC00 起的 XFR 前先 P_SW2 |= 0x80。 */\n'
+      + '#ifndef C51LAB_STC8H8K64U_H\n'
+      + '#define C51LAB_STC8H8K64U_H\n\n'
+      + '#include <intrins.h>\n'
+      + '#include <absacc.h>      /* XBYTE：扩展 SFR 的绝对地址访问 */\n\n';
+    STC8H_C51_SFRS.forEach(function (item) {
+      out += 'sfr ' + item[0] + ' = ' + hexValue(item[1]) + ';\n';
+    });
+    out += '\nsfr16 DPTR = 0x82;\n\n';
+    for (var port = 0; port < 8; port += 1) {
+      for (var bit = 0; bit < 8; bit += 1) {
+        out += 'sbit P' + port + bit + ' = P' + port + '^' + bit + ';\n';
+      }
+    }
+    out += '\n';
+    STC8H_C51_BITS.forEach(function (item) {
+      out += 'sbit ' + item[0] + ' = ' + item[1] + '^' + item[2] + ';\n';
+    });
+    out += '\n/* IE2 / AUXINTIF / T4T3M 所在地址不能被 8 整除，位名用整字节掩码宏。 */\n';
+    STC8H_C51_MACROS.forEach(function (item) {
+      out += '#define ' + item[0] + ' ' + item[1] + '\n';
+    });
+    out += '\n/* 扩展 SFR 区（0xFC00～0xFFFF）：sfr 关键字写不了 16 位地址，\n'
+      + '   用绝对地址宏；读写前先 P_SW2 |= 0x80 打开 EAXFR。 */\n';
+    STC8H_C51_XSFRS.forEach(function (item) {
+      out += '#define ' + item[0] + ' XBYTE[' + hexValue(item[1]) + ']\n';
+    });
+    out += '\n#endif\n';
+    return out;
+  }
+
+  function chipC51Header(chip) {
+    if (chip && chip.id === 'stc8h8k64u') return stc8hC51Header();
+    return stc8C51Header();
+  }
+
   function compatHeader(chip) {
     if (!chip || !chip.compatHeader) return '';
     if (chip.id === 'stc8a8k64s4a12') {
@@ -271,6 +416,13 @@
         + '#ifndef C51LAB_STC8_REGX52_H\n'
         + '#define C51LAB_STC8_REGX52_H\n'
         + '#include <STC8A8K64S4A12.H>\n'
+        + '#endif\n';
+    }
+    if (chip.id === 'stc8h8k64u') {
+      return '/* MCU 实验台导出垫片：把常见的 REGX52.H 转到 STC8H 器件头。 */\n'
+        + '#ifndef C51LAB_STC8H_REGX52_H\n'
+        + '#define C51LAB_STC8H_REGX52_H\n'
+        + '#include <STC8H8K64U.H>\n'
         + '#endif\n';
     }
     return stc15CompatHeader();
@@ -488,7 +640,8 @@
     P_SW1: 0xA2, P_SW2: 0xBA, CMPCR1: 0xE6, CMPCR2: 0xE7,
     PWMCFG: 0xF1, PWMCR: 0xF5, PWMIF: 0xF6, PWMFDCR: 0xF7,
     IAP_DATA: 0xC2, IAP_ADDRH: 0xC3, IAP_ADDRL: 0xC4,
-    IAP_CMD: 0xC5, IAP_TRIG: 0xC6, IAP_CONTR: 0xC7,
+    IAP_CMD: 0xC5, IAP_TRIG: 0xC6, IAP_CONTR: 0xC7, IAP_TPS: 0xF5,
+    ADCCFG: 0xDE,
     BUS_SPEED: 0xA1, WAKE_CLKO: 0x8F
   };
 
@@ -698,6 +851,107 @@
         ['CF', 0xDF], ['CR', 0xDE], ['CCF3', 0xDB], ['CCF2', 0xDA],
         ['CCF1', 0xD9], ['CCF0', 0xD8]
       ]
+    },
+    stc8h8k64u: {
+      name: 'STC8H8K64U',
+      guard: 'C51LAB_SDCC_STC8H8K64U_H',
+      sfrs: [
+        ['AUXR', 0x8E], ['INTCLKO', 0x8F], ['AUXR2', 0x97],
+        ['P4', 0xC0], ['P5', 0xC8], ['P6', 0xE8], ['P7', 0xF8],
+        ['P0M0', 0x94], ['P0M1', 0x93], ['P1M0', 0x92], ['P1M1', 0x91],
+        ['P2M0', 0x96], ['P2M1', 0x95], ['P3M0', 0xB2], ['P3M1', 0xB1],
+        ['P4M0', 0xB4], ['P4M1', 0xB3], ['P5M0', 0xCA], ['P5M1', 0xC9],
+        ['P6M0', 0xCC], ['P6M1', 0xCB], ['P7M0', 0xE2], ['P7M1', 0xE1],
+        ['IE2', 0xAF], ['IP2', 0xB5], ['IP2H', 0xB6], ['IPH', 0xB7], ['AUXINTIF', 0xEF],
+        ['P_SW1', 0xA2], ['P_SW2', 0xBA],
+        ['T2H', 0xD6], ['T2L', 0xD7], ['T3H', 0xD4], ['T3L', 0xD5],
+        ['T4H', 0xD2], ['T4L', 0xD3], ['T4T3M', 0xD1],
+        ['SADDR', 0xA9], ['SADEN', 0xB9], ['WDT_CONTR', 0xC1],
+        ['S2CON', 0x9A], ['S2BUF', 0x9B], ['S3CON', 0xAC], ['S3BUF', 0xAD],
+        ['S4CON', 0x84], ['S4BUF', 0x85],
+        ['ADC_CONTR', 0xBC], ['ADC_RES', 0xBD], ['ADC_RESL', 0xBE], ['ADCCFG', 0xDE],
+        ['SPSTAT', 0xCD], ['SPCTL', 0xCE], ['SPDAT', 0xCF],
+        ['IAP_DATA', 0xC2], ['IAP_ADDRH', 0xC3], ['IAP_ADDRL', 0xC4],
+        ['IAP_CMD', 0xC5], ['IAP_TRIG', 0xC6], ['IAP_CONTR', 0xC7], ['IAP_TPS', 0xF5],
+        ['CMPCR1', 0xE6], ['CMPCR2', 0xE7]
+      ],
+      aliases: [['T0L', 'TL0'], ['T0H', 'TH0'], ['T1L', 'TL1'], ['T1H', 'TH1']],
+      macros: [['ET3', '0x20'], ['ET4', '0x40'], ['ES3', '0x08'], ['ES4', '0x10'],
+        ['ET2', '0x04'], ['ESPI', '0x02'], ['ES2', '0x01'],
+        ['T2IF', '0x01'], ['T3IF', '0x02'], ['T4IF', '0x04'],
+        ['T3R', '0x08'], ['T3_C_T', '0x04'], ['T3x12', '0x02'],
+        ['T4R', '0x80'], ['T4_C_T', '0x40'], ['T4x12', '0x20'],
+        ['EAXFR', '0x80'], ['ADC_POWER', '0x80'], ['ADC_START', '0x40'], ['ADC_FLAG', '0x20']],
+      xdataComment: '\n/* 扩展 SFR 区（0xFC00～0xFFFF）：__sfr __at 只支持 80H~FFH，\n'
+        + '   这里用绝对地址的 __xdata 指针宏代替；访问前先 P_SW2 |= 0x80（EAXFR=1）。 */\n',
+      xdataMacros: [
+        ['CLKSEL', 'unsigned char', 0xFE00], ['CLKDIV', 'unsigned char', 0xFE01],
+        ['HIRCCR', 'unsigned char', 0xFE02], ['XOSCCR', 'unsigned char', 0xFE03],
+        ['IRC32KCR', 'unsigned char', 0xFE04], ['MCLKOCR', 'unsigned char', 0xFE05],
+        ['IRCDB', 'unsigned char', 0xFE06], ['IRC48MCR', 'unsigned char', 0xFE07],
+        ['P0PU', 'unsigned char', 0xFE10], ['P1PU', 'unsigned char', 0xFE11],
+        ['P2PU', 'unsigned char', 0xFE12], ['P3PU', 'unsigned char', 0xFE13],
+        ['P4PU', 'unsigned char', 0xFE14], ['P5PU', 'unsigned char', 0xFE15],
+        ['P6PU', 'unsigned char', 0xFE16], ['P7PU', 'unsigned char', 0xFE17],
+        ['I2CCFG', 'unsigned char', 0xFE80], ['I2CMSCR', 'unsigned char', 0xFE81],
+        ['I2CMSST', 'unsigned char', 0xFE82], ['I2CSLST', 'unsigned char', 0xFE83],
+        ['I2CSLADR', 'unsigned char', 0xFE85], ['I2CTXD', 'unsigned char', 0xFE86],
+        ['I2CRXD', 'unsigned char', 0xFE87],
+        ['TM2PS', 'unsigned char', 0xFEA2], ['TM3PS', 'unsigned char', 0xFEA3],
+        ['TM4PS', 'unsigned char', 0xFEA4], ['ADCTIM', 'unsigned char', 0xFEA8],
+        ['T3T4PIN', 'unsigned char', 0xFEAC], ['ADCEXCFG', 'unsigned char', 0xFEAD],
+        ['MD3', 'unsigned char', 0xFCF0], ['MD2', 'unsigned char', 0xFCF1],
+        ['MD1', 'unsigned char', 0xFCF2], ['MD0', 'unsigned char', 0xFCF3],
+        ['MD5', 'unsigned char', 0xFCF4], ['MD4', 'unsigned char', 0xFCF5],
+        ['ARCON', 'unsigned char', 0xFCF6], ['OPCON', 'unsigned char', 0xFCF7],
+        ['PWMA_CR1', 'unsigned char', 0xFEC0], ['PWMA_CR2', 'unsigned char', 0xFEC1],
+        ['PWMA_IER', 'unsigned char', 0xFEC4], ['PWMA_SR1', 'unsigned char', 0xFEC5],
+        ['PWMA_SR2', 'unsigned char', 0xFEC6], ['PWMA_EGR', 'unsigned char', 0xFEC7],
+        ['PWMA_CCMR1', 'unsigned char', 0xFEC8], ['PWMA_CCMR2', 'unsigned char', 0xFEC9],
+        ['PWMA_CCMR3', 'unsigned char', 0xFECA], ['PWMA_CCMR4', 'unsigned char', 0xFECB],
+        ['PWMA_CCER1', 'unsigned char', 0xFECC], ['PWMA_CCER2', 'unsigned char', 0xFECD],
+        ['PWMA_CNTRH', 'unsigned char', 0xFECE], ['PWMA_CNTRL', 'unsigned char', 0xFECF],
+        ['PWMA_PSCR', 'unsigned char', 0xFED0], ['PWMA_ARRH', 'unsigned char', 0xFED2],
+        ['PWMA_ARRL', 'unsigned char', 0xFED3], ['PWMA_CCR1H', 'unsigned char', 0xFED5],
+        ['PWMA_CCR1L', 'unsigned char', 0xFED6], ['PWMA_CCR2H', 'unsigned char', 0xFED7],
+        ['PWMA_CCR2L', 'unsigned char', 0xFED8], ['PWMA_CCR3H', 'unsigned char', 0xFED9],
+        ['PWMA_CCR3L', 'unsigned char', 0xFEDA], ['PWMA_CCR4H', 'unsigned char', 0xFEDB],
+        ['PWMA_CCR4L', 'unsigned char', 0xFEDC], ['PWMA_BKR', 'unsigned char', 0xFEDD],
+        ['PWMA_DTR', 'unsigned char', 0xFEDE],
+        ['PWMB_CR1', 'unsigned char', 0xFEE0], ['PWMB_CR2', 'unsigned char', 0xFEE1],
+        ['PWMB_IER', 'unsigned char', 0xFEE4], ['PWMB_SR1', 'unsigned char', 0xFEE5],
+        ['PWMB_SR2', 'unsigned char', 0xFEE6], ['PWMB_EGR', 'unsigned char', 0xFEE7],
+        ['PWMB_CCMR1', 'unsigned char', 0xFEE8], ['PWMB_CCMR2', 'unsigned char', 0xFEE9],
+        ['PWMB_CCMR3', 'unsigned char', 0xFEEA], ['PWMB_CCMR4', 'unsigned char', 0xFEEB],
+        ['PWMB_CCER1', 'unsigned char', 0xFEEC], ['PWMB_CCER2', 'unsigned char', 0xFEED],
+        ['PWMB_CNTRH', 'unsigned char', 0xFEEE], ['PWMB_CNTRL', 'unsigned char', 0xFEEF],
+        ['PWMB_PSCR', 'unsigned char', 0xFEF0], ['PWMB_ARRH', 'unsigned char', 0xFEF2],
+        ['PWMB_ARRL', 'unsigned char', 0xFEF3], ['PWMB_CCR5H', 'unsigned char', 0xFEF5],
+        ['PWMB_CCR5L', 'unsigned char', 0xFEF6], ['PWMB_CCR6H', 'unsigned char', 0xFEF7],
+        ['PWMB_CCR6L', 'unsigned char', 0xFEF8], ['PWMB_CCR7H', 'unsigned char', 0xFEF9],
+        ['PWMB_CCR7L', 'unsigned char', 0xFEFA], ['PWMB_CCR8H', 'unsigned char', 0xFEFB],
+        ['PWMB_CCR8L', 'unsigned char', 0xFEFC], ['PWMB_BKR', 'unsigned char', 0xFEFD],
+        ['PWMB_DTR', 'unsigned char', 0xFEFE]
+      ],
+      bits: [
+        ['P00', 0x80], ['P01', 0x81], ['P02', 0x82], ['P03', 0x83],
+        ['P04', 0x84], ['P05', 0x85], ['P06', 0x86], ['P07', 0x87],
+        ['P10', 0x90], ['P11', 0x91], ['P12', 0x92], ['P13', 0x93],
+        ['P14', 0x94], ['P15', 0x95], ['P16', 0x96], ['P17', 0x97],
+        ['P20', 0xA0], ['P21', 0xA1], ['P22', 0xA2], ['P23', 0xA3],
+        ['P24', 0xA4], ['P25', 0xA5], ['P26', 0xA6], ['P27', 0xA7],
+        ['P30', 0xB0], ['P31', 0xB1], ['P32', 0xB2], ['P33', 0xB3],
+        ['P34', 0xB4], ['P35', 0xB5], ['P36', 0xB6], ['P37', 0xB7],
+        ['P40', 0xC0], ['P41', 0xC1], ['P42', 0xC2], ['P43', 0xC3],
+        ['P44', 0xC4], ['P45', 0xC5], ['P46', 0xC6], ['P47', 0xC7],
+        ['P50', 0xC8], ['P51', 0xC9], ['P52', 0xCA], ['P53', 0xCB],
+        ['P54', 0xCC], ['P55', 0xCD], ['P56', 0xCE], ['P57', 0xCF],
+        ['P60', 0xE8], ['P61', 0xE9], ['P62', 0xEA], ['P63', 0xEB],
+        ['P64', 0xEC], ['P65', 0xED], ['P66', 0xEE], ['P67', 0xEF],
+        ['P70', 0xF8], ['P71', 0xF9], ['P72', 0xFA], ['P73', 0xFB],
+        ['P74', 0xFC], ['P75', 0xFD], ['P76', 0xFE], ['P77', 0xFF],
+        ['ELVD', 0xAE], ['EADC', 0xAD]
+      ]
     }
   };
 
@@ -892,7 +1146,7 @@
     var compat = chip.compatHeader
       ? '\n5. 包内 `include/REGX52.H` 是兼容垫片：它只做 `#include <'
         + (chip.compatInclude || chip.registerFile) + '>`。'
-        + (chip.id === 'stc8a8k64s4a12'
+        + ((chip.id === 'stc8a8k64s4a12' || chip.id === 'stc8h8k64u')
           ? '包内已附带 `include/' + chip.registerFile + '`，并在工程 Include Paths 里加入了 `include`；'
             + '如果仍提示找不到这个头，检查 `Options for Target → C51 → Include Paths` 是否包含 `.\\include`。'
           : '芯片资料里的头文件默认在 C51 的头文件子目录，而 IDE 默认只查 `C51\\INC`；'
@@ -947,6 +1201,13 @@
         + '标准 8051 SFR 仍来自 `<8051.h>`。源码可直接 `#include <STC8A8K64S4A12.H>`；'
         + '`REGX52.H` 仍只包含标准 8051 SFR，不会带入 P4～P7 或端口模式寄存器。'
         + '不要同时手动重复声明同名 `sfr` / `sbit`。\n\n';
+    } else if (chip.id === 'stc8h8k64u') {
+      chipHeaderText = '## STC8H 芯片头\n\n'
+        + '本包附带 `include/STC8H8K64U.H`，按芯片资料提供 STC8H 扩展 SFR'
+        + '（`P4`～`P7`、端口模式、T0～T4、`S2CON`～`S4CON`、SPI、ADC、IAP、比较器等）'
+        + '以及时钟、IO 上拉、I2C、定时器预分频、ADC 时序和 MDU16 的 XFR 绝对地址宏。'
+        + '标准 8051 SFR 来自 `<8051.h>`；访问 XFR 前需置 `P_SW2 |= 0x80`。'
+        + '源码可直接 `#include <STC8H8K64U.H>`，不要重复声明同名 `sfr` / `sbit`。\n\n';
     }
     return '# SDCC 8051 工程（实验性）\n\n'
       + '目标芯片：`' + chip.name + '`（' + chip.flash + ' Flash、' + chip.sram + ' SRAM、12 MHz）。\n\n'
@@ -997,7 +1258,7 @@
       if (chip.c51Header) {
         keilFiles.splice(1, 0, {
           name: 'include/' + chip.registerFile,
-          content: stc8C51Header()
+          content: chipC51Header(chip)
         });
       }
       if (chip.compatHeader) {

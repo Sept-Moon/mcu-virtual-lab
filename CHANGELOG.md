@@ -1,5 +1,43 @@
 # 更新记录
 
+## 2.3.39 — 2026-12-21（第六颗芯片 STC8H8K64U：T3/T4 · UART3/4 · 高级 PWM PWMA/PWMB · MDU16 · 15+1 路 ADC）
+
+这一版新增第六颗可切换预览芯片 **STC8H8K64U**（24 MHz、纯 1T、64 KB Flash / 256 B IRAM / 8 KB XRAM、LQFP64）：内核接入 P0～P7、T0～T4、UART1～4、SPI 与硬件 I2C 四组引脚、15+1 路 12 位 ADC（通道 15 内部 1.190 V 基准）、高级 PWM PWMA/PWMB 各 4 通道（互补 N、死区 DTR、MOE、引脚组切换、中断 26/27）、MDU16 硬件乘除法器、看门狗、IAP/EEPROM 与模拟比较器；C51 / SDCC 头文件、板级卡片、示例工程与浏览器验收一并补齐。
+
+### 内核与外设（`src/vm.js`）
+
+- 注册 `STC8H8K64U_CORE`：`stc8h8k64u`，24 MHz，`usPerCycle=1/24`，64 KB Flash、256 B IRAM、8 KB XRAM、LQFP64；芯片表顺序为 STC89C52RC → STC15F2K60S2 → STC12C5A60S2 → STC8A8K64S4A12 → STC8H8K64U → STM32F103C8T6。
+- GPIO：P0～P7 字节/位读写，P4～P7 同步右侧扩展口排针；`P0M0/P0M1`～`P7M0/P7M1` 模式寄存器；`P_SW2.EAXFR` 门控 0xFCxx / 0xFExx 扩展区 xdata 访问，教学别名保留直接按名访问（宽松差异已在芯片说明中注明）。
+- 定时器 T3/T4：`T4T3M` 启停与 12T/1T 选择、`T3H/T3L`、`T4H/T4L`、`TM3PS/TM4PS` 预分频、`AUXINTIF.T3IF/T4IF`、`IE2.ET3/ET4`（向量 19/20）、`T3T4PIN` 切到 P0.0~P0.3；`writeBitAlias` 补 `T3R`/`T4R` 启停分支。
+- UART3 / UART4：`S3CON/S3BUF`、`S4CON/S4BUF`，向量 17/18，默认 P0.0/P0.1 与 P0.2/P0.3，可切 P5.0/P5.1 与 P5.2/P5.3；波特率源可选 T2/T3/T4，收发帧独立计时；UART2 备用引脚改为 P4.6/P4.7（与 STC8A 不同）。
+- SPI：主机/从机四组引脚（默认 SS=P5.4、MOSI=P1.3、MISO=P1.4、SCLK=P1.5，第四组 SCLK=P3.2）；硬件 I2C 四组引脚由 `P_SW2` bit5:4 选择（00 P1.5/P1.4、01 P2.5/P2.4、10 P7.7/P7.6、11 P3.2/P3.3）。
+- ADC：15 路外部 + 1 路内部 1.190 V 基准（共 16 通道），12 位左对齐默认换算，`ADCCFG.SPEED` 分档，`ADCTIM/ADCEXCFG` 收录。
+- 高级 PWM：PWMA（基址 0xFEC0）与 PWMB（0xFEE0）各 4 通道，`CR1/CCMR1~4/CCER1~2/PSCRH·L/ARRH·L/CCRxH·L/DTR/OEN`；PWMA 默认 PWM1=P1.0/P1.1（P/N 互补）、PWM2=P5.4/P1.3、PWM3=P1.4/P1.5、PWM4=P1.6/P1.7，PWMB PWM5~8=P2.0~P2.3；`PWMA_PS/PWMB_PS` 切引脚组；输出受通道使能、PWM 模式 1/2、`ENO`、`OEN.MOE` 与 `CEN` 控制，逐拍更新占空比与引脚。
+- MDU16：0xFCF0~0xFCF7（MD3~MD0 32 位 A、MD5/MD4 16 位 B、ARCON 模式、OPCON ENOP 启动/MDOV 完成与除零错误），支持 16×16、16÷16、32÷16、左右移与规格化；`mdu16Info()` 提供 UI 快照。
+- 看门狗、EEPROM/IAP（`IAP_TPS`）、比较器（1.190 V 基准，P3.4/P4.1）接入既有第三批外设模型；`pwmAdvInfo()` / `uart34Info(n)` / `serial34Baud(n)` / `uart34Pins(n)` / `mdu16Info()` / `cmpInfo()` 供界面调用。
+
+### C51 / SDCC 导出（`src/toolchain-export.js`）
+
+- 新增 `CHIP_PROFILES.stc8h8k64u`：器件 STC8H8K64U、64 KB Flash、8 KB XRAM、256 B IRAM、24 MHz，附带 `STC8H8K64U.H` 与 `REGX52.H` 兼容垫片。
+- `STC8H_C51_SFRS/BITS/MACROS/XSFRS` 与 `stc8hC51Header()`：P4~P7、PxM、T0~T4、S2~S4、SPI、ADC、IAP_TPS、CMPCR1/2、T4T3M 等 SFR；`IE2/AUXINTIF/T4T3M` 位名用 `#define` 宏；XFR / MDU / PWMA / PWMB 用 `XBYTE[addr]` 宏（0xFE00、0xFE10、0xFE80、0xFEA2、0xFEA8、0xFEAC、0xFEAD、0xFCF0~FCF7、0xFEC0/FEE0 等）。
+- SDCC 侧同步生成 `stc8h8k64u.h`：扩展 SFR、位名、绝对地址 xdata 宏与 PWM/MDU 地址宏；`SDCC_SFR_ADDR` 补 `IAP_TPS:0xF5`、`ADCCFG:0xDE`；Keil/SDCC README 增加 STC8H 说明。
+
+### 板级 UI、示例与文档
+
+- 芯片菜单自动列出六颗芯片（STC8H8K64U 位于 STC8A 与 STM32 之间，标明「24MHz · 1T · 8051 · 预览」）；板面主控丝印自动变为 `STC 8H8K64U`，晶振丝印随主频变为「晶振 24 兆」，主控悬停说明写明 LQFP64 与 24 MHz 1T。
+- 侧栏「片内」分组标题随芯片切换为「STC8H 片内」/「STC8 片内」/「STC15 / STC12 片内」；STC8H 下自动收起不存在的 PCA/CCP/软件 PWM/时钟输出卡片，避免空壳。
+- 新增三张卡片：**高级 PWM · PWMA / PWMB**（两组对齐方式/频率/占空比计数、MOE、死区、PWM1~8 引脚与占空比条，P/N 引脚悬停提示）、**MDU16 乘除法器**（A/B、模式、结果 Q/R、运算次数与 OPCON 状态）、**串口 3 / 4 · 扩展 UART**（UART3/UART4 引脚、波特率源、收发状态与输出记录）；ADC 说明改为按当前芯片引脚表动态生成（STC8H 通道 2=P5.4、通道 15=1.190 V 内部基准）。
+- 工程菜单新增「打开高级 PWM + MDU 示例工程（STC8H）」：PWMA 1 kHz（PWM1/2 互补，25/50%，PWM3/4 75%/12.5%）、PWMB 500 Hz（PWM5~7 25/50/75%）、MDU16 计算 100000÷333 = 300 余 100、UART3 9600 bps 打印 `STC8H OK`。
+- 文档：新增 `docs/chips/stc8h8k64u.md`，README / README.en 芯片总览与能力矩阵、`docs/chip-architecture.md` 同步收录 STC8H；meta description 更新为六颗芯片；i18n 补充新增界面文案英文对照。
+- 回归：新增 `test-chip8h.js`（107 项）与 `tools/check-chip8h-ui.js`（22 项，真实浏览器）；`package.json` 的 `test` 加入 `test-chip8h.js`；`test-chip8.js`、`test-chip12.js`、`test-ui.js`、`tools/check-chip-ui.js`、`tools/check-armboard-ui.js` 的芯片数量断言 5→6 并更新菜单顺序；删除临时调试脚本 `debug8h.js`。
+- 版本：`package.json` / `package-lock.json` 升至 `2.3.39`，`sw.js` 缓存名升至 `c51lab-v89`；改动仅在本地提交，等用户确认后再推送 GitHub。
+- 截图留档（`docs/screenshots/`）：`stc8h-board.png`（开发板总览）、`stc8h-pwm-mdu.png`（MDU16 与高级 PWM 卡片）、`stc8h-uart34.png`（串口 3/4 卡片与 `STC8H OK`）。
+
+### 已知边界
+
+- USB 只保留寄存器/引脚占位，不实现 USB 协议；比较器 B 版 4P2N 未建模。
+- 新串口/PWM/I2C 的备用引脚组暂未纳入 `pinConflicts` 自动冲突检查；T3/T4 时钟输出未接到外部引脚波形；`IAP_TPS` 只保存寄存器值，不影响模拟耗时。
+
 ## 2.3.38 — 2026-12-21（STM32 高级外设：TIM1 互补 PWM/死区/刹车 · IWDG · 内部 RTC · 内部 Flash 掉电保存页）
 
 这一版把 STM32F103 的工业控制外设补齐：TIM1 高级定时器支持 4 路主输出 + 3 路互补输出、硬件死区、MOE/AOE/BKE 刹车与 BKIN 输入、重复计数与三路独立中断；新增 IWDG 独立看门狗、内部 RTC（秒/闹钟/溢出中断与备份域保持）以及内部 Flash 控制器（页擦/整片擦/半字编程，末页 1 KB 作为掉电保存数据页）；配 4 套示例固件、导出工程、板级卡片与浏览器验收。

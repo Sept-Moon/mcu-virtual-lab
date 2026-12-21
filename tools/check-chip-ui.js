@@ -64,7 +64,7 @@ async function chooseChip(page, id) {
       menuHidden: document.getElementById('chip-menu').hidden
     };
   });
-  assert(initial.options.length === 5, '芯片下拉有 5 个选项：' + initial.options.map(o => o[1]).join(' / '));
+  assert(initial.options.length === 6, '芯片下拉有 6 个选项：' + initial.options.map(o => o[1]).join(' / '));
   assert(initial.value === 'stc89c52rc', '默认芯片是 stc89c52rc');
   assert(initial.label === 'STC89C52RC' && initial.menuHidden, '自绘按钮显示 STC89C52RC，菜单初始收起');
 
@@ -72,10 +72,11 @@ async function chooseChip(page, id) {
 
   const menu = await openChipMenu(page);
   assert(menu.open && menu.expanded === 'true', '点击芯片按钮展开自绘菜单');
-  assert(menu.items.length === 5 && menu.items[1][0] === 'stc15f2k60s2'
-    && menu.items[2][0] === 'stc12c5a60s2' && menu.items[3][0] === 'stc8a8k64s4a12' && menu.items[4][0] === 'stm32f103c8',
-    '自绘菜单列出五颗芯片，末尾是 STM32F103C8T6');
-  assert((menu.items[4][1] || '').indexOf('STM32F103C8T6') >= 0, '末尾一项是正式的 STM32F103C8T6');
+  assert(menu.items.length === 6 && menu.items[1][0] === 'stc15f2k60s2'
+    && menu.items[2][0] === 'stc12c5a60s2' && menu.items[3][0] === 'stc8a8k64s4a12'
+    && menu.items[4][0] === 'stc8h8k64u' && menu.items[5][0] === 'stm32f103c8',
+    '自绘菜单列出六颗芯片，STC8H 在 STC8A 与 STM32 之间');
+  assert((menu.items[5][1] || '').indexOf('STM32F103C8T6') >= 0, '末尾一项是正式的 STM32F103C8T6');
   assert(menu.dark, '自绘菜单使用深色底而不是原生白底：' + menu.bg);
   await page.screenshot({ path: path.join(OUT, 'chip-menu-open.png') });
 

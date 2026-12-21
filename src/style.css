@@ -2671,6 +2671,27 @@ html.ios .dev-btn-grid .ghost:hover { border-color: rgba(63, 154, 214, .45); bac
   font-variant-numeric: tabular-nums;
 }
 .dev-epwm-row > .irq.is-hot { color: var(--accent-strong, #3f9ad6); }
+/* STC8H 高级 PWM：8 通道 P/N 引脚 + 占空比条 */
+.dev-pwmadv-row {
+  display: grid; grid-template-columns: 40px 78px minmax(0, 1fr) 44px;
+  align-items: center; gap: 7px; margin: 4px 0;
+  font: var(--fs-3) var(--mono); color: rgba(var(--fg-rgb), var(--a-2));
+  font-variant-numeric: tabular-nums;
+}
+.dev-pwmadv-row > b { font-weight: 400; color: var(--ink); white-space: nowrap; }
+.dev-pwmadv-row > b:first-child { color: rgba(var(--fg-rgb), var(--a-3)); }
+.dev-pwmadv-row > span.pins { overflow: hidden; text-overflow: ellipsis; }
+.dev-pwmadv-row > i {
+  display: block; height: 4px; border-radius: var(--r-xs); overflow: hidden;
+  background: rgba(var(--fg-rgb), var(--fill));
+}
+.dev-pwmadv-row > i > em {
+  display: block; width: 0; height: 100%; border-radius: var(--r-xs);
+  background: var(--accent-strong, #3f9ad6); transition: width .18s ease;
+}
+.dev-pwmadv-row.is-off > span.pins, .dev-pwmadv-row.is-off > b:last-child { opacity: .45; }
+.dev-pwmadv-sep { margin: 6px 0 2px; font: var(--fs-2) var(--mono); letter-spacing: .08em; color: rgba(var(--fg-rgb), var(--a-5)); }
+#mdu-a, #mdu-b, #mdu-res { font-family: var(--mono); }
 .dev-epwm-fault .dev-note { flex: 1 1 auto; min-width: 0; }
 .dev-epwm-fault .ghost { flex: none; }
 .dev-epwm-fault .ghost[aria-pressed="true"] {

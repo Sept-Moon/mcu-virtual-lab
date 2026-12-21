@@ -349,7 +349,7 @@
     }
   }
   var hotRegions = [];
-  var nativeChipTextEl = null, nativeChipHotIndex = -1;
+  var nativeChipTextEl = null, nativeChipHotIndex = -1, crystalFreqEl = null;
   var extBoardGroup = null, extPinEls = {};
   function extPinLevel(pn, bit) {
     if (vm && vm.sfr && vm.sfr[pn] !== undefined) return (vm.sfr[pn] >> bit) & 1;
@@ -662,7 +662,7 @@
     box(svg, CY.x - CY.pinGap - CY.pinW, CY.pinY, CY.pinW, CY.pinH, 1, '#c3cad1');
     box(svg, CY.x, CY.y, CY.w, CY.h, 6.5, '#c9d1d9', '#8e99a4', .8);
     box(svg, CY.x + CY.w + CY.pinGap, CY.pinY, CY.rightW, CY.pinH, 1, '#c3cad1');
-    silk(svg, CY.x + CY.w / 2, CY.y + CY.h + 13, '晶振 12 兆', 5.5, 'middle', { fill: '#c6dcf5' });
+    crystalFreqEl = silk(svg, CY.x + CY.w / 2, CY.y + CY.h + 13, '晶振 12 兆', 5.5, 'middle', { fill: '#c6dcf5' });
 
     /* ============ 蜂鸣器 / 时钟芯片 / 电池 ============ */
     circ(svg, 68, 336, 27, '#20242a', '#0d1014', 1);
@@ -1407,6 +1407,17 @@
       var hasExt = !!(chipExt.adc || chipExt.pca || chipExt.spi || chipExt.uart2);
       if (g15.hidden !== !hasExt) g15.hidden = !hasExt;
       if (hasExt) {
+        var gTitle = $('dev-group-stc15-title');
+        if (gTitle) {
+          gTitle.textContent = chipExt.id === 'stc8h8k64u' ? 'STC8H 片内'
+            : (chipExt.family === '8051' && /^stc8/.test(chipExt.id) ? 'STC8 片内' : 'STC15 / STC12 片内');
+        }
+        /* STC8H 没有 PCA/CCP：把整组 PCA 相关卡片收起来，避免只剩空壳 */
+        var hasPca = !!chipExt.pca;
+        ['dev-pca-card', 'dev-ccp-card', 'dev-softpwm-card', 'dev-clock-card'].forEach(function (cid) {
+          var cel = $(cid);
+          if (cel && cel.hidden !== !hasPca) cel.hidden = !hasPca;
+        });
         var pcaCount = chipExt.pca ? chipExt.pca.modules.length : 0;
         var anyPwm = false;
         var ccpPins = vm && vm.pcaPins ? vm.pcaPins() : ['P1.1', 'P1.0', 'P3.7'];
@@ -1520,7 +1531,11 @@
             : '';
           if (adcBits === 12) {
             var adcRefRaw = vm && vm.adcRawOf ? vm.adcRawOf(adcRefCh) : 0;
-            adcNote.textContent = '12 位 · 0~7=P1.0~P1.7，8~14=P0.0~P0.6，15=内部 '
+            var adcPinMap = '0~7=P1.0~P1.7，8~14=P0.0~P0.6';
+            if (adcPins.length >= 15) {
+              adcPinMap = adcPins.slice(0, 15).map(function (pn, idx) { return idx + '=' + pn; }).join(' ');
+            }
+            adcNote.textContent = '12 位 · ' + adcPinMap + ' · 15=内部 '
               + adcRefText + ' 基准' + (adcRefCh >= 0 ? '（Vcc 5.00V 折算 ' + adcRefRaw + '）' : '')
               + adcSpeedTxt;
           } else {
@@ -1577,6 +1592,143 @@
             }
           }
         }
+
+        /* STC8H 扩展串口 UART3 / UART4：引脚、波特率、收发记录 */
+        var u34Card = $('dev-uart34-card');
+        if (u34Card) {
+          var hasU34 = !!(chipExt.uart3 || chipExt.uart4);
+          if (u34Card.hidden !== !hasU34) u34Card.hidden = !hasU34;
+          if (hasU34) {
+            var anyU34 = false, anyU34Tx = false;
+            [3, 4].forEach(function (un) {
+              var uRow = $('uart' + un + '-row');
+              var enabledU = !!(chipExt['uart' + un]);
+              if (uRow) uRow.hidden = !enabledU;
+              var logEl = $('uart' + un + '-log');
+              if (logEl) logEl.hidden = !enabledU;
+              if (!enabledU) return;
+              var ui = vm && vm.uart34Info ? vm.uart34Info(un) : null;
+              var pinsEl = $('uart' + un + '-pins'), baudEl = $('uart' + un + '-baud'), stEl = $('uart' + un + '-state');
+              if (ui) {
+                var txt = ui.text || '';
+                var tail = txt.slice(-120);
+                if (logEl) logEl.textContent = tail || '还没有输出';
+                if (pinsEl) pinsEl.textContent = ui.pins ? (ui.pins[0] + ' / ' + ui.pins[1]) : '—';
+                if (baudEl) {
+                  var bf = ui.baud >= 1000 ? (ui.baud / 1000).toFixed(1).replace(/\.0$/, '') + ' kbps' : Math.round(ui.baud) + ' bps';
+                  baudEl.textContent = 'T' + ui.timer + ' · ' + bf;
+                }
+                var conOn = !!(ui.con & 0x10);
+                if (stEl) stEl.textContent = !conOn ? '关' : ((ui.lastTx || ui.lastRx) ? '收/发' : '空闲');
+                if ((ui.con & 0x10)) anyU34 = true;
+                if (ui.lastTx) anyU34Tx = true;
+              } else {
+                if (logEl) logEl.textContent = '还没有输出';
+                if (pinsEl) pinsEl.textContent = '—';
+                if (baudEl) baudEl.textContent = '—';
+                if (stEl) stEl.textContent = '空闲';
+              }
+            });
+            var u34Out = $('uart34-out');
+            if (u34Out) {
+              u34Out.textContent = !anyU34Tx ? '未发' : (anyU34 ? '收发中' : '已发');
+              if (u34Out.classList) u34Out.classList.toggle('is-idle', !anyU34Tx);
+            }
+          }
+        }
+
+        /* STC8H MDU16 乘除法器：显示最近一次运算的模式与结果 */
+        var mduCard = $('dev-mdu-card');
+        if (mduCard) {
+          var hasMdu = !!chipExt.mdu16;
+          if (mduCard.hidden !== !hasMdu) mduCard.hidden = !hasMdu;
+          if (hasMdu) {
+            var md = vm && vm.mdu16Info ? vm.mdu16Info() : null;
+            var mduOut = $('mdu-out'), mduA = $('mdu-a'), mduB = $('mdu-b'), mduMode = $('mdu-mode'),
+              mduRes = $('mdu-res'), mduOps = $('mdu-ops'), mduNote = $('mdu-note');
+            var modeName = { 0: '未选择', 1: '右移', 2: '左移', 3: '规格化', 4: '16×16 乘', 5: '16÷16 除', 6: '32÷16 除' };
+            if (mduA) mduA.textContent = md ? '0x' + ('00000000' + md.A.toString(16).toUpperCase()).slice(-8) : '—';
+            if (mduB) mduB.textContent = md ? '0x' + ('0000' + md.B.toString(16).toUpperCase()).slice(-4) : '—';
+            if (mduMode) mduMode.textContent = md ? (modeName[md.mode] || ('模式 ' + md.mode)) : '—';
+            if (mduRes) {
+              var lt = md && md.last;
+              if (!lt || lt.mode === 'none') mduRes.textContent = '—';
+              else if (lt.div0) mduRes.textContent = '除数为 0';
+              else if (lt.q !== undefined && lt.r !== undefined) {
+                mduRes.textContent = 'Q ' + lt.q + ' · R ' + lt.r;
+              } else if (lt.shift !== undefined) mduRes.textContent = '移 ' + lt.shift + ' 位 → 0x' + (lt.result >>> 0).toString(16).toUpperCase();
+              else mduRes.textContent = '0x' + (lt.result >>> 0).toString(16).toUpperCase();
+            }
+            if (mduOps) mduOps.textContent = md ? String(md.ops) : '0';
+            if (mduNote) {
+              var mdOn = !!(md && md.ops > 0);
+              mduNote.textContent = md ? ('OPCON 0x' + hexPad(md.opcon, 2) + (md.done ? ' · 完成' : ' · 待命')) : 'ARCON / OPCON 控制';
+              if (mduOut) {
+                mduOut.textContent = mdOn ? '运行' : '停';
+                if (mduOut.classList) mduOut.classList.toggle('is-idle', !mdOn);
+              }
+            }
+          }
+        }
+
+        /* STC8H 高级 PWM：PWMA / PWMB 各 4 通道，显示引脚、占空比与周期 */
+        var paCard = $('dev-pwmadv-card');
+        if (paCard) {
+          var hasPa = !!chipExt.pwmAdv;
+          if (paCard.hidden !== !hasPa) paCard.hidden = !hasPa;
+          if (hasPa) {
+            var rowsHost = $('pwmadv-rows');
+            if (rowsHost && !rowsHost.childNodes.length) {
+              var rHtml = '';
+              for (var pr = 0; pr < 8; pr++) {
+                if (pr === 0) rHtml += '<div class="dev-pwmadv-sep">PWMA · 4 通道（带互补 N）</div>';
+                if (pr === 4) rHtml += '<div class="dev-pwmadv-sep">PWMB · 4 通道</div>';
+                rHtml += '<div class="dev-pwmadv-row is-off" id="pwmadv-row-' + pr + '">'
+                  + '<b id="pwmadv-name-' + pr + '">PWM' + (pr + 1) + '</b>'
+                  + '<span class="pins" id="pwmadv-pin-' + pr + '">—</span>'
+                  + '<i aria-hidden="true"><em id="pwmadv-m-' + pr + '"></em></i>'
+                  + '<b id="pwmadv-v-' + pr + '">—</b></div>';
+              }
+              rowsHost.innerHTML = rHtml;
+            }
+            var pa = vm && vm.pwmAdvInfo ? vm.pwmAdvInfo() : null;
+            var paOut = $('pwmadv-out');
+            if (paOut) {
+              var paLive = !!(pa && pa.enabled && (pa.a.moe || pa.b.moe));
+              paOut.textContent = !pa ? '停' : (paLive ? '运行' : (pa.enabled ? '待命' : '停'));
+              if (paOut.classList) paOut.classList.toggle('is-idle', !paLive);
+            }
+            ['a', 'b'].forEach(function (gk) {
+              var gi = pa ? pa[gk] : null;
+              var gEl = $('pwmadv-' + gk), fEl = $('pwmadv-' + gk + 'freq'), cEl = $('pwmadv-' + gk + 'cnt');
+              if (gEl) gEl.textContent = gi && gi.enabled ? (gi.center ? '中心对齐' : '边沿对齐') : '停';
+              if (fEl) fEl.textContent = gi && gi.enabled && gi.freq > 0 ? fmtHz(gi.freq) : '— Hz';
+              if (cEl) cEl.textContent = gi && gi.enabled ? ('计 ' + gi.cnt + ' · ARR ' + gi.arr) : '—';
+            });
+            var paMoe = $('pwmadv-moe'), paDead = $('pwmadv-dead'), paOps = $('pwmadv-ops');
+            if (paMoe) paMoe.textContent = pa ? ((pa.a.moe || pa.b.moe) ? '开' : '关') : '—';
+            if (paDead) {
+              var d0 = pa ? pa.a.dtr : 0, d1 = pa ? pa.b.dtr : 0;
+              paDead.textContent = '死区 A ' + d0 + ' / B ' + d1;
+            }
+            if (paOps) paOps.textContent = pa ? '配置 ' + pa.ops + ' 次' : '写 0 次';
+            for (var pc = 0; pc < 8; pc++) {
+              var paRow = pa && pa.ch[pc] ? pa.ch[pc] : null;
+              var rowEl = $('pwmadv-row-' + pc), pEl = $('pwmadv-pin-' + pc),
+                bEl = $('pwmadv-m-' + pc), vEl = $('pwmadv-v-' + pc);
+              if (!rowEl) continue;
+              rowEl.classList.toggle('is-off', !(paRow && paRow.on));
+              if (pEl) {
+                var ptxt = paRow ? (paRow.pinN ? paRow.pin + ' / ' + paRow.pinN : paRow.pin) : '—';
+                pEl.textContent = ptxt;
+                pEl.title = paRow && paRow.pinN ? ('P 输出 ' + paRow.pin + ' · N 互补 ' + paRow.pinN) : (paRow ? paRow.pin : '');
+              }
+              if (vEl) vEl.textContent = paRow && paRow.on ? (paRow.duty * 100).toFixed(1) + '%' : '—';
+              if (bEl) bEl.style.width = paRow && paRow.on ? (paRow.duty * 100).toFixed(1) + '%' : '0%';
+            }
+          }
+        }
+
         /* P4~P7：扩展口卡片 + 板面右侧扩展排针状态；仅显示当前芯片真正具备的端口 */
         var extCard = $('dev-extport-card');
         if (extCard) {
@@ -4577,12 +4729,22 @@
     if (!nativeChipTextEl) return;
     var core = currentChip();
     nativeChipTextEl.textContent = core.name.replace(/^STC/, 'STC ');
+    var mhz = Math.round((core.clockHz || 12000000) / 1e6);
+    if (crystalFreqEl) crystalFreqEl.textContent = '晶振 ' + mhz + ' 兆';
     if (nativeChipHotIndex >= 0 && hotRegions[nativeChipHotIndex]) {
       var can1T = !!(core.timers && core.timers.T0 && core.timers.T0.divBit != null);
-      var speed = can1T
-        ? '12 兆晶振（复位 12T，可用 AUXR 切 1T）'
-        : '12 兆晶振（一个机器周期 = 1 微秒）';
-      hotRegions[nativeChipHotIndex][4] = '主控芯片 ' + core.name + '：40 脚，' + speed
+      var pkg = core.package || '40 脚';
+      var speed;
+      if (core.id === 'stc8h8k64u') {
+        speed = mhz + ' 兆晶振（1T 内核，1 个时钟周期 = 1/24 微秒）';
+      } else if (core.id === 'stc8a8k64s4a12') {
+        speed = '12 兆晶振（1T 内核，12 位 ADC / 硬件 I2C / 增强型 PWM）';
+      } else {
+        speed = can1T
+          ? '12 兆晶振（复位 12T，可用 AUXR 切 1T）'
+          : '12 兆晶振（一个机器周期 = 1 微秒）';
+      }
+      hotRegions[nativeChipHotIndex][4] = '主控芯片 ' + core.name + '：' + pkg + ' 封装，' + speed
         + '。仿真执行的就是烧进这里的程序。';
     }
     updateExtBoardVisibility();
@@ -5098,6 +5260,7 @@
       { id: 'proj-i2c-demo', label: '打开 I2C 示例工程（STC8）' },
     { id: 'proj-epwm-demo', label: '打开增强型 PWM 示例工程（STC8）' },
       { id: 'proj-epwm-adc-demo', label: '打开 PWM 触发 ADC 示例工程（STC8）' },
+      { id: 'proj-stc8h-demo', label: '打开高级 PWM + MDU 示例工程（STC8H）' },
       { id: 'proj-close', label: '关闭工程，回到空白工程' }
     ];
   }
@@ -5162,6 +5325,7 @@
     if (id === 'proj-verify') { verifyWithC51(); return; }
     if (id === 'proj-i2c-demo') { openI2cDemo(); return; }
     if (id === 'proj-epwm-demo') { openEpwmDemo(); return; }
+    if (id === 'proj-stc8h-demo') { openStc8hDemo(); return; }
     if (id === 'proj-epwm-adc-demo') { openEpwmAdcDemo(); return; }
     if (id === 'proj-close') { closeProject(); return; }
     if (id === 'fs-save') {
@@ -7576,7 +7740,7 @@
       return (core.clockHz / 1e6).toFixed(0) + 'MHz · Cortex-M3 · 开发板';
     }
     var can1T = !!(core.timers && core.timers.T0 && core.timers.T0.divBit != null);
-    var speed = can1T ? '1T / 12T' : '12T';
+    var speed = core.id === 'stc8h8k64u' ? '1T' : (can1T ? '1T / 12T' : '12T');
     return (core.clockHz / 1e6).toFixed(0) + 'MHz · ' + speed + ' · ' + core.family
       + (core.preview ? ' · 预览' : '');
   }
@@ -8961,6 +9125,164 @@
     renderDebug();
     setPage('board');
     log('增强型 PWM 示例已载入并开始运行：看右侧「增强型 PWM · 8 通道」卡片的占空比与引脚。', 'dim');
+  }
+
+  /* STC8H8K64U 示例：PWMA/PWMB 高级 PWM + MDU16 硬件除法 + UART3 输出。
+     P_SW2.EAXFR 打开后才能用 xdata 指针访问 0xFCxx / 0xFEBx / 0xFECx 扩展区。 */
+  var STC8H_DEMO_CODE = [
+    '/* STC8H8K64U 示例：PWMA 1 kHz（P1.0/P1.1 互补、P5.4、P1.4、P1.6），',
+    '   PWMB 500 Hz（P2.0~P2.2），MDU16 算 100000 / 333，再从 UART3 打印 OK。 */',
+    '#include <reg52.h>',
+    '',
+    'sfr P_SW2 = 0xBA;',
+    'sfr AUXR  = 0x8E;',
+    'sfr T2H   = 0xD6;',
+    'sfr T2L   = 0xD7;',
+    'sfr S3CON = 0xAC;',
+    'sfr S3BUF = 0xAD;',
+    '',
+    '/* 高级 PWM：PWMA 主区 0xFEC0，PWMB 主区 0xFEE0 */',
+    '#define PWMA_CR1   (*(unsigned char volatile xdata *)0xFEC0)',
+    '#define PWMA_CCMR1 (*(unsigned char volatile xdata *)0xFEC8)',
+    '#define PWMA_CCMR2 (*(unsigned char volatile xdata *)0xFEC9)',
+    '#define PWMA_CCMR3 (*(unsigned char volatile xdata *)0xFECA)',
+    '#define PWMA_CCMR4 (*(unsigned char volatile xdata *)0xFECB)',
+    '#define PWMA_CCER1 (*(unsigned char volatile xdata *)0xFECC)',
+    '#define PWMA_CCER2 (*(unsigned char volatile xdata *)0xFECD)',
+    '#define PWMA_PSCRH (*(unsigned char volatile xdata *)0xFED0)',
+    '#define PWMA_PSCRL (*(unsigned char volatile xdata *)0xFED1)',
+    '#define PWMA_ARRH  (*(unsigned char volatile xdata *)0xFED2)',
+    '#define PWMA_ARRL  (*(unsigned char volatile xdata *)0xFED3)',
+    '#define PWMA_CCR1H (*(unsigned char volatile xdata *)0xFED5)',
+    '#define PWMA_CCR1L (*(unsigned char volatile xdata *)0xFED6)',
+    '#define PWMA_CCR2H (*(unsigned char volatile xdata *)0xFED7)',
+    '#define PWMA_CCR2L (*(unsigned char volatile xdata *)0xFED8)',
+    '#define PWMA_CCR3H (*(unsigned char volatile xdata *)0xFED9)',
+    '#define PWMA_CCR3L (*(unsigned char volatile xdata *)0xFEDA)',
+    '#define PWMA_CCR4H (*(unsigned char volatile xdata *)0xFEDB)',
+    '#define PWMA_CCR4L (*(unsigned char volatile xdata *)0xFEDC)',
+    '#define PWMA_ENO   (*(unsigned char volatile xdata *)0xFEB1)',
+    '#define PWMA_OEN   (*(unsigned char volatile xdata *)0xFEDD)',
+    '#define PWMA_DTR   (*(unsigned char volatile xdata *)0xFEDE)',
+    '',
+    '#define PWMB_CR1   (*(unsigned char volatile xdata *)0xFEE0)',
+    '#define PWMB_CCMR1 (*(unsigned char volatile xdata *)0xFEE8)',
+    '#define PWMB_CCMR2 (*(unsigned char volatile xdata *)0xFEE9)',
+    '#define PWMB_CCMR3 (*(unsigned char volatile xdata *)0xFEEA)',
+    '#define PWMB_CCER1 (*(unsigned char volatile xdata *)0xFEEC)',
+    '#define PWMB_CCER2 (*(unsigned char volatile xdata *)0xFEED)',
+    '#define PWMB_PSCRH (*(unsigned char volatile xdata *)0xFEF0)',
+    '#define PWMB_PSCRL (*(unsigned char volatile xdata *)0xFEF1)',
+    '#define PWMB_ARRH  (*(unsigned char volatile xdata *)0xFEF2)',
+    '#define PWMB_ARRL  (*(unsigned char volatile xdata *)0xFEF3)',
+    '#define PWMB_CCR5H (*(unsigned char volatile xdata *)0xFEF5)',
+    '#define PWMB_CCR5L (*(unsigned char volatile xdata *)0xFEF6)',
+    '#define PWMB_CCR6H (*(unsigned char volatile xdata *)0xFEF7)',
+    '#define PWMB_CCR6L (*(unsigned char volatile xdata *)0xFEF8)',
+    '#define PWMB_CCR7H (*(unsigned char volatile xdata *)0xFEF9)',
+    '#define PWMB_CCR7L (*(unsigned char volatile xdata *)0xFEFA)',
+    '#define PWMB_ENO   (*(unsigned char volatile xdata *)0xFEB5)',
+    '#define PWMB_OEN   (*(unsigned char volatile xdata *)0xFEFD)',
+    '',
+    '/* MDU16：MD3~MD0 拼 32 位 A，MD5/MD4 是 16 位 B，ARCON 选模式，OPCON.ENOP 启动 */',
+    '#define MD3   (*(unsigned char volatile xdata *)0xFCF0)',
+    '#define MD2   (*(unsigned char volatile xdata *)0xFCF1)',
+    '#define MD1   (*(unsigned char volatile xdata *)0xFCF2)',
+    '#define MD0   (*(unsigned char volatile xdata *)0xFCF3)',
+    '#define MD5   (*(unsigned char volatile xdata *)0xFCF4)',
+    '#define MD4   (*(unsigned char volatile xdata *)0xFCF5)',
+    '#define ARCON (*(unsigned char volatile xdata *)0xFCF6)',
+    '#define OPCON (*(unsigned char volatile xdata *)0xFCF7)',
+    '',
+    'void Uart3PutChar(unsigned char c)',
+    '{',
+    '    S3BUF = c;',
+    '    while ((S3CON & 0x02) == 0) {',
+    '    }',
+    '    S3CON = S3CON & 0xFD;       /* 写 0 清 S3TI */',
+    '}',
+    '',
+    'void main(void)',
+    '{',
+    '    P_SW2 = 0x80;               /* EAXFR=1：打开扩展区访问 */',
+    '',
+    '    /* PWMA：24 MHz / 24000 = 1 kHz，PWM1/2 带互补 N 输出 */',
+    '    PWMA_PSCRH = 0x00; PWMA_PSCRL = 0x00;',
+    '    PWMA_ARRH  = 0x5D; PWMA_ARRL  = 0xBF;      /* ARR = 23999 */',
+    '    PWMA_CCR1H = 0x17; PWMA_CCR1L = 0x70;      /* 6000  → 25% */',
+    '    PWMA_CCR2H = 0x2E; PWMA_CCR2L = 0xE0;      /* 12000 → 50% */',
+    '    PWMA_CCR3H = 0x46; PWMA_CCR3L = 0x50;      /* 18000 → 75% */',
+    '    PWMA_CCR4H = 0x0B; PWMA_CCR4L = 0xB8;      /* 3000  → 12.5% */',
+    '    PWMA_CCMR1 = 0x60; PWMA_CCMR2 = 0x60;      /* PWM 模式 1 */',
+    '    PWMA_CCMR3 = 0x60; PWMA_CCMR4 = 0x60;',
+    '    PWMA_CCER1 = 0x55; PWMA_CCER2 = 0x11;      /* 1/2 开 N，3/4 只开 P */',
+    '    PWMA_DTR   = 0x20;                         /* 死区计数 32 */',
+    '    PWMA_ENO   = 0x5F;                         /* 1P/1N/2P/2N/3P/4P */',
+    '    PWMA_OEN   = 0x80;                         /* MOE=1 主输出使能 */',
+    '    PWMA_CR1   = 0x01;                         /* CEN=1 开始计数 */',
+    '',
+    '    /* PWMB：24 MHz / 48000 = 500 Hz，PWM5/6/7 从 P2.0~P2.2 输出 */',
+    '    PWMB_PSCRH = 0x00; PWMB_PSCRL = 0x00;',
+    '    PWMB_ARRH  = 0xBB; PWMB_ARRL  = 0x7F;      /* ARR = 47999 */',
+    '    PWMB_CCR5H = 0x2E; PWMB_CCR5L = 0xE0;      /* 12000 → 25% */',
+    '    PWMB_CCR6H = 0x5D; PWMB_CCR6L = 0xC0;      /* 24000 → 50% */',
+    '    PWMB_CCR7H = 0x8C; PWMB_CCR7L = 0xA0;      /* 36000 → 75% */',
+    '    PWMB_CCMR1 = 0x60; PWMB_CCMR2 = 0x60; PWMB_CCMR3 = 0x60;',
+    '    PWMB_CCER1 = 0x11; PWMB_CCER2 = 0x01;',
+    '    PWMB_ENO   = 0x07;',
+    '    PWMB_OEN   = 0x80;',
+    '    PWMB_CR1   = 0x01;',
+    '',
+    '    /* MDU16：32 位除以 16 位，100000 / 333 = 300 余 100 */',
+    '    MD3 = 0x00; MD2 = 0x01; MD1 = 0x86; MD0 = 0xA0;',
+    '    MD5 = 0x01; MD4 = 0x4D;',
+    '    ARCON = 0xC0;               /* 模式 6：32/16 除法 */',
+    '    OPCON = 0x01;               /* ENOP 启动，完成后 MDOV=1 */',
+    '',
+    '    /* UART3：T2 作波特率发生器，24 MHz 下 9600 bps */',
+    '    T2H = 0xFD; T2L = 0x8F;',
+    '    AUXR = 0x14;                /* T2R=1、T2x12=1 */',
+    '    S3CON = 0x10;               /* 8 位方式，允许接收 */',
+    '    Uart3PutChar(0x53);         /* S */',
+    '    Uart3PutChar(0x54);         /* T */',
+    '    Uart3PutChar(0x43);         /* C */',
+    '    Uart3PutChar(0x38);         /* 8 */',
+    '    Uart3PutChar(0x48);         /* H */',
+    '    Uart3PutChar(0x20);',
+    '    Uart3PutChar(0x4F);         /* O */',
+    '    Uart3PutChar(0x4B);         /* K */',
+    '    Uart3PutChar(0x0D);',
+    '    Uart3PutChar(0x0A);',
+    '',
+    '    while (1) {',
+    '    }',
+    '}'
+  ].join('\n');
+
+  function openStc8hDemo() {
+    flushSave();
+    openBlankProject(true, 'stc8h8k64u');
+    project.name = 'STC8H 示例：高级 PWM + MDU16';
+    var f = fileOf('main.c');
+    if (f) { f.content = STC8H_DEMO_CODE; f.dirty = false; }
+    setCodeValue(STC8H_DEMO_CODE);
+    histReset('main.c', STC8H_DEMO_CODE);
+    refreshGutter();
+    paintCode();
+    saveProject();
+    buildLine('STC8H 示例：PWMA 1 kHz（1/2 互补）、PWMB 500 Hz，MDU16 算 100000÷333，UART3 打印 STC8H OK。', 'dim');
+    state = 'stopped';
+    if (!build()) {
+      setPage('code');
+      return;
+    }
+    state = 'running';
+    pausedAtBp = false;
+    setStatus('running', '运行中');
+    updateButtons();
+    renderDebug();
+    setPage('board');
+    log('STC8H 示例已载入并开始运行：看右侧「高级 PWM · PWMA / PWMB」「MDU16 乘除法器」「串口 3 / 4」三张卡片。', 'dim');
   }
 
   /* ETADC 示例：PWM 计数器走到 TADC 时硬件自己发 ADC 启动，软件只管读结果，

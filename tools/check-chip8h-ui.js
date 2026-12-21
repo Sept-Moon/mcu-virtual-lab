@@ -1,0 +1,192 @@
+/* 2.3.39 STC8H8K64U 板级界面验收：
+   第六颗芯片能新建、芯片菜单标明预览、STC8H 专属卡片显示正确；
+   示例工程能跑通高级 PWM / MDU16 / UART3，并截图留档。 */
+const puppeteer = require('puppeteer');
+const path = require('path');
+const { pathToFileURL } = require('url');
+
+const ROOT = path.join(__dirname, '..');
+const URL = pathToFileURL(path.join(ROOT, 'index.html')).href;
+const OUT = path.join(ROOT, 'docs', 'screenshots');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let pass = 0;
+
+function ok(cond, msg) {
+  if (!cond) throw new Error('FAIL: ' + msg);
+  pass++;
+  console.log('PASS ' + msg);
+}
+
+async function chooseChip(page, chipId) {
+  await page.click('#chip-btn');
+  await sleep(180);
+  await page.click('#chip-menu .chip-opt[data-chip-id="' + chipId + '"]');
+  await sleep(320);
+}
+
+(async () => {
+  const browser = await puppeteer.launch({ headless: 'new' });
+  const errors = [];
+  try {
+    const page = await browser.newPage();
+    await page.setViewport({ width: 1440, height: 900 });
+    page.on('pageerror', e => errors.push('pageerror: ' + e.message));
+    page.on('console', m => {
+      if (m.type() !== 'error') return;
+      const t = m.text();
+      if (t.indexOf('manifest.webmanifest') >= 0 || t.indexOf('ERR_FAILED') >= 0) return;
+      errors.push('console: ' + t);
+    });
+
+    await page.goto(URL, { waitUntil: 'load' });
+    await page.waitForSelector('#code', { timeout: 15000 });
+    await sleep(500);
+
+    const menuText = await page.$eval('#chip-menu .chip-opt[data-chip-id="stc8h8k64u"]', el => el.textContent);
+    ok(/STC8H8K64U/.test(menuText) && /预览/.test(menuText) && /24MHz/.test(menuText) && /1T/.test(menuText),
+      '芯片菜单列出 STC8H8K64U（24MHz · 1T · 预览）：' + menuText);
+
+    await chooseChip(page, 'stc8h8k64u');
+    const dialog = await page.evaluate(() => ({
+      open: document.getElementById('dlg-chip').classList.contains('on'),
+      title: document.getElementById('chip-dlg-title').textContent
+    }));
+    ok(dialog.open && /STC8H8K64U/.test(dialog.title), '切到 STC8H8K64U 弹出快照确认');
+    await page.click('#chip-new');
+    await sleep(800);
+
+    const created = await page.evaluate(() => {
+      const p = JSON.parse(localStorage.getItem('c51lab.project.v1.free') || 'null');
+      return {
+        chip: p && p.chipId,
+        label: document.getElementById('chip-btn-label').textContent,
+        statusError: document.getElementById('status').classList.contains('error'),
+        groupHidden: document.getElementById('dev-group-stc15').hidden,
+        groupTitle: document.getElementById('dev-group-stc15-title').textContent,
+        pcaHidden: document.getElementById('dev-pca-card').hidden,
+        pwmHidden: document.getElementById('dev-pwmadv-card').hidden,
+        mduHidden: document.getElementById('dev-mdu-card').hidden,
+        u34Hidden: document.getElementById('dev-uart34-card').hidden,
+        extHidden: document.getElementById('dev-extport-card').hidden,
+        epwmHidden: document.getElementById('dev-epwm-card').hidden
+      };
+    });
+    ok(created.chip === 'stc8h8k64u' && created.label === 'STC8H8K64U', '新建工程切到 STC8H8K64U');
+    ok(!created.statusError, 'STC8H 空白工程不是编译失败');
+    ok(!created.groupHidden && created.groupTitle === 'STC8H 片内', '片内分组标题改为「STC8H 片内」');
+    ok(created.pcaHidden && created.epwmHidden, 'STC8H 不显示 PCA/增强型 PWM 卡片');
+    ok(!created.pwmHidden && !created.mduHidden && !created.u34Hidden && !created.extHidden,
+      '高级 PWM、MDU16、串口 3/4、扩展口四张卡片都显示');
+    ok(!!created.pcaHidden && !!created.epwmHidden, '隐藏标记是布尔值');
+
+    // 从工程菜单打开 STC8H 示例并运行
+    await page.evaluate(() => document.querySelector('.nav-item[data-page="code"]').click());
+    await sleep(300);
+    await page.click('#src-badge');
+    await sleep(200);
+    const hasDemo = await page.evaluate(() => Array.from(document.getElementById('src-menu').querySelectorAll('button'))
+      .some(b => b.textContent.indexOf('打开高级 PWM + MDU 示例工程') >= 0));
+    ok(hasDemo, '工程菜单里有「打开高级 PWM + MDU 示例工程（STC8H）」');
+    await page.evaluate(() => {
+      const btn = Array.from(document.getElementById('src-menu').querySelectorAll('button'))
+        .find(b => b.textContent.indexOf('打开高级 PWM + MDU 示例工程') >= 0);
+      if (btn) btn.click();
+    });
+    await sleep(1800);
+
+    const demo = await page.evaluate(() => {
+      const rows = Array.from(document.querySelectorAll('#pwmadv-rows .dev-pwmadv-row'));
+      return {
+        chip: document.getElementById('chip-select').value,
+        status: document.getElementById('status').textContent,
+        problems: document.getElementById('build-sum').textContent,
+        paOut: document.getElementById('pwmadv-out').textContent,
+        aOut: document.getElementById('pwmadv-a').textContent,
+        afreq: document.getElementById('pwmadv-afreq').textContent,
+        bOut: document.getElementById('pwmadv-b').textContent,
+        bfreq: document.getElementById('pwmadv-bfreq').textContent,
+        moe: document.getElementById('pwmadv-moe').textContent,
+        dead: document.getElementById('pwmadv-dead').textContent,
+        rows: rows.map(r => ({
+          name: r.children[0].textContent,
+          pin: r.children[1].textContent,
+          duty: r.children[3].textContent,
+          off: r.classList.contains('is-off')
+        })),
+        mduOut: document.getElementById('mdu-out').textContent,
+        mduMode: document.getElementById('mdu-mode').textContent,
+        mduRes: document.getElementById('mdu-res').textContent,
+        mduOps: document.getElementById('mdu-ops').textContent,
+        u34Out: document.getElementById('uart34-out').textContent,
+        u3Pins: document.getElementById('uart3-pins').textContent,
+        u3Baud: document.getElementById('uart3-baud').textContent,
+        u3Log: document.getElementById('uart3-log').textContent,
+        pcaHidden: document.getElementById('dev-pca-card').hidden
+      };
+    });
+    ok(demo.chip === 'stc8h8k64u' && /运行中/.test(demo.status) && /^0 Error/.test(demo.problems),
+      'STC8H 示例进入运行中且 0 错误：' + demo.status + ' / ' + demo.problems);
+    ok(demo.paOut === '运行' && demo.moe === '开', '高级 PWM 卡片状态为运行、主输出开');
+    ok(demo.aOut === '边沿对齐' && demo.afreq === '1 kHz', 'PWMA 边沿对齐、1 kHz：' + demo.aOut + ' / ' + demo.afreq);
+    ok(demo.bOut === '边沿对齐' && demo.bfreq === '500 Hz', 'PWMB 边沿对齐、500 Hz：' + demo.bOut + ' / ' + demo.bfreq);
+    ok(demo.dead === '死区 A 32 / B 0', '死区显示 A 32 / B 0：' + demo.dead);
+    ok(demo.rows.length === 8 && demo.rows.map(r => r.name).join(',') === 'PWM1,PWM2,PWM3,PWM4,PWM5,PWM6,PWM7,PWM8',
+      '8 行通道依次是 PWM1~PWM8');
+    ok(demo.rows[0].pin === 'P1.0 / P1.1' && demo.rows[0].duty === '25.0%'
+      && demo.rows[1].duty === '50.0%' && demo.rows[2].duty === '75.0%' && demo.rows[3].duty === '12.5%',
+      'PWMA 通道显示 P/N 引脚与 25/50/75/12.5% 占空比');
+    ok(demo.rows[4].pin === 'P2.0' && demo.rows[4].duty === '25.0%'
+      && demo.rows[5].duty === '50.0%' && demo.rows[6].duty === '75.0%' && demo.rows[7].off,
+      'PWMB 显示 P2.0~P2.2 的 25/50/75%，未启用的 PWM8 置灰');
+    ok(demo.mduOut === '运行' && demo.mduMode === '32÷16 除' && demo.mduRes === 'Q 300 · R 100' && demo.mduOps === '1',
+      'MDU16 卡片显示 32÷16 除法结果 Q 300 · R 100：' + demo.mduRes);
+    ok(demo.u34Out === '收发中' && demo.u3Pins === 'P0.0 / P0.1' && /9\.6 kbps/.test(demo.u3Baud)
+      && /STC8H OK/.test(demo.u3Log), 'UART3 卡片显示 P0.0/P0.1、9.6 kbps 与 STC8H OK：' + demo.u3Log);
+    ok(demo.pcaHidden, 'STC8H 下 PCA 卡片保持隐藏');
+
+    await page.evaluate(() => document.querySelector('.nav-item[data-page="board"]').click());
+    await sleep(700);
+    await page.screenshot({ path: path.join(OUT, 'stc8h-board.png') });
+    // 侧栏滚到 MDU / 高级 PWM 卡片，两张一起入镜
+    await page.evaluate(() => {
+      const side = document.querySelector('.side');
+      const card = document.getElementById('dev-mdu-card');
+      const top = card.getBoundingClientRect().top - side.getBoundingClientRect().top + side.scrollTop;
+      side.scrollTop = Math.max(0, top - 40);
+    });
+    await sleep(400);
+    await page.screenshot({ path: path.join(OUT, 'stc8h-pwm-mdu.png') });
+    // 再滚到串口 3 / 4 卡片
+    await page.evaluate(() => {
+      const side = document.querySelector('.side');
+      const card = document.getElementById('dev-uart34-card');
+      const top = card.getBoundingClientRect().top - side.getBoundingClientRect().top + side.scrollTop;
+      side.scrollTop = Math.max(0, top - 50);
+    });
+    await sleep(400);
+    await page.screenshot({ path: path.join(OUT, 'stc8h-uart34.png') });
+
+    // 切回 STC8A：STC8H 专属卡片收起，PCA 卡片恢复
+    await chooseChip(page, 'stc8a8k64s4a12');
+    await page.click('#chip-new');
+    await sleep(700);
+    const back = await page.evaluate(() => ({
+      pwmHidden: document.getElementById('dev-pwmadv-card').hidden,
+      mduHidden: document.getElementById('dev-mdu-card').hidden,
+      u34Hidden: document.getElementById('dev-uart34-card').hidden,
+      pcaHidden: document.getElementById('dev-pca-card').hidden,
+      groupTitle: document.getElementById('dev-group-stc15-title').textContent
+    }));
+    ok(back.pwmHidden && back.mduHidden && back.u34Hidden && !back.pcaHidden,
+      '切回 STC8A：STC8H 三张卡片收起，PCA 卡片恢复');
+    ok(back.groupTitle === 'STC8 片内', '切回 STC8A 分组标题为「STC8 片内」');
+
+    if (errors.length) throw new Error('页面报错：\n' + errors.join('\n'));
+    console.log('\nSTC8H 界面验收：' + pass + ' 通过 / 0 失败');
+  } catch (e) {
+    console.error(e && e.message || e);
+    process.exit(1);
+  } finally {
+    await browser.close();
+  }
+})();

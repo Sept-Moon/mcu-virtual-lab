@@ -132,8 +132,12 @@ async function texts(page, ids) {
     const rtc0 = await texts(page, ['ba-irtc-tag', 'ba-irtc-src', 'ba-irtc-alr', 'ba-irtc-cnt', 'ba-irtc-sec']);
     ok(rtc0['ba-irtc-tag'] === '运行中' && /LSE/.test(rtc0['ba-irtc-src']) && rtc0['ba-irtc-alr'] === '1',
       '内部 RTC 示例启动：LSE 32.768 kHz 运行中，闹钟值 1');
-    await sleep(9500);
-    const rtc1 = await texts(page, ['ba-irtc-sec', 'ba-irtc-cnt', 'ba-irtc-alrf', 'ba-irtc-secf']);
+    let rtc1 = null;
+    for (let waited = 0; waited < 20000; waited += 400) {
+      await sleep(400);
+      rtc1 = await texts(page, ['ba-irtc-sec', 'ba-irtc-cnt', 'ba-irtc-alrf', 'ba-irtc-secf']);
+      if (/^[12] s \/ 1$/.test(rtc1['ba-irtc-sec'])) break;
+    }
     ok(/^1 s \/ 1$/.test(rtc1['ba-irtc-sec']) || /^[12] s \/ 1$/.test(rtc1['ba-irtc-sec']),
       '约 1 秒虚拟时间后秒中断已进入且命中闹钟 1 次：' + rtc1['ba-irtc-sec']);
     ok(rtc1['ba-irtc-alrf'] === 'ALRF 0' && rtc1['ba-irtc-secf'] === 'SECF 0',

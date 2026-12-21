@@ -131,9 +131,9 @@ try {
   }
   console.log('初始渲染 30 帧无异常');
 
-  /* 芯片下拉：五项（四颗 8051 + STM32）、默认 89C52，切芯选项来自 C51.coreList */
+  /* 芯片下拉：六项（五颗 8051 + STM32）、默认 89C52，切芯选项来自 C51.coreList */
   const chipSel = registry['chip-select'];
-  if (!chipSel || chipSel.children.length !== 5) {
+  if (!chipSel || chipSel.children.length !== 6) {
     console.log('FAIL 芯片下拉选项数量=' + (chipSel ? chipSel.children.length : '无'));
     process.exit(1);
   }
@@ -143,13 +143,13 @@ try {
   const chipBtn = registry['chip-btn'];
   const chipMenu = registry['chip-menu'];
   const chipLabel = registry['chip-btn-label'];
-  if (!chipBtn || !chipMenu || chipMenu.children.length !== 5) {
+  if (!chipBtn || !chipMenu || chipMenu.children.length !== 6) {
     console.log('FAIL 自绘芯片菜单未渲染');
     process.exit(1);
   }
-  const armChipEntry = chipMenu.children[4];
+  const armChipEntry = chipMenu.children[5];
   if (armChipEntry.getAttribute('data-chip-id') !== 'stm32f103c8') {
-    console.log('FAIL 第五项不是正式 STM32 芯片项');
+    console.log('FAIL 第六项不是正式 STM32 芯片项');
     process.exit(1);
   }
   if (chipMenu.querySelector('[data-arm-preview]')) {
@@ -160,7 +160,7 @@ try {
     console.log('FAIL 芯片按钮文案=' + (chipLabel ? chipLabel.textContent : '无'));
     process.exit(1);
   }
-  console.log('芯片下拉 OK（5 项，默认 STC89C52RC，自绘菜单 5 项全是正式芯片）');
+  console.log('芯片下拉 OK（6 项，默认 STC89C52RC，自绘菜单 6 项全是正式芯片）');
 
   /* 模拟点击运行 */
   registry['btn-run'].onclick();

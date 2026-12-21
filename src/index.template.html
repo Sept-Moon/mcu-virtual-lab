@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0a0c11">
-<meta name="description" content="纯前端、零依赖的 MCU（STC89C52RC / STC15F2K60S2 / STC12C5A60S2 / STC8A8K64S4A12 / STM32F103C8T6）虚拟实验台：在浏览器里写 C51、跑虚拟开发板、看时序波形，双击 HTML 即可离线使用。">
+<meta name="description" content="纯前端、零依赖的 MCU（STC89C52RC / STC15F2K60S2 / STC12C5A60S2 / STC8A8K64S4A12 / STC8H8K64U / STM32F103C8T6）虚拟实验台：在浏览器里写 C51、跑虚拟开发板、看时序波形，双击 HTML 即可离线使用。">
 <meta name="author" content="Sept-Moon">
 <link rel="canonical" href="https://Sept-Moon.github.io/mcu-virtual-lab/">
 <meta property="og:type" content="website">
@@ -456,7 +456,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
             </div>
           </div>
           <div class="dev-group" id="dev-group-stc15" hidden>
-            <div class="dev-group-h">STC15 / STC12 片内</div>
+            <div class="dev-group-h" id="dev-group-stc15-title">STC15 / STC12 片内</div>
             <div class="dev-card">
               <div class="dev-head"><b>UART2 串口</b><span id="uart2-out" class="dev-pill is-idle">未发</span></div>
               <pre id="uart2-log" class="dev-serial">还没有输出</pre>
@@ -471,6 +471,14 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                 <label class="dev-pin"><span>第9位</span><select id="uart2-bit8"><option value="0">0</option><option value="1">1</option></select></label>
               </div>
               <div class="dev-note">9 位模式只收地址帧</div>
+            </div>
+            <div class="dev-card" id="dev-uart34-card" hidden>
+              <div class="dev-head"><b>串口 3 / 4 · 扩展 UART</b><span id="uart34-out" class="dev-pill is-idle">未发</span></div>
+              <div class="dev-meta" id="uart3-row"><span>UART3 <b id="uart3-pins">—</b></span><span id="uart3-baud">—</span><span id="uart3-state">空闲</span></div>
+              <pre id="uart3-log" class="dev-serial">还没有输出</pre>
+              <div class="dev-meta" id="uart4-row"><span>UART4 <b id="uart4-pins">—</b></span><span id="uart4-baud">—</span><span id="uart4-state">空闲</span></div>
+              <pre id="uart4-log" class="dev-serial">还没有输出</pre>
+              <div class="dev-note">S3CON/S4CON 控制方式与波特率；发送与接收帧在 VM 中独立计时</div>
             </div>
             <div class="dev-card">
               <div class="dev-head"><b>SPI Flash</b><span id="spi-out" class="dev-pill is-idle">待命</span></div>
@@ -515,6 +523,21 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <div class="dev-meta"><span>看门狗 <b id="wdt-state">关</b></span><span id="wdt-note">PS=000 · 32.8 ms</span></div>
               <div class="dev-meta"><span>EEPROM <b id="iap-state">—</b></span><span id="iap-note">IAP 未启用</span></div>
               <div class="dev-meta"><span>比较器 <b id="cmp-state">—</b></span><span id="cmp-note">CMP+ P3.7 · CMP- 1.344V</span></div>
+            </div>
+            <div class="dev-card" id="dev-mdu-card" hidden>
+              <div class="dev-head"><b>MDU16 乘除法器</b><span id="mdu-out" class="dev-pill is-idle">停</span></div>
+              <div class="dev-meta"><span>被除数 A <b id="mdu-a">0x00000000</b></span><span>除数 B <b id="mdu-b">0x0000</b></span></div>
+              <div class="dev-meta"><span>模式 <b id="mdu-mode">—</b></span><span>结果 <b id="mdu-res">—</b></span></div>
+              <div class="dev-meta"><span>运算次数 <b id="mdu-ops">0</b></span><span id="mdu-note">ARCON / OPCON 控制</span></div>
+              <div class="dev-note">32 位乘 16 位、32÷16 与 16÷16；结果回写 MD0~MD5，结束时置 OPCON.DONE</div>
+            </div>
+            <div class="dev-card" id="dev-pwmadv-card" hidden>
+              <div class="dev-head"><b>高级 PWM · PWMA / PWMB</b><span id="pwmadv-out" class="dev-pill is-idle">停</span></div>
+              <div class="dev-meta"><span>PWMA <b id="pwmadv-a">停</b></span><span id="pwmadv-afreq">— Hz</span><span id="pwmadv-acnt">0 拍</span></div>
+              <div class="dev-meta"><span>PWMB <b id="pwmadv-b">停</b></span><span id="pwmadv-bfreq">— Hz</span><span id="pwmadv-bcnt">0 拍</span></div>
+              <div class="dev-meta"><span>主输出 <b id="pwmadv-moe">关</b></span><span id="pwmadv-dead">死区 0</span><span id="pwmadv-ops">写 0 次</span></div>
+              <div id="pwmadv-rows"></div>
+              <div class="dev-note">P 为主通道、N 为互补通道；占空比按 CCR/ARR 换算，PWM 模式 1/2 才输出</div>
             </div>
             <div class="dev-card" id="dev-extport-card" hidden>
               <div class="dev-head"><b>扩展口 P4～P7</b><span id="extport-out" class="dev-pill is-idle">SFR</span></div>
@@ -579,7 +602,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <div class="dev-note" id="lvd-note">ELVD=0 · 只置标志</div>
               <div class="dev-note">PCON.LVDF 不会自动清零；ELVD+EA 打开时进 interrupt 6</div>
             </div>
-            <div class="dev-card">
+            <div class="dev-card" id="dev-pca-card">
               <div class="dev-head"><b>PCA / PWM</b><span id="pwm-out" class="dev-pill is-idle">停</span></div>
               <div class="dev-pwm-row"><span>CCP0</span><b id="pwm-p0">P1.1</b><i aria-hidden="true"><em id="pwm-m0"></em></i><b id="pwm-v0">—</b></div>
               <div class="dev-pwm-row"><span>CCP1</span><b id="pwm-p1">P1.0</b><i aria-hidden="true"><em id="pwm-m1"></em></i><b id="pwm-v1">—</b></div>

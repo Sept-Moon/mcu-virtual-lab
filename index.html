@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0a0c11">
-<meta name="description" content="纯前端、零依赖的 MCU（STC89C52RC / STC15F2K60S2 / STC12C5A60S2 / STC8A8K64S4A12 / STM32F103C8T6）虚拟实验台：在浏览器里写 C51、跑虚拟开发板、看时序波形，双击 HTML 即可离线使用。">
+<meta name="description" content="纯前端、零依赖的 MCU（STC89C52RC / STC15F2K60S2 / STC12C5A60S2 / STC8A8K64S4A12 / STC8H8K64U / STM32F103C8T6）虚拟实验台：在浏览器里写 C51、跑虚拟开发板、看时序波形，双击 HTML 即可离线使用。">
 <meta name="author" content="Sept-Moon">
 <link rel="canonical" href="https://Sept-Moon.github.io/mcu-virtual-lab/">
 <meta property="og:type" content="website">
@@ -2696,6 +2696,27 @@ html.ios .dev-btn-grid .ghost:hover { border-color: rgba(63, 154, 214, .45); bac
   font-variant-numeric: tabular-nums;
 }
 .dev-epwm-row > .irq.is-hot { color: var(--accent-strong, #3f9ad6); }
+/* STC8H 高级 PWM：8 通道 P/N 引脚 + 占空比条 */
+.dev-pwmadv-row {
+  display: grid; grid-template-columns: 40px 78px minmax(0, 1fr) 44px;
+  align-items: center; gap: 7px; margin: 4px 0;
+  font: var(--fs-3) var(--mono); color: rgba(var(--fg-rgb), var(--a-2));
+  font-variant-numeric: tabular-nums;
+}
+.dev-pwmadv-row > b { font-weight: 400; color: var(--ink); white-space: nowrap; }
+.dev-pwmadv-row > b:first-child { color: rgba(var(--fg-rgb), var(--a-3)); }
+.dev-pwmadv-row > span.pins { overflow: hidden; text-overflow: ellipsis; }
+.dev-pwmadv-row > i {
+  display: block; height: 4px; border-radius: var(--r-xs); overflow: hidden;
+  background: rgba(var(--fg-rgb), var(--fill));
+}
+.dev-pwmadv-row > i > em {
+  display: block; width: 0; height: 100%; border-radius: var(--r-xs);
+  background: var(--accent-strong, #3f9ad6); transition: width .18s ease;
+}
+.dev-pwmadv-row.is-off > span.pins, .dev-pwmadv-row.is-off > b:last-child { opacity: .45; }
+.dev-pwmadv-sep { margin: 6px 0 2px; font: var(--fs-2) var(--mono); letter-spacing: .08em; color: rgba(var(--fg-rgb), var(--a-5)); }
+#mdu-a, #mdu-b, #mdu-res { font-family: var(--mono); }
 .dev-epwm-fault .dev-note { flex: 1 1 auto; min-width: 0; }
 .dev-epwm-fault .ghost { flex: none; }
 .dev-epwm-fault .ghost[aria-pressed="true"] {
@@ -6113,7 +6134,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
             </div>
           </div>
           <div class="dev-group" id="dev-group-stc15" hidden>
-            <div class="dev-group-h">STC15 / STC12 片内</div>
+            <div class="dev-group-h" id="dev-group-stc15-title">STC15 / STC12 片内</div>
             <div class="dev-card">
               <div class="dev-head"><b>UART2 串口</b><span id="uart2-out" class="dev-pill is-idle">未发</span></div>
               <pre id="uart2-log" class="dev-serial">还没有输出</pre>
@@ -6128,6 +6149,14 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                 <label class="dev-pin"><span>第9位</span><select id="uart2-bit8"><option value="0">0</option><option value="1">1</option></select></label>
               </div>
               <div class="dev-note">9 位模式只收地址帧</div>
+            </div>
+            <div class="dev-card" id="dev-uart34-card" hidden>
+              <div class="dev-head"><b>串口 3 / 4 · 扩展 UART</b><span id="uart34-out" class="dev-pill is-idle">未发</span></div>
+              <div class="dev-meta" id="uart3-row"><span>UART3 <b id="uart3-pins">—</b></span><span id="uart3-baud">—</span><span id="uart3-state">空闲</span></div>
+              <pre id="uart3-log" class="dev-serial">还没有输出</pre>
+              <div class="dev-meta" id="uart4-row"><span>UART4 <b id="uart4-pins">—</b></span><span id="uart4-baud">—</span><span id="uart4-state">空闲</span></div>
+              <pre id="uart4-log" class="dev-serial">还没有输出</pre>
+              <div class="dev-note">S3CON/S4CON 控制方式与波特率；发送与接收帧在 VM 中独立计时</div>
             </div>
             <div class="dev-card">
               <div class="dev-head"><b>SPI Flash</b><span id="spi-out" class="dev-pill is-idle">待命</span></div>
@@ -6172,6 +6201,21 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <div class="dev-meta"><span>看门狗 <b id="wdt-state">关</b></span><span id="wdt-note">PS=000 · 32.8 ms</span></div>
               <div class="dev-meta"><span>EEPROM <b id="iap-state">—</b></span><span id="iap-note">IAP 未启用</span></div>
               <div class="dev-meta"><span>比较器 <b id="cmp-state">—</b></span><span id="cmp-note">CMP+ P3.7 · CMP- 1.344V</span></div>
+            </div>
+            <div class="dev-card" id="dev-mdu-card" hidden>
+              <div class="dev-head"><b>MDU16 乘除法器</b><span id="mdu-out" class="dev-pill is-idle">停</span></div>
+              <div class="dev-meta"><span>被除数 A <b id="mdu-a">0x00000000</b></span><span>除数 B <b id="mdu-b">0x0000</b></span></div>
+              <div class="dev-meta"><span>模式 <b id="mdu-mode">—</b></span><span>结果 <b id="mdu-res">—</b></span></div>
+              <div class="dev-meta"><span>运算次数 <b id="mdu-ops">0</b></span><span id="mdu-note">ARCON / OPCON 控制</span></div>
+              <div class="dev-note">32 位乘 16 位、32÷16 与 16÷16；结果回写 MD0~MD5，结束时置 OPCON.DONE</div>
+            </div>
+            <div class="dev-card" id="dev-pwmadv-card" hidden>
+              <div class="dev-head"><b>高级 PWM · PWMA / PWMB</b><span id="pwmadv-out" class="dev-pill is-idle">停</span></div>
+              <div class="dev-meta"><span>PWMA <b id="pwmadv-a">停</b></span><span id="pwmadv-afreq">— Hz</span><span id="pwmadv-acnt">0 拍</span></div>
+              <div class="dev-meta"><span>PWMB <b id="pwmadv-b">停</b></span><span id="pwmadv-bfreq">— Hz</span><span id="pwmadv-bcnt">0 拍</span></div>
+              <div class="dev-meta"><span>主输出 <b id="pwmadv-moe">关</b></span><span id="pwmadv-dead">死区 0</span><span id="pwmadv-ops">写 0 次</span></div>
+              <div id="pwmadv-rows"></div>
+              <div class="dev-note">P 为主通道、N 为互补通道；占空比按 CCR/ARR 换算，PWM 模式 1/2 才输出</div>
             </div>
             <div class="dev-card" id="dev-extport-card" hidden>
               <div class="dev-head"><b>扩展口 P4～P7</b><span id="extport-out" class="dev-pill is-idle">SFR</span></div>
@@ -6236,7 +6280,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <div class="dev-note" id="lvd-note">ELVD=0 · 只置标志</div>
               <div class="dev-note">PCON.LVDF 不会自动清零；ELVD+EA 打开时进 interrupt 6</div>
             </div>
-            <div class="dev-card">
+            <div class="dev-card" id="dev-pca-card">
               <div class="dev-head"><b>PCA / PWM</b><span id="pwm-out" class="dev-pill is-idle">停</span></div>
               <div class="dev-pwm-row"><span>CCP0</span><b id="pwm-p0">P1.1</b><i aria-hidden="true"><em id="pwm-m0"></em></i><b id="pwm-v0">—</b></div>
               <div class="dev-pwm-row"><span>CCP1</span><b id="pwm-p1">P1.0</b><i aria-hidden="true"><em id="pwm-m1"></em></i><b id="pwm-v1">—</b></div>
@@ -9584,15 +9628,214 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     note: 'Cortex-M3 · 72 MHz · 64 KB Flash · 20 KB SRAM'
   };
 
+  /* STC8H8K64U：1T 8051，24MHz，64KB Flash / 8KB XRAM，5 定时器、4 串口、
+     15 路 12 位 ADC、高级 PWM（PWMA 4 对互补 + PWMB 4 路）、硬件 I2C/SPI、
+     比较器、看门狗、片内 EEPROM 和 MDU16 16 位乘除法器。
+     扩展 SFR（XFR）必须先把 P_SW2.EAXFR（B7）置 1 才能用 MOVX 访问。 */
+  var STC8H8K64U_CORE = {
+    id: 'stc8h8k64u',
+    name: 'STC8H8K64U',
+    family: '8051',
+    isa: 'mcs51',
+    clockHz: 24000000,
+    usPerCycle: 1 / 24,
+    flashBytes: 65536, iramBytes: 256, xramBytes: 8192,
+    auxrReset: 0x01,
+    package: 'LQFP64',
+    preview: true,
+    exportable: true,
+    ports: ['P0', 'P1', 'P2', 'P3'],
+    sfrNames: ['TMOD', 'TCON', 'TH0', 'TL0', 'TH1', 'TL1', 'SCON', 'SBUF',
+               'IE', 'IP', 'PCON', 'PSW', 'ACC', 'B',
+               'AUXR', 'IE2', 'IP2', 'AUXINTIF', 'INTCLKO', 'P_SW1', 'P_SW2',
+               'S2CON', 'S2BUF', 'S3CON', 'S3BUF', 'S4CON', 'S4BUF',
+               'SPCTL', 'SPSTAT', 'SPDAT',
+               'P4', 'P5', 'P6', 'P7', 'T2H', 'T2L', 'T3H', 'T3L', 'T4H', 'T4L', 'T4T3M',
+               'P0M0', 'P0M1', 'P1M0', 'P1M1', 'P2M0', 'P2M1', 'P3M0', 'P3M1',
+               'P4M0', 'P4M1', 'P5M0', 'P5M1', 'P6M0', 'P6M1', 'P7M0', 'P7M1',
+               'ADC_CONTR', 'ADC_RES', 'ADC_RESL', 'ADCCFG',
+               'WDT_CONTR', 'IAP_DATA', 'IAP_ADDRH', 'IAP_ADDRL', 'IAP_CMD', 'IAP_TRIG',
+               'IAP_CONTR', 'IAP_TPS', 'CMPCR1', 'CMPCR2',
+               'CLKSEL', 'CLKDIV', 'HIRCCR', 'XOSCCR', 'IRC32KCR', 'MCLKOCR', 'IRCDB', 'IRC48MCR',
+               'P0PU', 'P1PU', 'P2PU', 'P3PU', 'P4PU', 'P5PU', 'P6PU', 'P7PU',
+               'I2CCFG', 'I2CMSCR', 'I2CMSST', 'I2CSLST', 'I2CSLADR', 'I2CTXD', 'I2CRXD',
+               'TM2PS', 'TM3PS', 'TM4PS', 'ADCTIM', 'ADCEXCFG', 'T3T4PIN',
+               'MD0', 'MD1', 'MD2', 'MD3', 'MD4', 'MD5', 'ARCON', 'OPCON'],
+    bitAlias: {
+      IT0: ['TCON', 0], IE0: ['TCON', 1], IT1: ['TCON', 2], IE1: ['TCON', 3],
+      TR0: ['TCON', 4], TF0: ['TCON', 5], TR1: ['TCON', 6], TF1: ['TCON', 7],
+      EX0: ['IE', 0], ET0: ['IE', 1], EX1: ['IE', 2], ET1: ['IE', 3],
+      ES: ['IE', 4], EADC: ['IE', 5], ELVD: ['IE', 6], EA: ['IE', 7],
+      ET2: ['IE2', 2], ESPI: ['IE2', 1], ES2: ['IE2', 0],
+      ES3: ['IE2', 3], ES4: ['IE2', 4], ET3: ['IE2', 5], ET4: ['IE2', 6],
+      T2IF: ['AUXINTIF', 0], T3IF: ['AUXINTIF', 1], T4IF: ['AUXINTIF', 2],
+      ADC_POWER: ['ADC_CONTR', 7], ADC_START: ['ADC_CONTR', 6], ADC_FLAG: ['ADC_CONTR', 5],
+      PX0: ['IP', 0], PT0: ['IP', 1], PX1: ['IP', 2], PT1: ['IP', 3], PS: ['IP', 4],
+      RI: ['SCON', 0], TI: ['SCON', 1], RB8: ['SCON', 2], TB8: ['SCON', 3],
+      REN: ['SCON', 4], SM2: ['SCON', 5], SM1: ['SCON', 6], SM0: ['SCON', 7],
+      SMOD: ['PCON', 7], SMOD0: ['PCON', 6], FE: ['SCON', 7],
+      T0x12: ['AUXR', 7], T1x12: ['AUXR', 6], UART_M0x6: ['AUXR', 5],
+      S1ST2: ['AUXR', 0], T2R: ['AUXR', 4], T2x12: ['AUXR', 2],
+      S2RI: ['S2CON', 0], S2TI: ['S2CON', 1], S2RB8: ['S2CON', 2], S2TB8: ['S2CON', 3],
+      S2REN: ['S2CON', 4], S2SM2: ['S2CON', 5], S2SM0: ['S2CON', 7],
+      S3RI: ['S3CON', 0], S3TI: ['S3CON', 1], S3RB8: ['S3CON', 2], S3TB8: ['S3CON', 3],
+      S3REN: ['S3CON', 4], S3SM2: ['S3CON', 5], S3ST3: ['S3CON', 6], S3SM0: ['S3CON', 7],
+      S4RI: ['S4CON', 0], S4TI: ['S4CON', 1], S4RB8: ['S4CON', 2], S4TB8: ['S4CON', 3],
+      S4REN: ['S4CON', 4], S4SM2: ['S4CON', 5], S4ST4: ['S4CON', 6], S4SM0: ['S4CON', 7],
+      T3R: ['T4T3M', 3], T4R: ['T4T3M', 7],
+      T3_C_T: ['T4T3M', 2], T4_C_T: ['T4T3M', 6],
+      T3x12: ['T4T3M', 1], T4x12: ['T4T3M', 5],
+      T3CLKO: ['T4T3M', 0], T4CLKO: ['T4T3M', 4],
+      SPIF: ['SPSTAT', 7], WCOL: ['SPSTAT', 6],
+      SSIG: ['SPCTL', 7], SPEN: ['SPCTL', 6], DORD: ['SPCTL', 5], MSTR: ['SPCTL', 4],
+      CPOL: ['SPCTL', 3], CPHA: ['SPCTL', 2], SPR1: ['SPCTL', 1], SPR0: ['SPCTL', 0],
+      T0CLKO: ['INTCLKO', 0], T1CLKO: ['INTCLKO', 1], T2CLKO: ['INTCLKO', 2],
+      WDTFLAG: ['WDT_CONTR', 7], ENWDT: ['WDT_CONTR', 5],
+      CLRWDT: ['WDT_CONTR', 4], IDLWDT: ['WDT_CONTR', 3],
+      IAPEN: ['IAP_CONTR', 7], SWBS: ['IAP_CONTR', 6], SWRST: ['IAP_CONTR', 5],
+      CMD_FAIL: ['IAP_CONTR', 4],
+      CMPEN: ['CMPCR1', 7], CMPIF: ['CMPCR1', 6], PIE: ['CMPCR1', 5], NIE: ['CMPCR1', 4],
+      PIS: ['CMPCR1', 3], NIS: ['CMPCR1', 2], CMPOE: ['CMPCR1', 1], CMPRES: ['CMPCR1', 0],
+      INVCMPO: ['CMPCR2', 7], DISFLT: ['CMPCR2', 6],
+      EAXFR: ['P_SW2', 7]
+    },
+    timers: {
+      T0: { idx: 0, th: 'TH0', tl: 'TL0', tfBit: 0x20, etReg: 'IE', etBit: 0x02, vec: 1,
+            auto: 'mode2', mode0: 'auto16', mode3: 'auto16', divBit: 0x80 },
+      T1: { idx: 1, th: 'TH1', tl: 'TL1', tfBit: 0x80, etReg: 'IE', etBit: 0x08, vec: 3,
+            auto: 'mode2', mode0: 'auto16', stopMode3: true, divBit: 0x40 },
+      T2: { idx: 2, th: 'T2H', tl: 'T2L', tfReg: 'AUXINTIF', tfBit: 0x01,
+            etReg: 'IE2', etBit: 0x04, vec: 12, auto: 'always',
+            divBit: 0x04, runBit: 0x10, psReg: 'TM2PS' },
+      T3: { idx: 3, th: 'T3H', tl: 'T3L', tfReg: 'AUXINTIF', tfBit: 0x02,
+            etReg: 'IE2', etBit: 0x20, vec: 19, auto: 'always',
+            ctrlReg: 'T4T3M', divBit: 0x02, ctBit: 0x04, runBit: 0x08, psReg: 'TM3PS' },
+      T4: { idx: 4, th: 'T4H', tl: 'T4L', tfReg: 'AUXINTIF', tfBit: 0x04,
+            etReg: 'IE2', etBit: 0x40, vec: 20, auto: 'always',
+            ctrlReg: 'T4T3M', divBit: 0x20, ctBit: 0x40, runBit: 0x80, psReg: 'TM4PS' }
+    },
+    timerOrder: ['T0', 'T1', 'T2', 'T3', 'T4'],
+    externals: [
+      { name: 'INT0', pin: 2, vec: 0, itM: 0x01, flagM: 0x02, exM: 0x01 },
+      { name: 'INT1', pin: 3, vec: 2, itM: 0x04, flagM: 0x08, exM: 0x04 }
+    ],
+    uartVec: 4,
+    uart1Fe: true,
+    uart1Clock: 't2',
+    uart1M0x6Div: 2,
+    uart1: {
+      pins: { rxd: 'P3.0', txd: 'P3.1' },
+      switchReg: 'P_SW1', switchMask: 0xC0, switchShift: 6,
+      groups: [
+        { rxd: 'P3.0', txd: 'P3.1' },
+        { rxd: 'P3.6', txd: 'P3.7' },
+        { rxd: 'P1.6', txd: 'P1.7' },
+        { rxd: 'P4.3', txd: 'P4.4' }
+      ]
+    },
+    uart2: {
+      vec: 8,
+      pins: ['P1.0', 'P1.1'],
+      altPins: ['P4.6', 'P4.7'],
+      switchReg: 'P_SW2', switchBit: 0x01,
+      sm0Only: true
+    },
+    uart3: {
+      vec: 17, con: 'S3CON', buf: 'S3BUF', prefix: 'S3', baudBit: 'S3ST3',
+      pins: ['P0.0', 'P0.1'], altPins: ['P5.0', 'P5.1'],
+      switchReg: 'P_SW2', switchBit: 0x02, baudTimer: 'T2', altBaudTimer: 'T3'
+    },
+    uart4: {
+      vec: 18, con: 'S4CON', buf: 'S4BUF', prefix: 'S4', baudBit: 'S4ST4',
+      pins: ['P0.2', 'P0.3'], altPins: ['P5.2', 'P5.3'],
+      switchReg: 'P_SW2', switchBit: 0x04, baudTimer: 'T2', altBaudTimer: 'T4'
+    },
+    spi: {
+      vec: 9,
+      switchReg: 'P_SW1', switchMask: 0x0C, switchShift: 2,
+      speedDiv: [4, 8, 16, 32],
+      groups: [
+        { ss: 'P5.4', mosi: 'P1.3', miso: 'P1.4', sclk: 'P1.5' },
+        { ss: 'P2.2', mosi: 'P2.3', miso: 'P2.4', sclk: 'P2.5' },
+        { ss: 'P5.4', mosi: 'P4.0', miso: 'P4.1', sclk: 'P4.3' },
+        { ss: 'P3.5', mosi: 'P3.4', miso: 'P3.3', sclk: 'P3.2' }
+      ]
+    },
+    sfrReset: {
+      P0M1: 0xFF, P1M1: 0xFF, P2M1: 0xFF, P3M1: 0xFC,
+      P4M1: 0xFF, P5M1: 0xFF, P6M1: 0xFF, P7M1: 0xFF,
+      ADCTIM: 0x2A
+    },
+    wdt: { reg: 'WDT_CONTR', flagBit: 0x80, enBit: 0x20, clrBit: 0x10, idlBit: 0x08,
+           psMask: 0x07, countHz: 12 * 32768 },
+    iap: { data: 'IAP_DATA', addrh: 'IAP_ADDRH', addrl: 'IAP_ADDRL', cmd: 'IAP_CMD',
+           trig: 'IAP_TRIG', contr: 'IAP_CONTR', tps: 'IAP_TPS', size: 1024, page: 512 },
+    cmp: { cr1: 'CMPCR1', cr2: 'CMPCR2', vec: 21, plusPin: 'P3.7', minusPin: 'P3.6',
+           outPins: ['P3.4', 'P4.1'], outSwitchBit: 0x08, refMillivolt: 1190 },
+    i2c: { cfg: 'I2CCFG', mscr: 'I2CMSCR', msst: 'I2CMSST', txd: 'I2CTXD', rxd: 'I2CRXD',
+           switchReg: 'P_SW2', switchMask: 0x30, switchShift: 4,
+           pinGroups: [
+             { scl: 'P1.5', sda: 'P1.4' }, { scl: 'P2.5', sda: 'P2.4' },
+             { scl: 'P7.7', sda: 'P7.6' }, { scl: 'P3.2', sda: 'P3.3' }
+           ],
+           slaveAddr: 0xA0, memSize: 256 },
+    adc: {
+      channels: 16,
+      vec: 5,
+      bits: 12,
+      pins: ['P1.0', 'P1.1', 'P5.4', 'P1.3', 'P1.4', 'P1.5', 'P1.6', 'P1.7',
+             'P0.0', 'P0.1', 'P0.2', 'P0.3', 'P0.4', 'P0.5', 'P0.6', 'REF'],
+      powerBit: 0x80,
+      startBit: 0x40,
+      flagBit: 0x20,
+      chMask: 0x0F,
+      alignReg: 'ADCCFG',
+      alignBit: 0x20,
+      speedReg: 'ADCCFG', speedShift: 0, speedMask: 0x0F,
+      speedClocks: [32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448, 480, 512],
+      internalRefCh: 15,
+      internalRefMillivolt: 1190,
+      vrefMillivolt: 5000
+    },
+    pwmAdv: {
+      vecA: 26, vecB: 27,
+      pinsA: {
+        0: ['P1.0', 'P1.1'], 1: ['P5.4', 'P1.3'],
+        2: ['P1.4', 'P1.5'], 3: ['P1.6', 'P1.7']
+      },
+      pinsAAlt: {
+        1: ['P2.0', 'P2.1', 'P2.2', 'P2.3', 'P2.4', 'P2.5', 'P2.6', 'P2.7'],
+        2: ['P6.0', 'P6.1', 'P6.2', 'P6.3', 'P6.4', 'P6.5', 'P6.6', 'P6.7']
+      },
+      pinsB: ['P2.0', 'P2.1', 'P2.2', 'P2.3']
+    },
+    mdu16: { md: ['MD3', 'MD2', 'MD1', 'MD0', 'MD5', 'MD4'], arcon: 'ARCON', opcon: 'OPCON' },
+    xfrGate: { reg: 'P_SW2', bit: 0x80 },
+    xsfr: {
+      0xFE00: 'CLKSEL', 0xFE01: 'CLKDIV', 0xFE02: 'HIRCCR', 0xFE03: 'XOSCCR',
+      0xFE04: 'IRC32KCR', 0xFE05: 'MCLKOCR', 0xFE06: 'IRCDB', 0xFE07: 'IRC48MCR',
+      0xFE10: 'P0PU', 0xFE11: 'P1PU', 0xFE12: 'P2PU', 0xFE13: 'P3PU',
+      0xFE14: 'P4PU', 0xFE15: 'P5PU', 0xFE16: 'P6PU', 0xFE17: 'P7PU',
+      0xFE80: 'I2CCFG', 0xFE81: 'I2CMSCR', 0xFE82: 'I2CMSST',
+      0xFE83: 'I2CSLST', 0xFE85: 'I2CSLADR', 0xFE86: 'I2CTXD', 0xFE87: 'I2CRXD',
+      0xFCF0: 'MD3', 0xFCF1: 'MD2', 0xFCF2: 'MD1', 0xFCF3: 'MD0',
+      0xFCF4: 'MD5', 0xFCF5: 'MD4', 0xFCF6: 'ARCON', 0xFCF7: 'OPCON',
+      0xFEA2: 'TM2PS', 0xFEA3: 'TM3PS', 0xFEA4: 'TM4PS',
+      0xFEA8: 'ADCTIM', 0xFEAC: 'T3T4PIN', 0xFEAD: 'ADCEXCFG'
+    },
+    vecList: [0, 1, 2, 3, 4, 5, 6, 8, 9, 12, 17, 18, 19, 20, 21, 24, 26, 27]
+  };
+
   /* 芯片注册表：同一指令集共用解释器，具体芯片只提供描述数据。 */
   var CORES = {
     stc89c52rc: MCS51_CORE,
     stc15f2k60s2: STC15_CORE,
     stc12c5a60s2: STC12_CORE,
     stc8a8k64s4a12: STC8A8K64S4A12_CORE,
+    stc8h8k64u: STC8H8K64U_CORE,
     stm32f103c8: STM32F103_CORE
   };
-  var CORE_LIST = [MCS51_CORE, STC15_CORE, STC12_CORE, STC8A8K64S4A12_CORE, STM32F103_CORE];
+  var CORE_LIST = [MCS51_CORE, STC15_CORE, STC12_CORE, STC8A8K64S4A12_CORE, STC8H8K64U_CORE, STM32F103_CORE];
   var DEFAULT_CHIP_ID = 'stc89c52rc';
   /* 定时器字节名 -> [定时器名, 是否高字节]：每颗芯片各算一份挂在 core.timerByte 上。 */
   CORE_LIST.forEach(function (core) {
@@ -9731,6 +9974,25 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     this.serial2LastRxFrame = null;
     this.serial2RxBusy = false;    /* 正在收一帧（按波特率计时） */
     this.serial2RxReady = false;   /* 一帧收完，等 serviceSerial2 送进 S2BUF */
+    /* 串口3 / 串口4：与串口2同样的收发缓冲，供 STC8H 的 S3/S4 使用 */
+    this.serial3 = '';
+    this.serial3Dirty = false;
+    this.serial4 = '';
+    this.serial4Dirty = false;
+    this.rx3Queue = [];
+    this.rx4Queue = [];
+    this.serial3RxByte = 0;
+    this.serial3TxByte = 0;
+    this.serial4RxByte = 0;
+    this.serial4TxByte = 0;
+    this.serial3LastFrame = null;
+    this.serial3LastRxFrame = null;
+    this.serial4LastFrame = null;
+    this.serial4LastRxFrame = null;
+    this.serial3RxBusy = false;
+    this.serial3RxReady = false;
+    this.serial4RxBusy = false;
+    this.serial4RxReady = false;
     /* SPI 主机的状态：csPrev 用来捕捉片选上升沿，好让虚拟 Flash 结束一条命令。
        发送是单缓冲：pending 存在时再写 SPDAT 会置 WCOL，新字节丢弃；
        从模式另存最近一次主机时钟交换的结果。 */
@@ -9805,6 +10067,23 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
         return a;
       })()
     } : null;
+    /* STC8H 高级 PWM（PWMA/PWMB）：寄存器块 0xFEB0~0xFEFF 按原始字节存，
+       计数器与比较标志在 tick 里按虚拟时间逐拍推进。 */
+    if (this.core.pwmAdv) {
+      var mkAdvGroup = function () {
+        return {
+          regs: new Uint8Array(32), etrps: 0, eno: 0, ioaux: 0, ps: 0,
+          cnt: 0, acc: 0, wraps: 0, irq: 0, chIrq: [0, 0, 0, 0]
+        };
+      };
+      this.pwmAdv = { a: mkAdvGroup(), b: mkAdvGroup(), ops: 0 };
+    } else {
+      this.pwmAdv = null;
+    }
+    /* STC8H 的 MDU16：MD0~MD5 六个字节 + ARCON 模式 + OPCON 控制/标志。 */
+    this.mdu16 = this.core.mdu16
+      ? { md: [0, 0, 0, 0, 0, 0], arcon: 0, opcon: 0, ops: 0, last: null }
+      : null;
     this.resetBy = null;               /* 'watchdog' / 'software'：本次运行为何被复位 */
     this.ast = ast || new Parser(tokenize(preprocess(source))).parseProgram();
     if (!this.ast.body.some(function (d) { return d.t === 'func' && d.name === 'main'; })) {
@@ -9870,6 +10149,8 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     if (this.sbits[name]) { var s = this.sbits[name]; return (this.readPort(s.port) >> s.bit) & 1; }
     if (this.core.timerByte[name]) return this.readTimerByte(name);
     if (name === 'S2BUF') return this.serial2RxByte;   /* 读走接收缓冲，不是刚才写出去的发送值 */
+    if (name === 'S3BUF') return this.serial3RxByte;
+    if (name === 'S4BUF') return this.serial4RxByte;
     if (name === 'SPDAT') return this.readSpiData();   /* 2 级接收缓冲按到达顺序读 */
     if (this.core.bitAlias[name]) { var ba = this.core.bitAlias[name]; return (this.sfr[ba[0]] >> ba[1]) & 1; }
     if (Object.prototype.hasOwnProperty.call(this.sfr, name)) return this.sfr[name];
@@ -9902,6 +10183,8 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     if (this.core.timerByte[name]) { this.writeTimerByte(name, val); return; }
     if (name === 'SBUF') { this.transmit(val); return; }
     if (name === 'S2BUF') { this.transmit2(val); return; }
+    if (name === 'S3BUF') { this.transmit34(3, val); return; }
+    if (name === 'S4BUF') { this.transmit34(4, val); return; }
     if (name === 'SPDAT') { this.spiWrite(val); return; }
     if (this.core.bitAlias[name]) { this.writeBitAlias(name, val); return; }
     if (Object.prototype.hasOwnProperty.call(this.sfr, name)) { this.writeSfr(name, val); return; }
@@ -10002,16 +10285,23 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
   };
   /* 每微秒多少个计数：12 分频是 1，1T 是 12（12MHz 下）。
      auxr 可传入旧分频值，用于运行中切换 12T/1T 时按旧速率结算当前计数。 */
-  VM.prototype.timerCountsPerUs = function (nm, auxr) {
+  VM.prototype.timerCountsPerUs = function (nm, ctrl, ps) {
     var t = this.core.timers[nm];
     var div = 12;
-    var reg = auxr === undefined ? this.sfr.AUXR : auxr;
+    var ctrlReg = t.ctrlReg || 'AUXR';
+    var reg = ctrl === undefined ? (this.sfr[ctrlReg] || 0) : ctrl;
     if (t.divBit != null && (reg & t.divBit)) div = 1;
-    return this.core.clockHz / div / 1e6;
+    var psv = 0;
+    if (t.psReg) {
+      psv = (ps === undefined ? (this.sfr[t.psReg] || 0) : ps) & 0xFF;
+      psv += 1;
+    } else psv = 1;
+    return this.core.clockHz / div / psv / 1e6;
   };
   VM.prototype.timerIsCounter = function (nm) {
     var t = this.core.timers[nm];
-    return !!(t && t.ctBit != null && (this.sfr.AUXR & t.ctBit));
+    var ctrlReg = t && (t.ctrlReg || 'AUXR');
+    return !!(t && t.ctBit != null && ((this.sfr[ctrlReg] || 0) & t.ctBit));
   };
   VM.prototype.timerCount = function (nm) {
     var tm = this.timers[nm];
@@ -10024,19 +10314,20 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
   /* AUXR 的 T0x12/T1x12/T2x12 或 T2_CT 在运行中变化：
      先用旧分频/旧模式把当前计数结算出来，再以当前时刻为新起点按新规则继续，
      避免之前跑过的时间被按新分频重新算一遍（会瞬间多出 11 倍计数或清零）。 */
-  VM.prototype.rebaseTimersForAuxr = function (prevAuxr, newAuxr) {
+  VM.prototype.rebaseTimersForReg = function (regName, prevVal, newVal) {
     var order = this.core.timerOrder || [];
     for (var i = 0; i < order.length; i++) {
       var nm = order[i], t = this.core.timers[nm], tm = this.timers[nm];
       if (!t || !tm || !tm.on) continue;
-      var wasCounter = t.ctBit != null && !!(prevAuxr & t.ctBit);
-      var isCounter = t.ctBit != null && !!(newAuxr & t.ctBit);
-      var divChanged = t.divBit != null && !!((prevAuxr ^ newAuxr) & t.divBit);
+      if ((t.ctrlReg || 'AUXR') !== regName) continue;
+      var wasCounter = t.ctBit != null && !!(prevVal & t.ctBit);
+      var isCounter = t.ctBit != null && !!(newVal & t.ctBit);
+      var divChanged = t.divBit != null && !!((prevVal ^ newVal) & t.divBit);
       if (wasCounter === isCounter && !(divChanged && !isCounter)) continue;
       var span = this.timerSpan(nm), cur;
       if (wasCounter) cur = tm.init + (tm.extCount || 0);
       else {
-        var cpu = this.timerCountsPerUs(nm, prevAuxr);
+        var cpu = this.timerCountsPerUs(nm, prevVal);
         cur = tm.init + Math.floor((this.vtime - tm.t0) * 1000 * cpu + 1e-6);
       }
       cur = ((cur % span) + span) % span;
@@ -10045,19 +10336,42 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
       tm.t0 = this.vtime;
     }
   };
+  VM.prototype.rebaseTimersForAuxr = function (prevAuxr, newAuxr) {
+    this.rebaseTimersForReg('AUXR', prevAuxr, newAuxr);
+  };
+  /* T2/T3/T4 的 8 位预分频（TM2PS/TM3PS/TM4PS）在运行中改写时，
+     先按旧分频把已经过去的虚拟时间结算进计数，再以新分频继续。 */
+  VM.prototype.rebaseTimerForPrescaler = function (nm, prevPs) {
+    var tm = this.timers[nm], t = this.core.timers[nm];
+    if (!t || !tm || !tm.on || this.timerIsCounter(nm)) return;
+    var span = this.timerSpan(nm);
+    var cpu = this.timerCountsPerUs(nm, undefined, prevPs);
+    var cur = tm.init + Math.floor((this.vtime - tm.t0) * 1000 * cpu + 1e-6);
+    tm.init = ((cur % span) + span) % span;
+    tm.t0 = this.vtime;
+  };
   /* P3.1/T2 的下降沿计数入口：写端口、板级按键/脉冲源都会经过这里。 */
   VM.prototype.noteT2CounterEdge = function (port, old, nv) {
-    var t = this.core.timers && this.core.timers.T2;
-    if (!t || t.ctBit == null) return;
-    var m = /^P([0-7])\.([0-7])$/.exec(t.ctPin || 'P3.1');
-    if (!m || port !== ('P' + m[1])) return;
-    var bit = +m[2];
-    if (!((old >> bit) & 1) || ((nv >> bit) & 1)) return;   /* 只数 1→0 下降沿 */
-    if (!(this.sfr.AUXR & t.ctBit)) return;
-    var tm = this.timers.T2;
-    if (!tm || !tm.on) return;
-    tm.extCount = (tm.extCount || 0) + 1;
-    tm.extEdges = (tm.extEdges || 0) + 1;
+    var order = this.core.timerOrder || [];
+    for (var i = 0; i < order.length; i++) {
+      var nm = order[i], t = this.core.timers[nm];
+      if (!t || t.ctBit == null) continue;
+      var pin = t.ctPin || 'P3.1';
+      if (nm === 'T3' || nm === 'T4') {
+        var altPin = (this.sfr.T3T4PIN & 0x01) !== 0;
+        pin = nm === 'T3' ? (altPin ? 'P0.0' : 'P0.4') : (altPin ? 'P0.2' : 'P0.6');
+      }
+      var m = /^P([0-7])\.([0-7])$/.exec(pin);
+      if (!m || port !== ('P' + m[1])) continue;
+      var bit = +m[2];
+      if (!((old >> bit) & 1) || ((nv >> bit) & 1)) continue;   /* 只数 1→0 下降沿 */
+      var ctrlReg = t.ctrlReg || 'AUXR';
+      if (!((this.sfr[ctrlReg] || 0) & t.ctBit)) continue;
+      var tm = this.timers[nm];
+      if (!tm || !tm.on) continue;
+      tm.extCount = (tm.extCount || 0) + 1;
+      tm.extEdges = (tm.extEdges || 0) + 1;
+    }
   };
   /* 板级单步脉冲：在 P3.1/T2 上产生 n 个高→低跳变（每个下降沿计 1 次），
      结束后恢复原来的引脚电平。 */
@@ -10570,7 +10884,9 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
       var reload = (((this.sfr.T2H || 0) & 0xFF) << 8) | ((this.sfr.T2L || 0) & 0xFF);
       if (reload === 0) return 0;                  /* T2 还没装初值，4 bps 没有参考意义 */
       var div = (this.sfr.AUXR & 0x04) ? 1 : 12;   /* T2x12：1T 还是 12T */
-      baud = this.core.clockHz / div / (65536 - reload) / 4;
+      var t2ps = (this.core.timers.T2 && this.core.timers.T2.psReg)
+        ? ((this.sfr[this.core.timers.T2.psReg] || 0) + 1) : 1;
+      baud = this.core.clockHz / div / t2ps / (65536 - reload) / 4;
     }
     if (!(baud > 0) || !isFinite(baud)) baud = 9600;
     return baud;
@@ -10643,6 +10959,132 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     }
   };
 
+  /* ---------------- STC8H 串口3 / 串口4 ----------------
+     S3CON/S3BUF（向量 17，IE2.ES3）和 S4CON/S4BUF（向量 18，IE2.ES4）。
+     S3CON.6 选波特率源：0=T2，1=T3；S4CON.6：0=T2，1=T4。
+     引脚由 P_SW2 的 S3_S（bit1）/ S4_S（bit2）切换。 */
+  VM.prototype.uart34Cfg = function (n) { return this.core['uart' + n] || null; };
+  VM.prototype.uart34BitMode = function (n) {
+    var cfg = this.uart34Cfg(n);
+    return (this.sfr[cfg.con] & 0x80) ? 9 : 8;
+  };
+  VM.prototype.uart34FrameBits = function (n) {
+    return this.uart34BitMode(n) === 9 ? 11 : 10;
+  };
+  VM.prototype.uart34Timer = function (n) {
+    var cfg = this.uart34Cfg(n);
+    return (this.sfr[cfg.con] & 0x40) ? cfg.altBaudTimer : cfg.baudTimer;
+  };
+  VM.prototype.serial34Baud = function (n) {
+    var cfg = this.uart34Cfg(n);
+    if (!cfg) return 0;
+    var tn = this.uart34Timer(n);
+    var t = this.core.timers[tn];
+    if (!t) return 0;
+    var reload = (((this.sfr[t.th] || 0) & 0xFF) << 8) | ((this.sfr[t.tl] || 0) & 0xFF);
+    if (reload === 0) return 0;
+    var cpu = this.timerCountsPerUs(tn);
+    var baud = cpu * 1e6 / (65536 - reload) / 4;
+    if (!(baud > 0) || !isFinite(baud)) baud = 9600;
+    return baud;
+  };
+  VM.prototype.uart34FrameMs = function (n) {
+    var baud = this.serial34Baud(n);
+    if (!(baud > 0) || !isFinite(baud)) return 0;
+    return this.uart34FrameBits(n) / baud * 1000;
+  };
+  VM.prototype.uart34Pins = function (n) {
+    var cfg = this.uart34Cfg(n);
+    if (!cfg) return null;
+    var reg = this.sfr[cfg.switchReg || 'P_SW2'] || 0;
+    return (reg & cfg.switchBit) ? cfg.altPins : cfg.pins;
+  };
+  VM.prototype.receive34 = function (n, byte, bit8) {
+    if (byte && typeof byte === 'object') { bit8 = byte.bit8; byte = byte.byte; }
+    var q = this['rx' + n + 'Queue'];
+    if (q && q.length < 64) q.push({ byte: byte & 0xFF, bit8: bit8 ? 1 : 0 });
+  };
+  VM.prototype.transmit34 = function (n, v) {
+    var cfg = this.uart34Cfg(n);
+    if (!cfg) return;
+    var s = this.sfr, b = v & 0xFF, con = cfg.con, buf = cfg.buf;
+    var bit8 = (s[con] & 0x08) ? 1 : 0;
+    var mode = this.uart34BitMode(n);
+    var sn = 'serial' + n, self = this;
+    this[sn + 'TxByte'] = b;
+    s[buf] = b;
+    s[con] &= ~0x02;
+    var finish = function () {
+      self[sn + 'LastFrame'] = { byte: b, bit8: bit8, mode: mode };
+      self[sn] = (self[sn] || '') + String.fromCharCode(b);
+      if (self[sn].length > 20000) self[sn] = self[sn].slice(-20000);
+      self[sn + 'Dirty'] = true;
+      s[con] |= 0x02;
+      self.traceUartLevel('U' + n, 1);
+    };
+    var bitMs = this.uartBitMs(this.serial34Baud(n));
+    if (bitMs > 0) {
+      this.scheduleUartFrame('U' + n, b, bit8, mode === 9, false, bitMs, finish);
+    } else {
+      this.traceUartLevel('U' + n, 1);
+      finish();
+    }
+  };
+  VM.prototype.serviceSerial34 = function* (n) {
+    if (this.inIsr) return;
+    var cfg = this.uart34Cfg(n);
+    if (!cfg) return;
+    var s = this.sfr, con = cfg.con, buf = cfg.buf, sn = 'serial' + n;
+    var trig = false, self = this;
+    if (this[sn + 'RxReady']) {
+      this[sn + 'RxReady'] = false;
+      var q = this['rx' + n + 'Queue'];
+      if (q.length && !(s[con] & 0x01) && (s[con] & 0x10)) {
+        var frame = q.shift();
+        var mode9 = !!(s[con] & 0x80);
+        if (mode9 && (s[con] & 0x20) && !frame.bit8) {
+          trig = !!(s[con] & 0x02);
+        } else {
+          this[sn + 'RxByte'] = frame.byte;
+          s[buf] = frame.byte;
+          if (mode9 && frame.bit8) s[con] |= 0x04;
+          else s[con] &= ~0x04;
+          s[con] |= 0x01;
+          this[sn + 'LastRxFrame'] = { byte: frame.byte, bit8: mode9 ? frame.bit8 : 0, mode: mode9 ? 9 : 8 };
+          trig = true;
+        }
+      }
+    } else if (this['rx' + n + 'Queue'].length && !this[sn + 'RxBusy']
+      && !(s[con] & 0x01) && (s[con] & 0x10)) {
+      this[sn + 'RxBusy'] = true;
+      var arrive = function () { self[sn + 'RxBusy'] = false; self[sn + 'RxReady'] = true; };
+      var fm = this.uart34FrameMs(n);
+      if (fm > 0) this.scheduleEvent(this.vtime + fm, arrive);
+      else arrive();
+    }
+    if (!trig && (s[con] & 0x02)) trig = true;
+    if (!trig) return;
+    var enBit = n === 3 ? 0x08 : 0x10;
+    var ie2 = s.IE2 || 0, f = this.isr[cfg.vec];
+    if ((s.IE & 0x80) && (ie2 & enBit) && f) {
+      this.inIsr = true;
+      try { yield* this.callFunction(f.name, [], this.line); }
+      finally { this.inIsr = false; }
+    }
+  };
+  VM.prototype.uart34Info = function (n) {
+    var cfg = this.uart34Cfg(n);
+    if (!cfg) return null;
+    return {
+      n: n, pins: this.uart34Pins(n), baud: this.serial34Baud(n),
+      timer: this.uart34Timer(n), con: this.sfr[cfg.con] | 0,
+      text: this['serial' + n] || '',
+      lastTx: this['serial' + n + 'LastFrame'] || null,
+      lastRx: this['serial' + n + 'LastRxFrame'] || null,
+      queue: (this['rx' + n + 'Queue'] || []).length
+    };
+  };
+
   /* ---------------- 硬件 SPI（STC15） ----------------
      SPCTL.SPEN=1 且 MSTR=1 时，写 SPDAT 立刻完成 8 位交换：
      按 DORD 决定位序，按 P_SW1.SPI_S1:S0 选引脚组，按 SSIG 决定是否看 SS。
@@ -10693,14 +11135,14 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     };
   };
   VM.prototype.rawPin = function (pin) {
-    var m = /^P([0-5])\.([0-7])$/.exec(String(pin || ''));
+    var m = /^P([0-7])\.([0-7])$/.exec(String(pin || ''));
     if (!m) return 1;
     var port = 'P' + m[1], bit = +m[2];
     return (this.portValue(port) >> bit) & 1;
   };
   /* 只改引脚电平，不触发板级器件回调；用于模拟外部 SPI 主机驱动引脚。 */
   VM.prototype.writeRawPin = function (pin, level) {
-    var m = /^P([0-5])\.([0-7])$/.exec(String(pin || ''));
+    var m = /^P([0-7])\.([0-7])$/.exec(String(pin || ''));
     if (!m) return;
     var port = 'P' + m[1], bit = +m[2], on = level ? 1 : 0;
     var old = this.portValue(port);
@@ -11594,6 +12036,8 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     if (name === 'TR0') this.switchTimer('T0', !!val);
     else if (name === 'TR1') this.switchTimer('T1', !!val);
     else if (name === 'T2R') this.switchTimer('T2', !!val);
+    else if (name === 'T3R') this.switchTimer('T3', !!val);
+    else if (name === 'T4R') this.switchTimer('T4', !!val);
     else if (name === 'ET0' && val) this.armT0Mode3Nmi();
     else if (name === 'SM0' || name === 'SM1') {
       if (this.core.uart1Fe && !(this.sfr.PCON & 0x40)) {
@@ -11666,6 +12110,23 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     }
     /* 硬件 I2C 主机：写 I2CMSCR 低 3 位就是发一条命令，硬件执行完置 MSIF */
     if (this.i2c && this.core.i2c && name === this.core.i2c.mscr) { this.i2cCommand(val); return; }
+    /* MDU16 的 OPCON：bit0 ENOP 触发一次乘除法，bit1 RST 复位 MDU16 */
+    if (this.mdu16 && this.core.mdu16 && name === 'OPCON') {
+      if (val & 0x02) {
+        this.sfr.MD0 = this.sfr.MD1 = this.sfr.MD2 = 0;
+        this.sfr.MD3 = this.sfr.MD4 = this.sfr.MD5 = 0;
+        this.sfr.ARCON = 0;
+        this.sfr.OPCON = 0;
+        return;
+      }
+      if (val & 0x01) {
+        this.mdu16Exec();
+        this.sfr.OPCON = 0x05;      /* 瞬时完成：ENOP 自动清零，MDOV=1 */
+      } else {
+        this.sfr.OPCON = (val & 0x02) | (this.sfr.OPCON & 0x04);
+      }
+      return;
+    }
     /* 喂狗：写 CLR_WDT=1 清计数，硬件随后自动清这一位 */
     if (name === 'WDT_CONTR' && this.core.wdt) {
       var wc = this.core.wdt;
@@ -11693,6 +12154,14 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     var prev = this.sfr[name];
     /* AUXR 的 T0x12/T1x12/T2x12/T2_CT 变化前先按旧速率结算计数 */
     if (name === 'AUXR') this.rebaseTimersForAuxr(prev == null ? 0 : prev, val & 0xFF);
+    if (name === 'T4T3M' && this.core.timers.T3) {
+      this.rebaseTimersForReg('T4T3M', prev == null ? 0 : prev, val & 0xFF);
+    }
+    if ((name === 'TM2PS' && this.timers.T2) || (name === 'TM3PS' && this.timers.T3)
+      || (name === 'TM4PS' && this.timers.T4)) {
+      var pname = { TM2PS: 'T2', TM3PS: 'T3', TM4PS: 'T4' }[name];
+      if (pname) this.rebaseTimerForPrescaler(pname, prev == null ? 0 : prev);
+    }
     this.sfr[name] = val & 0xFF;
     /* STC8 T0 模式 3：整字节写 IE 打开 ET0 也要锁存 NMI。 */
     if (name === 'IE' && (val & 0x02)) this.armT0Mode3Nmi();
@@ -11719,6 +12188,9 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     } else if (name === 'AUXR' && this.timers.T2) {
       /* 定时器 T2 的启停看 AUXR.4（T2R）；T2_CT/T2x12 的变化已在上面重基准 */
       this.switchTimer('T2', !!(val & ((this.core.timers.T2 && this.core.timers.T2.runBit) || 0x10)));
+    } else if (name === 'T4T3M') {
+      this.switchTimer('T3', !!(val & 0x08));
+      this.switchTimer('T4', !!(val & 0x80));
     } else if (name === 'P_SW1' && this.core.spi && this.core.spi.switchMask) {
       this.afterPinSwitch();
       if (this.core.pca && (val & this.core.pca.switchMask) === this.core.pca.switchMask
@@ -11735,6 +12207,7 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
         var cinv = (this.sfr.CMPCR2 & 0x80) ? 1 : 0;
         this.writeCmpOut(cinv ? ((this.sfr.CMPCR1 & 1) ? 0 : 1) : (this.sfr.CMPCR1 & 1));
       }
+      this.afterPinSwitch();
     } else if (/^P[4-7]$/.test(name)) {
       /* P4~P7 没有进 ports 表，写字节时补一次端口回调和边沿检查 */
       if (this.hw && this.hw.onPortWrite) this.hw.onPortWrite(name, prev, val & 0xFF, this);
@@ -11748,9 +12221,24 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     var tbl = this.core.xsfr;
     return tbl && Object.prototype.hasOwnProperty.call(tbl, addr) ? tbl[addr] : null;
   };
+  VM.prototype.xfrEnabled = function () {
+    var g = this.core.xfrGate;
+    return !g || !!(this.sfr[g.reg] & g.bit);
+  };
   VM.prototype.xdataRead = function (addr, line) {
-    var pw = this.pwmReadAddr(addr);
-    if (pw !== null && pw !== undefined) return pw;
+    var gate = this.core.xfrGate;
+    if (gate && !this.xfrEnabled() && (addr >= 0xFC00 && addr <= 0xFFFF)) {
+      /* STC8H：EAXFR=0 时 0xFC00 以上的 XFR/PWM/MDU 区不可访问，按 XRAM 越界处理 */
+      this.xramOutOfRange(addr);
+      return 0;
+    }
+    if (this.pwmAdv) {
+      var pa = this.pwmAdvReadAddr(addr);
+      if (pa !== null && pa !== undefined) return pa;
+    } else {
+      var pw = this.pwmReadAddr(addr);
+      if (pw !== null && pw !== undefined) return pw;
+    }
     var nm = this.xsfrName(addr);
     if (nm) return this.getVar(nm, line);   /* 走寄存器语义，读 I2CRXD 才对 */
     var xb = this.core.xramBytes;
@@ -11762,7 +12250,14 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     return v === undefined ? 0 : v;
   };
   VM.prototype.xdataWrite = function (addr, val, line) {
-    if (this.pwmWriteAddr(addr, val)) return;
+    var gate = this.core.xfrGate;
+    if (gate && !this.xfrEnabled() && (addr >= 0xFC00 && addr <= 0xFFFF)) {
+      this.xramOutOfRange(addr);
+      return;
+    }
+    if (this.pwmAdv) {
+      if (this.pwmAdvWriteAddr(addr, val)) return;
+    } else if (this.pwmWriteAddr(addr, val)) return;
     var nm = this.xsfrName(addr);
     /* 走 setVar 才会命中 writeSfr 里的命令触发、写 1 清零等特殊行为 */
     if (nm) { this.setVar(nm, val, line); return; }
@@ -12017,7 +12512,9 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
       var t2count = 65536 - t2reload;
       if (t2count <= 0) return 0;
       var t2div = (auxr & 0x04) ? 1 : 12;
-      baud = f / t2div / t2count / 4;
+      var t2ps = (this.core.timers.T2 && this.core.timers.T2.psReg)
+        ? ((this.sfr[this.core.timers.T2.psReg] || 0) + 1) : 1;
+      baud = f / t2div / t2ps / t2count / 4;
     } else if (this.core.uart1Brt && (auxr & 0x01)) {
       /* STC12：AUXR.S1BRS=1 时串口1改用 BRT，不再看 TH1；
          BRT 溢出率同样受 BRTx12 和 BRTR 控制。 */
@@ -12663,6 +13160,260 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     };
   };
 
+  /* ---------------- STC8H 高级 PWM（PWMA / PWMB） ----------------
+     寄存器在 0xFEB0~0xFEFF：FEB0~FEB7 是 ETRPS/ENO/PS/IOAUX，
+     FEC0~FEDF 是 PWMA 主区，FEE0~FEFF 是 PWMB 主区。只有 P_SW2.EAXFR=1
+     时才能用 xdata 指针访问。计数按虚拟时间推进；边沿对齐周期=ARR+1，
+     中心对齐周期=2×ARR，占空比=CCR/ARR。 */
+  VM.prototype.pwmAdvDecode = function (addr) {
+    if (!this.core.pwmAdv) return null;
+    if (addr >= 0xFEB0 && addr <= 0xFEB7) {
+      return { grp: addr < 0xFEB4 ? 'a' : 'b', sp: (addr - 0xFEB0) & 3 };
+    }
+    if (addr >= 0xFEC0 && addr <= 0xFEDF) return { grp: 'a', off: addr - 0xFEC0 };
+    if (addr >= 0xFEE0 && addr <= 0xFEFF) return { grp: 'b', off: addr - 0xFEE0 };
+    return null;
+  };
+  VM.prototype.pwmAdvReadAddr = function (addr) {
+    var d = this.pwmAdvDecode(addr);
+    if (!d || !this.pwmAdv) return null;
+    var g = this.pwmAdv[d.grp];
+    if (d.sp !== undefined) {
+      return [g.etrps, g.eno, g.ps, g.ioaux][d.sp] & 0xFF;
+    }
+    if (d.off === 0x0E) return (g.cnt >> 8) & 0xFF;
+    if (d.off === 0x0F) return g.cnt & 0xFF;
+    return g.regs[d.off] & 0xFF;
+  };
+  VM.prototype.pwmAdvWriteAddr = function (addr, val) {
+    var d = this.pwmAdvDecode(addr);
+    if (!d || !this.pwmAdv) return false;
+    var g = this.pwmAdv[d.grp], v = val & 0xFF;
+    if (d.sp !== undefined) {
+      if (d.sp === 0) g.etrps = v;
+      else if (d.sp === 1) g.eno = v;
+      else if (d.sp === 2) g.ps = v;
+      else g.ioaux = v;
+      return true;
+    }
+    var off = d.off;
+    if (off === 0x05) {            /* SR1：写 0 清对应标志（写 1 保持不变） */
+      g.regs[5] &= v;
+      return true;
+    }
+    if (off === 0x07) {            /* EGR.UG：软件产生更新事件 */
+      if (v & 0x01) {
+        g.regs[5] |= 0x01;
+        g.cnt = 0; g.frac = 0; g.lastT = this.vtime;
+      }
+      return true;
+    }
+    if (off === 0x0E) {
+      g.cnt = ((v << 8) | (g.cnt & 0xFF)) & 0xFFFF;
+      return true;
+    }
+    if (off === 0x0F) {
+      g.cnt = ((g.cnt & 0xFF00) | v) & 0xFFFF;
+      return true;
+    }
+    if (off === 0x00 && (v & 0x01) && !(g.regs[0] & 0x01)) {
+      g.lastT = this.vtime;
+      g.frac = 0;
+    }
+    g.regs[off] = v;
+    return true;
+  };
+  VM.prototype.pwmAdvGroupInfo = function (key) {
+    var g = this.pwmAdv[key], c = this.core.pwmAdv;
+    var regs = g.regs;
+    var cr1 = regs[0x00] || 0;
+    var psc = ((regs[0x10] & 0xFF) << 8) | (regs[0x11] & 0xFF);
+    var arr = ((regs[0x12] & 0xFF) << 8) | (regs[0x13] & 0xFF);
+    var center = !!(cr1 & 0x60);
+    var freq = 0;
+    if (arr > 0) {
+      var denom = center ? (psc + 1) * arr * 2 : (psc + 1) * (arr + 1);
+      freq = this.core.clockHz / denom;
+    }
+    var out = {
+      key: key, enabled: !!(cr1 & 0x01), center: center, psc: psc, arr: arr,
+      freq: freq, cnt: g.cnt, wraps: g.wraps, irq: g.irq,
+      moe: !!(regs[0x1D] & 0x80), eno: g.eno, ps: g.ps, dtr: regs[0x1E] || 0,
+      ier: regs[0x04] || 0, sr1: regs[0x05] || 0, ch: []
+    };
+    for (var i = 0; i < 4; i++) {
+      var ch = { n: (key === 'a' ? 1 : 5) + i, grp: key, pin: '', pinN: '',
+                 duty: 0, ccr: 0, on: false, out: false };
+      var ccer = regs[i < 2 ? 0x0C : 0x0D] || 0;
+      var shift = (i % 2) * 4;
+      var en = !!(ccer & (1 << shift));
+      var pol = !!(ccer & (1 << (shift + 1)));
+      var nen = !!(ccer & (1 << (shift + 2)));
+      var npol = !!(ccer & (1 << (shift + 3)));
+      var ccmr = regs[0x08 + i] || 0;
+      var mode = (ccmr >> 4) & 7;
+      var ccr = ((regs[0x15 + 2 * i] & 0xFF) << 8) | (regs[0x16 + 2 * i] & 0xFF);
+      var d = arr > 0 ? Math.max(0, Math.min(1, ccr / arr)) : 0;
+      if (mode === 7) d = 1 - d;           /* PWM 模式 2：反相 */
+      if (mode !== 6 && mode !== 7) d = 0; /* 未设 PWM 模式时无输出 */
+      var ep, eneg;
+      if (key === 'a') {
+        ep = !!(g.eno & (1 << (2 * i)));
+        eneg = !!(g.eno & (1 << (2 * i + 1)));
+        var gps = (g.ps >> (2 * i)) & 3;
+        if (gps === 1 && c.pinsAAlt[1]) {
+          ch.pin = c.pinsAAlt[1][2 * i]; ch.pinN = c.pinsAAlt[1][2 * i + 1];
+        } else if (gps === 2 && c.pinsAAlt[2]) {
+          ch.pin = c.pinsAAlt[2][2 * i]; ch.pinN = c.pinsAAlt[2][2 * i + 1];
+        } else {
+          ch.pin = c.pinsA[i][0]; ch.pinN = c.pinsA[i][1];
+        }
+      } else {
+        ep = !!(g.eno & (1 << i));
+        eneg = false;
+        ch.pin = c.pinsB[i]; ch.pinN = '';
+      }
+      var eff = center && arr > 0
+        ? ((g.cnt % (2 * arr)) < arr ? (g.cnt % (2 * arr)) : (2 * arr - g.cnt % (2 * arr)) )
+        : g.cnt;
+      var raw = mode === 6 ? (eff < ccr) : (mode === 7 ? !(eff < ccr) : false);
+      var levelP = pol ? !raw : raw;
+      ch.ccr = ccr;
+      ch.duty = d;
+      ch.mode = mode;
+      ch.enabled = !!(en || nen);
+      ch.on = !!(cr1 & 0x01) && !!(regs[0x1D] & 0x80) && ((en && ep) || (nen && eneg));
+      ch.out = ch.on ? (en && ep ? levelP : (nen && eneg ? (!levelP ^ npol) : false)) : false;
+      out.ch.push(ch);
+    }
+    return out;
+  };
+  VM.prototype.pwmAdvInfo = function () {
+    if (!this.pwmAdv) return null;
+    var a = this.pwmAdvGroupInfo('a'), b = this.pwmAdvGroupInfo('b');
+    return {
+      a: a, b: b, ops: this.pwmAdv.ops,
+      ch: a.ch.concat(b.ch),
+      enabled: a.enabled || b.enabled,
+      freq: a.enabled && a.freq ? a.freq : b.freq
+    };
+  };
+  VM.prototype.pwmAdvTick = function (dtUs) {
+    if (!this.pwmAdv || !(dtUs > 0)) return;
+    var keys = ['a', 'b'];
+    for (var ki = 0; ki < 2; ki++) {
+      var g = this.pwmAdv[keys[ki]], regs = g.regs;
+      var cr1 = regs[0x00] || 0;
+      if (!(cr1 & 0x01)) { g.lastT = this.vtime; continue; }
+      var psc = (((regs[0x10] & 0xFF) << 8) | (regs[0x11] & 0xFF)) + 1;
+      var arr = ((regs[0x12] & 0xFF) << 8) | (regs[0x13] & 0xFF);
+      var center = !!(cr1 & 0x60);
+      var period = center ? 2 * arr : arr + 1;
+      if (period < 1) { g.lastT = this.vtime; continue; }
+      var total = (g.frac || 0) + dtUs * (this.core.clockHz / psc / 1e6);
+      var steps = Math.floor(total);
+      g.frac = total - steps;
+      g.lastT = this.vtime;
+      if (steps <= 0) continue;
+      var old = g.cnt, sum = old + steps;
+      var wraps = Math.floor(sum / period);
+      g.cnt = sum % period;
+      if (wraps > 0) {
+        g.wraps += wraps;
+        regs[0x05] = (regs[0x05] || 0) | 0x01;       /* UIF */
+      }
+      for (var i = 0; i < 4; i++) {
+        var ccr = ((regs[0x15 + 2 * i] & 0xFF) << 8) | (regs[0x16 + 2 * i] & 0xFF);
+        if (steps >= period || (ccr > 0 && old < ccr && (sum % period) >= ccr && wraps === 0)
+          || (wraps > 0 && ccr > 0)) {
+          regs[0x05] = (regs[0x05] || 0) | (1 << (i + 1));
+          g.chIrq[i] = (g.chIrq[i] || 0) + 1;
+        }
+      }
+    }
+  };
+  VM.prototype.servicePwmAdv = function* () {
+    if (!this.pwmAdv || this.inIsr) return;
+    var defs = [['a', this.core.pwmAdv.vecA], ['b', this.core.pwmAdv.vecB]];
+    var ie = this.sfr.IE || 0;
+    for (var k = 0; k < defs.length; k++) {
+      var g = this.pwmAdv[defs[k][0]];
+      var ier = g.regs[0x04] || 0, sr1 = g.regs[0x05] || 0;
+      var f = this.isr[defs[k][1]];
+      if (f && (ie & 0x80) && (ier & sr1)) {
+        g.irq = (g.irq || 0) + 1;
+        this.inIsr = true;
+        try { yield* this.callFunction(f.name, [], this.line); }
+        finally { this.inIsr = false; }
+      }
+    }
+  };
+
+  /* ---------------- STC8H MDU16 乘除法器 ----------------
+     MD3..MD0 拼成 32 位操作数 A，MD5..MD4 拼成 16 位操作数 B。
+     ARCON[7:5] 选模式：001 右移、010 左移、011 规格化、
+     100 16×16 乘法、101 16÷16 除法、110 32÷16 除法；
+     OPCON.ENOP=1 启动。模型瞬时完成，完成后 OPCON.MDOV=1、ENOP 自动清零。 */
+  VM.prototype.mdu16Exec = function () {
+    var s = this.sfr;
+    var A = ((s.MD3 << 24) | (s.MD2 << 16) | (s.MD1 << 8) | s.MD0) >>> 0;
+    var B = ((s.MD5 << 8) | s.MD4) & 0xFFFF;
+    var mode = (s.ARCON >> 5) & 7;
+    var res = 0, last = null;
+    function set32(v) {
+      v = v >>> 0;
+      s.MD0 = v & 0xFF; s.MD1 = (v >> 8) & 0xFF;
+      s.MD2 = (v >> 16) & 0xFF; s.MD3 = (v >>> 24) & 0xFF;
+    }
+    if (mode === 4) {
+      res = Math.imul(A & 0xFFFF, B) >>> 0;
+      set32(res);
+      last = { mode: '16x16', a: A & 0xFFFF, b: B, result: res };
+    } else if (mode === 5) {
+      if (B === 0) { last = { mode: '16/16', a: A & 0xFFFF, b: 0, div0: true, result: 0 }; }
+      else {
+        var q16 = Math.floor((A & 0xFFFF) / B) & 0xFFFF, r16 = (A & 0xFFFF) % B;
+        s.MD0 = q16 & 0xFF; s.MD1 = (q16 >> 8) & 0xFF;
+        s.MD2 = r16 & 0xFF; s.MD3 = (r16 >> 8) & 0xFF;
+        last = { mode: '16/16', a: A & 0xFFFF, b: B, q: q16, r: r16, result: q16 };
+      }
+    } else if (mode === 6) {
+      if (B === 0) { last = { mode: '32/16', a: A, b: 0, div0: true, result: 0 }; }
+      else {
+        var q32 = Math.floor(A / B) >>> 0, r32 = A % B;
+        set32(q32);
+        s.MD4 = r32 & 0xFF; s.MD5 = (r32 >> 8) & 0xFF;
+        last = { mode: '32/16', a: A, b: B, q: q32, r: r32, result: q32 };
+      }
+    } else if (mode === 1 || mode === 2) {
+      var sh = s.ARCON & 0x1F;
+      res = mode === 1 ? (A >>> sh) >>> 0 : (A << sh) >>> 0;
+      set32(res);
+      last = { mode: mode === 1 ? 'shr' : 'shl', a: A, shift: sh, result: res };
+    } else if (mode === 3) {
+      var n = 0;
+      if (A === 0) n = 32;
+      else { while (n < 32 && !(A & (0x80000000 >>> n))) n++; }
+      res = n >= 32 ? 0 : (A << n) >>> 0;
+      set32(res);
+      last = { mode: 'norm', a: A, shift: n, result: res };
+    } else {
+      last = { mode: 'none', result: A };
+    }
+    this.mdu16.ops = (this.mdu16.ops || 0) + 1;
+    this.mdu16.last = last;
+  };
+  VM.prototype.mdu16Info = function () {
+    if (!this.mdu16) return null;
+    var s = this.sfr, A = ((s.MD3 << 24) | (s.MD2 << 16) | (s.MD1 << 8) | s.MD0) >>> 0;
+    var B = ((s.MD5 << 8) | s.MD4) & 0xFFFF;
+    return {
+      A: A, B: B, arcon: s.ARCON | 0, opcon: s.OPCON | 0,
+      mode: (s.ARCON >> 5) & 7, ops: this.mdu16.ops || 0,
+      last: this.mdu16.last, done: !!(s.OPCON & 0x04)
+    };
+  };
+
   /* 同一根引脚被两个外设同时使能：真芯片上后使能的会吃掉引脚，
      仿真里两边各写各的、看起来“都对”，所以单独查一遍。 */
   VM.prototype.pinConflicts = function () {
@@ -12769,9 +13520,15 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
   VM.prototype.i2cInfo = function () {
     var c = this.core.i2c, st = this.i2c, s = this.sfr;
     if (!c || !st) return null;
+    var pins = null;
+    if (c.pinGroups) {
+      var grp = ((s[c.switchReg || 'P_SW2'] || 0) & c.switchMask) >> (c.switchShift || 0);
+      pins = c.pinGroups[grp] || c.pinGroups[0];
+    }
     var mem = this.stc8Eeprom;
     var addr = (typeof st.addrUsed === 'number') ? (st.addrUsed % c.memSize) : (st.wordAddr % c.memSize);
     return {
+      pins: pins,
       enabled: !!((s.I2CCFG & 0x80) && (s.I2CCFG & 0x40)),
       busy: !!st.busy,
       write: !!st.write,
@@ -12790,6 +13547,11 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     /* 看门狗按虚拟微秒计数，进中断也要照数（真芯片不会因为进 ISR 就停狗） */
     if (this.core.wdt) this.serviceWdt(us);
     if (this.hw && this.hw.service) this.hw.service(this);   /* 单总线等“按语句数计时”的器件 */
+    if (this.pwmAdv) {
+      var pdt = (this.vtime - (this._pwmAdvLastV || 0)) * 1000;
+      this._pwmAdvLastV = this.vtime;
+      if (pdt > 0) this.pwmAdvTick(pdt);
+    }
     if (!this.inIsr) {
       if (this.hasRunningTimer()) yield* this.serviceTimers();
       yield* this.serviceExternals();     /* 电平触发/标志位轮询式代码也要它喂 */
@@ -12797,9 +13559,12 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
       if (this.core.adc) yield* this.serviceAdc();
       if (this.core.pca) yield* this.servicePca();
       if (this.core.pwm) yield* this.servicePwm();
+      if (this.core.pwmAdv) yield* this.servicePwmAdv();
       if (this.core.cmp) yield* this.serviceCmp();
       if (this.rxQueue.length || this.serial1RxBusy || this.serial1RxReady) yield* this.serviceSerial();
       if (this.core.uart2) yield* this.serviceSerial2();
+      if (this.core.uart3) yield* this.serviceSerial34(3);
+      if (this.core.uart4) yield* this.serviceSerial34(4);
       if (this.core.spi) yield* this.serviceSpi();
     }
     if (us > 0) yield { wait: us / 1000, line: line };
@@ -27795,6 +28560,33 @@ void main(void)
         + '`S2CON/S2BUF`、`SPCTL/SPSTAT/SPDAT`、ADC 与 PCA 等）'
         + '和 `P00`～`P77` 位名；标准 8051 SFR 仍来自 `<8051.h>`。'
         + '源码可直接 `#include <STC8A8K64S4A12.H>`；不要同时手动重复声明同名 `sfr` / `sbit`。'
+    },
+    stc8h8k64u: {
+      id: 'stc8h8k64u',
+      name: 'STC8H8K64U',
+      device: 'STC8H8K64U',
+      vendor: 'STC',
+      cpu: 'IRAM(0-0xFF) XRAM(0-0x1FFF) IROM(0-0xFFFF) CLOCK(24000000)',
+      registerFile: 'STC8H8K64U.H',
+      includePath: '.\\include',
+      startup: '"LIB\\STARTUP.A51" ("Standard 8051 Startup Code")',
+      rom: 0xFFFF,
+      xram: 0x1FFF,
+      flash: '64 KB',
+      sram: '8 KB XRAM + 256 B IRAM',
+      downloader: '串口下载工具',
+      compatHeader: true,
+      compatInclude: 'STC8H8K64U.H',
+      c51Header: true,
+      keilHint: '工程器件已设为 `STC8H8K64U`（64 KB Flash、8 KB XRAM、256 B IRAM、24 MHz）。'
+        + '包内 `include/STC8H8K64U.H` 提供 P0～P7、端口模式、T0～T4、UART1～4、SPI、I2C、15+1 路 ADC、'
+        + 'PWMA/PWMB、MDU16、看门狗、IAP/EEPROM 与比较器的常用 SFR、位名和 XFR 绝对地址宏；'
+        + '`include/REGX52.H` 只是转到这个头的垫片。'
+        + '访问 0xFC00～0xFFFF 的扩展 SFR 前需置 `P_SW2 |= 0x80`（EAXFR=1）。',
+      sdccHint: 'SDCC 包附带 `include/STC8H8K64U.H`，按芯片资料提供 STC8H 扩展 SFR'
+        + '（`P4`～`P7`、端口模式、`T0`～`T4`、`S2CON`～`S4CON`、`SPCTL/SPSTAT/SPDAT`、ADC、SPI、I2C、IAP、比较器等）'
+        + '与 XFR 绝对地址宏（时钟、IO 上拉、I2C、定时器预分频、ADC 时序、MDU16 等）；标准 8051 SFR 来自 `<8051.h>`。'
+        + '源码可直接 `#include <STC8H8K64U.H>`；访问 XFR 前需置 `P_SW2 |= 0x80`。'
     }
   };
 
@@ -27950,6 +28742,124 @@ void main(void)
     return out;
   }
 
+  var STC8H_C51_SFRS = [
+    ['P0', 0x80], ['SP', 0x81], ['DPL', 0x82], ['DPH', 0x83],
+    ['S4CON', 0x84], ['S4BUF', 0x85], ['PCON', 0x87],
+    ['TCON', 0x88], ['TMOD', 0x89], ['TL0', 0x8A], ['TL1', 0x8B], ['TH0', 0x8C], ['TH1', 0x8D],
+    ['AUXR', 0x8E], ['INTCLKO', 0x8F],
+    ['P1', 0x90], ['P1M1', 0x91], ['P1M0', 0x92], ['P0M1', 0x93], ['P0M0', 0x94],
+    ['P2M1', 0x95], ['P2M0', 0x96],
+    ['SCON', 0x98], ['SBUF', 0x99], ['S2CON', 0x9A], ['S2BUF', 0x9B],
+    ['P2', 0xA0], ['P_SW1', 0xA2], ['IE', 0xA8], ['SADDR', 0xA9],
+    ['S3CON', 0xAC], ['S3BUF', 0xAD], ['IE2', 0xAF],
+    ['P3', 0xB0], ['P3M1', 0xB1], ['P3M0', 0xB2], ['P4M1', 0xB3], ['P4M0', 0xB4],
+    ['IP2', 0xB5], ['IPH2', 0xB6], ['IPH', 0xB7], ['IP', 0xB8], ['SADEN', 0xB9], ['P_SW2', 0xBA],
+    ['ADC_CONTR', 0xBC], ['ADC_RES', 0xBD], ['ADC_RESL', 0xBE],
+    ['P4', 0xC0], ['WDT_CONTR', 0xC1], ['IAP_DATA', 0xC2], ['IAP_ADDRH', 0xC3],
+    ['IAP_ADDRL', 0xC4], ['IAP_CMD', 0xC5], ['IAP_TRIG', 0xC6], ['IAP_CONTR', 0xC7],
+    ['P5', 0xC8], ['P5M1', 0xC9], ['P5M0', 0xCA], ['P6M1', 0xCB], ['P6M0', 0xCC],
+    ['SPSTAT', 0xCD], ['SPCTL', 0xCE], ['SPDAT', 0xCF],
+    ['PSW', 0xD0], ['T4T3M', 0xD1], ['T4H', 0xD2], ['T4L', 0xD3],
+    ['T3H', 0xD4], ['T3L', 0xD5], ['T2H', 0xD6], ['T2L', 0xD7],
+    ['ADCCFG', 0xDE], ['P7M1', 0xE1], ['P7M0', 0xE2],
+    ['CMPCR1', 0xE6], ['CMPCR2', 0xE7], ['P6', 0xE8], ['AUXINTIF', 0xEF],
+    ['B', 0xF0], ['IAP_TPS', 0xF5], ['P7', 0xF8]
+  ];
+
+  var STC8H_C51_BITS = [
+    ['TF1', 'TCON', 7], ['TR1', 'TCON', 6], ['TF0', 'TCON', 5], ['TR0', 'TCON', 4],
+    ['IE1', 'TCON', 3], ['IT1', 'TCON', 2], ['IE0', 'TCON', 1], ['IT0', 'TCON', 0],
+    ['SM0', 'SCON', 7], ['SM1', 'SCON', 6], ['SM2', 'SCON', 5], ['REN', 'SCON', 4],
+    ['TB8', 'SCON', 3], ['RB8', 'SCON', 2], ['TI', 'SCON', 1], ['RI', 'SCON', 0],
+    ['EA', 'IE', 7], ['ELVD', 'IE', 6], ['EADC', 'IE', 5], ['ES', 'IE', 4],
+    ['ET1', 'IE', 3], ['EX1', 'IE', 2], ['ET0', 'IE', 1], ['EX0', 'IE', 0],
+    ['PS', 'IP', 4], ['PT1', 'IP', 3], ['PX1', 'IP', 2], ['PT0', 'IP', 1], ['PX0', 'IP', 0],
+    ['CY', 'PSW', 7], ['AC', 'PSW', 6], ['F0', 'PSW', 5], ['RS1', 'PSW', 4],
+    ['RS0', 'PSW', 3], ['OV', 'PSW', 2], ['F1', 'PSW', 1], ['P', 'PSW', 0]
+  ];
+
+  var STC8H_C51_MACROS = [
+    ['ET3', '0x20'], ['ET4', '0x40'], ['ES3', '0x08'], ['ES4', '0x10'],
+    ['ET2', '0x04'], ['ESPI', '0x02'], ['ES2', '0x01'],
+    ['T2IF', '0x01'], ['T3IF', '0x02'], ['T4IF', '0x04'],
+    ['T0CLKO', '0x01'], ['T1CLKO', '0x02'], ['T2CLKO', '0x04'],
+    ['T3CLKO', '0x08'], ['T4CLKO', '0x80'],
+    ['T3R', '0x08'], ['T3_C_T', '0x04'], ['T3x12', '0x02'],
+    ['T4R', '0x80'], ['T4_C_T', '0x40'], ['T4x12', '0x20'],
+    ['EAXFR', '0x80'],
+    ['ADC_POWER', '0x80'], ['ADC_START', '0x40'], ['ADC_FLAG', '0x20']
+  ];
+
+  var STC8H_C51_XSFRS = [
+    ['CLKSEL', 0xFE00], ['CLKDIV', 0xFE01], ['HIRCCR', 0xFE02], ['XOSCCR', 0xFE03],
+    ['IRC32KCR', 0xFE04], ['MCLKOCR', 0xFE05], ['IRCDB', 0xFE06], ['IRC48MCR', 0xFE07],
+    ['P0PU', 0xFE10], ['P1PU', 0xFE11], ['P2PU', 0xFE12], ['P3PU', 0xFE13],
+    ['P4PU', 0xFE14], ['P5PU', 0xFE15], ['P6PU', 0xFE16], ['P7PU', 0xFE17],
+    ['I2CCFG', 0xFE80], ['I2CMSCR', 0xFE81], ['I2CMSST', 0xFE82], ['I2CSLST', 0xFE83],
+    ['I2CSLADR', 0xFE85], ['I2CTXD', 0xFE86], ['I2CRXD', 0xFE87],
+    ['TM2PS', 0xFEA2], ['TM3PS', 0xFEA3], ['TM4PS', 0xFEA4],
+    ['ADCTIM', 0xFEA8], ['T3T4PIN', 0xFEAC], ['ADCEXCFG', 0xFEAD],
+    ['MD3', 0xFCF0], ['MD2', 0xFCF1], ['MD1', 0xFCF2], ['MD0', 0xFCF3],
+    ['MD5', 0xFCF4], ['MD4', 0xFCF5], ['ARCON', 0xFCF6], ['OPCON', 0xFCF7],
+    /* 高级 PWM：PWMA 0xFEC0 起，PWMB 0xFEE0 起 */
+    ['PWMA_CR1', 0xFEC0], ['PWMA_CR2', 0xFEC1], ['PWMA_IER', 0xFEC4], ['PWMA_SR1', 0xFEC5],
+    ['PWMA_SR2', 0xFEC6], ['PWMA_EGR', 0xFEC7], ['PWMA_CCMR1', 0xFEC8], ['PWMA_CCMR2', 0xFEC9],
+    ['PWMA_CCMR3', 0xFECA], ['PWMA_CCMR4', 0xFECB], ['PWMA_CCER1', 0xFECC], ['PWMA_CCER2', 0xFECD],
+    ['PWMA_CNTRH', 0xFECE], ['PWMA_CNTRL', 0xFECF], ['PWMA_PSCR', 0xFED0],
+    ['PWMA_ARRH', 0xFED2], ['PWMA_ARRL', 0xFED3],
+    ['PWMA_CCR1H', 0xFED5], ['PWMA_CCR1L', 0xFED6], ['PWMA_CCR2H', 0xFED7], ['PWMA_CCR2L', 0xFED8],
+    ['PWMA_CCR3H', 0xFED9], ['PWMA_CCR3L', 0xFEDA], ['PWMA_CCR4H', 0xFEDB], ['PWMA_CCR4L', 0xFEDC],
+    ['PWMA_BKR', 0xFEDD], ['PWMA_DTR', 0xFEDE],
+    ['PWMB_CR1', 0xFEE0], ['PWMB_CR2', 0xFEE1], ['PWMB_IER', 0xFEE4], ['PWMB_SR1', 0xFEE5],
+    ['PWMB_SR2', 0xFEE6], ['PWMB_EGR', 0xFEE7], ['PWMB_CCMR1', 0xFEE8], ['PWMB_CCMR2', 0xFEE9],
+    ['PWMB_CCMR3', 0xFEEA], ['PWMB_CCMR4', 0xFEEB], ['PWMB_CCER1', 0xFEEC], ['PWMB_CCER2', 0xFEED],
+    ['PWMB_CNTRH', 0xFEEE], ['PWMB_CNTRL', 0xFEEF], ['PWMB_PSCR', 0xFEF0],
+    ['PWMB_ARRH', 0xFEF2], ['PWMB_ARRL', 0xFEF3],
+    ['PWMB_CCR5H', 0xFEF5], ['PWMB_CCR5L', 0xFEF6], ['PWMB_CCR6H', 0xFEF7], ['PWMB_CCR6L', 0xFEF8],
+    ['PWMB_CCR7H', 0xFEF9], ['PWMB_CCR7L', 0xFEFA], ['PWMB_CCR8H', 0xFEFB], ['PWMB_CCR8L', 0xFEFC],
+    ['PWMB_BKR', 0xFEFD], ['PWMB_DTR', 0xFEFE]
+  ];
+
+  function stc8hC51Header() {
+    var out = '/* MCU 实验台导出：STC8H8K64U 的 C51 寄存器头。\n'
+      + '   覆盖 P0～P7、端口模式、T0～T4、UART1～4、SPI、I2C、ADC、\n'
+      + '   PWMA/PWMB、MDU16、看门狗、IAP/EEPROM 与比较器。\n'
+      + '   地址按芯片资料整理；访问 0xFC00 起的 XFR 前先 P_SW2 |= 0x80。 */\n'
+      + '#ifndef C51LAB_STC8H8K64U_H\n'
+      + '#define C51LAB_STC8H8K64U_H\n\n'
+      + '#include <intrins.h>\n'
+      + '#include <absacc.h>      /* XBYTE：扩展 SFR 的绝对地址访问 */\n\n';
+    STC8H_C51_SFRS.forEach(function (item) {
+      out += 'sfr ' + item[0] + ' = ' + hexValue(item[1]) + ';\n';
+    });
+    out += '\nsfr16 DPTR = 0x82;\n\n';
+    for (var port = 0; port < 8; port += 1) {
+      for (var bit = 0; bit < 8; bit += 1) {
+        out += 'sbit P' + port + bit + ' = P' + port + '^' + bit + ';\n';
+      }
+    }
+    out += '\n';
+    STC8H_C51_BITS.forEach(function (item) {
+      out += 'sbit ' + item[0] + ' = ' + item[1] + '^' + item[2] + ';\n';
+    });
+    out += '\n/* IE2 / AUXINTIF / T4T3M 所在地址不能被 8 整除，位名用整字节掩码宏。 */\n';
+    STC8H_C51_MACROS.forEach(function (item) {
+      out += '#define ' + item[0] + ' ' + item[1] + '\n';
+    });
+    out += '\n/* 扩展 SFR 区（0xFC00～0xFFFF）：sfr 关键字写不了 16 位地址，\n'
+      + '   用绝对地址宏；读写前先 P_SW2 |= 0x80 打开 EAXFR。 */\n';
+    STC8H_C51_XSFRS.forEach(function (item) {
+      out += '#define ' + item[0] + ' XBYTE[' + hexValue(item[1]) + ']\n';
+    });
+    out += '\n#endif\n';
+    return out;
+  }
+
+  function chipC51Header(chip) {
+    if (chip && chip.id === 'stc8h8k64u') return stc8hC51Header();
+    return stc8C51Header();
+  }
+
   function compatHeader(chip) {
     if (!chip || !chip.compatHeader) return '';
     if (chip.id === 'stc8a8k64s4a12') {
@@ -27957,6 +28867,13 @@ void main(void)
         + '#ifndef C51LAB_STC8_REGX52_H\n'
         + '#define C51LAB_STC8_REGX52_H\n'
         + '#include <STC8A8K64S4A12.H>\n'
+        + '#endif\n';
+    }
+    if (chip.id === 'stc8h8k64u') {
+      return '/* MCU 实验台导出垫片：把常见的 REGX52.H 转到 STC8H 器件头。 */\n'
+        + '#ifndef C51LAB_STC8H_REGX52_H\n'
+        + '#define C51LAB_STC8H_REGX52_H\n'
+        + '#include <STC8H8K64U.H>\n'
         + '#endif\n';
     }
     return stc15CompatHeader();
@@ -28174,7 +29091,8 @@ void main(void)
     P_SW1: 0xA2, P_SW2: 0xBA, CMPCR1: 0xE6, CMPCR2: 0xE7,
     PWMCFG: 0xF1, PWMCR: 0xF5, PWMIF: 0xF6, PWMFDCR: 0xF7,
     IAP_DATA: 0xC2, IAP_ADDRH: 0xC3, IAP_ADDRL: 0xC4,
-    IAP_CMD: 0xC5, IAP_TRIG: 0xC6, IAP_CONTR: 0xC7,
+    IAP_CMD: 0xC5, IAP_TRIG: 0xC6, IAP_CONTR: 0xC7, IAP_TPS: 0xF5,
+    ADCCFG: 0xDE,
     BUS_SPEED: 0xA1, WAKE_CLKO: 0x8F
   };
 
@@ -28384,6 +29302,107 @@ void main(void)
         ['CF', 0xDF], ['CR', 0xDE], ['CCF3', 0xDB], ['CCF2', 0xDA],
         ['CCF1', 0xD9], ['CCF0', 0xD8]
       ]
+    },
+    stc8h8k64u: {
+      name: 'STC8H8K64U',
+      guard: 'C51LAB_SDCC_STC8H8K64U_H',
+      sfrs: [
+        ['AUXR', 0x8E], ['INTCLKO', 0x8F], ['AUXR2', 0x97],
+        ['P4', 0xC0], ['P5', 0xC8], ['P6', 0xE8], ['P7', 0xF8],
+        ['P0M0', 0x94], ['P0M1', 0x93], ['P1M0', 0x92], ['P1M1', 0x91],
+        ['P2M0', 0x96], ['P2M1', 0x95], ['P3M0', 0xB2], ['P3M1', 0xB1],
+        ['P4M0', 0xB4], ['P4M1', 0xB3], ['P5M0', 0xCA], ['P5M1', 0xC9],
+        ['P6M0', 0xCC], ['P6M1', 0xCB], ['P7M0', 0xE2], ['P7M1', 0xE1],
+        ['IE2', 0xAF], ['IP2', 0xB5], ['IP2H', 0xB6], ['IPH', 0xB7], ['AUXINTIF', 0xEF],
+        ['P_SW1', 0xA2], ['P_SW2', 0xBA],
+        ['T2H', 0xD6], ['T2L', 0xD7], ['T3H', 0xD4], ['T3L', 0xD5],
+        ['T4H', 0xD2], ['T4L', 0xD3], ['T4T3M', 0xD1],
+        ['SADDR', 0xA9], ['SADEN', 0xB9], ['WDT_CONTR', 0xC1],
+        ['S2CON', 0x9A], ['S2BUF', 0x9B], ['S3CON', 0xAC], ['S3BUF', 0xAD],
+        ['S4CON', 0x84], ['S4BUF', 0x85],
+        ['ADC_CONTR', 0xBC], ['ADC_RES', 0xBD], ['ADC_RESL', 0xBE], ['ADCCFG', 0xDE],
+        ['SPSTAT', 0xCD], ['SPCTL', 0xCE], ['SPDAT', 0xCF],
+        ['IAP_DATA', 0xC2], ['IAP_ADDRH', 0xC3], ['IAP_ADDRL', 0xC4],
+        ['IAP_CMD', 0xC5], ['IAP_TRIG', 0xC6], ['IAP_CONTR', 0xC7], ['IAP_TPS', 0xF5],
+        ['CMPCR1', 0xE6], ['CMPCR2', 0xE7]
+      ],
+      aliases: [['T0L', 'TL0'], ['T0H', 'TH0'], ['T1L', 'TL1'], ['T1H', 'TH1']],
+      macros: [['ET3', '0x20'], ['ET4', '0x40'], ['ES3', '0x08'], ['ES4', '0x10'],
+        ['ET2', '0x04'], ['ESPI', '0x02'], ['ES2', '0x01'],
+        ['T2IF', '0x01'], ['T3IF', '0x02'], ['T4IF', '0x04'],
+        ['T3R', '0x08'], ['T3_C_T', '0x04'], ['T3x12', '0x02'],
+        ['T4R', '0x80'], ['T4_C_T', '0x40'], ['T4x12', '0x20'],
+        ['EAXFR', '0x80'], ['ADC_POWER', '0x80'], ['ADC_START', '0x40'], ['ADC_FLAG', '0x20']],
+      xdataComment: '\n/* 扩展 SFR 区（0xFC00～0xFFFF）：__sfr __at 只支持 80H~FFH，\n'
+        + '   这里用绝对地址的 __xdata 指针宏代替；访问前先 P_SW2 |= 0x80（EAXFR=1）。 */\n',
+      xdataMacros: [
+        ['CLKSEL', 'unsigned char', 0xFE00], ['CLKDIV', 'unsigned char', 0xFE01],
+        ['HIRCCR', 'unsigned char', 0xFE02], ['XOSCCR', 'unsigned char', 0xFE03],
+        ['IRC32KCR', 'unsigned char', 0xFE04], ['MCLKOCR', 'unsigned char', 0xFE05],
+        ['IRCDB', 'unsigned char', 0xFE06], ['IRC48MCR', 'unsigned char', 0xFE07],
+        ['P0PU', 'unsigned char', 0xFE10], ['P1PU', 'unsigned char', 0xFE11],
+        ['P2PU', 'unsigned char', 0xFE12], ['P3PU', 'unsigned char', 0xFE13],
+        ['P4PU', 'unsigned char', 0xFE14], ['P5PU', 'unsigned char', 0xFE15],
+        ['P6PU', 'unsigned char', 0xFE16], ['P7PU', 'unsigned char', 0xFE17],
+        ['I2CCFG', 'unsigned char', 0xFE80], ['I2CMSCR', 'unsigned char', 0xFE81],
+        ['I2CMSST', 'unsigned char', 0xFE82], ['I2CSLST', 'unsigned char', 0xFE83],
+        ['I2CSLADR', 'unsigned char', 0xFE85], ['I2CTXD', 'unsigned char', 0xFE86],
+        ['I2CRXD', 'unsigned char', 0xFE87],
+        ['TM2PS', 'unsigned char', 0xFEA2], ['TM3PS', 'unsigned char', 0xFEA3],
+        ['TM4PS', 'unsigned char', 0xFEA4], ['ADCTIM', 'unsigned char', 0xFEA8],
+        ['T3T4PIN', 'unsigned char', 0xFEAC], ['ADCEXCFG', 'unsigned char', 0xFEAD],
+        ['MD3', 'unsigned char', 0xFCF0], ['MD2', 'unsigned char', 0xFCF1],
+        ['MD1', 'unsigned char', 0xFCF2], ['MD0', 'unsigned char', 0xFCF3],
+        ['MD5', 'unsigned char', 0xFCF4], ['MD4', 'unsigned char', 0xFCF5],
+        ['ARCON', 'unsigned char', 0xFCF6], ['OPCON', 'unsigned char', 0xFCF7],
+        ['PWMA_CR1', 'unsigned char', 0xFEC0], ['PWMA_CR2', 'unsigned char', 0xFEC1],
+        ['PWMA_IER', 'unsigned char', 0xFEC4], ['PWMA_SR1', 'unsigned char', 0xFEC5],
+        ['PWMA_SR2', 'unsigned char', 0xFEC6], ['PWMA_EGR', 'unsigned char', 0xFEC7],
+        ['PWMA_CCMR1', 'unsigned char', 0xFEC8], ['PWMA_CCMR2', 'unsigned char', 0xFEC9],
+        ['PWMA_CCMR3', 'unsigned char', 0xFECA], ['PWMA_CCMR4', 'unsigned char', 0xFECB],
+        ['PWMA_CCER1', 'unsigned char', 0xFECC], ['PWMA_CCER2', 'unsigned char', 0xFECD],
+        ['PWMA_CNTRH', 'unsigned char', 0xFECE], ['PWMA_CNTRL', 'unsigned char', 0xFECF],
+        ['PWMA_PSCR', 'unsigned char', 0xFED0], ['PWMA_ARRH', 'unsigned char', 0xFED2],
+        ['PWMA_ARRL', 'unsigned char', 0xFED3], ['PWMA_CCR1H', 'unsigned char', 0xFED5],
+        ['PWMA_CCR1L', 'unsigned char', 0xFED6], ['PWMA_CCR2H', 'unsigned char', 0xFED7],
+        ['PWMA_CCR2L', 'unsigned char', 0xFED8], ['PWMA_CCR3H', 'unsigned char', 0xFED9],
+        ['PWMA_CCR3L', 'unsigned char', 0xFEDA], ['PWMA_CCR4H', 'unsigned char', 0xFEDB],
+        ['PWMA_CCR4L', 'unsigned char', 0xFEDC], ['PWMA_BKR', 'unsigned char', 0xFEDD],
+        ['PWMA_DTR', 'unsigned char', 0xFEDE],
+        ['PWMB_CR1', 'unsigned char', 0xFEE0], ['PWMB_CR2', 'unsigned char', 0xFEE1],
+        ['PWMB_IER', 'unsigned char', 0xFEE4], ['PWMB_SR1', 'unsigned char', 0xFEE5],
+        ['PWMB_SR2', 'unsigned char', 0xFEE6], ['PWMB_EGR', 'unsigned char', 0xFEE7],
+        ['PWMB_CCMR1', 'unsigned char', 0xFEE8], ['PWMB_CCMR2', 'unsigned char', 0xFEE9],
+        ['PWMB_CCMR3', 'unsigned char', 0xFEEA], ['PWMB_CCMR4', 'unsigned char', 0xFEEB],
+        ['PWMB_CCER1', 'unsigned char', 0xFEEC], ['PWMB_CCER2', 'unsigned char', 0xFEED],
+        ['PWMB_CNTRH', 'unsigned char', 0xFEEE], ['PWMB_CNTRL', 'unsigned char', 0xFEEF],
+        ['PWMB_PSCR', 'unsigned char', 0xFEF0], ['PWMB_ARRH', 'unsigned char', 0xFEF2],
+        ['PWMB_ARRL', 'unsigned char', 0xFEF3], ['PWMB_CCR5H', 'unsigned char', 0xFEF5],
+        ['PWMB_CCR5L', 'unsigned char', 0xFEF6], ['PWMB_CCR6H', 'unsigned char', 0xFEF7],
+        ['PWMB_CCR6L', 'unsigned char', 0xFEF8], ['PWMB_CCR7H', 'unsigned char', 0xFEF9],
+        ['PWMB_CCR7L', 'unsigned char', 0xFEFA], ['PWMB_CCR8H', 'unsigned char', 0xFEFB],
+        ['PWMB_CCR8L', 'unsigned char', 0xFEFC], ['PWMB_BKR', 'unsigned char', 0xFEFD],
+        ['PWMB_DTR', 'unsigned char', 0xFEFE]
+      ],
+      bits: [
+        ['P00', 0x80], ['P01', 0x81], ['P02', 0x82], ['P03', 0x83],
+        ['P04', 0x84], ['P05', 0x85], ['P06', 0x86], ['P07', 0x87],
+        ['P10', 0x90], ['P11', 0x91], ['P12', 0x92], ['P13', 0x93],
+        ['P14', 0x94], ['P15', 0x95], ['P16', 0x96], ['P17', 0x97],
+        ['P20', 0xA0], ['P21', 0xA1], ['P22', 0xA2], ['P23', 0xA3],
+        ['P24', 0xA4], ['P25', 0xA5], ['P26', 0xA6], ['P27', 0xA7],
+        ['P30', 0xB0], ['P31', 0xB1], ['P32', 0xB2], ['P33', 0xB3],
+        ['P34', 0xB4], ['P35', 0xB5], ['P36', 0xB6], ['P37', 0xB7],
+        ['P40', 0xC0], ['P41', 0xC1], ['P42', 0xC2], ['P43', 0xC3],
+        ['P44', 0xC4], ['P45', 0xC5], ['P46', 0xC6], ['P47', 0xC7],
+        ['P50', 0xC8], ['P51', 0xC9], ['P52', 0xCA], ['P53', 0xCB],
+        ['P54', 0xCC], ['P55', 0xCD], ['P56', 0xCE], ['P57', 0xCF],
+        ['P60', 0xE8], ['P61', 0xE9], ['P62', 0xEA], ['P63', 0xEB],
+        ['P64', 0xEC], ['P65', 0xED], ['P66', 0xEE], ['P67', 0xEF],
+        ['P70', 0xF8], ['P71', 0xF9], ['P72', 0xFA], ['P73', 0xFB],
+        ['P74', 0xFC], ['P75', 0xFD], ['P76', 0xFE], ['P77', 0xFF],
+        ['ELVD', 0xAE], ['EADC', 0xAD]
+      ]
     }
   };
 
@@ -28578,7 +29597,7 @@ void main(void)
     var compat = chip.compatHeader
       ? '\n5. 包内 `include/REGX52.H` 是兼容垫片：它只做 `#include <'
         + (chip.compatInclude || chip.registerFile) + '>`。'
-        + (chip.id === 'stc8a8k64s4a12'
+        + ((chip.id === 'stc8a8k64s4a12' || chip.id === 'stc8h8k64u')
           ? '包内已附带 `include/' + chip.registerFile + '`，并在工程 Include Paths 里加入了 `include`；'
             + '如果仍提示找不到这个头，检查 `Options for Target → C51 → Include Paths` 是否包含 `.\\include`。'
           : '芯片资料里的头文件默认在 C51 的头文件子目录，而 IDE 默认只查 `C51\\INC`；'
@@ -28633,6 +29652,13 @@ void main(void)
         + '标准 8051 SFR 仍来自 `<8051.h>`。源码可直接 `#include <STC8A8K64S4A12.H>`；'
         + '`REGX52.H` 仍只包含标准 8051 SFR，不会带入 P4～P7 或端口模式寄存器。'
         + '不要同时手动重复声明同名 `sfr` / `sbit`。\n\n';
+    } else if (chip.id === 'stc8h8k64u') {
+      chipHeaderText = '## STC8H 芯片头\n\n'
+        + '本包附带 `include/STC8H8K64U.H`，按芯片资料提供 STC8H 扩展 SFR'
+        + '（`P4`～`P7`、端口模式、T0～T4、`S2CON`～`S4CON`、SPI、ADC、IAP、比较器等）'
+        + '以及时钟、IO 上拉、I2C、定时器预分频、ADC 时序和 MDU16 的 XFR 绝对地址宏。'
+        + '标准 8051 SFR 来自 `<8051.h>`；访问 XFR 前需置 `P_SW2 |= 0x80`。'
+        + '源码可直接 `#include <STC8H8K64U.H>`，不要重复声明同名 `sfr` / `sbit`。\n\n';
     }
     return '# SDCC 8051 工程（实验性）\n\n'
       + '目标芯片：`' + chip.name + '`（' + chip.flash + ' Flash、' + chip.sram + ' SRAM、12 MHz）。\n\n'
@@ -28683,7 +29709,7 @@ void main(void)
       if (chip.c51Header) {
         keilFiles.splice(1, 0, {
           name: 'include/' + chip.registerFile,
-          content: stc8C51Header()
+          content: chipC51Header(chip)
         });
       }
       if (chip.compatHeader) {
@@ -29226,6 +30252,28 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     'T2_CT=0：定时模式；T2_CT=1 且 T2R=1 时对 P3.1 下降沿计数': 'T2_CT=0: timer mode; T2_CT=1 with T2R=1 counts falling edges on P3.1',
     '看门狗': 'Watchdog',
     '看门狗 · EEPROM · 比较器': 'Watchdog · EEPROM · Comparator',
+    'STC15 / STC12 片内': 'STC15 / STC12 on-chip',
+    'STC8H 片内': 'STC8H on-chip',
+    'STC8 片内': 'STC8 on-chip',
+    '串口 3 / 4 · 扩展 UART': 'UART3 / 4 · Extended UART',
+    'S3CON/S4CON 控制方式与波特率；发送与接收帧在 VM 中独立计时': 'S3CON/S4CON set mode and baud rate; TX and RX frames are timed independently in the VM',
+    'MDU16 乘除法器': 'MDU16 Multiply/Divide Unit',
+    '被除数 A': 'Dividend A',
+    '除数 B': 'Divisor B',
+    '结果': 'Result',
+    '运算次数': 'Operations',
+    'ARCON / OPCON 控制': 'Controlled by ARCON / OPCON',
+    '32 位乘 16 位、32÷16 与 16÷16；结果回写 MD0~MD5，结束时置 OPCON.DONE': '32×16 multiply, 32÷16 and 16÷16 divide; results are written back to MD0–MD5 with OPCON.DONE set on completion',
+    '高级 PWM · PWMA / PWMB': 'Advanced PWM · PWMA / PWMB',
+    '主输出': 'Main output',
+    '写 0 次': '0 writes',
+    'PWMA · 4 通道（带互补 N）': 'PWMA · 4 channels (with complementary N)',
+    'PWMB · 4 通道': 'PWMB · 4 channels',
+    'P 为主通道、N 为互补通道；占空比按 CCR/ARR 换算，PWM 模式 1/2 才输出': 'P is the main channel and N the complementary output; duty is CCR/ARR, active only in PWM mode 1/2',
+    '未选择': 'None', '右移': 'Shift right', '左移': 'Shift left', '规格化': 'Normalize',
+    '16×16 乘': '16×16 multiply', '16÷16 除': '16÷16 divide', '32÷16 除': '32÷16 divide',
+    '除数为 0': 'Divide by zero', '边沿对齐': 'Edge aligned', '中心对齐': 'Center aligned',
+    '已发': 'Sent', '收发中': 'TX/RX',
     '片内 ADC': 'On-chip ADC',
     '比较器': 'Comparator',
     '单总线': '1-Wire',
@@ -30006,7 +31054,7 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     }
   }
   var hotRegions = [];
-  var nativeChipTextEl = null, nativeChipHotIndex = -1;
+  var nativeChipTextEl = null, nativeChipHotIndex = -1, crystalFreqEl = null;
   var extBoardGroup = null, extPinEls = {};
   function extPinLevel(pn, bit) {
     if (vm && vm.sfr && vm.sfr[pn] !== undefined) return (vm.sfr[pn] >> bit) & 1;
@@ -30319,7 +31367,7 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     box(svg, CY.x - CY.pinGap - CY.pinW, CY.pinY, CY.pinW, CY.pinH, 1, '#c3cad1');
     box(svg, CY.x, CY.y, CY.w, CY.h, 6.5, '#c9d1d9', '#8e99a4', .8);
     box(svg, CY.x + CY.w + CY.pinGap, CY.pinY, CY.rightW, CY.pinH, 1, '#c3cad1');
-    silk(svg, CY.x + CY.w / 2, CY.y + CY.h + 13, '晶振 12 兆', 5.5, 'middle', { fill: '#c6dcf5' });
+    crystalFreqEl = silk(svg, CY.x + CY.w / 2, CY.y + CY.h + 13, '晶振 12 兆', 5.5, 'middle', { fill: '#c6dcf5' });
 
     /* ============ 蜂鸣器 / 时钟芯片 / 电池 ============ */
     circ(svg, 68, 336, 27, '#20242a', '#0d1014', 1);
@@ -31064,6 +32112,17 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
       var hasExt = !!(chipExt.adc || chipExt.pca || chipExt.spi || chipExt.uart2);
       if (g15.hidden !== !hasExt) g15.hidden = !hasExt;
       if (hasExt) {
+        var gTitle = $('dev-group-stc15-title');
+        if (gTitle) {
+          gTitle.textContent = chipExt.id === 'stc8h8k64u' ? 'STC8H 片内'
+            : (chipExt.family === '8051' && /^stc8/.test(chipExt.id) ? 'STC8 片内' : 'STC15 / STC12 片内');
+        }
+        /* STC8H 没有 PCA/CCP：把整组 PCA 相关卡片收起来，避免只剩空壳 */
+        var hasPca = !!chipExt.pca;
+        ['dev-pca-card', 'dev-ccp-card', 'dev-softpwm-card', 'dev-clock-card'].forEach(function (cid) {
+          var cel = $(cid);
+          if (cel && cel.hidden !== !hasPca) cel.hidden = !hasPca;
+        });
         var pcaCount = chipExt.pca ? chipExt.pca.modules.length : 0;
         var anyPwm = false;
         var ccpPins = vm && vm.pcaPins ? vm.pcaPins() : ['P1.1', 'P1.0', 'P3.7'];
@@ -31177,7 +32236,11 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
             : '';
           if (adcBits === 12) {
             var adcRefRaw = vm && vm.adcRawOf ? vm.adcRawOf(adcRefCh) : 0;
-            adcNote.textContent = '12 位 · 0~7=P1.0~P1.7，8~14=P0.0~P0.6，15=内部 '
+            var adcPinMap = '0~7=P1.0~P1.7，8~14=P0.0~P0.6';
+            if (adcPins.length >= 15) {
+              adcPinMap = adcPins.slice(0, 15).map(function (pn, idx) { return idx + '=' + pn; }).join(' ');
+            }
+            adcNote.textContent = '12 位 · ' + adcPinMap + ' · 15=内部 '
               + adcRefText + ' 基准' + (adcRefCh >= 0 ? '（Vcc 5.00V 折算 ' + adcRefRaw + '）' : '')
               + adcSpeedTxt;
           } else {
@@ -31234,6 +32297,143 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
             }
           }
         }
+
+        /* STC8H 扩展串口 UART3 / UART4：引脚、波特率、收发记录 */
+        var u34Card = $('dev-uart34-card');
+        if (u34Card) {
+          var hasU34 = !!(chipExt.uart3 || chipExt.uart4);
+          if (u34Card.hidden !== !hasU34) u34Card.hidden = !hasU34;
+          if (hasU34) {
+            var anyU34 = false, anyU34Tx = false;
+            [3, 4].forEach(function (un) {
+              var uRow = $('uart' + un + '-row');
+              var enabledU = !!(chipExt['uart' + un]);
+              if (uRow) uRow.hidden = !enabledU;
+              var logEl = $('uart' + un + '-log');
+              if (logEl) logEl.hidden = !enabledU;
+              if (!enabledU) return;
+              var ui = vm && vm.uart34Info ? vm.uart34Info(un) : null;
+              var pinsEl = $('uart' + un + '-pins'), baudEl = $('uart' + un + '-baud'), stEl = $('uart' + un + '-state');
+              if (ui) {
+                var txt = ui.text || '';
+                var tail = txt.slice(-120);
+                if (logEl) logEl.textContent = tail || '还没有输出';
+                if (pinsEl) pinsEl.textContent = ui.pins ? (ui.pins[0] + ' / ' + ui.pins[1]) : '—';
+                if (baudEl) {
+                  var bf = ui.baud >= 1000 ? (ui.baud / 1000).toFixed(1).replace(/\.0$/, '') + ' kbps' : Math.round(ui.baud) + ' bps';
+                  baudEl.textContent = 'T' + ui.timer + ' · ' + bf;
+                }
+                var conOn = !!(ui.con & 0x10);
+                if (stEl) stEl.textContent = !conOn ? '关' : ((ui.lastTx || ui.lastRx) ? '收/发' : '空闲');
+                if ((ui.con & 0x10)) anyU34 = true;
+                if (ui.lastTx) anyU34Tx = true;
+              } else {
+                if (logEl) logEl.textContent = '还没有输出';
+                if (pinsEl) pinsEl.textContent = '—';
+                if (baudEl) baudEl.textContent = '—';
+                if (stEl) stEl.textContent = '空闲';
+              }
+            });
+            var u34Out = $('uart34-out');
+            if (u34Out) {
+              u34Out.textContent = !anyU34Tx ? '未发' : (anyU34 ? '收发中' : '已发');
+              if (u34Out.classList) u34Out.classList.toggle('is-idle', !anyU34Tx);
+            }
+          }
+        }
+
+        /* STC8H MDU16 乘除法器：显示最近一次运算的模式与结果 */
+        var mduCard = $('dev-mdu-card');
+        if (mduCard) {
+          var hasMdu = !!chipExt.mdu16;
+          if (mduCard.hidden !== !hasMdu) mduCard.hidden = !hasMdu;
+          if (hasMdu) {
+            var md = vm && vm.mdu16Info ? vm.mdu16Info() : null;
+            var mduOut = $('mdu-out'), mduA = $('mdu-a'), mduB = $('mdu-b'), mduMode = $('mdu-mode'),
+              mduRes = $('mdu-res'), mduOps = $('mdu-ops'), mduNote = $('mdu-note');
+            var modeName = { 0: '未选择', 1: '右移', 2: '左移', 3: '规格化', 4: '16×16 乘', 5: '16÷16 除', 6: '32÷16 除' };
+            if (mduA) mduA.textContent = md ? '0x' + ('00000000' + md.A.toString(16).toUpperCase()).slice(-8) : '—';
+            if (mduB) mduB.textContent = md ? '0x' + ('0000' + md.B.toString(16).toUpperCase()).slice(-4) : '—';
+            if (mduMode) mduMode.textContent = md ? (modeName[md.mode] || ('模式 ' + md.mode)) : '—';
+            if (mduRes) {
+              var lt = md && md.last;
+              if (!lt || lt.mode === 'none') mduRes.textContent = '—';
+              else if (lt.div0) mduRes.textContent = '除数为 0';
+              else if (lt.q !== undefined && lt.r !== undefined) {
+                mduRes.textContent = 'Q ' + lt.q + ' · R ' + lt.r;
+              } else if (lt.shift !== undefined) mduRes.textContent = '移 ' + lt.shift + ' 位 → 0x' + (lt.result >>> 0).toString(16).toUpperCase();
+              else mduRes.textContent = '0x' + (lt.result >>> 0).toString(16).toUpperCase();
+            }
+            if (mduOps) mduOps.textContent = md ? String(md.ops) : '0';
+            if (mduNote) {
+              var mdOn = !!(md && md.ops > 0);
+              mduNote.textContent = md ? ('OPCON 0x' + hexPad(md.opcon, 2) + (md.done ? ' · 完成' : ' · 待命')) : 'ARCON / OPCON 控制';
+              if (mduOut) {
+                mduOut.textContent = mdOn ? '运行' : '停';
+                if (mduOut.classList) mduOut.classList.toggle('is-idle', !mdOn);
+              }
+            }
+          }
+        }
+
+        /* STC8H 高级 PWM：PWMA / PWMB 各 4 通道，显示引脚、占空比与周期 */
+        var paCard = $('dev-pwmadv-card');
+        if (paCard) {
+          var hasPa = !!chipExt.pwmAdv;
+          if (paCard.hidden !== !hasPa) paCard.hidden = !hasPa;
+          if (hasPa) {
+            var rowsHost = $('pwmadv-rows');
+            if (rowsHost && !rowsHost.childNodes.length) {
+              var rHtml = '';
+              for (var pr = 0; pr < 8; pr++) {
+                if (pr === 0) rHtml += '<div class="dev-pwmadv-sep">PWMA · 4 通道（带互补 N）</div>';
+                if (pr === 4) rHtml += '<div class="dev-pwmadv-sep">PWMB · 4 通道</div>';
+                rHtml += '<div class="dev-pwmadv-row is-off" id="pwmadv-row-' + pr + '">'
+                  + '<b id="pwmadv-name-' + pr + '">PWM' + (pr + 1) + '</b>'
+                  + '<span class="pins" id="pwmadv-pin-' + pr + '">—</span>'
+                  + '<i aria-hidden="true"><em id="pwmadv-m-' + pr + '"></em></i>'
+                  + '<b id="pwmadv-v-' + pr + '">—</b></div>';
+              }
+              rowsHost.innerHTML = rHtml;
+            }
+            var pa = vm && vm.pwmAdvInfo ? vm.pwmAdvInfo() : null;
+            var paOut = $('pwmadv-out');
+            if (paOut) {
+              var paLive = !!(pa && pa.enabled && (pa.a.moe || pa.b.moe));
+              paOut.textContent = !pa ? '停' : (paLive ? '运行' : (pa.enabled ? '待命' : '停'));
+              if (paOut.classList) paOut.classList.toggle('is-idle', !paLive);
+            }
+            ['a', 'b'].forEach(function (gk) {
+              var gi = pa ? pa[gk] : null;
+              var gEl = $('pwmadv-' + gk), fEl = $('pwmadv-' + gk + 'freq'), cEl = $('pwmadv-' + gk + 'cnt');
+              if (gEl) gEl.textContent = gi && gi.enabled ? (gi.center ? '中心对齐' : '边沿对齐') : '停';
+              if (fEl) fEl.textContent = gi && gi.enabled && gi.freq > 0 ? fmtHz(gi.freq) : '— Hz';
+              if (cEl) cEl.textContent = gi && gi.enabled ? ('计 ' + gi.cnt + ' · ARR ' + gi.arr) : '—';
+            });
+            var paMoe = $('pwmadv-moe'), paDead = $('pwmadv-dead'), paOps = $('pwmadv-ops');
+            if (paMoe) paMoe.textContent = pa ? ((pa.a.moe || pa.b.moe) ? '开' : '关') : '—';
+            if (paDead) {
+              var d0 = pa ? pa.a.dtr : 0, d1 = pa ? pa.b.dtr : 0;
+              paDead.textContent = '死区 A ' + d0 + ' / B ' + d1;
+            }
+            if (paOps) paOps.textContent = pa ? '配置 ' + pa.ops + ' 次' : '写 0 次';
+            for (var pc = 0; pc < 8; pc++) {
+              var paRow = pa && pa.ch[pc] ? pa.ch[pc] : null;
+              var rowEl = $('pwmadv-row-' + pc), pEl = $('pwmadv-pin-' + pc),
+                bEl = $('pwmadv-m-' + pc), vEl = $('pwmadv-v-' + pc);
+              if (!rowEl) continue;
+              rowEl.classList.toggle('is-off', !(paRow && paRow.on));
+              if (pEl) {
+                var ptxt = paRow ? (paRow.pinN ? paRow.pin + ' / ' + paRow.pinN : paRow.pin) : '—';
+                pEl.textContent = ptxt;
+                pEl.title = paRow && paRow.pinN ? ('P 输出 ' + paRow.pin + ' · N 互补 ' + paRow.pinN) : (paRow ? paRow.pin : '');
+              }
+              if (vEl) vEl.textContent = paRow && paRow.on ? (paRow.duty * 100).toFixed(1) + '%' : '—';
+              if (bEl) bEl.style.width = paRow && paRow.on ? (paRow.duty * 100).toFixed(1) + '%' : '0%';
+            }
+          }
+        }
+
         /* P4~P7：扩展口卡片 + 板面右侧扩展排针状态；仅显示当前芯片真正具备的端口 */
         var extCard = $('dev-extport-card');
         if (extCard) {
@@ -34234,12 +35434,22 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     if (!nativeChipTextEl) return;
     var core = currentChip();
     nativeChipTextEl.textContent = core.name.replace(/^STC/, 'STC ');
+    var mhz = Math.round((core.clockHz || 12000000) / 1e6);
+    if (crystalFreqEl) crystalFreqEl.textContent = '晶振 ' + mhz + ' 兆';
     if (nativeChipHotIndex >= 0 && hotRegions[nativeChipHotIndex]) {
       var can1T = !!(core.timers && core.timers.T0 && core.timers.T0.divBit != null);
-      var speed = can1T
-        ? '12 兆晶振（复位 12T，可用 AUXR 切 1T）'
-        : '12 兆晶振（一个机器周期 = 1 微秒）';
-      hotRegions[nativeChipHotIndex][4] = '主控芯片 ' + core.name + '：40 脚，' + speed
+      var pkg = core.package || '40 脚';
+      var speed;
+      if (core.id === 'stc8h8k64u') {
+        speed = mhz + ' 兆晶振（1T 内核，1 个时钟周期 = 1/24 微秒）';
+      } else if (core.id === 'stc8a8k64s4a12') {
+        speed = '12 兆晶振（1T 内核，12 位 ADC / 硬件 I2C / 增强型 PWM）';
+      } else {
+        speed = can1T
+          ? '12 兆晶振（复位 12T，可用 AUXR 切 1T）'
+          : '12 兆晶振（一个机器周期 = 1 微秒）';
+      }
+      hotRegions[nativeChipHotIndex][4] = '主控芯片 ' + core.name + '：' + pkg + ' 封装，' + speed
         + '。仿真执行的就是烧进这里的程序。';
     }
     updateExtBoardVisibility();
@@ -34755,6 +35965,7 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
       { id: 'proj-i2c-demo', label: '打开 I2C 示例工程（STC8）' },
     { id: 'proj-epwm-demo', label: '打开增强型 PWM 示例工程（STC8）' },
       { id: 'proj-epwm-adc-demo', label: '打开 PWM 触发 ADC 示例工程（STC8）' },
+      { id: 'proj-stc8h-demo', label: '打开高级 PWM + MDU 示例工程（STC8H）' },
       { id: 'proj-close', label: '关闭工程，回到空白工程' }
     ];
   }
@@ -34819,6 +36030,7 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     if (id === 'proj-verify') { verifyWithC51(); return; }
     if (id === 'proj-i2c-demo') { openI2cDemo(); return; }
     if (id === 'proj-epwm-demo') { openEpwmDemo(); return; }
+    if (id === 'proj-stc8h-demo') { openStc8hDemo(); return; }
     if (id === 'proj-epwm-adc-demo') { openEpwmAdcDemo(); return; }
     if (id === 'proj-close') { closeProject(); return; }
     if (id === 'fs-save') {
@@ -37233,7 +38445,7 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
       return (core.clockHz / 1e6).toFixed(0) + 'MHz · Cortex-M3 · 开发板';
     }
     var can1T = !!(core.timers && core.timers.T0 && core.timers.T0.divBit != null);
-    var speed = can1T ? '1T / 12T' : '12T';
+    var speed = core.id === 'stc8h8k64u' ? '1T' : (can1T ? '1T / 12T' : '12T');
     return (core.clockHz / 1e6).toFixed(0) + 'MHz · ' + speed + ' · ' + core.family
       + (core.preview ? ' · 预览' : '');
   }
@@ -38618,6 +39830,164 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     renderDebug();
     setPage('board');
     log('增强型 PWM 示例已载入并开始运行：看右侧「增强型 PWM · 8 通道」卡片的占空比与引脚。', 'dim');
+  }
+
+  /* STC8H8K64U 示例：PWMA/PWMB 高级 PWM + MDU16 硬件除法 + UART3 输出。
+     P_SW2.EAXFR 打开后才能用 xdata 指针访问 0xFCxx / 0xFEBx / 0xFECx 扩展区。 */
+  var STC8H_DEMO_CODE = [
+    '/* STC8H8K64U 示例：PWMA 1 kHz（P1.0/P1.1 互补、P5.4、P1.4、P1.6），',
+    '   PWMB 500 Hz（P2.0~P2.2），MDU16 算 100000 / 333，再从 UART3 打印 OK。 */',
+    '#include <reg52.h>',
+    '',
+    'sfr P_SW2 = 0xBA;',
+    'sfr AUXR  = 0x8E;',
+    'sfr T2H   = 0xD6;',
+    'sfr T2L   = 0xD7;',
+    'sfr S3CON = 0xAC;',
+    'sfr S3BUF = 0xAD;',
+    '',
+    '/* 高级 PWM：PWMA 主区 0xFEC0，PWMB 主区 0xFEE0 */',
+    '#define PWMA_CR1   (*(unsigned char volatile xdata *)0xFEC0)',
+    '#define PWMA_CCMR1 (*(unsigned char volatile xdata *)0xFEC8)',
+    '#define PWMA_CCMR2 (*(unsigned char volatile xdata *)0xFEC9)',
+    '#define PWMA_CCMR3 (*(unsigned char volatile xdata *)0xFECA)',
+    '#define PWMA_CCMR4 (*(unsigned char volatile xdata *)0xFECB)',
+    '#define PWMA_CCER1 (*(unsigned char volatile xdata *)0xFECC)',
+    '#define PWMA_CCER2 (*(unsigned char volatile xdata *)0xFECD)',
+    '#define PWMA_PSCRH (*(unsigned char volatile xdata *)0xFED0)',
+    '#define PWMA_PSCRL (*(unsigned char volatile xdata *)0xFED1)',
+    '#define PWMA_ARRH  (*(unsigned char volatile xdata *)0xFED2)',
+    '#define PWMA_ARRL  (*(unsigned char volatile xdata *)0xFED3)',
+    '#define PWMA_CCR1H (*(unsigned char volatile xdata *)0xFED5)',
+    '#define PWMA_CCR1L (*(unsigned char volatile xdata *)0xFED6)',
+    '#define PWMA_CCR2H (*(unsigned char volatile xdata *)0xFED7)',
+    '#define PWMA_CCR2L (*(unsigned char volatile xdata *)0xFED8)',
+    '#define PWMA_CCR3H (*(unsigned char volatile xdata *)0xFED9)',
+    '#define PWMA_CCR3L (*(unsigned char volatile xdata *)0xFEDA)',
+    '#define PWMA_CCR4H (*(unsigned char volatile xdata *)0xFEDB)',
+    '#define PWMA_CCR4L (*(unsigned char volatile xdata *)0xFEDC)',
+    '#define PWMA_ENO   (*(unsigned char volatile xdata *)0xFEB1)',
+    '#define PWMA_OEN   (*(unsigned char volatile xdata *)0xFEDD)',
+    '#define PWMA_DTR   (*(unsigned char volatile xdata *)0xFEDE)',
+    '',
+    '#define PWMB_CR1   (*(unsigned char volatile xdata *)0xFEE0)',
+    '#define PWMB_CCMR1 (*(unsigned char volatile xdata *)0xFEE8)',
+    '#define PWMB_CCMR2 (*(unsigned char volatile xdata *)0xFEE9)',
+    '#define PWMB_CCMR3 (*(unsigned char volatile xdata *)0xFEEA)',
+    '#define PWMB_CCER1 (*(unsigned char volatile xdata *)0xFEEC)',
+    '#define PWMB_CCER2 (*(unsigned char volatile xdata *)0xFEED)',
+    '#define PWMB_PSCRH (*(unsigned char volatile xdata *)0xFEF0)',
+    '#define PWMB_PSCRL (*(unsigned char volatile xdata *)0xFEF1)',
+    '#define PWMB_ARRH  (*(unsigned char volatile xdata *)0xFEF2)',
+    '#define PWMB_ARRL  (*(unsigned char volatile xdata *)0xFEF3)',
+    '#define PWMB_CCR5H (*(unsigned char volatile xdata *)0xFEF5)',
+    '#define PWMB_CCR5L (*(unsigned char volatile xdata *)0xFEF6)',
+    '#define PWMB_CCR6H (*(unsigned char volatile xdata *)0xFEF7)',
+    '#define PWMB_CCR6L (*(unsigned char volatile xdata *)0xFEF8)',
+    '#define PWMB_CCR7H (*(unsigned char volatile xdata *)0xFEF9)',
+    '#define PWMB_CCR7L (*(unsigned char volatile xdata *)0xFEFA)',
+    '#define PWMB_ENO   (*(unsigned char volatile xdata *)0xFEB5)',
+    '#define PWMB_OEN   (*(unsigned char volatile xdata *)0xFEFD)',
+    '',
+    '/* MDU16：MD3~MD0 拼 32 位 A，MD5/MD4 是 16 位 B，ARCON 选模式，OPCON.ENOP 启动 */',
+    '#define MD3   (*(unsigned char volatile xdata *)0xFCF0)',
+    '#define MD2   (*(unsigned char volatile xdata *)0xFCF1)',
+    '#define MD1   (*(unsigned char volatile xdata *)0xFCF2)',
+    '#define MD0   (*(unsigned char volatile xdata *)0xFCF3)',
+    '#define MD5   (*(unsigned char volatile xdata *)0xFCF4)',
+    '#define MD4   (*(unsigned char volatile xdata *)0xFCF5)',
+    '#define ARCON (*(unsigned char volatile xdata *)0xFCF6)',
+    '#define OPCON (*(unsigned char volatile xdata *)0xFCF7)',
+    '',
+    'void Uart3PutChar(unsigned char c)',
+    '{',
+    '    S3BUF = c;',
+    '    while ((S3CON & 0x02) == 0) {',
+    '    }',
+    '    S3CON = S3CON & 0xFD;       /* 写 0 清 S3TI */',
+    '}',
+    '',
+    'void main(void)',
+    '{',
+    '    P_SW2 = 0x80;               /* EAXFR=1：打开扩展区访问 */',
+    '',
+    '    /* PWMA：24 MHz / 24000 = 1 kHz，PWM1/2 带互补 N 输出 */',
+    '    PWMA_PSCRH = 0x00; PWMA_PSCRL = 0x00;',
+    '    PWMA_ARRH  = 0x5D; PWMA_ARRL  = 0xBF;      /* ARR = 23999 */',
+    '    PWMA_CCR1H = 0x17; PWMA_CCR1L = 0x70;      /* 6000  → 25% */',
+    '    PWMA_CCR2H = 0x2E; PWMA_CCR2L = 0xE0;      /* 12000 → 50% */',
+    '    PWMA_CCR3H = 0x46; PWMA_CCR3L = 0x50;      /* 18000 → 75% */',
+    '    PWMA_CCR4H = 0x0B; PWMA_CCR4L = 0xB8;      /* 3000  → 12.5% */',
+    '    PWMA_CCMR1 = 0x60; PWMA_CCMR2 = 0x60;      /* PWM 模式 1 */',
+    '    PWMA_CCMR3 = 0x60; PWMA_CCMR4 = 0x60;',
+    '    PWMA_CCER1 = 0x55; PWMA_CCER2 = 0x11;      /* 1/2 开 N，3/4 只开 P */',
+    '    PWMA_DTR   = 0x20;                         /* 死区计数 32 */',
+    '    PWMA_ENO   = 0x5F;                         /* 1P/1N/2P/2N/3P/4P */',
+    '    PWMA_OEN   = 0x80;                         /* MOE=1 主输出使能 */',
+    '    PWMA_CR1   = 0x01;                         /* CEN=1 开始计数 */',
+    '',
+    '    /* PWMB：24 MHz / 48000 = 500 Hz，PWM5/6/7 从 P2.0~P2.2 输出 */',
+    '    PWMB_PSCRH = 0x00; PWMB_PSCRL = 0x00;',
+    '    PWMB_ARRH  = 0xBB; PWMB_ARRL  = 0x7F;      /* ARR = 47999 */',
+    '    PWMB_CCR5H = 0x2E; PWMB_CCR5L = 0xE0;      /* 12000 → 25% */',
+    '    PWMB_CCR6H = 0x5D; PWMB_CCR6L = 0xC0;      /* 24000 → 50% */',
+    '    PWMB_CCR7H = 0x8C; PWMB_CCR7L = 0xA0;      /* 36000 → 75% */',
+    '    PWMB_CCMR1 = 0x60; PWMB_CCMR2 = 0x60; PWMB_CCMR3 = 0x60;',
+    '    PWMB_CCER1 = 0x11; PWMB_CCER2 = 0x01;',
+    '    PWMB_ENO   = 0x07;',
+    '    PWMB_OEN   = 0x80;',
+    '    PWMB_CR1   = 0x01;',
+    '',
+    '    /* MDU16：32 位除以 16 位，100000 / 333 = 300 余 100 */',
+    '    MD3 = 0x00; MD2 = 0x01; MD1 = 0x86; MD0 = 0xA0;',
+    '    MD5 = 0x01; MD4 = 0x4D;',
+    '    ARCON = 0xC0;               /* 模式 6：32/16 除法 */',
+    '    OPCON = 0x01;               /* ENOP 启动，完成后 MDOV=1 */',
+    '',
+    '    /* UART3：T2 作波特率发生器，24 MHz 下 9600 bps */',
+    '    T2H = 0xFD; T2L = 0x8F;',
+    '    AUXR = 0x14;                /* T2R=1、T2x12=1 */',
+    '    S3CON = 0x10;               /* 8 位方式，允许接收 */',
+    '    Uart3PutChar(0x53);         /* S */',
+    '    Uart3PutChar(0x54);         /* T */',
+    '    Uart3PutChar(0x43);         /* C */',
+    '    Uart3PutChar(0x38);         /* 8 */',
+    '    Uart3PutChar(0x48);         /* H */',
+    '    Uart3PutChar(0x20);',
+    '    Uart3PutChar(0x4F);         /* O */',
+    '    Uart3PutChar(0x4B);         /* K */',
+    '    Uart3PutChar(0x0D);',
+    '    Uart3PutChar(0x0A);',
+    '',
+    '    while (1) {',
+    '    }',
+    '}'
+  ].join('\n');
+
+  function openStc8hDemo() {
+    flushSave();
+    openBlankProject(true, 'stc8h8k64u');
+    project.name = 'STC8H 示例：高级 PWM + MDU16';
+    var f = fileOf('main.c');
+    if (f) { f.content = STC8H_DEMO_CODE; f.dirty = false; }
+    setCodeValue(STC8H_DEMO_CODE);
+    histReset('main.c', STC8H_DEMO_CODE);
+    refreshGutter();
+    paintCode();
+    saveProject();
+    buildLine('STC8H 示例：PWMA 1 kHz（1/2 互补）、PWMB 500 Hz，MDU16 算 100000÷333，UART3 打印 STC8H OK。', 'dim');
+    state = 'stopped';
+    if (!build()) {
+      setPage('code');
+      return;
+    }
+    state = 'running';
+    pausedAtBp = false;
+    setStatus('running', '运行中');
+    updateButtons();
+    renderDebug();
+    setPage('board');
+    log('STC8H 示例已载入并开始运行：看右侧「高级 PWM · PWMA / PWMB」「MDU16 乘除法器」「串口 3 / 4」三张卡片。', 'dim');
   }
 
   /* ETADC 示例：PWM 计数器走到 TADC 时硬件自己发 ADC 启动，软件只管读结果，

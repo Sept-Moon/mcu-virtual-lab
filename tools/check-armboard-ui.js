@@ -75,7 +75,7 @@ async function overlays(page) {
     menuText: document.getElementById('chip-menu').textContent
   }));
   ok(s.legacy && !s.arm, '初始显示 8051 板，STM32 板隐藏', JSON.stringify(s));
-  ok(s.menuItems === 5, '切芯菜单 5 项，全是正式芯片', String(s.menuItems));
+  ok(s.menuItems === 6, '切芯菜单 6 项，全是正式芯片', String(s.menuItems));
   ok(!s.playEntry && !/试玩/.test(s.menuText), '菜单里没有「试玩 STM32 板」入口', s.menuText.slice(0, 80));
   ok(!s.dlgArm && !s.previewBox && !s.previewLink, '「M3 预览」面板与只读试用盒都不在页面里');
 
