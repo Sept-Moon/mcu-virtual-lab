@@ -517,11 +517,18 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
             </div>
             <div class="dev-card" id="dev-extport-card" hidden>
               <div class="dev-head"><b>扩展口 P4～P7</b><span id="extport-out" class="dev-pill is-idle">SFR</span></div>
-              <div class="dev-meta"><span>P4 <b id="ext-p4">0xFF</b></span><span id="ext-p4-bits" class="dev-bits">1111 1111</span></div>
-              <div class="dev-meta"><span>P5 <b id="ext-p5">0xFF</b></span><span id="ext-p5-bits" class="dev-bits">1111 1111</span></div>
-              <div class="dev-meta"><span>P6 <b id="ext-p6">0xFF</b></span><span id="ext-p6-bits" class="dev-bits">1111 1111</span></div>
-              <div class="dev-meta"><span>P7 <b id="ext-p7">0xFF</b></span><span id="ext-p7-bits" class="dev-bits">1111 1111</span></div>
-              <div class="dev-note">这四组口只有 SFR 行为：40 脚封装没引出排针，值变了不会点亮板上任何器件</div>
+              <div class="dev-meta" id="ext-row-p4"><span>P4 <b id="ext-p4">0xFF</b></span><span id="ext-p4-bits" class="dev-bits">1111 1111</span></div>
+              <div class="dev-meta" id="ext-row-p5"><span>P5 <b id="ext-p5">0xFF</b></span><span id="ext-p5-bits" class="dev-bits">1111 1111</span></div>
+              <div class="dev-meta" id="ext-row-p6"><span>P6 <b id="ext-p6">0xFF</b></span><span id="ext-p6-bits" class="dev-bits">1111 1111</span></div>
+              <div class="dev-meta" id="ext-row-p7"><span>P7 <b id="ext-p7">0xFF</b></span><span id="ext-p7-bits" class="dev-bits">1111 1111</span></div>
+              <div class="dev-note" id="extport-note">P4～P7 与板面右侧扩展口排针同步，悬停或点击引脚可看电平</div>
+            </div>
+            <div class="dev-card" id="dev-memory-card" hidden>
+              <div class="dev-head"><b>存储器与容量</b><span id="mem-out" class="dev-pill is-idle">—</span></div>
+              <div class="dev-meta"><span>Flash <b id="mem-flash">—</b></span><span><i id="mem-iram-label" class="mem-lbl">IRAM</i> <b id="mem-iram">—</b></span><span>XRAM <b id="mem-xram">—</b></span></div>
+              <div class="dev-meta"><span>静态变量 <b id="mem-static">0 B</b></span><span>栈峰值 <b id="mem-stack">0 B</b></span></div>
+              <div class="dev-meta"><span>XRAM 已用 <b id="mem-xram-used">0 B</b></span><span>最高地址 <b id="mem-xram-high">—</b></span></div>
+              <div class="dev-note" id="mem-note">XRAM 越界访问会被拦截并提示；Flash 显示标称容量。</div>
             </div>
             <div class="dev-card" id="dev-i2c-card" hidden>
               <div class="dev-head"><b>硬件 I2C · AT24C02</b><span id="i2c-out" class="dev-pill is-idle">停</span></div>

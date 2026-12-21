@@ -350,6 +350,29 @@ const adcSrc = [
     'STC12 慢档比快档多等约 37.5µs，实测差值 ' + ((slow.vtime - fast.vtime) * 1000).toFixed(1) + 'µs');
 }
 
+/* 9b. 存储容量与 XRAM 越界检查（2.3.36）：STC12 XRAM=1024 B（0x0000~0x03FF） */
+{
+  const vm = new C51.VM([
+    'unsigned char gbuf[8];',
+    'void main() {',
+    '  unsigned char xdata *p;',
+    '  p = (unsigned char xdata *)0x03FF; *p = 0x3C;',
+    '  p = (unsigned char xdata *)0x0400; *p = 0xFF; P2 = *p;',
+    '  while (1) { }',
+    '}'
+  ].join('\n'), { onPortWrite() {}, readPort(p, v) { return v; }, service() {}, syncAll() {} }, null, CHIP);
+  while (vm.vtime < 2 && !vm.error && !vm.done) vm.pump(20000, 5);
+  const mi = vm.memoryInfo();
+  ok(mi.flashBytes === 61440 && mi.iramBytes === 256 && mi.xramBytes === 1024,
+    'STC12 容量：60 KB Flash / 256 B IRAM / 1024 B XRAM');
+  ok(mi.xramUsed === 1 && mi.xramHighest === 0x03FF && vm.xdata.get(0x03FF) === 0x3C,
+    'STC12 XRAM 0x03FF 有效并记录最高地址');
+  ok(mi.xramOut >= 1 && mi.xramLastBad === 0x0400 && !vm.xdata.has(0x0400) && vm.ports.P2 === 0,
+    'STC12 XRAM 0x0400 越界被拦截（写不落 Map、读回 0）');
+  ok(/XRAM 越界/.test(vm.logs.join('\n')) && /1024 B/.test(vm.logs.join('\n')),
+    'STC12 XRAM 越界日志给出 1024 B 有效范围');
+}
+
 /* ---------- 10. PCA：2 路 9 位 PWM、捕获、比较与中断 7 ---------- */
 {
   const pwm = paoPwm12([

@@ -169,6 +169,35 @@ ok(core.exportable === true, '2.3.10 起 STC8 可导出工程，外设仍标记�
     'T0CLKO 在 P3.5，1ms 溢出时输出 500 Hz');
 }
 
+/* ---------- 5b. 存储容量与 XRAM 越界检查（2.3.36）：STC8 XRAM=8192 B（0x0000~0x1FFF） ---------- */
+{
+  const vm = runVm(`
+unsigned char gbuf[16];
+unsigned int gvis;
+void main(){
+  unsigned char lbuf[8];
+  static unsigned char sbuf[4];
+  unsigned char xdata *p;
+  p = (unsigned char xdata *)0x1FFF; *p = 0x5A;
+  p = (unsigned char xdata *)0x2000; *p = 0xA5; P2 = *p;
+  while(1){}
+}
+`, 2);
+  const mi = vm.memoryInfo();
+  ok(mi.flashBytes === 65536 && mi.iramBytes === 256 && mi.xramBytes === 8192,
+    'STC8 容量：64 KB Flash / 256 B IRAM / 8192 B XRAM');
+  ok(mi.xramUsed === 1 && mi.xramHighest === 0x1FFF && vm.xdata.get(0x1FFF) === 0x5A,
+    'STC8 XRAM 0x1FFF 有效并记录最高地址');
+  ok(mi.xramOut >= 2 && mi.xramLastBad === 0x2000 && !vm.xdata.has(0x2000) && vm.ports.P2 === 0,
+    'STC8 XRAM 0x2000 越界写/读均被拦截，写不落 Map、读回 0（越界计数 ' + mi.xramOut + '）');
+  ok(mi.staticBytes === 22 && mi.stackBytes >= 10,
+    'STC8 静态估算 16+2+4=22 B，栈峰值含局部 8 B 数组与 2 B 指针 ≥10 B（实际 '
+      + mi.staticBytes + ' / ' + mi.stackBytes + '）');
+  ok(vm.logs.some(function (l) { return /XRAM 越界/.test(l) && /0x2000/.test(l) && /8192 B/.test(l); }),
+    'STC8 XRAM 越界日志给出地址 0x2000 与 8192 B 有效范围');
+  ok(mi.xramOverflow === true, 'memoryInfo 的 xramOverflow 标记可用于界面显示');
+}
+
 /* ---------- 6. UART1：方式 0/2 与 T1/T2 两种波特率源 ---------- */
 {
   const vm = runVm('void main(){ SCON=0x00; AUXR=0x20; while(1){} }', 1);

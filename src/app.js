@@ -350,6 +350,40 @@
   }
   var hotRegions = [];
   var nativeChipTextEl = null, nativeChipHotIndex = -1;
+  var extBoardGroup = null, extPinEls = {};
+  function extPinLevel(pn, bit) {
+    if (vm && vm.sfr && vm.sfr[pn] !== undefined) return (vm.sfr[pn] >> bit) & 1;
+    return 1;
+  }
+  function extBoardPinTip(pn, bit) {
+    var lv = extPinLevel(pn, bit);
+    return pn + '.' + bit + '：' + (lv ? '高电平 1' : '低电平 0')
+      + ' · 准双向口（复位为 1；写 0 拉低，写 1 释放）';
+  }
+  function updateExtPinColors() {
+    for (var key in extPinEls) {
+      var e = extPinEls[key];
+      if (!e) continue;
+      var lv = extPinLevel(e.port, e.bit);
+      if (e._lv === lv) continue;
+      e._lv = lv;
+      e.dot.setAttribute('fill', lv ? '#5bd6ff' : '#0e1d33');
+    }
+  }
+  function coreHasExtPorts(core) {
+    if (!core || !core.sfrNames) return false;
+    return ['P4', 'P5', 'P6', 'P7'].every(function (p) { return core.sfrNames.indexOf(p) >= 0; });
+  }
+  function updateExtBoardVisibility() {
+    if (!extBoardGroup) return;
+    var show = false;
+    try { show = !isArmProject() && coreHasExtPorts(currentChip()); } catch (e) { show = false; }
+    extBoardGroup.setAttribute('visibility', show ? 'visible' : 'hidden');
+    if (show) {
+      for (var key in extPinEls) if (extPinEls[key]) extPinEls[key]._lv = null;
+      updateExtPinColors();
+    }
+  }
   function hot(x, y, w, h, tip) { hotRegions.push([x, y, w, h, tip]); }
 
 
@@ -775,6 +809,33 @@
       }
     });
     silk(svg, 238, 570, 'P0~P3 排针', 5.5, 'start', { fill: '#c6dcf5' });
+
+    /* ============ STC8 扩展口 P4~P7（板面右侧独立排针，仅 STC8 工程显示） ============ */
+    extBoardGroup = svgEl('g', { id: 'ext-board-group', visibility: 'hidden' }, svg);
+    box(extBoardGroup, 601, 330, 42, 156, 4, '#153a6e', '#7ba8db', .8);
+    silk(extBoardGroup, 622, 341, '扩展口', 5, 'middle', { fill: '#c6dcf5' });
+    extPinEls = {};
+    ['P4', 'P5', 'P6', 'P7'].forEach(function (pn, ci) {
+      var cx = 608.5 + ci * 9;
+      silk(extBoardGroup, cx, 351, pn, 4.4, 'middle', { fill: '#9fc4ea' });
+      for (var eb = 0; eb < 8; eb++) {
+        var cy = 360 + eb * 13;
+        var ring = circ(extBoardGroup, cx, cy, 3.1, '#c9a95c', '#6e5720', .7);
+        var dot = circ(extBoardGroup, cx, cy, 1.55, '#5bd6ff');
+        var hitC = circ(extBoardGroup, cx, cy, 5.2, 'rgba(0,0,0,0)', 'none');
+        hitC.setAttribute('pointer-events', 'all');
+        hitC.style.cursor = 'pointer';
+        extPinEls[pn + '.' + eb] = { ring: ring, dot: dot, port: pn, bit: eb, _lv: null };
+        (function (pinName, pinBit) {
+          hitC.addEventListener('mouseenter', function () { setTip(extBoardPinTip(pinName, pinBit)); });
+          hitC.addEventListener('mouseleave', function () { setTip(''); });
+          hitC.addEventListener('click', function (ev) {
+            if (ev && ev.stopPropagation) ev.stopPropagation();
+            setTip(extBoardPinTip(pinName, pinBit));
+          });
+        })(pn, eb);
+      }
+    });
 
     /* 悬停热区：透明命中矩形，鼠标移上去由取景框标出范围并显示说明 */
     hotRegions.forEach(function (rg) {
@@ -1501,13 +1562,21 @@
             }
           }
         }
-        /* P4~P7：只做 SFR 行为，板上没有排针，这里把字节和位图摊开给人看 */
+        /* P4~P7：扩展口卡片 + 板面右侧扩展排针状态；仅显示当前芯片真正具备的端口 */
         var extCard = $('dev-extport-card');
         if (extCard) {
-          var extOn = !!(chipExt.sfrNames && chipExt.sfrNames.indexOf('P4') >= 0);
+          var extAll = ['P4', 'P5', 'P6', 'P7'];
+          var extPorts = extAll.filter(function (pn) {
+            return !!(chipExt.sfrNames && chipExt.sfrNames.indexOf(pn) >= 0);
+          });
+          var extOn = extPorts.length > 0;
           if (extCard.hidden !== !extOn) extCard.hidden = !extOn;
           if (extOn) {
-            ['P4', 'P5', 'P6', 'P7'].forEach(function (pn) {
+            extAll.forEach(function (pn) {
+              var has = extPorts.indexOf(pn) >= 0;
+              var row = $('ext-row-' + pn.toLowerCase());
+              if (row) row.hidden = !has;
+              if (!has) return;
               var b = vm && vm.sfr ? (vm.sfr[pn] || 0) & 0xFF : 0xFF;
               var hexEl = $('ext-' + pn.toLowerCase());
               var bitsEl = $('ext-' + pn.toLowerCase() + '-bits');
@@ -1521,6 +1590,65 @@
                 bitsEl.textContent = s;
               }
             });
+            var extPill = $('extport-out');
+            if (extPill) extPill.textContent = extPorts.length + ' 组';
+            var extNote = $('extport-note');
+            if (extNote) {
+              extNote.textContent = coreHasExtPorts(chipExt)
+                ? '板面右侧「扩展口」排针与 P4～P7 实时同步；悬停或点击引脚可看电平'
+                : '当前芯片只提供 ' + extPorts.join('/') + ' 的 SFR 行为，板面扩展排针仅在 STC8 上显示';
+            }
+          }
+        }
+
+        /* 存储器与容量：容量来自核表；静态变量与栈按声明类型估算；XRAM 按实际写入统计并拦截越界 */
+        var memCard = $('dev-memory-card');
+        if (memCard) {
+          var memInfo = (!isArmProject() && vm && vm.memoryInfo) ? vm.memoryInfo() : null;
+          var memOn = !!(memInfo && (memInfo.flashBytes != null || memInfo.xramBytes != null));
+          if (memCard.hidden !== !memOn) memCard.hidden = !memOn;
+          if (memOn) {
+            var memFmt = function (n) {
+              if (n == null) return '—';
+              if (n >= 1024) return (n / 1024).toFixed(2).replace(/\.?0+$/, '') + ' KB';
+              return n + ' B';
+            };
+            var memHex4 = function (v) {
+              return v == null ? '—' : '0x' + ('000' + (v & 0xFFFF).toString(16).toUpperCase()).slice(-4);
+            };
+            var mf = $('mem-flash'), mi = $('mem-iram'), mx = $('mem-xram');
+            var mfl = $('mem-iram-label');
+            if (mfl) mfl.textContent = memInfo.iramBytes != null ? 'IRAM' : 'SRAM';
+            if (mf) mf.textContent = memFmt(memInfo.flashBytes);
+            if (mi) mi.textContent = memFmt(memInfo.iramBytes != null ? memInfo.iramBytes : memInfo.sramBytes);
+            if (mx) mx.textContent = memInfo.xramBytes != null ? memFmt(memInfo.xramBytes) : '—';
+            var ms = $('mem-static'), mk = $('mem-stack');
+            if (ms) ms.textContent = memFmt(memInfo.staticBytes);
+            if (mk) mk.textContent = memFmt(memInfo.stackBytes);
+            var mru = $('mem-xram-used'), mrh = $('mem-xram-high');
+            if (mru) mru.textContent = memInfo.xramBytes != null ? memFmt(memInfo.xramUsed) : '—';
+            if (mrh) mrh.textContent = memInfo.xramBytes != null && memInfo.xramHighest >= 0
+              ? memHex4(memInfo.xramHighest) : '—';
+            var mOut = $('mem-out');
+            if (mOut) {
+              mOut.textContent = memInfo.xramOverflow
+                ? '越界 ' + memInfo.xramOut + ' 次'
+                : (memInfo.xramBytes != null ? memFmt(memInfo.xramUsed) : '容量');
+              if (mOut.classList) mOut.classList.toggle('is-idle', !memInfo.xramOverflow && memInfo.xramUsed === 0);
+            }
+            var mNote = $('mem-note');
+            if (mNote) {
+              if (memInfo.xramOverflow) {
+                mNote.textContent = 'XRAM 越界 ' + memInfo.xramOut + ' 次，最后地址 '
+                  + memHex4(memInfo.xramLastBad) + ' 已忽略（有效范围 0x0000~'
+                  + memHex4(memInfo.xramBytes - 1) + '）';
+              } else if (memInfo.xramBytes != null) {
+                mNote.textContent = 'XRAM 有效范围 0x0000~' + memHex4(memInfo.xramBytes - 1)
+                  + '；越界访问会被拦截并记日志；Flash 显示标称容量';
+              } else {
+                mNote.textContent = 'Flash 与 SRAM 为标称容量；该芯片未做 XRAM 绝对地址越界检查';
+              }
+            }
           }
         }
 
@@ -4367,6 +4495,7 @@
       hotRegions[nativeChipHotIndex][4] = '主控芯片 ' + core.name + '：40 脚，' + speed
         + '。仿真执行的就是烧进这里的程序。';
     }
+    updateExtBoardVisibility();
   }
 
   var project = { name: '工程', chipId: DEFAULT_CHIP_ID, boardId: '51lab',
@@ -12183,6 +12312,7 @@
   }
   function render() {
     var i, b;
+    updateExtPinColors();
     for (i = 0; i < 8; i++) {
       var on = hw && hw.leds[i] ? 1 : 0;
       if (rLed[i] !== on) {
@@ -12704,8 +12834,10 @@
     if (isArmProject()) {
       if (!armBoard.built || !armBoard.vm) armBoardEnter(ARM_CHIP_ID);
       else armBoardShow(true);
+      updateExtBoardVisibility();
     } else {
       armBoardLeave();
+      updateExtBoardVisibility();
     }
   }
 

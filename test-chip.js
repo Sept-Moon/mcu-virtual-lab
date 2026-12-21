@@ -226,6 +226,30 @@ function adcFinishVm(code) {
     '慢档比快档多等待约 37.5µs，实测差值 ' + ((slow.vtime - fast.vtime) * 1000).toFixed(1) + 'µs');
 }
 
+/* 13b. 存储容量与 XRAM 越界检查（2.3.36）：STC15 XRAM=1792 B（0x0000~0x06FF） */
+{
+  const vm = pao([
+    'unsigned char gbuf[16];',
+    'unsigned int gvis;',
+    'void main() {',
+    '  unsigned char xdata *p;',
+    '  p = (unsigned char xdata *)0x06FF; *p = 0x5A;',
+    '  p = (unsigned char xdata *)0x0700; *p = 0xA5; P2 = *p;',
+    '  while (1) { }',
+    '}'
+  ].join('\n'), 'stc15f2k60s2', 2).vm;
+  const mi = vm.memoryInfo();
+  ok(mi.flashBytes === 61440 && mi.iramBytes === 256 && mi.xramBytes === 1792,
+    'STC15 容量：60 KB Flash / 256 B IRAM / 1792 B XRAM');
+  ok(mi.xramUsed === 1 && mi.xramHighest === 0x06FF && vm.xdata.get(0x06FF) === 0x5A,
+    'XRAM 0x06FF 落在 1792 B 范围内并记录最高地址');
+  ok(mi.xramOut >= 1 && mi.xramLastBad === 0x0700 && !vm.xdata.has(0x0700) && vm.ports.P2 === 0,
+    'XRAM 0x0700 越界被拦截（写不落 Map、读回 0），越界地址记为 0x0700');
+  ok(/XRAM 越界/.test(vm.logs.join('\n')) && /0x0700/.test(vm.logs.join('\n')),
+    'XRAM 越界会写入日志提示地址与有效范围');
+  ok(mi.staticBytes === 18 && mi.stackBytes >= 2, '静态变量估算 16+2=18 B，栈峰值含局部指针 ≥2 B');
+}
+
 /* ---------- STC15 PCA / PWM ---------- */
 function paoPwm(code, ms) {
   const seen = [];

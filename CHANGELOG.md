@@ -1,5 +1,32 @@
 # 更新记录
 
+## 2.3.36 — 2026-12-21（STC8 扩展口 P4～P7 上板与存储容量 / XRAM 边界检查）
+
+这一版把 STC8 的 P4～P7 从「只在 SFR 层读写」接到开发板：板面右侧新增 4×8 扩展排针，可悬停/点击看实时电平；同时给四颗 8051 核表补上容量元数据，新增「存储器与容量」卡片与 XRAM 越界拦截。
+
+### STC8 扩展口上板
+
+- `src/app.js` 的 `buildBoard()` 在 8051 开发板右侧绘制「扩展口」排针模块（仅含 P4/P5/P6/P7 的 STC8 工程显示，切到 STC15/STC12/89C52 自动隐藏）：4 列 × 8 行共 32 个引脚，P4.0～P7.7 与 `vm.sfr.P4～P7` 实时同步，`写 1` 亮青色、`写 0` 变暗。
+- 每个引脚带透明命中区，悬停或点击在底部提示条显示「P4.0：高电平 1 · 准双向口（复位为 1；写 0 拉低，写 1 释放）」；切到引脚板再切回后状态仍同步。
+- 侧栏「扩展口 P4～P7」卡片按当前芯片实际拥有的端口显示行：STC8 四行；STC15 只显示 P4/P5；STC12 只显示 P4；说明文字改为与板面扩展排针联动。
+
+### 存储器容量与边界检查
+
+- `src/vm.js` 四颗 8051 核表新增容量字段：STC89C52RC `flashBytes=8192, sramBytes=512`；STC15F2K60S2 `flashBytes=61440, iramBytes=256, xramBytes=1792`；STC12C5A60S2 `flashBytes=61440, iramBytes=256, xramBytes=1024`；STC8A8K64S4A12 `flashBytes=65536, iramBytes=256, xramBytes=8192`。
+- 新增 `memoryInfo()`：返回容量、静态变量估算、栈峰值估算、XRAM 已用字节数/最高地址/越界次数/最后越界地址。静态变量（全局 + static）与栈峰值按声明类型估算（char 1、int 2、long/float 4、指针 2、数组按长度），仅用于容量面板、不参与真实寻址。
+- `xdataRead()` / `xdataWrite()` 在扩展 SFR（XSFR）判断之后增加 XRAM 范围检查：超出 `xramBytes` 的读写被忽略，读返回 0，不写入 `xdata` Map；越界次数累计并在首次遇到某地址时写一条 `XRAM 越界：地址 0x2000 超出 STC8A8K64S4A12 的 XRAM 范围 0x0000~0x1FFF（8192 B），访问被忽略` 日志。
+- 侧栏新增「存储器与容量」卡片：显示 Flash / IRAM（STC89 为 SRAM）/ XRAM 标称容量、静态变量、栈峰值、XRAM 已用与最高地址；越界时右上角胶囊显示「越界 N 次」并在说明行给出最后越界地址与有效范围（STC89 不做 XRAM 绝对地址边界检查，只显示标称容量）。
+
+### 验收
+
+- `python build.py`：`index.html` 2090.1 KB、`hardware.html` 819.2 KB；`npm run lint` 通过。
+- `node test-chip.js`：**176 通过 / 0 失败**（新增随 STC15 容量、0x06FF 有效/0x0700 越界拦截、越界日志、全局/栈估算断言）。
+- `node test-chip12.js`：**126 通过 / 0 失败**（新增 STC12 容量、0x03FF 有效/0x0400 越界、1024 B 日志断言）。
+- `node test-chip8.js`：**245 通过 / 0 失败**（新增 STC8 容量、0x1FFF 有效/0x2000 越界写读、静态 22 B 与栈 ≥10 B 估算、越界日志与 `xramOverflow` 断言）。
+- 新增 `tools/check-ext-memory-ui.js`（`npm run test:ext-memory-ui`，已接入 `npm run test:ui`）：**14 项全过**，覆盖 STC8 32 个扩展口引脚、P4=0x55/P5=0x0F/P6=0xF0/P7=0x00 的 12 高/20 低着色、卡片同步、悬停 P4.0 提示、64 KB/256 B/8 KB 容量、18 B/2 B 估算、0x2000 越界提示、STC15 隐藏排针与 P4/P5 两行、390 宽不溢出。
+- 既有浏览器验收：`check-chip8-ui.js` 99 项、`check-chip-ui.js`、`check-lesson-stc8-wdt-cmp-ui.js` 36 项、`check-i18n-ui.js` 全过。
+- `sw.js` 缓存版本 `c51lab-v86`。
+
 ## 2.3.35 — 2026-12-21（STC 三颗芯片 ADC 转换时序与虚拟 SPI Flash 协议补齐）
 
 这一版把三颗 STC 芯片之前只做“下一拍完成”的 ADC 转换时间按手册分档：STC12/STC15 按 `SPEED1:0` 等 540/360/180/90 个系统时钟，STC8 按 `ADCCFG.SPEED[3:0]` 等 32～512 个系统时钟；同时把虚拟 GD25Q80 Flash 的写使能、状态位、页回绕、芯片擦除、SR2 与唯一 ID 补齐。

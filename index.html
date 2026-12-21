@@ -2533,6 +2533,7 @@ html.ios .dev-btn-grid .ghost:hover { border-color: rgba(63, 154, 214, .45); bac
   align-items: center; gap: 8px; margin: 8px 0; font-size: var(--fs-3); color: rgba(var(--fg-rgb), var(--a-2));
 }
 .dev-range[hidden] { display: none; }
+.mem-lbl { font-style: normal; }
 .dev-range > span { white-space: nowrap; }
 .dev-range input[type="range"] {
   width: 100%; height: 16px; margin: 0; appearance: none; -webkit-appearance: none;
@@ -6097,11 +6098,18 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
             </div>
             <div class="dev-card" id="dev-extport-card" hidden>
               <div class="dev-head"><b>扩展口 P4～P7</b><span id="extport-out" class="dev-pill is-idle">SFR</span></div>
-              <div class="dev-meta"><span>P4 <b id="ext-p4">0xFF</b></span><span id="ext-p4-bits" class="dev-bits">1111 1111</span></div>
-              <div class="dev-meta"><span>P5 <b id="ext-p5">0xFF</b></span><span id="ext-p5-bits" class="dev-bits">1111 1111</span></div>
-              <div class="dev-meta"><span>P6 <b id="ext-p6">0xFF</b></span><span id="ext-p6-bits" class="dev-bits">1111 1111</span></div>
-              <div class="dev-meta"><span>P7 <b id="ext-p7">0xFF</b></span><span id="ext-p7-bits" class="dev-bits">1111 1111</span></div>
-              <div class="dev-note">这四组口只有 SFR 行为：40 脚封装没引出排针，值变了不会点亮板上任何器件</div>
+              <div class="dev-meta" id="ext-row-p4"><span>P4 <b id="ext-p4">0xFF</b></span><span id="ext-p4-bits" class="dev-bits">1111 1111</span></div>
+              <div class="dev-meta" id="ext-row-p5"><span>P5 <b id="ext-p5">0xFF</b></span><span id="ext-p5-bits" class="dev-bits">1111 1111</span></div>
+              <div class="dev-meta" id="ext-row-p6"><span>P6 <b id="ext-p6">0xFF</b></span><span id="ext-p6-bits" class="dev-bits">1111 1111</span></div>
+              <div class="dev-meta" id="ext-row-p7"><span>P7 <b id="ext-p7">0xFF</b></span><span id="ext-p7-bits" class="dev-bits">1111 1111</span></div>
+              <div class="dev-note" id="extport-note">P4～P7 与板面右侧扩展口排针同步，悬停或点击引脚可看电平</div>
+            </div>
+            <div class="dev-card" id="dev-memory-card" hidden>
+              <div class="dev-head"><b>存储器与容量</b><span id="mem-out" class="dev-pill is-idle">—</span></div>
+              <div class="dev-meta"><span>Flash <b id="mem-flash">—</b></span><span><i id="mem-iram-label" class="mem-lbl">IRAM</i> <b id="mem-iram">—</b></span><span>XRAM <b id="mem-xram">—</b></span></div>
+              <div class="dev-meta"><span>静态变量 <b id="mem-static">0 B</b></span><span>栈峰值 <b id="mem-stack">0 B</b></span></div>
+              <div class="dev-meta"><span>XRAM 已用 <b id="mem-xram-used">0 B</b></span><span>最高地址 <b id="mem-xram-high">—</b></span></div>
+              <div class="dev-note" id="mem-note">XRAM 越界访问会被拦截并提示；Flash 显示标称容量。</div>
             </div>
             <div class="dev-card" id="dev-i2c-card" hidden>
               <div class="dev-head"><b>硬件 I2C · AT24C02</b><span id="i2c-out" class="dev-pill is-idle">停</span></div>
@@ -8781,7 +8789,44 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     });
     return o;
   }
-  function newFrame(name, line) { return { vars: {}, types: {}, fn: name || '', callLine: line || 0 }; }
+  function newFrame(name, line) { return { vars: {}, types: {}, fn: name || '', callLine: line || 0, bytes: 0, sized: {} }; }
+  /* 教学用变量字节估算：按常见 8051 类型宽度（char 1、int 2、long/float 4、
+     指针按 2 字节 XDATA 指针），数组按值长度相乘；只用于容量面板，不参与寻址。 */
+  function cTypeBytes(t) {
+    if (!t) return 1;
+    if (t.ptr) return 2;
+    var b = String(t.base || '');
+    if (b === 'struct' || b === 'union') {
+      var fs = t.fields || [], sum = 0, max = 0;
+      for (var i = 0; i < fs.length; i++) {
+        var fb = cTypeBytes(fs[i].type);
+        if (fs[i].size && fs[i].size.t === 'num') fb *= Math.max(1, fs[i].size.v | 0);
+        if (fs[i].bits) fb = 1;
+        sum += fb;
+        if (fb > max) max = fb;
+      }
+      return b === 'union' ? Math.max(1, max) : Math.max(1, sum);
+    }
+    if (b === 'char' || b === 'signed char' || b === 'unsigned char' || b === 'bit' || b === 'sbit' || b === 'bool') return 1;
+    if (b === 'int' || b === 'short' || b === 'unsigned int' || b === 'unsigned short' || b === 'signed int') return 2;
+    if (b === 'long' || b === 'unsigned long' || b === 'long long' || b === 'float' || b === 'double') return 4;
+    return 1;
+  }
+  function cValueBytes(val, t) {
+    if (Array.isArray(val)) return Math.max(1, val.length) * cTypeBytes(t);
+    if (val && typeof val === 'object' && t && (t.base === 'struct' || t.base === 'union')) {
+      var fs = t.fields || [], sum = 0, max = 0;
+      for (var i = 0; i < fs.length; i++) {
+        var fv = val[fs[i].name];
+        var fb = Array.isArray(fv) ? Math.max(1, fv.length) * cTypeBytes(fs[i].type) : cTypeBytes(fs[i].type);
+        if (fs[i].bits) fb = 1;
+        sum += fb;
+        if (fb > max) max = fb;
+      }
+      return t.base === 'union' ? Math.max(1, max) : Math.max(1, sum);
+    }
+    return cTypeBytes(t);
+  }
 
   /* ---------------- 头文件 ----------------
      尖括号头不一定都在工程里；只有这些内置系统头允许缺失，其余自定义头缺失按错误处理。 */
@@ -8808,6 +8853,7 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     isa: 'mcs51',
     clockHz: 12000000,
     usPerCycle: 1,                 /* 12 分频，机器周期 1µs */
+    flashBytes: 8192, sramBytes: 512,
     ports: ['P0', 'P1', 'P2', 'P3'],
     /* 这些名字在 REGX52.H 里，源码没有 #include 也能直接用，避免"变量没有定义"的误导报错 */
     sfrNames: ['TMOD', 'TCON', 'TH0', 'TL0', 'TH1', 'TL1', 'SCON', 'SBUF',
@@ -8847,6 +8893,7 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     isa: 'mcs51',
     clockHz: 12000000,
     usPerCycle: 1 / 12,            /* 1T：12MHz 下一个时钟约 0.083µs */
+    flashBytes: 61440, iramBytes: 256, xramBytes: 1792,
     ports: ['P0', 'P1', 'P2', 'P3'],
     sfrNames: ['TMOD', 'TCON', 'TH0', 'TL0', 'TH1', 'TL1', 'SCON', 'SBUF',
                'IE', 'IP', 'PCON', 'PSW', 'ACC', 'B',
@@ -8981,6 +9028,7 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     isa: 'mcs51',
     clockHz: 12000000,
     usPerCycle: 1,                 /* 复位 12T，机器周期 1µs */
+    flashBytes: 61440, iramBytes: 256, xramBytes: 1024,
     ports: ['P0', 'P1', 'P2', 'P3'],
     sfrNames: ['TMOD', 'TCON', 'TH0', 'TL0', 'TH1', 'TL1', 'SCON', 'SBUF',
                'IE', 'IP', 'PCON', 'PSW', 'ACC', 'B',
@@ -9105,6 +9153,7 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     isa: 'mcs51',
     clockHz: 12000000,
     usPerCycle: 1 / 12,            /* 1T：12MHz 下一个时钟约 0.083µs */
+    flashBytes: 65536, iramBytes: 256, xramBytes: 8192,
     auxrReset: 0x01,               /* AUXR 复位值 0000,0001：S1ST2=1，UART1 默认选 T2 */
     package: 'LQFP64',
     preview: true,
@@ -9455,6 +9504,11 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     /* 绝对地址寻址用的 XRAM：只记写过的字节，没写过的地址读出来是 0。
        0xFE00 起的 XSFR 区不落这里，按寄存器语义处理。 */
     this.xdata = new Map();
+    /* 存储容量与越界统计：静态变量/栈按声明估算；XRAM 按实际写入地址统计并拦截越界访问 */
+    this.memory = {
+      globalBytes: 0, staticBytes: 0, stackBytes: 0, peakStack: 0,
+      xramOut: 0, xramLastBad: null, xramWarned: {}
+    };
     this.funcs = {};
     this.isr = {};                     /* 中断向量号 -> 函数节点 */
     this.frames = [];
@@ -11320,6 +11374,11 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     if (pw !== null && pw !== undefined) return pw;
     var nm = this.xsfrName(addr);
     if (nm) return this.getVar(nm, line);   /* 走寄存器语义，读 I2CRXD 才对 */
+    var xb = this.core.xramBytes;
+    if (xb != null && (addr < 0 || addr >= xb)) {
+      this.xramOutOfRange(addr);
+      return 0;
+    }
     var v = this.xdata.get(addr);
     return v === undefined ? 0 : v;
   };
@@ -11328,7 +11387,47 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
     var nm = this.xsfrName(addr);
     /* 走 setVar 才会命中 writeSfr 里的命令触发、写 1 清零等特殊行为 */
     if (nm) { this.setVar(nm, val, line); return; }
+    var xb = this.core.xramBytes;
+    if (xb != null && (addr < 0 || addr >= xb)) {
+      this.xramOutOfRange(addr);
+      return;
+    }
     this.xdata.set(addr, val & 0xFF);
+  };
+  VM.prototype.xramOutOfRange = function (addr) {
+    var m = this.memory;
+    m.xramOut++;
+    m.xramLastBad = addr;
+    if (m.xramWarned[addr]) return;
+    m.xramWarned[addr] = 1;
+    var xb = this.core.xramBytes || 0;
+    var hs = ('000' + (addr & 0xFFFF).toString(16).toUpperCase()).slice(-4);
+    var hx = ('000' + Math.max(0, xb - 1).toString(16).toUpperCase()).slice(-4);
+    this.log('XRAM 越界：地址 0x' + hs + ' 超出 ' + this.core.name + ' 的 XRAM 范围 0x0000~0x' + hx
+      + '（' + xb + ' B），访问被忽略');
+  };
+  VM.prototype.memoryInfo = function () {
+    var c = this.core, m = this.memory, xb = c.xramBytes;
+    var used = 0, high = -1;
+    if (this.xdata && this.xdata.forEach && xb != null) {
+      this.xdata.forEach(function (v, addr) {
+        if (addr >= 0 && addr < xb) { used++; if (addr > high) high = addr; }
+      });
+    }
+    return {
+      chip: c.name,
+      flashBytes: c.flashBytes != null ? c.flashBytes : null,
+      sramBytes: c.sramBytes != null ? c.sramBytes : null,
+      iramBytes: c.iramBytes != null ? c.iramBytes : null,
+      xramBytes: xb != null ? xb : null,
+      staticBytes: (m.globalBytes || 0) + (m.staticBytes || 0),
+      stackBytes: m.peakStack || 0,
+      xramUsed: used,
+      xramHighest: high,
+      xramOut: m.xramOut || 0,
+      xramLastBad: m.xramLastBad,
+      xramOverflow: (m.xramOut || 0) > 0
+    };
   };
   VM.prototype.refGet = function (ref) {
     /* 赋值表达式写完会回读一次目标用来取“存储后的值”。SPDAT 的回读不能走接收缓冲，
@@ -11441,8 +11540,10 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
       else if (d.t === 'globaldecl') {
         for (var j = 0; j < d.vars.length; j++) {
           var v = d.vars[j];
-          this.globals[v.name] = yield* this.makeValue(v);
+          var gv = yield* this.makeValue(v);
+          this.globals[v.name] = gv;
           this.gtypes[v.name] = v.type;
+          this.memory.globalBytes += cValueBytes(gv, v.type);
         }
       }
     }
@@ -11490,8 +11591,12 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
       var p = f.params[i];
       frame.vars[p.name] = p.isArr && Array.isArray(args[i]) ? args[i] : coerce(p.type, args[i]);
       frame.types[p.name] = p.type;
+      frame.sized[p.name] = 1;
+      frame.bytes += cValueBytes(frame.vars[p.name], p.type);
     }
     this.frames.push(frame);
+    this.memory.stackBytes += frame.bytes;
+    if (this.memory.stackBytes > this.memory.peakStack) this.memory.peakStack = this.memory.stackBytes;
     /* 进函数先把行号定位到函数声明那一行，并让出一拍：
        这样断点可以打在 void main() 这种函数头上，单步进入也能停在函数头。 */
     this.line = f.line || line;
@@ -11504,6 +11609,7 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
       throw e;
     } finally {
       this.frames.pop();
+      this.memory.stackBytes = Math.max(0, this.memory.stackBytes - (frame.bytes || 0));
     }
   };
 
@@ -12341,12 +12447,20 @@ var uPlot=function(){"use strict";const l="u-off",e="u-label",t="width",n="heigh
             if (!Object.prototype.hasOwnProperty.call(this.statics, skey)) {
               this.statics[skey] = yield* this.makeValue(v);
               this.stype[skey] = v.type;
+              this.memory.staticBytes += cValueBytes(this.statics[skey], v.type);
             }
             continue;
           }
           var frame = this.frames[this.frames.length - 1];
           frame.vars[v.name] = yield* this.makeValue(v);
           frame.types[v.name] = v.type;
+          if (!frame.sized[v.name]) {
+            frame.sized[v.name] = 1;
+            var lb = cValueBytes(frame.vars[v.name], v.type);
+            frame.bytes += lb;
+            this.memory.stackBytes += lb;
+            if (this.memory.stackBytes > this.memory.peakStack) this.memory.peakStack = this.memory.stackBytes;
+          }
         }
         return;
       case 'if':
@@ -27101,6 +27215,18 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     'P0~P3 排针': 'P0–P3 pins',
     '扩展口 P4～P7': 'Extension P4–P7',
     '扩展模块': 'Extension',
+    '扩展口': 'EXT',
+    'P4～P7 与板面右侧扩展口排针同步，悬停或点击引脚可看电平': 'P4–P7 stay in sync with the right-edge extension header; hover or click a pin to read its level',
+    '存储器与容量': 'Memory & Capacity',
+    'Flash': 'Flash',
+    'IRAM': 'IRAM',
+    'SRAM': 'SRAM',
+    'XRAM': 'XRAM',
+    '静态变量': 'Static vars',
+    '栈峰值': 'Peak stack',
+    'XRAM 已用': 'XRAM used',
+    '最高地址': 'Top address',
+    'XRAM 越界访问会被拦截并提示；Flash 显示标称容量。': 'Out-of-range XRAM accesses are blocked and reported; Flash shows nominal capacity.',
 
     /* 讲义页外壳（正文与例程保持中文） */
     '讲义目录': 'Lesson Index',
@@ -27936,6 +28062,40 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
   }
   var hotRegions = [];
   var nativeChipTextEl = null, nativeChipHotIndex = -1;
+  var extBoardGroup = null, extPinEls = {};
+  function extPinLevel(pn, bit) {
+    if (vm && vm.sfr && vm.sfr[pn] !== undefined) return (vm.sfr[pn] >> bit) & 1;
+    return 1;
+  }
+  function extBoardPinTip(pn, bit) {
+    var lv = extPinLevel(pn, bit);
+    return pn + '.' + bit + '：' + (lv ? '高电平 1' : '低电平 0')
+      + ' · 准双向口（复位为 1；写 0 拉低，写 1 释放）';
+  }
+  function updateExtPinColors() {
+    for (var key in extPinEls) {
+      var e = extPinEls[key];
+      if (!e) continue;
+      var lv = extPinLevel(e.port, e.bit);
+      if (e._lv === lv) continue;
+      e._lv = lv;
+      e.dot.setAttribute('fill', lv ? '#5bd6ff' : '#0e1d33');
+    }
+  }
+  function coreHasExtPorts(core) {
+    if (!core || !core.sfrNames) return false;
+    return ['P4', 'P5', 'P6', 'P7'].every(function (p) { return core.sfrNames.indexOf(p) >= 0; });
+  }
+  function updateExtBoardVisibility() {
+    if (!extBoardGroup) return;
+    var show = false;
+    try { show = !isArmProject() && coreHasExtPorts(currentChip()); } catch (e) { show = false; }
+    extBoardGroup.setAttribute('visibility', show ? 'visible' : 'hidden');
+    if (show) {
+      for (var key in extPinEls) if (extPinEls[key]) extPinEls[key]._lv = null;
+      updateExtPinColors();
+    }
+  }
   function hot(x, y, w, h, tip) { hotRegions.push([x, y, w, h, tip]); }
 
 
@@ -28361,6 +28521,33 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
       }
     });
     silk(svg, 238, 570, 'P0~P3 排针', 5.5, 'start', { fill: '#c6dcf5' });
+
+    /* ============ STC8 扩展口 P4~P7（板面右侧独立排针，仅 STC8 工程显示） ============ */
+    extBoardGroup = svgEl('g', { id: 'ext-board-group', visibility: 'hidden' }, svg);
+    box(extBoardGroup, 601, 330, 42, 156, 4, '#153a6e', '#7ba8db', .8);
+    silk(extBoardGroup, 622, 341, '扩展口', 5, 'middle', { fill: '#c6dcf5' });
+    extPinEls = {};
+    ['P4', 'P5', 'P6', 'P7'].forEach(function (pn, ci) {
+      var cx = 608.5 + ci * 9;
+      silk(extBoardGroup, cx, 351, pn, 4.4, 'middle', { fill: '#9fc4ea' });
+      for (var eb = 0; eb < 8; eb++) {
+        var cy = 360 + eb * 13;
+        var ring = circ(extBoardGroup, cx, cy, 3.1, '#c9a95c', '#6e5720', .7);
+        var dot = circ(extBoardGroup, cx, cy, 1.55, '#5bd6ff');
+        var hitC = circ(extBoardGroup, cx, cy, 5.2, 'rgba(0,0,0,0)', 'none');
+        hitC.setAttribute('pointer-events', 'all');
+        hitC.style.cursor = 'pointer';
+        extPinEls[pn + '.' + eb] = { ring: ring, dot: dot, port: pn, bit: eb, _lv: null };
+        (function (pinName, pinBit) {
+          hitC.addEventListener('mouseenter', function () { setTip(extBoardPinTip(pinName, pinBit)); });
+          hitC.addEventListener('mouseleave', function () { setTip(''); });
+          hitC.addEventListener('click', function (ev) {
+            if (ev && ev.stopPropagation) ev.stopPropagation();
+            setTip(extBoardPinTip(pinName, pinBit));
+          });
+        })(pn, eb);
+      }
+    });
 
     /* 悬停热区：透明命中矩形，鼠标移上去由取景框标出范围并显示说明 */
     hotRegions.forEach(function (rg) {
@@ -29087,13 +29274,21 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
             }
           }
         }
-        /* P4~P7：只做 SFR 行为，板上没有排针，这里把字节和位图摊开给人看 */
+        /* P4~P7：扩展口卡片 + 板面右侧扩展排针状态；仅显示当前芯片真正具备的端口 */
         var extCard = $('dev-extport-card');
         if (extCard) {
-          var extOn = !!(chipExt.sfrNames && chipExt.sfrNames.indexOf('P4') >= 0);
+          var extAll = ['P4', 'P5', 'P6', 'P7'];
+          var extPorts = extAll.filter(function (pn) {
+            return !!(chipExt.sfrNames && chipExt.sfrNames.indexOf(pn) >= 0);
+          });
+          var extOn = extPorts.length > 0;
           if (extCard.hidden !== !extOn) extCard.hidden = !extOn;
           if (extOn) {
-            ['P4', 'P5', 'P6', 'P7'].forEach(function (pn) {
+            extAll.forEach(function (pn) {
+              var has = extPorts.indexOf(pn) >= 0;
+              var row = $('ext-row-' + pn.toLowerCase());
+              if (row) row.hidden = !has;
+              if (!has) return;
               var b = vm && vm.sfr ? (vm.sfr[pn] || 0) & 0xFF : 0xFF;
               var hexEl = $('ext-' + pn.toLowerCase());
               var bitsEl = $('ext-' + pn.toLowerCase() + '-bits');
@@ -29107,6 +29302,65 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
                 bitsEl.textContent = s;
               }
             });
+            var extPill = $('extport-out');
+            if (extPill) extPill.textContent = extPorts.length + ' 组';
+            var extNote = $('extport-note');
+            if (extNote) {
+              extNote.textContent = coreHasExtPorts(chipExt)
+                ? '板面右侧「扩展口」排针与 P4～P7 实时同步；悬停或点击引脚可看电平'
+                : '当前芯片只提供 ' + extPorts.join('/') + ' 的 SFR 行为，板面扩展排针仅在 STC8 上显示';
+            }
+          }
+        }
+
+        /* 存储器与容量：容量来自核表；静态变量与栈按声明类型估算；XRAM 按实际写入统计并拦截越界 */
+        var memCard = $('dev-memory-card');
+        if (memCard) {
+          var memInfo = (!isArmProject() && vm && vm.memoryInfo) ? vm.memoryInfo() : null;
+          var memOn = !!(memInfo && (memInfo.flashBytes != null || memInfo.xramBytes != null));
+          if (memCard.hidden !== !memOn) memCard.hidden = !memOn;
+          if (memOn) {
+            var memFmt = function (n) {
+              if (n == null) return '—';
+              if (n >= 1024) return (n / 1024).toFixed(2).replace(/\.?0+$/, '') + ' KB';
+              return n + ' B';
+            };
+            var memHex4 = function (v) {
+              return v == null ? '—' : '0x' + ('000' + (v & 0xFFFF).toString(16).toUpperCase()).slice(-4);
+            };
+            var mf = $('mem-flash'), mi = $('mem-iram'), mx = $('mem-xram');
+            var mfl = $('mem-iram-label');
+            if (mfl) mfl.textContent = memInfo.iramBytes != null ? 'IRAM' : 'SRAM';
+            if (mf) mf.textContent = memFmt(memInfo.flashBytes);
+            if (mi) mi.textContent = memFmt(memInfo.iramBytes != null ? memInfo.iramBytes : memInfo.sramBytes);
+            if (mx) mx.textContent = memInfo.xramBytes != null ? memFmt(memInfo.xramBytes) : '—';
+            var ms = $('mem-static'), mk = $('mem-stack');
+            if (ms) ms.textContent = memFmt(memInfo.staticBytes);
+            if (mk) mk.textContent = memFmt(memInfo.stackBytes);
+            var mru = $('mem-xram-used'), mrh = $('mem-xram-high');
+            if (mru) mru.textContent = memInfo.xramBytes != null ? memFmt(memInfo.xramUsed) : '—';
+            if (mrh) mrh.textContent = memInfo.xramBytes != null && memInfo.xramHighest >= 0
+              ? memHex4(memInfo.xramHighest) : '—';
+            var mOut = $('mem-out');
+            if (mOut) {
+              mOut.textContent = memInfo.xramOverflow
+                ? '越界 ' + memInfo.xramOut + ' 次'
+                : (memInfo.xramBytes != null ? memFmt(memInfo.xramUsed) : '容量');
+              if (mOut.classList) mOut.classList.toggle('is-idle', !memInfo.xramOverflow && memInfo.xramUsed === 0);
+            }
+            var mNote = $('mem-note');
+            if (mNote) {
+              if (memInfo.xramOverflow) {
+                mNote.textContent = 'XRAM 越界 ' + memInfo.xramOut + ' 次，最后地址 '
+                  + memHex4(memInfo.xramLastBad) + ' 已忽略（有效范围 0x0000~'
+                  + memHex4(memInfo.xramBytes - 1) + '）';
+              } else if (memInfo.xramBytes != null) {
+                mNote.textContent = 'XRAM 有效范围 0x0000~' + memHex4(memInfo.xramBytes - 1)
+                  + '；越界访问会被拦截并记日志；Flash 显示标称容量';
+              } else {
+                mNote.textContent = 'Flash 与 SRAM 为标称容量；该芯片未做 XRAM 绝对地址越界检查';
+              }
+            }
           }
         }
 
@@ -31953,6 +32207,7 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
       hotRegions[nativeChipHotIndex][4] = '主控芯片 ' + core.name + '：40 脚，' + speed
         + '。仿真执行的就是烧进这里的程序。';
     }
+    updateExtBoardVisibility();
   }
 
   var project = { name: '工程', chipId: DEFAULT_CHIP_ID, boardId: '51lab',
@@ -39769,6 +40024,7 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
   }
   function render() {
     var i, b;
+    updateExtPinColors();
     for (i = 0; i < 8; i++) {
       var on = hw && hw.leds[i] ? 1 : 0;
       if (rLed[i] !== on) {
@@ -40290,8 +40546,10 @@ window.C51_GEOM = {"_comment":"8051 开发板板面里「重复阵列 + 容易�
     if (isArmProject()) {
       if (!armBoard.built || !armBoard.vm) armBoardEnter(ARM_CHIP_ID);
       else armBoardShow(true);
+      updateExtBoardVisibility();
     } else {
       armBoardLeave();
+      updateExtBoardVisibility();
     }
   }
 

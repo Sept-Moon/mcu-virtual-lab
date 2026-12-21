@@ -355,6 +355,18 @@
     'P0~P3 排针': 'P0–P3 pins',
     '扩展口 P4～P7': 'Extension P4–P7',
     '扩展模块': 'Extension',
+    '扩展口': 'EXT',
+    'P4～P7 与板面右侧扩展口排针同步，悬停或点击引脚可看电平': 'P4–P7 stay in sync with the right-edge extension header; hover or click a pin to read its level',
+    '存储器与容量': 'Memory & Capacity',
+    'Flash': 'Flash',
+    'IRAM': 'IRAM',
+    'SRAM': 'SRAM',
+    'XRAM': 'XRAM',
+    '静态变量': 'Static vars',
+    '栈峰值': 'Peak stack',
+    'XRAM 已用': 'XRAM used',
+    '最高地址': 'Top address',
+    'XRAM 越界访问会被拦截并提示；Flash 显示标称容量。': 'Out-of-range XRAM accesses are blocked and reported; Flash shows nominal capacity.',
 
     /* 讲义页外壳（正文与例程保持中文） */
     '讲义目录': 'Lesson Index',

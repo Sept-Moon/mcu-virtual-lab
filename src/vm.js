@@ -1258,7 +1258,44 @@
     });
     return o;
   }
-  function newFrame(name, line) { return { vars: {}, types: {}, fn: name || '', callLine: line || 0 }; }
+  function newFrame(name, line) { return { vars: {}, types: {}, fn: name || '', callLine: line || 0, bytes: 0, sized: {} }; }
+  /* 教学用变量字节估算：按常见 8051 类型宽度（char 1、int 2、long/float 4、
+     指针按 2 字节 XDATA 指针），数组按值长度相乘；只用于容量面板，不参与寻址。 */
+  function cTypeBytes(t) {
+    if (!t) return 1;
+    if (t.ptr) return 2;
+    var b = String(t.base || '');
+    if (b === 'struct' || b === 'union') {
+      var fs = t.fields || [], sum = 0, max = 0;
+      for (var i = 0; i < fs.length; i++) {
+        var fb = cTypeBytes(fs[i].type);
+        if (fs[i].size && fs[i].size.t === 'num') fb *= Math.max(1, fs[i].size.v | 0);
+        if (fs[i].bits) fb = 1;
+        sum += fb;
+        if (fb > max) max = fb;
+      }
+      return b === 'union' ? Math.max(1, max) : Math.max(1, sum);
+    }
+    if (b === 'char' || b === 'signed char' || b === 'unsigned char' || b === 'bit' || b === 'sbit' || b === 'bool') return 1;
+    if (b === 'int' || b === 'short' || b === 'unsigned int' || b === 'unsigned short' || b === 'signed int') return 2;
+    if (b === 'long' || b === 'unsigned long' || b === 'long long' || b === 'float' || b === 'double') return 4;
+    return 1;
+  }
+  function cValueBytes(val, t) {
+    if (Array.isArray(val)) return Math.max(1, val.length) * cTypeBytes(t);
+    if (val && typeof val === 'object' && t && (t.base === 'struct' || t.base === 'union')) {
+      var fs = t.fields || [], sum = 0, max = 0;
+      for (var i = 0; i < fs.length; i++) {
+        var fv = val[fs[i].name];
+        var fb = Array.isArray(fv) ? Math.max(1, fv.length) * cTypeBytes(fs[i].type) : cTypeBytes(fs[i].type);
+        if (fs[i].bits) fb = 1;
+        sum += fb;
+        if (fb > max) max = fb;
+      }
+      return t.base === 'union' ? Math.max(1, max) : Math.max(1, sum);
+    }
+    return cTypeBytes(t);
+  }
 
   /* ---------------- 头文件 ----------------
      尖括号头不一定都在工程里；只有这些内置系统头允许缺失，其余自定义头缺失按错误处理。 */
@@ -1285,6 +1322,7 @@
     isa: 'mcs51',
     clockHz: 12000000,
     usPerCycle: 1,                 /* 12 分频，机器周期 1µs */
+    flashBytes: 8192, sramBytes: 512,
     ports: ['P0', 'P1', 'P2', 'P3'],
     /* 这些名字在 REGX52.H 里，源码没有 #include 也能直接用，避免"变量没有定义"的误导报错 */
     sfrNames: ['TMOD', 'TCON', 'TH0', 'TL0', 'TH1', 'TL1', 'SCON', 'SBUF',
@@ -1324,6 +1362,7 @@
     isa: 'mcs51',
     clockHz: 12000000,
     usPerCycle: 1 / 12,            /* 1T：12MHz 下一个时钟约 0.083µs */
+    flashBytes: 61440, iramBytes: 256, xramBytes: 1792,
     ports: ['P0', 'P1', 'P2', 'P3'],
     sfrNames: ['TMOD', 'TCON', 'TH0', 'TL0', 'TH1', 'TL1', 'SCON', 'SBUF',
                'IE', 'IP', 'PCON', 'PSW', 'ACC', 'B',
@@ -1458,6 +1497,7 @@
     isa: 'mcs51',
     clockHz: 12000000,
     usPerCycle: 1,                 /* 复位 12T，机器周期 1µs */
+    flashBytes: 61440, iramBytes: 256, xramBytes: 1024,
     ports: ['P0', 'P1', 'P2', 'P3'],
     sfrNames: ['TMOD', 'TCON', 'TH0', 'TL0', 'TH1', 'TL1', 'SCON', 'SBUF',
                'IE', 'IP', 'PCON', 'PSW', 'ACC', 'B',
@@ -1582,6 +1622,7 @@
     isa: 'mcs51',
     clockHz: 12000000,
     usPerCycle: 1 / 12,            /* 1T：12MHz 下一个时钟约 0.083µs */
+    flashBytes: 65536, iramBytes: 256, xramBytes: 8192,
     auxrReset: 0x01,               /* AUXR 复位值 0000,0001：S1ST2=1，UART1 默认选 T2 */
     package: 'LQFP64',
     preview: true,
@@ -1932,6 +1973,11 @@
     /* 绝对地址寻址用的 XRAM：只记写过的字节，没写过的地址读出来是 0。
        0xFE00 起的 XSFR 区不落这里，按寄存器语义处理。 */
     this.xdata = new Map();
+    /* 存储容量与越界统计：静态变量/栈按声明估算；XRAM 按实际写入地址统计并拦截越界访问 */
+    this.memory = {
+      globalBytes: 0, staticBytes: 0, stackBytes: 0, peakStack: 0,
+      xramOut: 0, xramLastBad: null, xramWarned: {}
+    };
     this.funcs = {};
     this.isr = {};                     /* 中断向量号 -> 函数节点 */
     this.frames = [];
@@ -3797,6 +3843,11 @@
     if (pw !== null && pw !== undefined) return pw;
     var nm = this.xsfrName(addr);
     if (nm) return this.getVar(nm, line);   /* 走寄存器语义，读 I2CRXD 才对 */
+    var xb = this.core.xramBytes;
+    if (xb != null && (addr < 0 || addr >= xb)) {
+      this.xramOutOfRange(addr);
+      return 0;
+    }
     var v = this.xdata.get(addr);
     return v === undefined ? 0 : v;
   };
@@ -3805,7 +3856,47 @@
     var nm = this.xsfrName(addr);
     /* 走 setVar 才会命中 writeSfr 里的命令触发、写 1 清零等特殊行为 */
     if (nm) { this.setVar(nm, val, line); return; }
+    var xb = this.core.xramBytes;
+    if (xb != null && (addr < 0 || addr >= xb)) {
+      this.xramOutOfRange(addr);
+      return;
+    }
     this.xdata.set(addr, val & 0xFF);
+  };
+  VM.prototype.xramOutOfRange = function (addr) {
+    var m = this.memory;
+    m.xramOut++;
+    m.xramLastBad = addr;
+    if (m.xramWarned[addr]) return;
+    m.xramWarned[addr] = 1;
+    var xb = this.core.xramBytes || 0;
+    var hs = ('000' + (addr & 0xFFFF).toString(16).toUpperCase()).slice(-4);
+    var hx = ('000' + Math.max(0, xb - 1).toString(16).toUpperCase()).slice(-4);
+    this.log('XRAM 越界：地址 0x' + hs + ' 超出 ' + this.core.name + ' 的 XRAM 范围 0x0000~0x' + hx
+      + '（' + xb + ' B），访问被忽略');
+  };
+  VM.prototype.memoryInfo = function () {
+    var c = this.core, m = this.memory, xb = c.xramBytes;
+    var used = 0, high = -1;
+    if (this.xdata && this.xdata.forEach && xb != null) {
+      this.xdata.forEach(function (v, addr) {
+        if (addr >= 0 && addr < xb) { used++; if (addr > high) high = addr; }
+      });
+    }
+    return {
+      chip: c.name,
+      flashBytes: c.flashBytes != null ? c.flashBytes : null,
+      sramBytes: c.sramBytes != null ? c.sramBytes : null,
+      iramBytes: c.iramBytes != null ? c.iramBytes : null,
+      xramBytes: xb != null ? xb : null,
+      staticBytes: (m.globalBytes || 0) + (m.staticBytes || 0),
+      stackBytes: m.peakStack || 0,
+      xramUsed: used,
+      xramHighest: high,
+      xramOut: m.xramOut || 0,
+      xramLastBad: m.xramLastBad,
+      xramOverflow: (m.xramOut || 0) > 0
+    };
   };
   VM.prototype.refGet = function (ref) {
     /* 赋值表达式写完会回读一次目标用来取“存储后的值”。SPDAT 的回读不能走接收缓冲，
@@ -3918,8 +4009,10 @@
       else if (d.t === 'globaldecl') {
         for (var j = 0; j < d.vars.length; j++) {
           var v = d.vars[j];
-          this.globals[v.name] = yield* this.makeValue(v);
+          var gv = yield* this.makeValue(v);
+          this.globals[v.name] = gv;
           this.gtypes[v.name] = v.type;
+          this.memory.globalBytes += cValueBytes(gv, v.type);
         }
       }
     }
@@ -3967,8 +4060,12 @@
       var p = f.params[i];
       frame.vars[p.name] = p.isArr && Array.isArray(args[i]) ? args[i] : coerce(p.type, args[i]);
       frame.types[p.name] = p.type;
+      frame.sized[p.name] = 1;
+      frame.bytes += cValueBytes(frame.vars[p.name], p.type);
     }
     this.frames.push(frame);
+    this.memory.stackBytes += frame.bytes;
+    if (this.memory.stackBytes > this.memory.peakStack) this.memory.peakStack = this.memory.stackBytes;
     /* 进函数先把行号定位到函数声明那一行，并让出一拍：
        这样断点可以打在 void main() 这种函数头上，单步进入也能停在函数头。 */
     this.line = f.line || line;
@@ -3981,6 +4078,7 @@
       throw e;
     } finally {
       this.frames.pop();
+      this.memory.stackBytes = Math.max(0, this.memory.stackBytes - (frame.bytes || 0));
     }
   };
 
@@ -4818,12 +4916,20 @@
             if (!Object.prototype.hasOwnProperty.call(this.statics, skey)) {
               this.statics[skey] = yield* this.makeValue(v);
               this.stype[skey] = v.type;
+              this.memory.staticBytes += cValueBytes(this.statics[skey], v.type);
             }
             continue;
           }
           var frame = this.frames[this.frames.length - 1];
           frame.vars[v.name] = yield* this.makeValue(v);
           frame.types[v.name] = v.type;
+          if (!frame.sized[v.name]) {
+            frame.sized[v.name] = 1;
+            var lb = cValueBytes(frame.vars[v.name], v.type);
+            frame.bytes += lb;
+            this.memory.stackBytes += lb;
+            if (this.memory.stackBytes > this.memory.peakStack) this.memory.peakStack = this.memory.stackBytes;
+          }
         }
         return;
       case 'if':
