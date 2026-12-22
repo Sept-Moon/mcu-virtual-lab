@@ -1136,6 +1136,9 @@
     adc: new Array(16).fill(0), spiMode: 'flash',
     pcaSignal: { channel: 0, hz: 100, on: false },
     t2Pulse: { hz: 1000, on: false } };   /* 片内 ADC 最多 16 路；SPI 从机默认 Flash */
+  /* USB 协议分析仪视图状态：暂停时冻结快照，点击行固定查看某条事务 */
+  var usbTracePaused = false, usbTraceSnapshot = [], usbTraceSnapshotKey = '', usbTraceRenderedKey = '',
+    usbTracePicked = 0, usbTraceUserPicked = false, usbTraceSession = 0;
   try {
     if (localStorage.getItem('c51lab.spimode') === 'loop') devState.spiMode = 'loop';
   } catch (e) { /* 隐私模式忽略 */ }
@@ -1370,6 +1373,158 @@
       ? '虚线：周期 1/3 与 2/3 的分界（相位差 120°）；白线：当前计数位置'
       : '白线：当前计数位置')
       + ((inf && inf.fault) ? '；故障高阻中，波形只作参考' : '');
+  }
+  function usbTraceHex(bytes) {
+    var out = [];
+    for (var i = 0; i < bytes.length; i++) out.push(('0' + (bytes[i] & 0xFF).toString(16).toUpperCase()).slice(-2));
+    return out.join(' ');
+  }
+  function usbTraceAscii(bytes) {
+    var out = '';
+    for (var i = 0; i < bytes.length; i++) {
+      var b = bytes[i] & 0xFF;
+      out += (b >= 32 && b < 127) ? String.fromCharCode(b) : '.';
+    }
+    return out;
+  }
+  function usbTraceKindLabel(rec) {
+    if (rec.kind === 'SETUP') return 'SETUP';
+    if (rec.kind === 'IN') return 'IN';
+    if (rec.kind === 'OUT') return 'OUT';
+    if (rec.kind === 'STATUS') return 'STATUS';
+    if (rec.kind === 'BUS') return 'BUS';
+    return rec.kind || rec.dir || 'EVT';
+  }
+  function usbTraceSummaryText(rec) {
+    if (rec.kind === 'BUS') return '接入主机 · 总线复位';
+    if (rec.kind === 'SETUP') return rec.name || 'EP0 标准请求';
+    if (rec.kind === 'STATUS') {
+      return (rec.name || '状态阶段') + (rec.note ? ' · ' + rec.note : '');
+    }
+    if (rec.kind === 'IN' || rec.kind === 'OUT') {
+      return 'EP' + rec.ep + ' · ' + rec.len + ' B' + (rec.len ? ' · "' + usbTraceAscii(rec.data) + '"' : '');
+    }
+    return rec.note || rec.name || '';
+  }
+  function usbTraceDetailText(rec) {
+    var lines = [];
+    lines.push('#' + rec.seq + ' · ' + usbTraceKindLabel(rec) + ' · ' + rec.t + ' ms');
+    if (rec.kind === 'BUS') {
+      lines.push((rec.name || '接入主机') + (rec.note ? ' · ' + rec.note : ''));
+      return lines.join('\n');
+    }
+    if (rec.name) lines.push('事务：' + rec.name + (rec.ep ? ' · EP' + rec.ep : ' · EP0'));
+    if (rec.setup && rec.setup.length >= 8) {
+      var s = rec.setup;
+      var u16 = function (lo, hi) { return ('0000' + (((hi & 0xFF) << 8) | (lo & 0xFF)).toString(16).toUpperCase()).slice(-4); };
+      lines.push('bmRequestType=0x' + ('0' + (s[0] & 0xFF).toString(16).toUpperCase()).slice(-2)
+        + ' bRequest=0x' + ('0' + (s[1] & 0xFF).toString(16).toUpperCase()).slice(-2)
+        + ' wValue=0x' + u16(s[2], s[3])
+        + ' wIndex=0x' + u16(s[4], s[5])
+        + ' wLength=0x' + u16(s[6], s[7]));
+      lines.push('SETUP 数据：' + usbTraceHex(s));
+    } else if (rec.kind === 'IN' || rec.kind === 'OUT') {
+      lines.push('EP' + rec.ep + ' ' + rec.dir + ' · ' + (rec.pid || 'DATA?') + ' · ' + rec.len + ' B · ' + rec.status);
+    } else if (rec.kind === 'STATUS') {
+      lines.push('EP0 ' + rec.dir + ' · ' + (rec.pid || '') + ' · ' + rec.len + ' B · ' + rec.status);
+    }
+    if (rec.note) lines.push(rec.note);
+    if (rec.data && rec.data.length) {
+      lines.push('数据：' + usbTraceHex(rec.data));
+      if (rec.kind !== 'SETUP') lines.push('ASCII：' + usbTraceAscii(rec.data));
+    } else if (rec.kind === 'STATUS') {
+      lines.push('数据：无（状态阶段）');
+    }
+    return lines.join('\n');
+  }
+  function renderUsbTrace(usb) {
+    var listEl = $('usb-trace-list'), detailEl = $('usb-trace-detail'),
+      countEl = $('usb-trace-count'), pauseBtn = $('usb-trace-pause');
+    if (!listEl) return;
+    var live = (usb && usb.trace) ? usb.trace : [];
+    var sess = usb ? (usb.traceSession || 0) : 0;
+    if (sess !== usbTraceSession) {
+      usbTraceSession = sess;
+      usbTracePaused = false;
+      usbTraceSnapshot = [];
+      usbTraceSnapshotKey = '';
+      usbTraceRenderedKey = '';
+      usbTracePicked = 0;
+      usbTraceUserPicked = false;
+    }
+    if (!usbTracePaused) {
+      var liveKey = sess + ':' + (usb ? (usb.traceSeq || 0) : 0) + ':' + live.length;
+      if (liveKey !== usbTraceSnapshotKey) {
+        usbTraceSnapshot = live;
+        usbTraceSnapshotKey = liveKey;
+      }
+    }
+    var snap = usbTraceSnapshot || [];
+    var i, found = false;
+    for (i = 0; i < snap.length; i++) if (snap[i].seq === usbTracePicked) { found = true; break; }
+    if (!found) { usbTracePicked = 0; usbTraceUserPicked = false; }
+    if (!usbTraceUserPicked || !usbTracePicked) usbTracePicked = snap.length ? snap[snap.length - 1].seq : 0;
+    if (pauseBtn) {
+      pauseBtn.textContent = usbTracePaused ? '继续' : '暂停';
+      pauseBtn.setAttribute('aria-pressed', usbTracePaused ? 'true' : 'false');
+    }
+    if (countEl) countEl.textContent = snap.length + ' 条事务' + (usbTracePaused ? ' · 已暂停' : '');
+    var renderKey = sess + ':' + usbTraceSnapshotKey + ':' + snap.length + ':' + usbTracePicked + ':' + (usbTracePaused ? 1 : 0);
+    if (renderKey === usbTraceRenderedKey) return;
+    usbTraceRenderedKey = renderKey;
+    listEl.textContent = '';
+    var selected = null;
+    if (!snap.length) {
+      var empty = document.createElement('div');
+      empty.className = 'usb-trace-empty';
+      empty.textContent = '等待 USB 事务…';
+      listEl.appendChild(empty);
+    } else {
+      for (i = 0; i < snap.length; i++) {
+        var rec = snap[i];
+        var row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'usb-tr';
+        row.setAttribute('role', 'option');
+        row.setAttribute('data-seq', String(rec.seq));
+        row.setAttribute('aria-selected', rec.seq === usbTracePicked ? 'true' : 'false');
+        row.title = usbTraceDetailText(rec);
+        var tEl = document.createElement('span');
+        tEl.className = 'usb-tr-t';
+        tEl.textContent = rec.t + 'ms';
+        row.appendChild(tEl);
+        var kindLbl = usbTraceKindLabel(rec);
+        var dEl = document.createElement('span');
+        dEl.className = 'usb-tr-dir is-' + kindLbl.toLowerCase();
+        dEl.textContent = kindLbl;
+        row.appendChild(dEl);
+        var mEl = document.createElement('span');
+        mEl.className = 'usb-tr-main';
+        mEl.textContent = usbTraceSummaryText(rec);
+        row.appendChild(mEl);
+        if ((rec.kind === 'IN' || rec.kind === 'OUT') && rec.pid) {
+          var pEl = document.createElement('span');
+          pEl.className = 'usb-tr-pid';
+          pEl.textContent = rec.pid;
+          row.appendChild(pEl);
+        }
+        var sEl = document.createElement('span');
+        sEl.className = 'usb-tr-status is-' + String(rec.status || '').toLowerCase();
+        sEl.textContent = rec.status || 'ACK';
+        row.appendChild(sEl);
+        if (rec.seq === usbTracePicked) selected = rec;
+        listEl.appendChild(row);
+      }
+    }
+    if (detailEl) {
+      if (selected) {
+        detailEl.hidden = false;
+        detailEl.textContent = usbTraceDetailText(selected);
+      } else {
+        detailEl.hidden = true;
+        detailEl.textContent = '';
+      }
+    }
   }
   function renderDevices() {
     function fmtHz(hz) {
@@ -1746,6 +1901,7 @@
               }
               note += ' · 读 ' + usb.reads + ' 次 · 写 ' + usb.writes + ' 次 · SIE 复位 ' + usb.resets + ' 次';
               setTxt('usb-note', note);
+              renderUsbTrace(usb);
             } else {
               ['usb-con', 'usb-faddr', 'usb-adr', 'usb-dat', 'usb-power', 'usb-intr', 'usb-inmaxp', 'usb-index',
                 'usb-ep0', 'usb-ep1-out', 'usb-ep1-in', 'usb-enum', 'usb-host-count', 'usb-eps'].forEach(function (uid) { setTxt(uid, '—'); });
@@ -1753,6 +1909,7 @@
               setTxt('usb-pending', '挂起中断 —');
               setTxt('usb-log', 'EP 日志：等待运行');
               setTxt('usb-note', 'ENUSB=0 · USBCON.ENUSB+PUEN 接入，USBADR/USBDAT 间址访问 SIE');
+              renderUsbTrace(null);
             }
           }
         }
@@ -2609,6 +2766,41 @@
     if (usbHostTx && usbHostTx.addEventListener) {
       usbHostTx.addEventListener('keydown', function (e) {
         if (e.key === 'Enter') { e.preventDefault(); sendUsbHost(); }
+      });
+    }
+    /* 协议分析仪交互：暂停冻结当前快照、清空事务、点击一行查看解码详情 */
+    var usbTracePauseBtn = $('usb-trace-pause');
+    if (usbTracePauseBtn && usbTracePauseBtn.addEventListener) {
+      usbTracePauseBtn.addEventListener('click', function () {
+        usbTracePaused = !usbTracePaused;
+        usbTraceRenderedKey = '';
+        renderDevices();
+      });
+    }
+    var usbTraceClearBtn = $('usb-trace-clear');
+    if (usbTraceClearBtn && usbTraceClearBtn.addEventListener) {
+      usbTraceClearBtn.addEventListener('click', function () {
+        usbTracePaused = false;
+        usbTracePicked = 0;
+        usbTraceUserPicked = false;
+        usbTraceSnapshot = [];
+        usbTraceSnapshotKey = '';
+        usbTraceRenderedKey = '';
+        if (vm && vm.usbClearTrace) vm.usbClearTrace();
+        renderDevices();
+      });
+    }
+    var usbTraceList = $('usb-trace-list');
+    if (usbTraceList && usbTraceList.addEventListener) {
+      usbTraceList.addEventListener('click', function (e) {
+        var row = e.target && e.target.closest ? e.target.closest('.usb-tr') : null;
+        if (!row) return;
+        var seq = parseInt(row.getAttribute('data-seq'), 10) || 0;
+        if (!seq) return;
+        usbTracePicked = seq;
+        usbTraceUserPicked = true;
+        usbTraceRenderedKey = '';
+        renderDevices();
       });
     }
     var tEl = $('ds-temp'), tOut = $('ds-temp-v'), tB = $('ds-temp-b');
@@ -4326,6 +4518,242 @@
     ]);
   }
 
+  function lessonSerial3() { return String(vm && vm.serial3 || ''); }
+
+  /* 在主机收发日志里找某个端点上是否出现过指定前缀的 OUT / IN 包 */
+  function lessonUsbEchoLog(ui, ep, payload) {
+    var logs = (ui && ui.hostLog) || [];
+    var out = false, back = false;
+    for (var i = 0; i < logs.length; i++) {
+      var lg = logs[i];
+      if (!lg || lg.ep !== ep || !lg.data || lg.data.length < payload.length) continue;
+      var match = true;
+      for (var j = 0; j < payload.length; j++) {
+        if ((lg.data[j] & 0xFF) !== (payload[j] & 0xFF)) { match = false; break; }
+      }
+      if (!match) continue;
+      if (lg.dir === 'OUT') out = true;
+      if (lg.dir === 'IN') back = true;
+    }
+    return { out: out, back: back };
+  }
+
+  /* 第 34 讲：STC8H 高级 PWM（PWMA/PWMB）+ MDU16 硬件除法 + UART3 输出 */
+  function checkStc8hPwmMdu(ls) {
+    if (!vm || !vm.pwmAdvInfo || !vm.mdu16Info) {
+      lessonFail('程序还没跑起来：先确认编译通过、状态显示「运行中」。');
+      return;
+    }
+    var p = vm.pwmAdvInfo();
+    if (!p || !p.a || !p.a.enabled || !p.b || !p.b.enabled) {
+      lessonFail('高级 PWM 没有启动：PWMA_CR1 / PWMB_CR1 的 bit0(CEN) 要写 1，且 OEN.bit7(MOE)=1。');
+      return;
+    }
+    if (Math.abs(p.a.freq - 1000) > 5 || Math.abs(p.b.freq - 500) > 5) {
+      lessonFail('高级 PWM 频率不对：PWMA ' + Math.round(p.a.freq) + ' Hz、PWMB ' + Math.round(p.b.freq)
+        + ' Hz，应为 1000 Hz / 500 Hz；检查 ARR=23999/47999 与 PSCR=0。');
+      return;
+    }
+    var wantA = [0.25, 0.50, 0.75, 0.125], i;
+    for (i = 0; i < wantA.length; i++) {
+      var ca = p.a.ch && p.a.ch[i];
+      if (!ca || !ca.enabled || Math.abs(ca.duty - wantA[i]) > 0.01) {
+        lessonFail('PWMA 第 ' + (i + 1) + ' 路占空比不对：实际 '
+          + (ca ? (ca.duty * 100).toFixed(1) + '%' : '未使能') + '，应为 ' + (wantA[i] * 100) + '%；检查 CCR' + (i + 1) + ' 与 ARR=23999。');
+        return;
+      }
+      if (i < 2 && !ca.oeN) {
+        lessonFail('PWMA 第 ' + (i + 1) + ' 路缺少互补 N 输出：CCER' + (i < 2 ? '1' : '2')
+          + ' 要同时打开 P 与 N，ENO 对应位也要置 1。');
+        return;
+      }
+    }
+    var wantB = [0.25, 0.50, 0.75];
+    for (i = 0; i < wantB.length; i++) {
+      var cb = p.b.ch && p.b.ch[i];
+      if (!cb || !cb.enabled || Math.abs(cb.duty - wantB[i]) > 0.01 || cb.pin !== 'P2.' + i) {
+        lessonFail('PWMB 第 ' + (i + 5) + ' 路不对：实际 '
+          + (cb ? (cb.duty * 100).toFixed(1) + '% @ ' + cb.pin : '未使能')
+          + '，应为 ' + (wantB[i] * 100) + '% @ P2.' + i + '。');
+        return;
+      }
+    }
+    var m = vm.mdu16Info();
+    if (!m || !m.last || m.last.q !== 300 || m.last.r !== 100) {
+      lessonFail('MDU16 没算出 100000÷333=300 余 100：当前结果 '
+        + (m && m.last ? JSON.stringify(m.last) : '无')
+        + '；检查 MD3~MD0、MD5/MD4、ARCON=0xC0 与 OPCON=0x01。');
+      return;
+    }
+    var out = lessonSerial3();
+    if (out.indexOf('STC8H OK') < 0) {
+      lessonFail('串口3 没打印 STC8H OK：当前 UART3 输出 ' + JSON.stringify(out)
+        + '；检查 T2 重装 0xFD8F、AUXR=0x14、S3CON=0x10 与 S3BUF 发送流程。');
+      return;
+    }
+    lessonPass('判定通过：PWMA 1 kHz 四路占空比 25% / 50% / 75% / 12.5%（前两路带互补 N 输出），'
+      + 'PWMB 500 Hz 从 P2.0~P2.2 输出 25% / 50% / 75%；MDU16 算 100000÷333 得商 300 余 100；'
+      + 'UART3 以 9600 bps 打印 STC8H OK。');
+  }
+
+  /* 第 35 讲：STC8H 比较器 B 版 + T3 时钟输出 + USB 接入与设地址 */
+  function checkStc8hCmpClockUsb(ls) {
+    if (!vm || !vm.cmpInfo || !vm.clockOutInfo || !vm.usbInfo) {
+      lessonFail('程序还没跑起来：先确认编译通过、状态显示「运行中」。');
+      return;
+    }
+    var c = vm.cmpInfo();
+    if (!c.enabled) {
+      lessonFail('比较器没有使能：CMPCR1 的 bit7(CMPEN) 要写 1；本讲还要写 bit1(CMPOE) 把结果送到引脚。');
+      return;
+    }
+    if (c.plusSrc !== 'P3.7' || c.minusSrc !== 'REF' || Math.abs(c.minusMv - 1190) > 1) {
+      lessonFail('比较器输入源不对：当前 CMP+ = ' + c.plusSrc + '、CMP- = ' + c.minusSrc
+        + '（' + Math.round(c.minusMv) + ' mV）；CMPEXCFG=0x04 才是 P3.7 对内部 1.19 V、0 mV 迟滞。');
+      return;
+    }
+    if (!c.output || c.outPin !== 'P3.4' || c.result !== 1) {
+      lessonFail('比较器结果不对：当前 CMPRES=' + c.result + '、输出脚=' + (c.output ? c.outPin : '未开')
+        + '；P3.7 为高时 5.00 V > 1.19 V，应 CMPRES=1 且 CMPO 从 P3.4 输出高电平。');
+      return;
+    }
+    var ck = vm.clockOutInfo('T3');
+    if (!ck || !ck.on || ck.pin !== 'P0.5' || Math.abs(ck.hz - 62500) > 500) {
+      lessonFail('T3 时钟输出不对：当前 ' + (ck && ck.on ? Math.round(ck.hz) + ' Hz @ ' + ck.pin : '未输出')
+        + '；T3H/T3L=0xFFF0、T4T3M=0x09（T3R+T3CLKO）时应为 62.5 kHz @ P0.5。');
+      return;
+    }
+    var u = vm.usbInfo();
+    if (!u.enabled || !u.attached) {
+      lessonFail('USB 没有接入主机：USBCON 要写 0x90（ENUSB=1、PUEN=1），USBCLK=0x20。');
+      return;
+    }
+    if (u.faddr !== 0x15) {
+      lessonFail('USB 设备地址是 0x' + lessonHex(u.faddr, 2) + '，不是 0x15：USBADR=0x00 后写 USBDAT=0x95（UPDATE=1，低 7 位 0x15）。');
+      return;
+    }
+    lessonPass('判定通过：比较器 B 版用 P3.7 对内部 1.19 V，5.00 V > 1.19 V → CMPRES=1 且 CMPO 从 P3.4 输出高；'
+      + 'T3 从 P0.5 输出 62.5 kHz；USB 已接入主机并把设备地址设为 0x15。'
+      + '本讲没有写 EP0 枚举中断，主机停在 GET_DESCRIPTOR(Device) 等待响应是正常的。');
+  }
+
+  /* 第 36 讲：STC8H USB 从机 EP0 枚举 + EP1 回显 */
+  function checkStc8hUsbEcho(ls) {
+    if (!vm || !vm.usbInfo || !vm.usbHostSend) {
+      lessonFail('程序还没跑起来：先确认编译通过、状态显示「运行中」。');
+      return;
+    }
+    var payload = [0x48, 0x49, 0x21];   /* "HI!" */
+    lessonWaitFor(ls, function () {
+      var u = vm && vm.usbInfo && vm.usbInfo();
+      return !!(u && u.attached && (u.enumReady || u.failReason));
+    }, function () {
+      var u = vm.usbInfo();
+      if (!u.attached) {
+        lessonFail('USB 还没有接入主机：USBCON 要写 0x90 且 USBCLK=0x20。');
+        return;
+      }
+      if (!u.enumReady || !u.epConfigured) {
+        lessonFail('主机枚举还没完成：当前状态 ' + u.enumState + (u.enumReq ? ' / ' + u.enumReq : '')
+          + (u.failReason ? '，失败原因：' + u.failReason : '')
+          + '；检查 EP0 中断 24 是否正确响应 4 个标准请求。');
+        return;
+      }
+      if (u.vendorId !== 0x1209 || u.productId !== 0x0001) {
+        lessonFail('枚举到的 VID/PID 是 0x' + lessonHex(u.vendorId) + '/0x' + lessonHex(u.productId)
+          + '，与设备描述符里的 0x1209/0x0001 不符。');
+        return;
+      }
+      if (u.configTotal !== 32 || u.configuredCount < 1) {
+        lessonFail('配置描述符长度 ' + u.configTotal + ' B、已配置端点数 ' + u.configuredCount
+          + '：应为 32 B 且 EP1 配置完成（SET_CONFIGURATION 里 INMAXP/OUTMAXP 都写 8）。');
+        return;
+      }
+      var r = vm.usbHostSend(payload, 1);
+      if (!r.ok) {
+        lessonFail('主机向 EP1 发送失败：' + r.reason);
+        return;
+      }
+      lessonWaitFor(ls, function () {
+        var hit = lessonUsbEchoLog(vm.usbInfo(), 1, payload);
+        return hit.out && hit.back;
+      }, function () {
+        var hit = lessonUsbEchoLog(vm.usbInfo(), 1, payload);
+        if (!hit.out || !hit.back) {
+          lessonFail('没等到 EP1 回显：主机日志需要同时出现 EP1 OUT 和相同内容的 EP1 IN；'
+            + '检查 interrupt 24 的 EP1OUTIF 分支是否读 FIFO1、写回 FIFO1 并置 INCSR1.INIPRDY。');
+          return;
+        }
+        lessonPass('判定通过：EP0 按 GET_DESCRIPTOR(Device) → SET_ADDRESS(0x15) → GET_DESCRIPTOR(Config) → SET_CONFIGURATION(1) 完成枚举'
+          + '（VID 0x1209 / PID 0x0001，配置描述符 32 B，EP1 IN/OUT 各 8 B）；向 EP1 OUT 发 HI! 后固件原样回显到 EP1 IN。');
+      }, 1500);
+    }, 2500);
+  }
+
+  /* 第 37 讲：STC8H USB 多端点 EP1~EP3 回显 */
+  function checkStc8hUsbMulti(ls) {
+    if (!vm || !vm.usbInfo || !vm.usbHostSend) {
+      lessonFail('程序还没跑起来：先确认编译通过、状态显示「运行中」。');
+      return;
+    }
+    var p2 = [0x45, 0x50, 0x32], p3 = [0x45, 0x50, 0x33];   /* "EP2" / "EP3" */
+    lessonWaitFor(ls, function () {
+      var u = vm && vm.usbInfo && vm.usbInfo();
+      return !!(u && u.attached && (u.enumReady || u.failReason));
+    }, function () {
+      var u = vm.usbInfo();
+      if (!u.enumReady || !u.epConfigured) {
+        lessonFail('主机枚举还没完成：当前状态 ' + u.enumState + (u.enumReq ? ' / ' + u.enumReq : '')
+          + (u.failReason ? '，失败原因：' + u.failReason : ''));
+        return;
+      }
+      if (u.configTotal !== 60 || u.configuredCount !== 3) {
+        lessonFail('配置描述符 ' + u.configTotal + ' B、就绪端点 ' + u.configuredCount
+          + ' 个，应为 60 B / 3 个；检查 EP1~EP3 是否都在 SET_CONFIGURATION 里写 INMAXP=8、OUTMAXP=8。');
+        return;
+      }
+      for (var n = 1; n <= 3; n++) {
+        var e = u.endpoints && u.endpoints[n - 1];
+        if (!e || !e.inConfigured || !e.outConfigured) {
+          lessonFail('EP' + n + ' 没有同时配置 IN 与 OUT：检查配置描述符端点声明和 SET_CONFIGURATION 循环。');
+          return;
+        }
+      }
+      var r2 = vm.usbHostSend(p2, 2);
+      if (!r2.ok) {
+        lessonFail('主机向 EP2 发送失败：' + r2.reason);
+        return;
+      }
+      lessonWaitFor(ls, function () {
+        var hit2 = lessonUsbEchoLog(vm.usbInfo(), 2, p2);
+        return hit2.out && hit2.back;
+      }, function () {
+        var hit2 = lessonUsbEchoLog(vm.usbInfo(), 2, p2);
+        if (!hit2.out || !hit2.back) {
+          lessonFail('EP2 没回显：日志里要有 EP2 OUT 与相同内容的 EP2 IN；检查 interrupt 24 是否按 introut 位逐端点处理 FIFO(n)。');
+          return;
+        }
+        var r3 = vm.usbHostSend(p3, 3);
+        if (!r3.ok) {
+          lessonFail('主机向 EP3 发送失败：' + r3.reason);
+          return;
+        }
+        lessonWaitFor(ls, function () {
+          var hit3 = lessonUsbEchoLog(vm.usbInfo(), 3, p3);
+          return hit3.out && hit3.back;
+        }, function () {
+          var hit3 = lessonUsbEchoLog(vm.usbInfo(), 3, p3);
+          if (!hit3.out || !hit3.back) {
+            lessonFail('EP3 没回显：向 EP3 发 EP3 后应看到 EP3 OUT 与 EP3 IN；检查 bit3 的 INTROUT1 挂起位与 FIFO3 读写。');
+            return;
+          }
+          lessonPass('判定通过：配置描述符 60 B 声明 EP1~EP3 三对 8 B 中断端点，主机枚举后 3 个端点全部就绪；'
+            + '向 EP2 / EP3 OUT 发 EP2 / EP3 后，分别从各自 IN 端点原样回显。');
+        }, 1500);
+      }, 1500);
+    }, 2500);
+  }
+
   function waitLessonCheck(ls) {
     switch (ls.check) {
       case 'led-on':
@@ -4464,6 +4892,22 @@
         lessonWaitFor(ls, function () {
           return lessonSerial().indexOf('CMP') >= 0;
         }, function () { checkStc8Comparator(ls); }, 3000);
+        break;
+      case 'stc8h-pwm-mdu':
+        lessonWaitFor(ls, function () {
+          return !!(vm && vm.pwmAdvInfo && vm.pwmAdvInfo().a.enabled && lessonSerial3().indexOf('STC8H OK') >= 0);
+        }, function () { checkStc8hPwmMdu(ls); }, 3000);
+        break;
+      case 'stc8h-cmp-clock-usb':
+        lessonWaitFor(ls, function () {
+          return !!(vm && vm.cmpInfo && vm.cmpInfo().enabled && vm.usbInfo && vm.usbInfo().attached && vm.usbInfo().faddr === 0x15);
+        }, function () { checkStc8hCmpClockUsb(ls); }, 3000);
+        break;
+      case 'stc8h-usb-enum-echo':
+        checkStc8hUsbEcho(ls);
+        break;
+      case 'stc8h-usb-multi':
+        checkStc8hUsbMulti(ls);
         break;
       default:
         lessonPass('已载入并开始运行。');

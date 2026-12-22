@@ -546,6 +546,19 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                 <button id="btn-usb-send" class="ghost dev-action" type="button">发送</button>
               </div>
               <pre id="usb-log" class="dev-hex">EP 日志：等待主机接入</pre>
+              <div class="usb-trace" id="usb-trace">
+                <div class="usb-trace-head">
+                  <b>协议分析仪</b>
+                  <span id="usb-trace-count" class="usb-trace-count">0 条事务</span>
+                  <span class="sp"></span>
+                  <button type="button" id="usb-trace-pause" class="ghost dev-action" aria-pressed="false">暂停</button>
+                  <button type="button" id="usb-trace-clear" class="ghost dev-action">清空</button>
+                </div>
+                <div id="usb-trace-list" class="usb-trace-list" role="listbox" aria-label="USB 协议分析时间线">
+                  <div class="usb-trace-empty">等待 USB 事务…</div>
+                </div>
+                <div id="usb-trace-detail" class="usb-trace-detail" hidden></div>
+              </div>
               <div class="dev-note" id="usb-note">ENUSB=0 · USBCON.ENUSB+PUEN 接入，USBADR/USBDAT 间址访问 SIE</div>
             </div>
             <div class="dev-card" id="dev-mdu-card" hidden>

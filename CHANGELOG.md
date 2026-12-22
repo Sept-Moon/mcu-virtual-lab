@@ -1,5 +1,34 @@
 # 更新记录
 
+## 2.3.45 — 2026-12-22（STC8H 四讲讲义 · USB 协议分析仪 · USB 主机协议补齐）
+
+三项按顺序落地：把 STC8H8K64U 的四套示例做成第 34～37 讲讲义；给 USB 从机卡片加入协议分析仪；补齐 USB 主机协议缺口（配置描述符两阶段读取与 >64 B 多包、通用控制传输 OUT 数据阶段、更多标准请求解码、STALL 与超时重试、EP5 FIFO）。
+
+### 讲义第 34～37 讲（STC8H8K64U）
+
+- `src/lessons.js` 追加四讲：第 34 讲 `stc8h-pwm-mdu`（PWMA 1 kHz 四路与 PWMB 500 Hz 三路、MDU16 100000÷333=300 余 100、UART3 输出 `STC8H OK`）；第 35 讲 `stc8h-cmp-clock-usb`（比较器 B P3.7 对 1.19 V 输出 P3.4、T3 62.5 kHz 到 P0.5、USB 接入并设地址 0x15）；第 36 讲 `stc8h-usb-enum-echo`（EP0 两阶段枚举、EP1 回显）；第 37 讲 `stc8h-usb-multi`（配置描述符 60 B、EP1~EP3 各自回显）。
+- `src/app.js` 新增对应判定函数并接入 `waitLessonCheck`：USB 讲义的判定改为轮询枚举完成和回显日志，不再依赖固定 280 ms 等待。
+- `test-lessons.js`（222 条）、`tools/check-lesson-nav-ui.js`（五组 16/7/7/3/4 讲，33 条）、`tools/check-lesson-run-ui.js`（37 讲载入并运行，205 条）同步扩展。
+- 第 36/37 讲说明文字与示例注释同步为「先读 9 B 配置头拿 wTotalLength，再读全长」的两阶段流程。
+
+### USB 协议分析仪
+
+- `src/vm.js` 新增 `usbTraceAdd`，记录 `BUS / SETUP / IN / OUT / STATUS` 事务，字段含 `seq/t/kind/ep/dir/pid/len/status/name/note/setup/data`；枚举、EP 收发、NAK、STALL 均入迹，环形保留最近 40 条；`usbInfo()` 暴露 `trace/traceSeq/traceSession`，新增 `usbClearTrace()`。
+- `src/index.template.html` 的 USB 卡片新增时间线、计数、暂停/继续、清空、详情区；`src/app.js` 新增 `renderUsbTrace` 与交互（暂停冻结快照、继续补齐、点击历史行固定查看详情）；`src/style.css` 与 `src/i18n.js` 同步样式与英文标签。
+- 详情区解码 `bmRequestType/bRequest/wValue/wIndex/wLength`、SETUP 原始 8 字节与 IN/OUT 数据十六进制 + ASCII。
+- `tools/check-chip8h-ui.js` 扩充到 52 条，覆盖 5 步枚举事务数（单端点 16 条、多端点 18 条）、两阶段配置头/全长行、暂停冻结（18 条）与继续补齐（20 条）、清空归零等；重拍 `docs/screenshots/stc8h-*.png`。
+
+### USB 主机协议补齐
+
+- 枚举改为 5 步：`GET_DESCRIPTOR(Device)` → `SET_ADDRESS(0x15)` → `GET_DESCRIPTOR(Config · 头 9 B)` → `GET_DESCRIPTOR(Config · 全长)` → `SET_CONFIGURATION(1)`；校验配置头与完整长度，EP0 多包读取支持配置描述符 >64 B（已用 88 B / 10 端点固件验证 9 + 64 + 24 三笔事务，并正确解析 EP5）。
+- 新增 `VM.prototype.usbHostControl(setup, opts)` 及 `usbControlName`：支持任意标准/类/厂商控制请求；IN 数据阶段多包（每包 64 B、最多 16 包）；OUT 数据阶段按 64 B 分包并等待固件 SOPRDY；无数据请求走状态阶段；`timeoutMs`（默认 40 ms）与 `retries` 超时重试；STALL 直接失败不重试；结果写入 `lastCtrl` 并累计 `ctrlCount/ctrlRetries/ctrlSeq/ctrlBusy`。
+- 标准请求名补全：`GET_STATUS`（设备/接口/端点）、`GET_CONFIGURATION`、`SET_CONFIGURATION`、`SET_ADDRESS`、`SET_INTERFACE`、`GET_INTERFACE`、`SET_FEATURE`、`CLEAR_FEATURE`。
+- EP5 FIFO 修正并验证 `FIFO5=0x25` 可读写回显；`test-chip8h.js` 扩到 185 条，新增长描述符多包拼接、EP5 收发、`GET_CONFIGURATION`、`GET_STATUS`、厂商 OUT 数据阶段、STALL、屏蔽 USB 中断后的超时重试 2 次等断言。
+
+### 构建与版本
+
+- `package.json` / `package-lock.json` 升 `2.3.45`，`sw.js` 缓存升 `c51lab-v95`；重新构建网页产物，更新 README / README.en / `docs/chips/stc8h8k64u.md`。
+
 ## 2.3.44 — 2026-12-22（讲义载入后直达 IDE · 修复首次切换引脚板闪现电路实验台）
 
 讲义里的配套例程点「载入并运行」后直接切到 IDE 页查看代码与运行状态；同时修复第一次切换「开发板 → 引脚板」时 iframe 先闪出约 0.1～0.3 秒电路实验台的问题。

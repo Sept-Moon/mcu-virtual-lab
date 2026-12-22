@@ -499,7 +499,86 @@ if (s32) {
   ok(gfxHw.lcd64Pixel(63, 47) === 0, '心形下方留白');
 }
 
-/* 讲义数据：字段完整、不再带题目，四颗芯片都有课 */
+/* 第 34~37 讲：STC8H8K64U 的四套示例（PWM/MDU16、比较器/时钟/USB、USB 枚举回显、多端点回显） */
+{
+  const l34 = window.LESSONS.filter(x => x.id === 'stc8h-pwm-mdu')[0];
+  ok(!!l34 && l34.chipId === 'stc8h8k64u' && l34.check === 'stc8h-pwm-mdu', '第 34 讲：STC8H 高级 PWM + MDU16 已入讲义');
+  ok(!!l34 && /PWMA_ARRH/.test(l34.code) && /ARCON = 0xC0/.test(l34.code), '第 34 讲配置 PWMA/PWMB 与 MDU16 32÷16');
+  const v34 = new C51.VM(l34.code, C51HW.createHardware(), null, 'stc8h8k64u');
+  pump(v34, 20);
+  ok(!v34.error, '第 34 讲例程无运行错误' + (v34.error ? '：' + v34.error : ''));
+  const p34 = v34.pwmAdvInfo();
+  ok(p34.a.enabled && p34.b.enabled && Math.abs(p34.a.freq - 1000) < 5 && Math.abs(p34.b.freq - 500) < 5,
+    '第 34 讲：PWMA 1 kHz、PWMB 500 Hz');
+  ok(Math.abs(p34.a.ch[0].duty - 0.25) < 0.01 && Math.abs(p34.a.ch[1].duty - 0.5) < 0.01
+    && Math.abs(p34.a.ch[2].duty - 0.75) < 0.01 && Math.abs(p34.a.ch[3].duty - 0.125) < 0.01,
+    '第 34 讲：PWMA 四路占空比 25/50/75/12.5%');
+  ok(p34.a.ch[0].oeN && p34.a.ch[1].oeN, '第 34 讲：PWMA 前两路带互补 N 输出');
+  ok(p34.b.ch[0].pin === 'P2.0' && p34.b.ch[1].pin === 'P2.1' && p34.b.ch[2].pin === 'P2.2'
+    && Math.abs(p34.b.ch[0].duty - 0.25) < 0.01 && Math.abs(p34.b.ch[2].duty - 0.75) < 0.01,
+    '第 34 讲：PWMB 从 P2.0~P2.2 输出 25/50/75%');
+  const m34 = v34.mdu16Info();
+  ok(m34.last && m34.last.q === 300 && m34.last.r === 100, '第 34 讲：MDU16 100000÷333 商 300 余 100');
+  ok(v34.serial3.indexOf('STC8H OK') >= 0, '第 34 讲：UART3 打印 STC8H OK，实际 ' + JSON.stringify(v34.serial3));
+
+  const l35 = window.LESSONS.filter(x => x.id === 'stc8h-cmp-clock-usb')[0];
+  ok(!!l35 && l35.chipId === 'stc8h8k64u' && l35.check === 'stc8h-cmp-clock-usb', '第 35 讲：STC8H 比较器 B + T3 时钟 + USB 接入已入讲义');
+  const v35 = new C51.VM(l35.code, C51HW.createHardware(), null, 'stc8h8k64u');
+  pump(v35, 20);
+  ok(!v35.error, '第 35 讲例程无运行错误' + (v35.error ? '：' + v35.error : ''));
+  const c35 = v35.cmpInfo();
+  ok(c35.enabled && c35.plusSrc === 'P3.7' && c35.minusSrc === 'REF' && c35.result === 1
+    && c35.output && c35.outPin === 'P3.4', '第 35 讲：比较器 B 版 P3.7 对 1.19 V，CMPO 走 P3.4');
+  const ck35 = v35.clockOutInfo('T3');
+  ok(ck35 && ck35.on && ck35.pin === 'P0.5' && Math.abs(ck35.hz - 62500) < 500, '第 35 讲：T3 输出 62.5 kHz 到 P0.5');
+  const u35 = v35.usbInfo();
+  ok(u35.enabled && u35.attached && u35.faddr === 0x15, '第 35 讲：USB 已接入且设备地址 0x15');
+
+  const l36 = window.LESSONS.filter(x => x.id === 'stc8h-usb-enum-echo')[0];
+  ok(!!l36 && l36.chipId === 'stc8h8k64u' && l36.check === 'stc8h-usb-enum-echo', '第 36 讲：STC8H USB 枚举 + EP1 回显已入讲义');
+  const v36 = new C51.VM(l36.code, C51HW.createHardware(), null, 'stc8h8k64u');
+  pump(v36, 20);
+  const u36 = v36.usbInfo();
+  ok(!v36.error && u36.enumReady && u36.epConfigured && u36.configTotal === 32
+    && u36.vendorId === 0x1209 && u36.productId === 0x0001 && u36.setups === 5
+    && u36.trace.some(t => t.kind === 'SETUP' && t.setup && t.setup[6] === 9 && /头 9 B/.test(t.name))
+    && u36.trace.some(t => t.kind === 'IN' && t.ep === 0 && t.len === 32),
+    '第 36 讲：EP0 完成枚举（先读 9 B 配置头再读 32 B 全长），VID 0x1209 / PID 0x0001，配置描述符 32 B');
+  const send36 = v36.usbHostSend([0x48, 0x49, 0x21], 1);
+  pump(v36, 10);
+  const u36b = v36.usbInfo();
+  const last2 = u36b.hostLog.slice(-2);
+  ok(send36.ok && last2.length === 2 && last2[0].dir === 'OUT' && last2[1].dir === 'IN'
+    && last2[1].ep === 1 && last2[1].data.slice(0, 3).join(',') === '72,73,33',
+    '第 36 讲：向 EP1 发 HI! 后原样回显');
+
+  const l37 = window.LESSONS.filter(x => x.id === 'stc8h-usb-multi')[0];
+  ok(!!l37 && l37.chipId === 'stc8h8k64u' && l37.check === 'stc8h-usb-multi', '第 37 讲：STC8H USB 多端点回显已入讲义');
+  const v37 = new C51.VM(l37.code, C51HW.createHardware(), null, 'stc8h8k64u');
+  pump(v37, 20);
+  const u37 = v37.usbInfo();
+  ok(!v37.error && u37.enumReady && u37.epConfigured && u37.configTotal === 60 && u37.configuredCount === 3
+    && u37.setups === 5
+    && u37.trace.some(t => t.kind === 'SETUP' && t.setup && t.setup[6] === 9 && /头 9 B/.test(t.name))
+    && u37.trace.some(t => t.kind === 'IN' && t.ep === 0 && t.len === 60),
+    '第 37 讲：配置描述符两阶段读取（9 B 头 + 60 B 全长），EP1~EP3 三个端点全部就绪');
+  const send37a = v37.usbHostSend([0x45, 0x50, 0x32], 2);
+  pump(v37, 10);
+  const u37b = v37.usbInfo();
+  const hit37a = u37b.hostLog.slice(-2);
+  ok(send37a.ok && hit37a.length === 2 && hit37a[0].dir === 'OUT' && hit37a[0].ep === 2
+    && hit37a[1].dir === 'IN' && hit37a[1].ep === 2 && hit37a[1].data.slice(0, 3).join(',') === '69,80,50',
+    '第 37 讲：EP2 收到 EP2 并回显');
+  const send37b = v37.usbHostSend([0x45, 0x50, 0x33], 3);
+  pump(v37, 10);
+  const u37c = v37.usbInfo();
+  const hit37b = u37c.hostLog.slice(-2);
+  ok(send37b.ok && hit37b.length === 2 && hit37b[0].dir === 'OUT' && hit37b[0].ep === 3
+    && hit37b[1].dir === 'IN' && hit37b[1].ep === 3 && hit37b[1].data.slice(0, 3).join(',') === '69,80,51',
+    '第 37 讲：EP3 收到 EP3 并回显');
+}
+
+/* 讲义数据：字段完整、不再带题目，五颗芯片都有课 */
 const missing = [];
 window.LESSONS.forEach(ls => {
   ['id', 'title', 'chapter', 'goal', 'fileName', 'chipId', 'check'].forEach(k => {
@@ -512,7 +591,7 @@ ok(missing.length === 0, window.LESSONS.length + ' 讲字段完整' + (missing.l
 ok(window.LESSONS.every(ls => !('quiz' in ls)), '讲义数据不再包含题目字段');
 
 const lessonChips = Array.from(new Set(window.LESSONS.map(ls => ls.chipId)));
-ok(lessonChips.length === 4, '讲义覆盖 4 颗芯片：' + lessonChips.join(' / '));
+ok(lessonChips.length === 5, '讲义覆盖 5 颗芯片：' + lessonChips.join(' / '));
 
 const titles = window.LESSONS.map(ls => ls.title);
 ok(new Set(titles).size === titles.length, '讲义标题没有重复（' + titles.length + ' 讲）');

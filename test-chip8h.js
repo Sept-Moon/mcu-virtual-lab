@@ -860,9 +860,9 @@ void main(void) {
   const um = new C51.VM(USB_PROTO_FW, hw, null, CHIP);
   pumpTo(um, 5);
   let ui = um.usbInfo();
-  ok(!um.error && ui.attached && ui.enumReady && ui.enumState === 'ready' && ui.enumStep === 4
-    && ui.setups === 4 && ui.faddr === 0x15 && ui.epConfigured,
-    '固件 interrupt 24 响应 EP0：4 个标准请求完成枚举（地址 0x15，EP1 已配置）');
+  ok(!um.error && ui.attached && ui.enumReady && ui.enumState === 'ready' && ui.enumStep === 5
+    && ui.setups === 5 && ui.faddr === 0x15 && ui.epConfigured,
+    '固件 interrupt 24 响应 EP0：5 个标准请求完成枚举（配置描述符先读头 9 B 再读全长，地址 0x15，EP1 已配置）');
   ok(ui.vendorId === 0x1209 && ui.productId === 0x0001 && ui.ep1.inMaxp === 8 && ui.ep1.outMaxp === 8,
     '主机解析设备/配置描述符：VID 0x1209、PID 0x0001、EP1 IN/OUT 8 字节');
   ok(ui.frame >= 3 && ui.frame <= 8, 'SOF/FRAME 按 1 ms 推进（5 ms 内约 3~8 帧）：' + ui.frame);
@@ -1010,7 +1010,7 @@ void main(void) {
   let ui = vm.usbInfo();
   const configured = ui.endpoints.filter(e => e.configured).map(e => e.n);
   ok(!vm.error && ui.enumReady && ui.epConfigured && ui.configuredCount === 2
-    && configured.join(',') === '1,2' && ui.configTotal === 46 && ui.setups === 4,
+    && configured.join(',') === '1,2' && ui.configTotal === 46 && ui.setups === 5,
     '主机解析配置描述符的 2 个端点（EP1/EP2 IN/OUT 8 字节），枚举后 2 个端点就绪');
   const ep2First = vm.usbHostSend([0x45, 0x50, 0x32], 2);   /* EP2 */
   const ep2Second = vm.usbHostSend([0x58], 2);
@@ -1138,6 +1138,282 @@ void main(void) {
   ok(sh.includes('#define EUSB 0x80') && sh.includes('#define USB_CSR0 0x11')
     && sh.includes('#define USB_FIFO1 0x21') && sh.includes('#define USB_RSTIF 0x04'),
     'SDCC 头同步 EUSB 与 USB 协议层偏移/位宏');
+}
+
+/* ---------- 15b. USB 协议分析仪原始事务记录 ---------- */
+{
+  const win = {};
+  new Function('window', fs.readFileSync(path.join(__dirname, 'src', 'demo-firmware.js'), 'utf8'))(win);
+  const demoUsb = win.C51DemoFirmware.STC8H_USB_DEMO_CODE;
+  const vm = runVm(demoUsb, 20);
+  let u = vm.usbInfo();
+  ok(u.trace.length === 14 && u.trace[0].kind === 'BUS' && u.trace[0].status === 'ACK',
+    '分析仪：接入主机先记 BUS 事件，两阶段配置描述符共 14 条事务');
+  const cfgHead = u.trace[6], cfgHeadIn = u.trace[7], cfgFull = u.trace[9], cfgFullIn = u.trace[10];
+  ok(cfgHead.name === 'GET_DESCRIPTOR(Config · 头 9 B)' && cfgHead.setup[6] === 9
+    && cfgHeadIn.kind === 'IN' && cfgHeadIn.len === 9
+    && cfgFull.name === 'GET_DESCRIPTOR(Config)' && cfgFull.setup[6] === 32 && cfgFullIn.len === 32,
+    '分析仪：GET_DESCRIPTOR(Config) 先读 9 字节头，再按 wTotalLength=32 读完整描述符');
+  const setupDev = u.trace[1], inDev = u.trace[2], statusOut = u.trace[3];
+  ok(setupDev.kind === 'SETUP' && setupDev.ep === 0 && setupDev.name === 'GET_DESCRIPTOR(Device)'
+    && setupDev.setup.join(',') === '128,6,0,1,0,0,18,0' && setupDev.status === 'ACK',
+    '分析仪：GET_DESCRIPTOR(Device) 记成 SETUP，保留 8 字节 setup 与事务名');
+  ok(inDev.kind === 'IN' && inDev.ep === 0 && inDev.pid === 'DATA1' && inDev.len === 18
+    && inDev.data[0] === 0x12 && inDev.data[1] === 0x01 && inDev.status === 'ACK',
+    '分析仪：设备描述符 IN 数据阶段 DATA1 / 18 B / ACK');
+  ok(statusOut.kind === 'STATUS' && statusOut.dir === 'OUT' && statusOut.pid === 'DATA1'
+    && statusOut.status === 'ACK', '分析仪：控制读完成后记录 OUT 状态阶段 ACK');
+  const setupAddr = u.trace[4], statusIn = u.trace[5];
+  ok(setupAddr.name === 'SET_ADDRESS(0x15)' && setupAddr.setup[2] === 0x15
+    && statusIn.kind === 'STATUS' && statusIn.dir === 'IN' && statusIn.status === 'ACK',
+    '分析仪：SET_ADDRESS 后记录 IN 状态阶段（无数据请求）');
+  const firstSend = vm.usbHostSend([0x48, 0x49], 1);
+  const secondSend = vm.usbHostSend([0x58], 1);
+  u = vm.usbInfo();
+  const outRec = u.trace[u.trace.length - 2];
+  const nakRec = u.trace[u.trace.length - 1];
+  ok(firstSend.ok && outRec.kind === 'OUT' && outRec.ep === 1 && outRec.pid === 'DATA0'
+    && outRec.len === 8 && outRec.data.slice(0, 2).join(',') === '72,73' && outRec.status === 'ACK',
+    '分析仪：主机向 EP1 发 OUT 记成 EP1 / DATA0 / 8 B / ACK');
+  ok(!secondSend.ok && nakRec.kind === 'OUT' && nakRec.status === 'NAK' && nakRec.note.indexOf('端点忙') >= 0
+    && u.trace.filter(r => r.status === 'NAK').length === 1,
+    '分析仪：端点上一包未取走时立即再发，记录 NAK 而不是覆盖原包');
+  pumpTo(vm, Math.ceil(vm.vtime) + 5);
+  u = vm.usbInfo();
+  const inRec = u.trace[u.trace.length - 1];
+  ok(inRec.kind === 'IN' && inRec.ep === 1 && inRec.pid === 'DATA0' && inRec.len === 8
+    && inRec.data.slice(0, 2).join(',') === '72,73' && inRec.status === 'ACK',
+    '分析仪：固件回显后记录 EP1 IN / DATA0 / 8 B / ACK');
+  ok(vm.usbClearTrace() && vm.usbInfo().trace.length === 0 && vm.usbInfo().traceSeq === 0,
+    '分析仪：usbClearTrace 清空事务并重置序号');
+  const u2 = vm.usbInfo();
+  vm.writeSfr('USBCON', 0x80); vm.writeSfr('USBCON', 0x90);
+  const u3 = vm.usbInfo();
+  ok(u3.traceSession === u2.traceSession + 1 && u3.trace.length >= 1 && u3.trace[0].kind === 'BUS',
+    '分析仪：重新接入主机开启新会话并清空旧事务');
+}
+
+/* ---------- 15c. USB 主机协议补强：>64 B 配置描述符、标准/厂商控制请求、OUT 数据阶段、超时重试、EP5 FIFO ---------- */
+{
+  const CTRL_FW = String.raw`
+#include <reg52.h>
+sfr P_SW2 = 0xBA;
+sfr IE2 = 0xAF;
+sfr USBCON = 0xF4;
+sfr USBDAT = 0xEC;
+sfr USBADR = 0xFC;
+sfr USBCLK = 0xDC;
+unsigned char code DevDesc[18] = {
+  0x12,0x01,0x00,0x02,0x00,0x00,0x00,0x40,
+  0x09,0x12,0x04,0x00,0x00,0x01,0x01,0x02,0x00,0x01
+};
+unsigned char code CfgDesc[88] = {
+  0x09,0x02,0x58,0x00,0x01,0x01,0x00,0x80,0x32,
+  0x09,0x04,0x00,0x00,0x0A,0xFF,0x00,0x00,0x00,
+  0x07,0x05,0x01,0x03,0x08,0x00,0x0A,
+  0x07,0x05,0x81,0x03,0x08,0x00,0x0A,
+  0x07,0x05,0x02,0x03,0x08,0x00,0x0A,
+  0x07,0x05,0x82,0x03,0x08,0x00,0x0A,
+  0x07,0x05,0x03,0x03,0x08,0x00,0x0A,
+  0x07,0x05,0x83,0x03,0x08,0x00,0x0A,
+  0x07,0x05,0x04,0x03,0x08,0x00,0x0A,
+  0x07,0x05,0x84,0x03,0x08,0x00,0x0A,
+  0x07,0x05,0x05,0x03,0x08,0x00,0x0A,
+  0x07,0x05,0x85,0x03,0x08,0x00,0x0A
+};
+unsigned char Buf[8];
+unsigned char Kind;
+unsigned char Len;
+unsigned char Off;
+unsigned char PendingWrite;
+unsigned char WrBuf[4];
+unsigned char WrCount;
+unsigned char Rd(unsigned char a) { USBADR = a | 0x80; return USBDAT; }
+void Wr(unsigned char a, unsigned char v) { USBADR = a & 0x7F; USBDAT = v; }
+void SendCfg(void) {
+  unsigned char rem, n, i;
+  rem = Len - Off;
+  n = rem > 64 ? 64 : rem;
+  for (i = 0; i < n; i++) Wr(0x20, CfgDesc[Off + i]);
+  Wr(0x16, n);
+  Off = Off + n;
+  if (Off >= Len) Wr(0x11, 0x0A);
+  else Wr(0x11, 0x02);
+}
+void Setup(void) {
+  unsigned char i, n, typ, req, hi;
+  unsigned int wl;
+  n = Rd(0x16);
+  for (i = 0; i < 8; i++) Buf[i] = i < n ? Rd(0x20) : 0;
+  typ = Buf[0]; req = Buf[1]; hi = Buf[3];
+  wl = Buf[6] + (unsigned int)Buf[7] * 256;
+  if (typ == 0x00 && req == 0x05) { Wr(0x00, Buf[2]); Wr(0x11, 0x48); return; }
+  if (typ == 0x00 && req == 0x09) {
+    for (n = 1; n <= 5; n++) {
+      Wr(0x0E, n); Wr(0x12, 0x20); Wr(0x10, 0x08);
+      Wr(0x12, 0x00); Wr(0x13, 0x08);
+    }
+    Wr(0x0E, 0x00); Wr(0x11, 0x48); return;
+  }
+  if (typ == 0x80 && req == 0x06) {
+    Kind = 0;
+    if (hi == 0x01) { Kind = 1; Len = 18; }
+    else if (hi == 0x02) { Kind = 2; Len = 88; }
+    if (Kind == 0) { Wr(0x11, 0x60); return; }
+    if ((unsigned int)Len > wl) Len = (unsigned char)wl;
+    Off = 0;
+    Wr(0x11, 0x40);
+    if (Kind == 1) {
+      for (i = 0; i < Len; i++) Wr(0x20, DevDesc[i]);
+      Wr(0x16, Len); Wr(0x11, 0x0A); return;
+    }
+    SendCfg(); return;
+  }
+  if (typ == 0x80 && req == 0x08) {
+    Wr(0x11, 0x40); Wr(0x20, 0x01); Wr(0x16, 1); Wr(0x11, 0x0A); return;
+  }
+  if (typ == 0x80 && req == 0x00) {
+    Wr(0x11, 0x40); Wr(0x20, 0x00); Wr(0x20, 0x00); Wr(0x16, 2); Wr(0x11, 0x0A); return;
+  }
+  if (typ == 0x00 && req == 0x0B) { Wr(0x11, 0x48); return; }
+  if (typ == 0x40 && req == 0x10) {
+    PendingWrite = 1; WrCount = 0; Wr(0x11, 0x40); return;
+  }
+  Wr(0x11, 0x60);
+}
+void UsbIsr(void) interrupt 24 {
+  unsigned char iu, ii, io, csr, cnt, i, n;
+  iu = Rd(0x06); ii = Rd(0x02); io = Rd(0x04);
+  if (iu & 0x04) {
+    for (n = 1; n <= 5; n++) { Wr(0x0E, n); Wr(0x11, 0x40); Wr(0x14, 0x80); }
+    Wr(0x0E, 0x00);
+  }
+  if (ii & 0x01) {
+    Wr(0x0E, 0x00);
+    csr = Rd(0x11);
+    if (csr & 0x04) Wr(0x11, csr & 0xFB);
+    if (csr & 0x10) Wr(0x11, csr | 0x80);
+    if (csr & 0x01) {
+      if (PendingWrite) {
+        cnt = Rd(0x16);
+        for (i = 0; i < cnt && WrCount < 4; i++) WrBuf[WrCount++] = Rd(0x20);
+        PendingWrite = 0;
+        P1 = WrBuf[0]; P2 = WrBuf[1];
+        Wr(0x11, 0x48);
+      } else Setup();
+    } else if (Kind == 2 && Off < Len) {
+      SendCfg();
+    }
+  }
+  if (io & 0x3E) {
+    for (n = 1; n <= 5; n++) {
+      if (io & (1 << n)) {
+        Wr(0x0E, n); csr = Rd(0x14);
+        if (csr & 0x01) {
+          cnt = Rd(0x16);
+          for (i = 0; i < 8; i++) Buf[i] = i < cnt ? Rd(0x20 + n) : 0;
+          Wr(0x14, 0x00);
+          for (i = 0; i < 8; i++) Wr(0x20 + n, Buf[i]);
+          Wr(0x11, 0x01);
+        }
+      }
+    }
+    Wr(0x0E, 0x00);
+  }
+}
+void main(void) {
+  P_SW2 = 0x80; USBCLK = 0x20; USBCON = 0x90;
+  Wr(0x00, 0x00); Wr(0x01, 0x08); Wr(0x07, 0x7F);
+  Wr(0x09, 0x3F); Wr(0x0B, 0x04); Wr(0x01, 0x01);
+  IE2 |= 0x80; EA = 1;
+  while (1) {}
+}`;
+  const hw = { onPortWrite() {}, onBitWrite() {}, readPort(p, v) { return v; }, service() {}, syncAll() {} };
+  const vm = new C51.VM(CTRL_FW, hw, null, CHIP);
+  pumpTo(vm, 20);
+  let ui = vm.usbInfo();
+  ok(!vm.error && ui.enumReady && ui.epConfigured && ui.configTotal === 88 && ui.configuredCount === 5,
+    '长配置描述符：88 B 分两包读完，EP1~EP5 共 5 个端点全部配置完成');
+  ok(ui.endpoints[4].n === 5 && ui.endpoints[4].inConfigured && ui.endpoints[4].outConfigured
+    && ui.endpoints[4].descIn === 8 && ui.endpoints[4].descOut === 8,
+    '配置描述符解析到 EP5（IN/OUT 各 8 B）');
+  const cfgTrace = ui.trace.filter(t => t.kind === 'IN' && t.ep === 0 && /Config/.test(t.name));
+  ok(cfgTrace.some(t => t.len === 9) && cfgTrace.some(t => t.len === 64) && cfgTrace.some(t => t.len === 24),
+    '主机按 9 B 头 + 64 B + 24 B 多包读取 88 B 配置描述符');
+  const cfgFullData = [];
+  for (const t of cfgTrace) if (t.len !== 9) cfgFullData.push.apply(cfgFullData, t.data);
+  ok(cfgFullData.length === 88 && cfgFullData[0] === 0x09 && cfgFullData[2] === 0x58
+    && cfgFullData[81] === 0x07 && cfgFullData[83] === 0x85 && cfgFullData[85] === 0x08,
+    '多包 IN 数据按顺序拼接成完整 88 B 配置描述符（含 EP1~EP5 端点描述符）');
+
+  /* EP5 FIFO 地址 0x25：主机发 EP5 OUT，固件从 FIFO5 读并回显 */
+  const ep5 = vm.usbHostSend([0x45, 0x50, 0x35], 5);
+  pumpTo(vm, Math.ceil(vm.vtime) + 5);
+  ui = vm.usbInfo();
+  const last2 = ui.hostLog.slice(-2);
+  ok(ep5.ok && last2.length === 2 && last2[0].dir === 'OUT' && last2[0].ep === 5
+    && last2[1].dir === 'IN' && last2[1].ep === 5 && last2[1].data.slice(0, 3).join(',') === '69,80,53',
+    'EP5 FIFO（0x25）可读写：EP5 OUT 收到 EP5 并回显');
+
+  /* 标准请求 GET_CONFIGURATION / GET_STATUS */
+  let ctl = vm.usbHostControl([0x80, 0x08, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00]);
+  ok(ctl.ok && ctl.name === 'GET_CONFIGURATION' && ctl.dirIn && ctl.wLength === 1, '主机接受 GET_CONFIGURATION 控制读请求');
+  pumpTo(vm, Math.ceil(vm.vtime) + 5);
+  ui = vm.usbInfo();
+  ok(!ui.ctrlBusy && ui.lastCtrl && ui.lastCtrl.ok && ui.lastCtrl.name === 'GET_CONFIGURATION'
+    && ui.lastCtrl.status === 'ACK' && ui.lastCtrl.data.join(',') === '1'
+    && ui.lastCtrl.packets === 1 && ui.ctrlCount === 1,
+    'GET_CONFIGURATION 控制读返回 1 字节配置值 0x01 并记录 ACK');
+  ctl = vm.usbHostControl([0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00]);
+  pumpTo(vm, Math.ceil(vm.vtime) + 5);
+  ui = vm.usbInfo();
+  ok(ctl.ok && ui.lastCtrl && ui.lastCtrl.ok && ui.lastCtrl.name === 'GET_STATUS'
+    && ui.lastCtrl.data.join(',') === '0,0' && ui.lastCtrl.wLength === 2,
+    'GET_STATUS 控制读返回 2 字节状态 00 00');
+
+  /* 厂商控制写：SETUP + OUT 数据阶段（2 B）+ 状态阶段 */
+  const beforeP1 = vm.ports.P1, beforeP2 = vm.ports.P2;
+  ctl = vm.usbHostControl([0x40, 0x10, 0x34, 0x12, 0x00, 0x00, 0x02, 0x00], { outData: [0xAB, 0xCD] });
+  ok(ctl.ok && ctl.name === 'VENDOR OUT 0x10' && !ctl.dirIn && ctl.wLength === 2, '主机接受厂商控制写请求并排队 OUT 数据');
+  pumpTo(vm, Math.ceil(vm.vtime) + 5);
+  ui = vm.usbInfo();
+  const tr = ui.trace;
+  const setupIdx = tr.findIndex(t => t.kind === 'SETUP' && t.name === 'VENDOR OUT 0x10');
+  ok(ui.lastCtrl && ui.lastCtrl.ok && ui.lastCtrl.status === 'ACK' && ui.lastCtrl.outSent === 2
+    && ui.lastCtrl.outPackets === 1 && ui.lastCtrl.outData.join(',') === '171,205',
+    '厂商控制写完成：OUT 数据阶段发送 2 B，状态阶段 ACK');
+  ok(setupIdx >= 0 && tr[setupIdx + 1].kind === 'OUT' && tr[setupIdx + 1].ep === 0
+    && tr[setupIdx + 1].pid === 'DATA1' && tr[setupIdx + 1].data.join(',') === '171,205'
+    && tr[setupIdx + 2].kind === 'STATUS' && tr[setupIdx + 2].dir === 'IN' && tr[setupIdx + 2].status === 'ACK',
+    '协议分析仪记录控制写的 SETUP → OUT(DATA1, 2 B) → STATUS IN 三阶段');
+  ok(vm.ports.P1 === 0xAB && vm.ports.P2 === 0xCD && (beforeP1 !== 0xAB || beforeP2 !== 0xCD),
+    '固件收到 OUT 数据阶段 2 字节并写入 P1=0xAB / P2=0xCD');
+
+  /* 固件返回 STALL：主机识别为失败并记录 STALL 事务 */
+  ctl = vm.usbHostControl([0x81, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00]);
+  ok(ctl.ok, '主机可发起不支持的请求（GET_INTERFACE）交由固件裁决');
+  pumpTo(vm, Math.ceil(vm.vtime) + 5);
+  ui = vm.usbInfo();
+  ok(ui.lastCtrl && !ui.lastCtrl.ok && ui.lastCtrl.status === 'STALL' && /STALL/.test(ui.lastCtrl.error)
+    && ui.trace.some(t => t.status === 'STALL' && t.name === 'GET_INTERFACE'),
+    '固件 STALL：主机 lastCtrl 标记 STALL 并在分析仪记录 STALL 行');
+  /* 注意：GET_INTERFACE 用 bmRequestType=0x81，上面测试请求的 bRequest=0x0A 命中 STALL */
+
+  /* 屏蔽 USB 中断后请求无人响应：超时自动重试 2 次，最后给出 TIMEOUT */
+  vm.writeSfr('IE2', 0);
+  const trBefore = vm.usbInfo().trace.length;
+  const retriesBefore = vm.usbInfo().ctrlRetries;
+  ctl = vm.usbHostControl([0x80, 0x08, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00], { timeoutMs: 3, retries: 2 });
+  ok(ctl.ok && ctl.timeoutMs === 3 && ctl.retries === 2, '控制传输支持 timeoutMs 与 retries 参数');
+  pumpTo(vm, Math.ceil(vm.vtime) + 20);
+  ui = vm.usbInfo();
+  const tail = ui.trace.slice(trBefore);
+  ok(ui.lastCtrl && !ui.lastCtrl.ok && ui.lastCtrl.status === 'TIMEOUT' && ui.lastCtrl.retries === 2
+    && ui.ctrlRetries === retriesBefore + 2 && ui.ctrlBusy === false,
+    '固件无响应：超时自动重试 2 次后以 TIMEOUT 结束，ctrlRetries 累计 2');
+  ok(tail.filter(t => t.kind === 'SETUP' && t.name === 'GET_CONFIGURATION').length === 3
+    && tail.filter(t => t.status === 'TIMEOUT').length === 1,
+    '协议分析仪：超时重试留下 3 次 SETUP + 1 条 TIMEOUT 记录');
 }
 
 /* ---------- 汇总 ---------- */

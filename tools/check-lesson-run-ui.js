@@ -54,6 +54,12 @@ const STC12 = [
 const STC8 = [
   { i: 29, name: 'STC8 SPI + 串口2', want: ['判定通过', 'EF 40 18', '[A]', 'P3.5'] }
 ];
+const STC8H = [
+  { i: 33, name: 'STC8H 高级 PWM + MDU16', want: ['判定通过', '1 kHz', '500 Hz', 'MDU16', '300', 'STC8H OK'] },
+  { i: 34, name: 'STC8H 比较器 B + T3 时钟 + USB 接入', want: ['判定通过', 'P3.7', '62.5 kHz', 'P0.5', '0x15'] },
+  { i: 35, name: 'STC8H USB 枚举 + EP1 回显', want: ['判定通过', '0x1209', '0x0001', 'HI!'] },
+  { i: 36, name: 'STC8H USB 多端点回显', want: ['判定通过', '60 B', 'EP1~EP3', 'EP2', 'EP3'] }
+];
 
 async function openNotes(page) {
   await page.evaluate(() => {
@@ -166,6 +172,18 @@ async function waitVerdict(page, ms) {
       ok(v.cls.indexOf('ok') >= 0, c.name + '：判定通过（' + v.cls + '）' + (v.cls.indexOf('ok') < 0 ? '：' + v.text : ''));
       for (const w of c.want) ok(v.text.indexOf(w) >= 0, c.name + '：判定含「' + w + '」');
       ok(v.chip === 'stc8a8k64s4a12', c.name + '：芯片切到 STC8A8K64S4A12，实际 ' + v.chip);
+    }
+
+    for (const c of STC8H) {
+      await openNotes(page);
+      await pickLesson(page, c.i);
+      const meta = await readVerdict(page);
+      ok(meta.file.indexOf('STC8H8K64U') >= 0, c.name + '：代码块标注 STC8H8K64U');
+      await page.click('#lesson-code-run');
+      const v = await waitVerdict(page);
+      ok(v.cls.indexOf('ok') >= 0, c.name + '：判定通过（' + v.cls + '）' + (v.cls.indexOf('ok') < 0 ? '：' + v.text : ''));
+      for (const w of c.want) ok(v.text.indexOf(w) >= 0, c.name + '：判定含「' + w + '」');
+      ok(v.chip === 'stc8h8k64u', c.name + '：芯片切到 STC8H8K64U，实际 ' + v.chip);
     }
 
     /* 从 STC15 例程切回入门课：编辑器里仍是例程原文，应该一键直达，不弹确认 */

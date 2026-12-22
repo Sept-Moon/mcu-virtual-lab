@@ -360,7 +360,8 @@ window.C51DemoFirmware = (function () {
   var STC8H_USB_DEMO_CODE = [
     '/* STC8H8K64U 示例：USB 从机枚举 + EP1 回显。',
     '   主机枚举：GET_DESCRIPTOR(Device) → SET_ADDRESS(0x15) →',
-    '   GET_DESCRIPTOR(Config) → SET_CONFIGURATION(1)，全部在 interrupt 24 里处理。',
+    '   GET_DESCRIPTOR(Config · 头 9 B) → GET_DESCRIPTOR(Config · 32 B) →',
+    '   SET_CONFIGURATION(1)，全部在 interrupt 24 里处理。',
     '   EP1 配成 8 字节中断 IN/OUT：主机发 8 字节到 OUT，固件原样写回 IN。 */',
     '#include <reg52.h>',
     '',

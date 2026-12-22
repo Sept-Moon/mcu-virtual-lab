@@ -310,6 +310,59 @@ async function chooseChip(page, chipId) {
       && usbSent.inputValue === '' && /USB 主机向 EP1 OUT 发送 8 字节/.test(usbSent.consoleLog),
       '发送后清空输入框、输出提示日志，EP1 FIFO 恢复为空，枚举状态保持「已枚举」');
 
+    const traceOne = await page.evaluate(() => {
+      const rows = Array.from(document.querySelectorAll('#usb-trace-list .usb-tr')).map(r => ({
+        seq: r.getAttribute('data-seq'),
+        dir: (r.querySelector('.usb-tr-dir') || {}).textContent || '',
+        main: (r.querySelector('.usb-tr-main') || {}).textContent || '',
+        pid: (r.querySelector('.usb-tr-pid') || {}).textContent || '',
+        status: (r.querySelector('.usb-tr-status') || {}).textContent || '',
+        selected: r.getAttribute('aria-selected') === 'true'
+      }));
+      return {
+        count: document.getElementById('usb-trace-count').textContent,
+        rows,
+        detail: document.getElementById('usb-trace-detail').textContent,
+        detailHidden: document.getElementById('usb-trace-detail').hidden
+      };
+    });
+    ok(traceOne.count === '16 条事务' && traceOne.rows.length === 16, '协议分析仪：14 条枚举事务 + EP1 OUT/IN 2 条 = 16 条，实际 ' + traceOne.count);
+    ok(traceOne.rows.filter(r => r.dir === 'SETUP').length === 5
+      && traceOne.rows.filter(r => r.dir === 'STATUS').length === 5
+      && traceOne.rows.some(r => r.dir === 'SETUP' && r.main.indexOf('GET_DESCRIPTOR(Device)') >= 0)
+      && traceOne.rows.some(r => r.dir === 'SETUP' && r.main.indexOf('SET_ADDRESS(0x15)') >= 0)
+      && traceOne.rows.some(r => r.dir === 'SETUP' && r.main.indexOf('GET_DESCRIPTOR(Config · 头 9 B)') >= 0)
+      && traceOne.rows.some(r => r.dir === 'SETUP' && r.main.indexOf('GET_DESCRIPTOR(Config)') >= 0)
+      && traceOne.rows.some(r => r.dir === 'IN' && r.main.indexOf('EP0') === 0 && r.main.indexOf('9 B') >= 0)
+      && traceOne.rows.some(r => r.dir === 'IN' && r.main.indexOf('EP0') === 0 && r.main.indexOf('32 B') >= 0)
+      && traceOne.rows.some(r => r.dir === 'SETUP' && r.main.indexOf('SET_CONFIGURATION(1)') >= 0),
+      '协议分析仪：枚举展开为 5 条 SETUP + 5 条 STATUS + EP0 IN 9 B / 32 B 两段数据');
+    const trOut = traceOne.rows.find(r => r.dir === 'OUT' && r.main.indexOf('EP1') === 0);
+    const trIn = traceOne.rows.find(r => r.dir === 'IN' && r.main.indexOf('EP1') === 0);
+    ok(trOut && trOut.pid === 'DATA0' && trOut.status === 'ACK' && trOut.main.indexOf('8 B') >= 0 && trOut.main.indexOf('HELLO...') >= 0
+      && trIn && trIn.pid === 'DATA0' && trIn.status === 'ACK' && trIn.main.indexOf('8 B') >= 0,
+      '协议分析仪：EP1 OUT/IN 行显示端点、长度、DATA0 与 ACK');
+    ok(!traceOne.detailHidden && /EP1 IN · DATA0 · 8 B · ACK/.test(traceOne.detail)
+      && /数据：48 45 4C 4C 4F 00 00 00/.test(traceOne.detail) && /ASCII：HELLO/.test(traceOne.detail),
+      '协议分析仪：默认选中最新一条，详情给出 PID / 长度 / 状态 / 十六进制与 ASCII');
+
+    await page.evaluate(() => {
+      const rows = Array.from(document.querySelectorAll('#usb-trace-list .usb-tr'));
+      const row = rows.find(r => r.querySelector('.usb-tr-dir').textContent === 'SETUP'
+        && r.querySelector('.usb-tr-main').textContent.indexOf('GET_DESCRIPTOR(Device)') >= 0);
+      if (row) row.click();
+    });
+    await sleep(200);
+    const tracePick = await page.evaluate(() => ({
+      selectedMain: (document.querySelector('#usb-trace-list .usb-tr[aria-selected="true"] .usb-tr-main') || {}).textContent || '',
+      detail: document.getElementById('usb-trace-detail').textContent
+    }));
+    ok(tracePick.selectedMain.indexOf('GET_DESCRIPTOR(Device)') >= 0
+      && /bmRequestType=0x80/.test(tracePick.detail) && /bRequest=0x06/.test(tracePick.detail)
+      && /wValue=0x0100/.test(tracePick.detail) && /wLength=0x0012/.test(tracePick.detail)
+      && /SETUP 数据：80 06 00 01 00 00 12 00/.test(tracePick.detail),
+      '协议分析仪：点击历史 SETUP 行可逐条查看，解码 bmRequestType/bRequest/wValue/wLength 与原始 8 字节');
+
     await page.evaluate(() => document.querySelector('.nav-item[data-page="board"]').click());
     await sleep(700);
     await page.evaluate(() => {
@@ -418,6 +471,70 @@ async function chooseChip(page, chipId) {
     });
     await sleep(400);
     await page.screenshot({ path: path.join(OUT, 'stc8h-usb-multi.png') });
+
+    const traceMulti = await page.evaluate(() => ({
+      count: document.getElementById('usb-trace-count').textContent,
+      rows: Array.from(document.querySelectorAll('#usb-trace-list .usb-tr')).map(r => ({
+        dir: r.querySelector('.usb-tr-dir').textContent,
+        main: r.querySelector('.usb-tr-main').textContent,
+        pid: (r.querySelector('.usb-tr-pid') || {}).textContent || '',
+        status: r.querySelector('.usb-tr-status').textContent
+      })),
+      detail: document.getElementById('usb-trace-detail').textContent
+    }));
+    ok(traceMulti.count === '18 条事务'
+      && traceMulti.rows.some(r => r.dir === 'OUT' && r.main.indexOf('EP2') === 0 && r.pid === 'DATA0' && r.status === 'ACK')
+      && traceMulti.rows.some(r => r.dir === 'IN' && r.main.indexOf('EP2') === 0 && r.main.indexOf('EP2...') >= 0)
+      && traceMulti.rows.some(r => r.dir === 'OUT' && r.main.indexOf('EP3') === 0 && r.pid === 'DATA0' && r.status === 'ACK')
+      && traceMulti.rows.some(r => r.dir === 'IN' && r.main.indexOf('EP3') === 0 && r.main.indexOf('ABC...') >= 0)
+      && /EP3 IN · DATA0 · 8 B · ACK/.test(traceMulti.detail) && /ASCII：ABC/.test(traceMulti.detail),
+      '协议分析仪：多端点 EP2/EP3 各自 OUT/IN 事务按端点分列，最新选中的 EP3 IN 详情正确');
+
+    /* 暂停冻结快照：暂停后再发一包，列表仍保持 18 条；继续后补上新事务 */
+    await page.evaluate(() => document.getElementById('usb-trace-pause').click());
+    await sleep(150);
+    await page.evaluate(() => {
+      document.getElementById('usb-host-ep').value = '1';
+      document.getElementById('usb-host-tx').value = 'Z';
+      document.getElementById('btn-usb-send').click();
+    });
+    await sleep(500);
+    const paused = await page.evaluate(() => ({
+      label: document.getElementById('usb-trace-pause').textContent,
+      pressed: document.getElementById('usb-trace-pause').getAttribute('aria-pressed'),
+      count: document.getElementById('usb-trace-count').textContent,
+      rows: document.querySelectorAll('#usb-trace-list .usb-tr').length
+    }));
+    ok(paused.label === '继续' && paused.pressed === 'true'
+      && paused.count === '18 条事务 · 已暂停' && paused.rows === 18,
+      '协议分析仪：暂停后按钮变「继续」并冻结快照，新发的 EP1 包不刷新列表：' + paused.count);
+    await page.evaluate(() => document.getElementById('usb-trace-pause').click());
+    await sleep(250);
+    const resumed = await page.evaluate(() => ({
+      label: document.getElementById('usb-trace-pause').textContent,
+      count: document.getElementById('usb-trace-count').textContent,
+      rows: Array.from(document.querySelectorAll('#usb-trace-list .usb-tr')).map(r => ({
+        dir: r.querySelector('.usb-tr-dir').textContent,
+        main: r.querySelector('.usb-tr-main').textContent
+      }))
+    }));
+    ok(resumed.label === '暂停' && resumed.count === '20 条事务'
+      && resumed.rows.some(r => r.dir === 'OUT' && r.main.indexOf('EP1') === 0 && r.main.indexOf('Z...') >= 0)
+      && resumed.rows.some(r => r.dir === 'IN' && r.main.indexOf('EP1') === 0 && r.main.indexOf('Z...') >= 0),
+      '协议分析仪：继续后补上新发的 EP1 OUT/IN，共 20 条事务：' + resumed.count);
+
+    await page.evaluate(() => document.getElementById('usb-trace-clear').click());
+    await sleep(200);
+    const cleared = await page.evaluate(() => ({
+      count: document.getElementById('usb-trace-count').textContent,
+      rows: document.querySelectorAll('#usb-trace-list .usb-tr').length,
+      empty: (document.querySelector('#usb-trace-list .usb-trace-empty') || {}).textContent || '',
+      detailHidden: document.getElementById('usb-trace-detail').hidden,
+      pauseLabel: document.getElementById('usb-trace-pause').textContent
+    }));
+    ok(cleared.count === '0 条事务' && cleared.rows === 0 && cleared.empty === '等待 USB 事务…'
+      && cleared.detailHidden === true && cleared.pauseLabel === '暂停',
+      '协议分析仪：清空后事务归零、列表回到空状态、详情收起、暂停自动恢复');
 
     // 切回 STC8A：STC8H 专属卡片收起，PCA 卡片恢复
     await chooseChip(page, 'stc8a8k64s4a12');

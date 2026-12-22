@@ -2419,5 +2419,617 @@ void main(void)
     for (;;) {
     }
 }`
+  },
+  {
+    id: "stc8h-pwm-mdu",
+    title: "高级 PWM + MDU16：1 kHz 互补输出与硬件除法",
+    chapter: "STC8H 高级 PWM 与 MDU16",
+    goal: "PWMA 输出 1 kHz 四路（25% / 50% / 75% / 12.5%，1、2 路带互补 N 输出），PWMB 从 P2.0~P2.2 输出 500 Hz 三路（25% / 50% / 75%）；MDU16 算完 100000 ÷ 333 = 300 余 100，串口3 以 9600 bps 打印 STC8H OK。",
+    points: [
+      "P_SW2 的 bit7 EAXFR 是扩展区总开关：PWMA/PWMB 在 0xFEC0/0xFEE0 一带、MDU16 在 0xFCF0 一带，都要先 P_SW2=0x80 才能读写；忘记开时写进去的值会被直接丢弃。",
+      "高级 PWM 的周期由 16 位 ARR 决定：频率 = 24 MHz / (PSCR+1) / (ARR+1)。PWMA_ARR=23999 → 1000 Hz，PWMB_ARR=47999 → 500 Hz；比较值 CCR 决定占空比，CCR=6000 对 23999 约 25%。",
+      "CCMR1~4 写 0x60 选 PWM 模式 1，CCER1/CCER2 打开通道，ENO 决定哪几路把波形送到引脚，OEN.bit7(MOE) 是主输出使能；1、2 路同时打开互补 N 输出，DTR=32 给互补对插入死区。",
+      "PWMB 的 5/6/7 路对应 P2.0/P2.1/P2.2，CCR5/6/7 分别取 12000/24000/36000，占空比正好 25% / 50% / 75%。跑起来后直接看「高级 PWM · PWMA / PWMB」卡片里的频率、引脚与占空比。",
+      "MDU16 是硬件乘除法器：MD3~MD0 拼 32 位被除数（100000=0x000186A0），MD5/MD4 放 16 位除数（333=0x014D），ARCON=0xC0 选模式 6（32÷16），再写 OPCON=0x01(ENOP) 启动。",
+      "算完后商 300 进 MD3~MD0、余数 100 进 MD5/MD4，OPCON 的 MDOV 置位表示完成；卡片「MDU16 乘除法器」会显示商 300、余 100。",
+      "串口3 用 T2 做波特率发生器：T2 重装 0xFD8F、AUXR=0x14（T2R=1、T2x12=1），24 MHz 下得到 9600 bps；S3CON=0x10 选 8 位方式并允许接收。",
+      "UART3 默认引脚是 P0.0(RxD3)/P0.1(TxD3)：发一字节写 S3BUF 后轮询 S3CON 的 bit1(S3TI)，写完用 S3CON &= 0xFD 清标志；本讲只发不收。"
+    ],
+    fileName: "main.c · STC8H8K64U",
+    chipId: "stc8h8k64u",
+    check: "stc8h-pwm-mdu",
+    code: `/* STC8H8K64U 示例：PWMA 1 kHz（P1.0/P1.1 互补、P5.4、P1.4、P1.6），
+   PWMB 500 Hz（P2.0~P2.2），MDU16 算 100000 / 333，再从 UART3 打印 OK。 */
+#include <reg52.h>
+
+sfr P_SW2 = 0xBA;
+sfr AUXR  = 0x8E;
+sfr T2H   = 0xD6;
+sfr T2L   = 0xD7;
+sfr S3CON = 0xAC;
+sfr S3BUF = 0xAD;
+
+/* 高级 PWM：PWMA 主区 0xFEC0，PWMB 主区 0xFEE0 */
+#define PWMA_CR1   (*(unsigned char volatile xdata *)0xFEC0)
+#define PWMA_CCMR1 (*(unsigned char volatile xdata *)0xFEC8)
+#define PWMA_CCMR2 (*(unsigned char volatile xdata *)0xFEC9)
+#define PWMA_CCMR3 (*(unsigned char volatile xdata *)0xFECA)
+#define PWMA_CCMR4 (*(unsigned char volatile xdata *)0xFECB)
+#define PWMA_CCER1 (*(unsigned char volatile xdata *)0xFECC)
+#define PWMA_CCER2 (*(unsigned char volatile xdata *)0xFECD)
+#define PWMA_PSCRH (*(unsigned char volatile xdata *)0xFED0)
+#define PWMA_PSCRL (*(unsigned char volatile xdata *)0xFED1)
+#define PWMA_ARRH  (*(unsigned char volatile xdata *)0xFED2)
+#define PWMA_ARRL  (*(unsigned char volatile xdata *)0xFED3)
+#define PWMA_CCR1H (*(unsigned char volatile xdata *)0xFED5)
+#define PWMA_CCR1L (*(unsigned char volatile xdata *)0xFED6)
+#define PWMA_CCR2H (*(unsigned char volatile xdata *)0xFED7)
+#define PWMA_CCR2L (*(unsigned char volatile xdata *)0xFED8)
+#define PWMA_CCR3H (*(unsigned char volatile xdata *)0xFED9)
+#define PWMA_CCR3L (*(unsigned char volatile xdata *)0xFEDA)
+#define PWMA_CCR4H (*(unsigned char volatile xdata *)0xFEDB)
+#define PWMA_CCR4L (*(unsigned char volatile xdata *)0xFEDC)
+#define PWMA_ENO   (*(unsigned char volatile xdata *)0xFEB1)
+#define PWMA_OEN   (*(unsigned char volatile xdata *)0xFEDD)
+#define PWMA_DTR   (*(unsigned char volatile xdata *)0xFEDE)
+
+#define PWMB_CR1   (*(unsigned char volatile xdata *)0xFEE0)
+#define PWMB_CCMR1 (*(unsigned char volatile xdata *)0xFEE8)
+#define PWMB_CCMR2 (*(unsigned char volatile xdata *)0xFEE9)
+#define PWMB_CCMR3 (*(unsigned char volatile xdata *)0xFEEA)
+#define PWMB_CCER1 (*(unsigned char volatile xdata *)0xFEEC)
+#define PWMB_CCER2 (*(unsigned char volatile xdata *)0xFEED)
+#define PWMB_PSCRH (*(unsigned char volatile xdata *)0xFEF0)
+#define PWMB_PSCRL (*(unsigned char volatile xdata *)0xFEF1)
+#define PWMB_ARRH  (*(unsigned char volatile xdata *)0xFEF2)
+#define PWMB_ARRL  (*(unsigned char volatile xdata *)0xFEF3)
+#define PWMB_CCR5H (*(unsigned char volatile xdata *)0xFEF5)
+#define PWMB_CCR5L (*(unsigned char volatile xdata *)0xFEF6)
+#define PWMB_CCR6H (*(unsigned char volatile xdata *)0xFEF7)
+#define PWMB_CCR6L (*(unsigned char volatile xdata *)0xFEF8)
+#define PWMB_CCR7H (*(unsigned char volatile xdata *)0xFEF9)
+#define PWMB_CCR7L (*(unsigned char volatile xdata *)0xFEFA)
+#define PWMB_ENO   (*(unsigned char volatile xdata *)0xFEB5)
+#define PWMB_OEN   (*(unsigned char volatile xdata *)0xFEFD)
+
+/* MDU16：MD3~MD0 拼 32 位 A，MD5/MD4 是 16 位 B，ARCON 选模式，OPCON.ENOP 启动 */
+#define MD3   (*(unsigned char volatile xdata *)0xFCF0)
+#define MD2   (*(unsigned char volatile xdata *)0xFCF1)
+#define MD1   (*(unsigned char volatile xdata *)0xFCF2)
+#define MD0   (*(unsigned char volatile xdata *)0xFCF3)
+#define MD5   (*(unsigned char volatile xdata *)0xFCF4)
+#define MD4   (*(unsigned char volatile xdata *)0xFCF5)
+#define ARCON (*(unsigned char volatile xdata *)0xFCF6)
+#define OPCON (*(unsigned char volatile xdata *)0xFCF7)
+
+void Uart3PutChar(unsigned char c)
+{
+    S3BUF = c;
+    while ((S3CON & 0x02) == 0) {
+    }
+    S3CON = S3CON & 0xFD;       /* 写 0 清 S3TI */
+}
+
+void main(void)
+{
+    P_SW2 = 0x80;               /* EAXFR=1：打开扩展区访问 */
+
+    /* PWMA：24 MHz / 24000 = 1 kHz，PWM1/2 带互补 N 输出 */
+    PWMA_PSCRH = 0x00; PWMA_PSCRL = 0x00;
+    PWMA_ARRH  = 0x5D; PWMA_ARRL  = 0xBF;      /* ARR = 23999 */
+    PWMA_CCR1H = 0x17; PWMA_CCR1L = 0x70;      /* 6000  → 25% */
+    PWMA_CCR2H = 0x2E; PWMA_CCR2L = 0xE0;      /* 12000 → 50% */
+    PWMA_CCR3H = 0x46; PWMA_CCR3L = 0x50;      /* 18000 → 75% */
+    PWMA_CCR4H = 0x0B; PWMA_CCR4L = 0xB8;      /* 3000  → 12.5% */
+    PWMA_CCMR1 = 0x60; PWMA_CCMR2 = 0x60;      /* PWM 模式 1 */
+    PWMA_CCMR3 = 0x60; PWMA_CCMR4 = 0x60;
+    PWMA_CCER1 = 0x55; PWMA_CCER2 = 0x11;      /* 1/2 开 N，3/4 只开 P */
+    PWMA_DTR   = 0x20;                         /* 死区计数 32 */
+    PWMA_ENO   = 0x5F;                         /* 1P/1N/2P/2N/3P/4P */
+    PWMA_OEN   = 0x80;                         /* MOE=1 主输出使能 */
+    PWMA_CR1   = 0x01;                         /* CEN=1 开始计数 */
+
+    /* PWMB：24 MHz / 48000 = 500 Hz，PWM5/6/7 从 P2.0~P2.2 输出 */
+    PWMB_PSCRH = 0x00; PWMB_PSCRL = 0x00;
+    PWMB_ARRH  = 0xBB; PWMB_ARRL  = 0x7F;      /* ARR = 47999 */
+    PWMB_CCR5H = 0x2E; PWMB_CCR5L = 0xE0;      /* 12000 → 25% */
+    PWMB_CCR6H = 0x5D; PWMB_CCR6L = 0xC0;      /* 24000 → 50% */
+    PWMB_CCR7H = 0x8C; PWMB_CCR7L = 0xA0;      /* 36000 → 75% */
+    PWMB_CCMR1 = 0x60; PWMB_CCMR2 = 0x60; PWMB_CCMR3 = 0x60;
+    PWMB_CCER1 = 0x11; PWMB_CCER2 = 0x01;
+    PWMB_ENO   = 0x07;
+    PWMB_OEN   = 0x80;
+    PWMB_CR1   = 0x01;
+
+    /* MDU16：32 位除以 16 位，100000 / 333 = 300 余 100 */
+    MD3 = 0x00; MD2 = 0x01; MD1 = 0x86; MD0 = 0xA0;
+    MD5 = 0x01; MD4 = 0x4D;
+    ARCON = 0xC0;               /* 模式 6：32/16 除法 */
+    OPCON = 0x01;               /* ENOP 启动，完成后 MDOV=1 */
+
+    /* UART3：T2 作波特率发生器，24 MHz 下 9600 bps */
+    T2H = 0xFD; T2L = 0x8F;
+    AUXR = 0x14;                /* T2R=1、T2x12=1 */
+    S3CON = 0x10;               /* 8 位方式，允许接收 */
+    Uart3PutChar(0x53);         /* S */
+    Uart3PutChar(0x54);         /* T */
+    Uart3PutChar(0x43);         /* C */
+    Uart3PutChar(0x38);         /* 8 */
+    Uart3PutChar(0x48);         /* H */
+    Uart3PutChar(0x20);
+    Uart3PutChar(0x4F);         /* O */
+    Uart3PutChar(0x4B);         /* K */
+    Uart3PutChar(0x0D);
+    Uart3PutChar(0x0A);
+
+    while (1) {
+    }
+}`
+  },
+  {
+    id: "stc8h-cmp-clock-usb",
+    title: "比较器 B + T3 时钟输出 + USB 接入",
+    chapter: "STC8H 比较器 B、T3 时钟与 USB 基础",
+    goal: "B 版比较器用 P3.7 对内部 1.19 V 比较（5 V > 1.19 V → CMPRES=1，CMPO 从 P3.4 输出高），T3 溢出二分频从 P0.5 输出 62.5 kHz，USB 通过 USBCON 接入主机并把设备地址写成 0x15。",
+    points: [
+      "B 版比较器的正端由 CMPEXCFG 的 CMPPS 选：00=P3.7、01=P5.0、10=P5.1、11=ADC 通道；bit2 CMPNS=1 选负端内部 1.19 V，写 CMPEXCFG=0x04 就是 P3.7 对 1.19 V、迟滞 0 mV。",
+      "CMPCR1 的 bit7 CMPEN 使能比较器、bit1 CMPOE 打开输出；CMPCR2=0x40 保持不反相。P3.7 复位为高，所以 CMP+≈5.00 V、CMP-=1.19 V，CMPRES=1 并从 P3.4 输出高电平；CMPO 切到 P4.1 要把 P_SW2 的 bit3 置 1。",
+      "T3 默认 12T：24 MHz/12=2 MHz（0.5 µs 一个计数），从 0xFFF0 起数 16 个计数溢出一次（8 µs）；T4T3M=0x09 打开 T3R 和 T3CLKO，输出再二分频得到 62.5 kHz 方波。",
+      "T3CLKO 默认走 P0.5；如果写 T3T4PIN=1，就会切到 P0.1。跑起来后看「可编程时钟输出」卡片里 T3 的频率与引脚。",
+      "USB 基础寄存器：USBCLK=0x20 选 USB 时钟，USBCON 的 bit7 ENUSB=1、bit4 PUEN=1 打开 USB 并把内部上拉接到总线（0x90 即接入）。接入瞬间主机开始发复位，INTRUSB.RSTIF 置位。",
+      "USB 设备地址不是直接写 SFR，而是走间址：USBADR=0x00 选 FADDR，USBDAT=0x95 的最高位 UPDATE=1 让地址生效，低 7 位 0x15 就是新设备地址。",
+      "本讲只演示接入与设地址，没有写 EP0 枚举中断：所以主机自动发出的 GET_DESCRIPTOR(Device) 停在那里等待固件响应，是正常现象；下一讲把 EP0 协议层补上完成枚举。"
+    ],
+    fileName: "main.c · STC8H8K64U",
+    chipId: "stc8h8k64u",
+    check: "stc8h-cmp-clock-usb",
+    code: `/* STC8H8K64U 示例：B 版比较器 4P2N（P3.7 对内部 1.19 V，CMPO 出 P3.4）、
+   T3 溢出时钟输出 62.5 kHz（P0.5）、USB 接入并把设备地址设为 0x15。 */
+#include <reg52.h>
+
+sfr P_SW2  = 0xBA;
+sfr CMPCR1 = 0xE6;
+sfr CMPCR2 = 0xE7;
+sfr T3H    = 0xD4;
+sfr T3L    = 0xD5;
+sfr T4T3M  = 0xD1;
+sfr USBCON = 0xF4;
+sfr USBDAT = 0xEC;
+sfr USBADR = 0xFC;
+sfr USBCLK = 0xDC;
+
+#define CMPEXCFG (*(unsigned char volatile xdata *)0xFEAE)
+#define TM3PS    (*(unsigned char volatile xdata *)0xFEA3)
+
+void main(void)
+{
+    P_SW2 = 0x80;               /* EAXFR=1：打开 XFR 访问 */
+    TM3PS = 0x00;
+
+    /* B 版比较器：CMPPS=00 选 P3.7，CMPNS=1 选内部 1.19 V；CHYS=00 迟滞 0 mV */
+    P3 = 0x80;                  /* P3.7 = 1 → CMP+ ≈ 5 V > 1.19 V */
+    CMPEXCFG = 0x04;
+    CMPCR2 = 0x40;              /* 输出不反相 */
+    CMPCR1 = 0x82;              /* CMPEN=1、CMPOE=1 → CMPO 出 P3.4 */
+
+    /* T3：默认 12T，0xFFF0 起 16 个计数溢出（8 µs），二分频输出 62.5 kHz */
+    T3H = 0xFF; T3L = 0xF0;
+    T4T3M = 0x09;               /* T3R=1、T3CLKO=1 → P0.5 */
+
+    /* USB：48 MHz 时钟、ENUSB+PUEN 接入主机，再经 USBADR/USBDAT 写 FADDR */
+    USBCLK = 0x20;
+    USBCON = 0x90;              /* ENUSB=1、PUEN=1 */
+    USBADR = 0x00;              /* FADDR */
+    USBDAT = 0x95;              /* UPDATE=1，设备地址 0x15 */
+
+    while (1) {
+    }
+}`
+  },
+  {
+    id: "stc8h-usb-enum-echo",
+    title: "USB 枚举 + EP1 回显",
+    chapter: "STC8H USB 从机 EP0 枚举与 EP1 收发",
+    goal: "主机按 GET_DESCRIPTOR(Device) → SET_ADDRESS(0x15) → GET_DESCRIPTOR(Config · 头 9 B) → GET_DESCRIPTOR(Config · 全长 32 B) → SET_CONFIGURATION(1) 完成枚举；向 EP1 OUT 发最多 8 字节（例如 HI!），固件在 interrupt 24 里原样写回 EP1 IN。",
+    points: [
+      "设备描述符 18 B：bLength=0x12、bDescriptorType=0x01、VID=0x1209、PID=0x0001；配置描述符 32 B（0x20），包含接口和 EP1 IN(0x81)/EP1 OUT(0x01) 两个 8 字节中断端点。",
+      "主机和从机的数据通道都是 EP0 的两个 FIFO：SIE 间址寄存器里用 USBADR/USBDAT 选目标。COUNT0 告诉固件收到多少字节 SETUP，FIFO0 每读一次弹出一个字节。",
+      "EP0 的 CSR0 位：OPRDY(bit0) 表示收到一个包，SOPRDY(bit6) 释放状态阶段，IPRDY(bit1) 表示 IN 包准备好，DATEND(bit3) 标记传输结束，STSTL(bit2) 回 STALL。主机发 SET_ADDRESS/SET_CONFIGURATION 时固件写 SOPRDY|DATEND(0x48) 结束无数据请求。",
+      "GET_DESCRIPTOR 请求里 wValue 高字节是描述符类型（1=Device，2=Config），wLength 是主机索要的长度；主机读配置描述符时先只请求 9 B 头拿到 wTotalLength，再按总长请求完整 32 B。固件每次都按 wLength 截短，把数据写进 FIFO0、写 COUNT0 再置 IPRDY|DATEND。",
+      "SET_CONFIGURATION 里用 INDEX=1 选中 EP1：INCSR2 的 INMODEIN 下写 INMAXP=8，INMODEOUT 下写 OUTMAXP=8，再把 INDEX 切回 0；主机枚举时会把这两个值与配置描述符核对。",
+      "中断 24 是 USB 总入口：读 INTRUSB/INTRIN1/INTROUT1（读后自动清标志），EP0IF=bit0 处理 SETUP，EP1INIF=bit1 清 IN 完成标志，EP1OUTIF=bit1 从 FIFO1 读出数据。",
+      "EP1 回显在 EP1OUTIF 里完成：读 COUNT0(OUTCOUNT1) 与 FIFO1 得到 8 字节，再写回 FIFO1 并置 INCSR1 的 INIPRDY(bit0)；主机随后取走 IN 包并置 EP1INIF。输入不足 8 字节时主机自动补 0。",
+      "跑起来后到「USB 从机 · 枚举与端点」卡片等状态变成「已枚举」，输入 HI! 点「发送」，在 EP 日志里看 `> EP1 OUT` 与 `< EP1 IN` 两条记录。"
+    ],
+    fileName: "main.c · STC8H8K64U",
+    chipId: "stc8h8k64u",
+    check: "stc8h-usb-enum-echo",
+    code: `/* STC8H8K64U 示例：USB 从机枚举 + EP1 回显。
+   主机枚举：GET_DESCRIPTOR(Device) → SET_ADDRESS(0x15) →
+   GET_DESCRIPTOR(Config · 头 9 B) → GET_DESCRIPTOR(Config · 32 B) →
+   SET_CONFIGURATION(1)，全部在 interrupt 24 里处理。
+   EP1 配成 8 字节中断 IN/OUT：主机发 8 字节到 OUT，固件原样写回 IN。 */
+#include <reg52.h>
+
+sfr P_SW2  = 0xBA;
+sfr IE2    = 0xAF;
+sfr USBCON = 0xF4;
+sfr USBDAT = 0xEC;
+sfr USBADR = 0xFC;
+sfr USBCLK = 0xDC;
+
+unsigned char code DevDesc[18] = {
+    0x12,0x01,0x00,0x02,0x00,0x00,0x00,0x40,
+    0x09,0x12,0x01,0x00,0x00,0x01,0x01,0x02,0x00,0x01
+};
+unsigned char code CfgDesc[32] = {
+    0x09,0x02,0x20,0x00,0x01,0x01,0x00,0x80,0x32,
+    0x09,0x04,0x00,0x00,0x02,0xFF,0x00,0x00,0x00,
+    0x07,0x05,0x81,0x03,0x08,0x00,0x0A,
+    0x07,0x05,0x01,0x03,0x08,0x00,0x0A
+};
+
+unsigned char UsbBuf[8];
+unsigned char RespKind;
+unsigned char RespLen;
+unsigned char UsbConfigured;
+unsigned char UsbEchoCount;
+
+unsigned char UsbRead(unsigned char addr)
+{
+    USBADR = addr | 0x80;
+    return USBDAT;
+}
+
+void UsbWrite(unsigned char addr, unsigned char val)
+{
+    USBADR = addr & 0x7F;
+    USBDAT = val;
+}
+
+unsigned char RespByte(unsigned char idx)
+{
+    if (RespKind == 1) return DevDesc[idx];
+    if (RespKind == 2) return CfgDesc[idx];
+    return 0;
+}
+
+void HandleSetup(void)
+{
+    unsigned char i;
+    unsigned char cnt;
+    unsigned char req;
+    unsigned char typ;
+    unsigned char t;
+    unsigned char vhi;
+    unsigned char vlo;
+    unsigned int len;
+
+    cnt = UsbRead(0x16);                     /* COUNT0 */
+    for (i = 0; i < 8; i++) {
+        if (i < cnt) UsbBuf[i] = UsbRead(0x20);   /* FIFO0 */
+        else UsbBuf[i] = 0;
+    }
+    typ = UsbBuf[0];
+    req = UsbBuf[1];
+    vlo = UsbBuf[2];
+    vhi = UsbBuf[3];
+    len = UsbBuf[6] + (unsigned int)UsbBuf[7] * 256;
+
+    if (typ == 0x00 && req == 0x05) {        /* SET_ADDRESS */
+        UsbWrite(0x00, vlo);                  /* FADDR */
+        UsbWrite(0x11, 0x48);                 /* SOPRDY | DATEND */
+        return;
+    }
+    if (typ == 0x00 && req == 0x09) {        /* SET_CONFIGURATION */
+        UsbWrite(0x0E, 0x01);                 /* INDEX=1 */
+        UsbWrite(0x12, 0x20);                 /* INCSR2: INMODEIN */
+        UsbWrite(0x10, 0x08);                 /* INMAXP=8 */
+        UsbWrite(0x12, 0x00);                 /* INCSR2: INMODEOUT */
+        UsbWrite(0x13, 0x08);                 /* OUTMAXP=8 */
+        UsbWrite(0x0E, 0x00);                 /* INDEX=0 */
+        UsbWrite(0x11, 0x48);                 /* SOPRDY | DATEND */
+        UsbConfigured = 1;
+        return;
+    }
+    if (typ == 0x80 && req == 0x06) {        /* GET_DESCRIPTOR */
+        t = vhi;
+        RespKind = 0;
+        RespLen = 0;
+        if (t == 0x01) { RespKind = 1; RespLen = 18; }
+        else if (t == 0x02) { RespKind = 2; RespLen = 32; }
+        if (RespLen == 0) {
+            UsbWrite(0x11, 0x60);             /* SOPRDY | SDSTL */
+            return;
+        }
+        if ((unsigned int)RespLen > len) RespLen = (unsigned char)len;
+        if (RespLen > 64) RespLen = 64;
+        UsbWrite(0x11, 0x40);                 /* SOPRDY：清 OPRDY */
+        for (i = 0; i < RespLen; i++) {
+            UsbWrite(0x20, RespByte(i));      /* 写入 FIFO0 */
+        }
+        UsbWrite(0x16, RespLen);              /* COUNT0 */
+        UsbWrite(0x11, 0x0A);                 /* IPRDY | DATEND */
+        return;
+    }
+    UsbWrite(0x11, 0x60);                     /* 不支持的请求：STALL */
+}
+
+void UsbIsr(void) interrupt 24
+{
+    unsigned char intrusb;
+    unsigned char intrin;
+    unsigned char introut;
+    unsigned char csr;
+    unsigned char cnt;
+    unsigned char i;
+
+    intrusb = UsbRead(0x06);                  /* 读后清中断标志 */
+    intrin = UsbRead(0x02);
+    introut = UsbRead(0x04);
+
+    if (intrusb & 0x04) {                     /* RSTIF */
+        UsbWrite(0x0E, 0x01);
+        UsbWrite(0x11, 0x40);                 /* INCSR1 = INCLRDT */
+        UsbWrite(0x14, 0x80);                 /* OUTCSR1 = OUTCLRDT */
+        UsbWrite(0x0E, 0x00);
+    }
+    if (intrin & 0x01) {                      /* EP0IF */
+        UsbWrite(0x0E, 0x00);
+        csr = UsbRead(0x11);                  /* CSR0 */
+        if (csr & 0x04) UsbWrite(0x11, csr & 0xFB);   /* 清 STSTL */
+        if (csr & 0x10) UsbWrite(0x11, csr | 0x80);   /* 清 SUEND */
+        if (csr & 0x01) {
+            HandleSetup();
+        }
+    }
+    if (intrin & 0x02) {                      /* EP1INIF：IN 事务完成 */
+        UsbWrite(0x0E, 0x01);
+        csr = UsbRead(0x11);                  /* INCSR1 */
+        if (csr & 0x20) UsbWrite(0x11, 0x40);
+        if (csr & 0x04) UsbWrite(0x11, 0x00);
+        UsbWrite(0x0E, 0x00);
+    }
+    if (introut & 0x02) {                     /* EP1OUTIF */
+        UsbWrite(0x0E, 0x01);
+        csr = UsbRead(0x14);                  /* OUTCSR1 */
+        if (csr & 0x40) UsbWrite(0x14, 0x80);
+        if (csr & 0x01) {                     /* OUTOPRDY */
+            cnt = UsbRead(0x16);              /* OUTCOUNT1 */
+            for (i = 0; i < 8; i++) {
+                if (i < cnt) UsbBuf[i] = UsbRead(0x21);   /* FIFO1 */
+                else UsbBuf[i] = 0;
+            }
+            UsbWrite(0x14, 0x00);             /* 清 OPRDY */
+            for (i = 0; i < 8; i++) {
+                UsbWrite(0x21, UsbBuf[i]);    /* 回显写入 IN FIFO1 */
+            }
+            UsbWrite(0x11, 0x01);             /* INCSR1 = INIPRDY */
+            UsbEchoCount++;
+        }
+        UsbWrite(0x0E, 0x00);
+    }
+}
+
+void main(void)
+{
+    P_SW2 = 0x80;
+    USBCLK = 0x20;                            /* USB 时钟源 6 MHz */
+    USBCON = 0x90;                            /* ENUSB=1、PUEN=1 */
+    UsbWrite(0x00, 0x00);                     /* FADDR=0 */
+    UsbWrite(0x01, 0x08);                     /* POWER.USBRST */
+    UsbWrite(0x07, 0x7F);                     /* INTRIN1E：EP0~EP5 IN */
+    UsbWrite(0x09, 0x3F);                     /* INTROUT1E：EP1~EP5 OUT */
+    UsbWrite(0x0B, 0x04);                     /* INTRUSBE.RSTIE */
+    UsbWrite(0x01, 0x01);                     /* POWER.ENSUS */
+    IE2 |= 0x80;                              /* EUSB */
+    EA = 1;
+    while (1) {
+    }
+}`
+  },
+  {
+    id: "stc8h-usb-multi",
+    title: "USB 多端点：EP1~EP3 同时回显",
+    chapter: "STC8H USB 多端点调度",
+    goal: "配置描述符一次声明 EP1、EP2、EP3 三对 IN/OUT（各 8 字节中断端点，共 60 B）；主机枚举后配置 3 个端点，切换 EP1/EP2/EP3 发送都能在各自端点回显，EP 日志按端点号分开记录。",
+    points: [
+      "多端点配置描述符变长到 60 B（wTotalLength=0x3C）：1 个配置 + 1 个接口（bNumEndpoints=6）+ 6 个端点描述符。每个端点描述符 7 B：bEndpointAddress 最高位 1 表示 IN，低 4 位是端点号（0x81/0x01、0x82/0x02、0x83/0x03）。",
+      "主机解析配置描述符时会遍历所有端点描述符，收集 EP1~EP5 的 inMaxp/outMaxp、传输类型与 interval；同一端点号的 IN 和 OUT 描述符合并进同一条端点记录。",
+      "SET_CONFIGURATION 里用 for 循环把 INDEX 依次设为 1、2、3，为每个端点写 INMAXP=8/OUTMAXP=8；全部与描述符一致后主机才认为 3 个端点都配置完成（configuredCount=3）。",
+      "中断里用 `introut & 0x3E` 一次看所有 OUT 端点的挂起位（bit1~bit5 对应 EP1~EP5），再逐位处理 `if (introut & (1 << n))`：先写 INDEX=n 选端点，再读 OUTCOUNT/FIFO(n)，最后写 INCSR1 的 INIPRDY。",
+      "FIFO 地址按端点号偏移：FIFO0=0x20（EP0）、FIFO1=0x21（EP1）、FIFO2=0x22（EP2）、FIFO3=0x23（EP3）、FIFO4=0x24（EP4）、FIFO5=0x25（EP5）；同一段循环里用 `0x20 + n` 就能读写当前端点的 FIFO。",
+      "主机侧用 `usbHostSend(bytes, epNum)` 发 OUT 包并置 INTROUT1 对应位；枚举完成后主机自动轮询所有已配置的 IN 端点，发现固件置了 INIPRDY 就取包并置 INTRIN1 对应位。",
+      "跑起来后到「USB 从机 · 枚举与端点」卡片：状态应显示「已枚举 · 3 个端点就绪」，端点列表列出 EP1/EP2/EP3，每条 8 B；在发送端点下拉里切到 EP2 发 EP2，日志出现 `> EP2 OUT ...` 和 `< EP2 IN ...`。",
+      "主机读取配置描述符分两阶段：先用 9 B 请求读配置头拿到 wTotalLength=60 和 bNumEndpoints=6，再按 60 B 重发 GET_DESCRIPTOR(Config)。60 B 小于 EP0 单包 64 B，所以第二次一包读完；更长的描述符会在 EP0 里分成多包，并保持 DATEND 只在最后一包置位。"
+    ],
+    fileName: "main.c · STC8H8K64U",
+    chipId: "stc8h8k64u",
+    check: "stc8h-usb-multi",
+    code: `/* STC8H8K64U 示例：USB 多端点回显（EP1~EP3）。
+   配置描述符共 60 B：接口 + EP1/EP2/EP3 的 OUT/IN 各 8 B 中断端点。
+   主机向任一端点 OUT 发 8 字节，固件在 interrupt 24 里读对应 FIFO 并写回该端点 IN。 */
+#include <reg52.h>
+
+sfr P_SW2  = 0xBA;
+sfr IE2    = 0xAF;
+sfr USBCON = 0xF4;
+sfr USBDAT = 0xEC;
+sfr USBADR = 0xFC;
+sfr USBCLK = 0xDC;
+
+unsigned char code DevDesc[18] = {
+    0x12,0x01,0x00,0x02,0x00,0x00,0x00,0x40,
+    0x09,0x12,0x03,0x00,0x00,0x01,0x01,0x02,0x00,0x01
+};
+unsigned char code CfgDesc[60] = {
+    0x09,0x02,0x3C,0x00,0x01,0x01,0x00,0x80,0x32,
+    0x09,0x04,0x00,0x00,0x06,0xFF,0x00,0x00,0x00,
+    0x07,0x05,0x01,0x03,0x08,0x00,0x0A,
+    0x07,0x05,0x81,0x03,0x08,0x00,0x0A,
+    0x07,0x05,0x02,0x03,0x08,0x00,0x0A,
+    0x07,0x05,0x82,0x03,0x08,0x00,0x0A,
+    0x07,0x05,0x03,0x03,0x08,0x00,0x0A,
+    0x07,0x05,0x83,0x03,0x08,0x00,0x0A
+};
+
+unsigned char UsbBuf[8];
+unsigned char RespKind;
+unsigned char RespLen;
+unsigned char UsbConfigured;
+unsigned char UsbEchoCount;
+
+unsigned char UsbRead(unsigned char addr)
+{
+    USBADR = addr | 0x80;
+    return USBDAT;
+}
+
+void UsbWrite(unsigned char addr, unsigned char val)
+{
+    USBADR = addr & 0x7F;
+    USBDAT = val;
+}
+
+unsigned char RespByte(unsigned char idx)
+{
+    if (RespKind == 1) return DevDesc[idx];
+    if (RespKind == 2) return CfgDesc[idx];
+    return 0;
+}
+
+void HandleSetup(void)
+{
+    unsigned char i;
+    unsigned char n;
+    unsigned char cnt;
+    unsigned char req;
+    unsigned char typ;
+    unsigned char t;
+    unsigned char vhi;
+    unsigned char vlo;
+    unsigned int len;
+
+    cnt = UsbRead(0x16);
+    for (i = 0; i < 8; i++) {
+        if (i < cnt) UsbBuf[i] = UsbRead(0x20);
+        else UsbBuf[i] = 0;
+    }
+    typ = UsbBuf[0];
+    req = UsbBuf[1];
+    vlo = UsbBuf[2];
+    vhi = UsbBuf[3];
+    len = UsbBuf[6] + (unsigned int)UsbBuf[7] * 256;
+
+    if (typ == 0x00 && req == 0x05) {
+        UsbWrite(0x00, vlo);
+        UsbWrite(0x11, 0x48);
+        return;
+    }
+    if (typ == 0x00 && req == 0x09) {
+        for (n = 1; n <= 3; n++) {
+            UsbWrite(0x0E, n);
+            UsbWrite(0x12, 0x20);
+            UsbWrite(0x10, 0x08);
+            UsbWrite(0x12, 0x00);
+            UsbWrite(0x13, 0x08);
+        }
+        UsbWrite(0x0E, 0x00);
+        UsbWrite(0x11, 0x48);
+        UsbConfigured = 1;
+        return;
+    }
+    if (typ == 0x80 && req == 0x06) {
+        t = vhi;
+        RespKind = 0;
+        RespLen = 0;
+        if (t == 0x01) { RespKind = 1; RespLen = 18; }
+        else if (t == 0x02) { RespKind = 2; RespLen = 60; }
+        if (RespLen == 0) {
+            UsbWrite(0x11, 0x60);
+            return;
+        }
+        if ((unsigned int)RespLen > len) RespLen = (unsigned char)len;
+        if (RespLen > 64) RespLen = 64;
+        UsbWrite(0x11, 0x40);
+        for (i = 0; i < RespLen; i++) {
+            UsbWrite(0x20, RespByte(i));
+        }
+        UsbWrite(0x16, RespLen);
+        UsbWrite(0x11, 0x0A);
+        return;
+    }
+    UsbWrite(0x11, 0x60);
+}
+
+void UsbIsr(void) interrupt 24
+{
+    unsigned char intrusb;
+    unsigned char intrin;
+    unsigned char introut;
+    unsigned char csr;
+    unsigned char cnt;
+    unsigned char i;
+    unsigned char n;
+
+    intrusb = UsbRead(0x06);
+    intrin = UsbRead(0x02);
+    introut = UsbRead(0x04);
+
+    if (intrusb & 0x04) {
+        for (n = 1; n <= 3; n++) {
+            UsbWrite(0x0E, n);
+            UsbWrite(0x11, 0x40);
+            UsbWrite(0x14, 0x80);
+        }
+        UsbWrite(0x0E, 0x00);
+    }
+    if (intrin & 0x01) {
+        UsbWrite(0x0E, 0x00);
+        csr = UsbRead(0x11);
+        if (csr & 0x04) UsbWrite(0x11, csr & 0xFB);
+        if (csr & 0x10) UsbWrite(0x11, csr | 0x80);
+        if (csr & 0x01) HandleSetup();
+    }
+    if (introut & 0x3E) {
+        for (n = 1; n <= 3; n++) {
+            if (introut & (1 << n)) {
+                UsbWrite(0x0E, n);
+                csr = UsbRead(0x14);
+                if (csr & 0x01) {
+                    cnt = UsbRead(0x16);
+                    for (i = 0; i < 8; i++) {
+                        if (i < cnt) UsbBuf[i] = UsbRead(0x20 + n);
+                        else UsbBuf[i] = 0;
+                    }
+                    UsbWrite(0x14, 0x00);
+                    for (i = 0; i < 8; i++) {
+                        UsbWrite(0x20 + n, UsbBuf[i]);
+                    }
+                    UsbWrite(0x11, 0x01);
+                    UsbEchoCount++;
+                }
+            }
+        }
+        UsbWrite(0x0E, 0x00);
+    }
+}
+
+void main(void)
+{
+    P_SW2 = 0x80;
+    USBCLK = 0x20;
+    USBCON = 0x90;
+    UsbWrite(0x00, 0x00);
+    UsbWrite(0x01, 0x08);
+    UsbWrite(0x07, 0x7F);
+    UsbWrite(0x09, 0x3F);
+    UsbWrite(0x0B, 0x04);
+    UsbWrite(0x01, 0x01);
+    IE2 |= 0x80;
+    EA = 1;
+    while (1) {
+    }
+}`
   }
 ];

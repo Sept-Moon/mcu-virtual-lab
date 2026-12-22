@@ -5725,7 +5725,7 @@
      写 USBADR=offset|0x80 读进 USBDAT；写 USBADR=offset 再写 USBDAT。
      INTRUSB(06h)/INTRIN1(02h)/INTROUT1(04h) 按资料读后自动清标志（也兼容写 1 清）。
      间址寄存器：INDEX(0Eh) 选端点；INMAXP(10h)、CSR0/INCSR1(11h)、INCSR2(12h)、
-     OUTMAXP(13h)、OUTCSR1(14h)、OUTCSR2(15h)、COUNT0/OUTCOUNT(16h)、FIFO0~5(20h~24h)。
+     OUTMAXP(13h)、OUTCSR1(14h)、OUTCSR2(15h)、COUNT0/OUTCOUNT(16h)、FIFO0~5(20h~25h)。
      简化主机：上电 1 ms 后发 GET_DESCRIPTOR(Device) → SET_ADDRESS(0x15) →
      GET_DESCRIPTOR(Config) → SET_CONFIGURATION(1)，全部由固件 interrupt 24
      处理；解析配置描述符里的全部端点（EP1~EP5），枚举完成后可向任意已配置的
@@ -5738,14 +5738,41 @@
   }
   function newUsbHostState() {
     return {
-      phase: 'idle', step: 0, total: 4, nextAt: 0, current: null,
+      phase: 'idle', step: 0, total: 5, nextAt: 0, current: null,
       ready: false, epConfigured: false, assignedAddr: 0x15,
       vendorId: 0, productId: 0, configValue: 0, configTotal: 0,
       descEps: {}, configured: {}, configuredCount: 0,
       outByEp: {}, inByEp: {},
       enumCount: 0, setups: 0, outPackets: 0, inPackets: 0,
-      errors: 0, failReason: '', lastEvent: '', logs: []
+      errors: 0, failReason: '', lastEvent: '', logs: [],
+      trace: [], traceSeq: 0, traceSession: 0,
+      outToggle: {}, inToggle: {},
+      ctrl: null, lastCtrl: null, ctrlSeq: 0, ctrlCount: 0, ctrlRetries: 0
     };
+  }
+  /* 协议分析仪的原始事务记录：SETUP / IN / OUT / STATUS / BUS，最多保留 40 条 */
+  function usbTraceAdd(u, entry) {
+    var h = u && u.host;
+    if (!h) return null;
+    if (!h.trace) h.trace = [];
+    h.traceSeq = (h.traceSeq || 0) + 1;
+    var rec = {
+      seq: h.traceSeq,
+      t: entry.t != null ? Math.round(entry.t) : 0,
+      kind: entry.kind || '',
+      ep: entry.ep || 0,
+      dir: entry.dir || '',
+      pid: entry.pid || '',
+      len: entry.len != null ? entry.len : (entry.data ? entry.data.length : 0),
+      status: entry.status || 'ACK',
+      name: entry.name || '',
+      note: entry.note || '',
+      setup: entry.setup ? entry.setup.slice() : null,
+      data: entry.data ? entry.data.slice() : []
+    };
+    h.trace.push(rec);
+    if (h.trace.length > 40) h.trace.shift();
+    return rec;
   }
   function makeUsbState() {
     var eps = [null];
@@ -5774,6 +5801,8 @@
     h.vendorId = 0; h.productId = 0; h.configValue = 0; h.configTotal = 0;
     h.descEps = {}; h.configured = {}; h.configuredCount = 0;
     h.outByEp = {}; h.inByEp = {};
+    h.outToggle = {}; h.inToggle = {};
+    h.ctrl = null; h.lastCtrl = null; h.ctrlSeq = 0; h.ctrlCount = 0; h.ctrlRetries = 0;
     h.failReason = ''; h.lastEvent = '总线复位';
   };
   VM.prototype.usbHostDetach = function () {
@@ -5804,6 +5833,13 @@
       this.usbResetEndpoints();
       this.usbHostReset();
       u.host.logs = [];
+      u.host.trace = [];
+      u.host.traceSeq = 0;
+      u.host.outToggle = {};
+      u.host.inToggle = {};
+      u.host.traceSession = (u.host.traceSession || 0) + 1;
+      usbTraceAdd(u, { t: this.vtime, kind: 'BUS', ep: 0, dir: 'BUS', status: 'ACK',
+        name: '接入主机', note: 'ENUSB=1 · PUEN=1 · 主机开始复位并枚举' });
       u.regs[6] = (u.regs[6] | 0x04) & 0xFF;   /* INTRUSB.RSTIF：主机总线复位 */
     } else if (!attach && u.attached) {
       u.attached = false; u.addr = 0;
@@ -5826,7 +5862,7 @@
     if (off === 0x15) return u.index >= 1 && ep ? ep.out.csr2 & 0xFF : 0;
     if (off === 0x16) return u.index === 0 ? (e0.count & 0xFF) : (ep ? ep.out.count & 0xFF : 0);
     if (off === 0x17) return u.index >= 1 && ep ? (ep.out.count >> 8) & 0xFF : 0;
-    if (off >= 0x20 && off <= 0x24) {   /* FIFO0~4：读弹出一个字节 */
+    if (off >= 0x20 && off <= 0x25) {   /* FIFO0~5：读弹出一个字节 */
       var n = off - 0x20;
       if (n === 0) return e0.outFifo.length ? e0.outFifo.shift() : 0;
       var en = u.ep[n];
@@ -5925,7 +5961,7 @@
       if (u.index === 0) u.ep0.count = val;
     } else if (target === 0x17) {
       /* OUTCOUNT2 只读 */
-    } else if (target >= 0x20 && target <= 0x24) {   /* FIFO0~4：写入当前端点 IN 缓冲 */
+    } else if (target >= 0x20 && target <= 0x25) {   /* FIFO0~5：写入当前端点 IN 缓冲 */
       var n = target - 0x20;
       if (n === 0) {
         if (u.ep0.inFifo.length < 64) u.ep0.inFifo.push(val);
@@ -5944,6 +5980,31 @@
     if (s.USBADR & 0x40) s.USBADR = 0x40 | ((target + 1) & 0x3F);   /* AUTORD 自动递增 */
   };
   /* 简化主机：把标准请求送进 EP0 的 OUT FIFO，并置 OPRDY / EP0IF */
+  /* 控制传输请求名：用于协议分析仪与 lastCtrl */
+  VM.prototype.usbControlName = function (setup) {
+    var t = setup[0] & 0xFF, r = setup[1] & 0xFF, v = (setup[2] & 0xFF) | ((setup[3] & 0xFF) << 8);
+    var wLen = (setup[6] & 0xFF) | ((setup[7] & 0xFF) << 8);
+    var kind = t & 0x60;
+    var hx = function (x) { return ('0' + (x & 0xFF).toString(16).toUpperCase()).slice(-2); };
+    if (kind === 0x20) return 'CLASS ' + (t & 0x80 ? 'IN' : 'OUT') + ' 0x' + hx(r);
+    if (kind === 0x40) return 'VENDOR ' + (t & 0x80 ? 'IN' : 'OUT') + ' 0x' + hx(r);
+    if (t === 0x80 && r === 0x06) {
+      var nm = { 1: 'Device', 2: 'Config', 3: 'String', 6: 'DeviceQualifier' }[v >> 8] || ('0x' + hx(v >> 8));
+      if (v >> 8 === 2 && wLen === 9) nm += ' · 头 9 B';
+      return 'GET_DESCRIPTOR(' + nm + ')';
+    }
+    if (t === 0x80 && r === 0x00) return 'GET_STATUS';
+    if (t === 0x81 && r === 0x00) return 'GET_STATUS(IF)';
+    if (t === 0x82 && r === 0x00) return 'GET_STATUS(EP)';
+    if (t === 0x00 && r === 0x01) return 'CLEAR_FEATURE';
+    if (t === 0x00 && r === 0x03) return 'SET_FEATURE';
+    if (t === 0x81 && r === 0x0A) return 'GET_INTERFACE';
+    if (t === 0x01 && r === 0x0B) return 'SET_INTERFACE(' + (setup[2] & 0xFF) + ')';
+    if (t === 0x80 && r === 0x08) return 'GET_CONFIGURATION';
+    if (t === 0x00 && r === 0x09) return 'SET_CONFIGURATION(' + (setup[2] & 0xFF) + ')';
+    if (t === 0x00 && r === 0x05) return 'SET_ADDRESS(0x' + hx(setup[2]) + ')';
+    return (t & 0x80 ? 'CTRL IN' : 'CTRL OUT') + ' 0x' + hx(r);
+  };
   VM.prototype.usbHostBeginStep = function (step) {
     var u = this.usb, h = u.host, setup, name, kind, expectIn;
     if (step === 0) {
@@ -5953,13 +6014,18 @@
       name = 'SET_ADDRESS(0x15)'; kind = 'setAddr'; expectIn = false;
       setup = [0x00, 0x05, 0x15, 0x00, 0x00, 0x00, 0x00, 0x00];
     } else if (step === 2) {
-      name = 'GET_DESCRIPTOR(Config)'; kind = 'getCfg'; expectIn = true;
-      setup = [0x80, 0x06, 0x00, 0x02, 0x00, 0x00, 0x40, 0x00];
+      /* 先读 9 字节配置描述符头拿到 wTotalLength，再按总长发起第二次读取（可跨多包） */
+      name = 'GET_DESCRIPTOR(Config · 头 9 B)'; kind = 'getCfgHead'; expectIn = true;
+      setup = [0x80, 0x06, 0x00, 0x02, 0x00, 0x00, 0x09, 0x00];
     } else if (step === 3) {
+      name = 'GET_DESCRIPTOR(Config)'; kind = 'getCfg'; expectIn = true;
+      var total = Math.max(9, h.configTotal || 9);
+      setup = [0x80, 0x06, 0x00, 0x02, 0x00, 0x00, total & 0xFF, (total >> 8) & 0xFF];
+    } else if (step === 4) {
       name = 'SET_CONFIGURATION(1)'; kind = 'setCfg'; expectIn = false;
       setup = [0x00, 0x09, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00];
     } else {
-      h.phase = 'ready'; h.ready = true; h.step = 4; h.current = null;
+      h.phase = 'ready'; h.ready = true; h.step = 5; h.current = null;
       h.enumCount++;
       h.lastEvent = '枚举完成';
       return;
@@ -5974,6 +6040,9 @@
     u.regs[2] |= 0x01;                    /* INTRIN1.EP0IF */
     h.setups++;
     h.lastEvent = 'SETUP ' + name;
+    h.inToggle[0] = 1; h.outToggle[0] = 1;
+    usbTraceAdd(u, { t: this.vtime, kind: 'SETUP', ep: 0, dir: 'SETUP', pid: 'SETUP',
+      len: 8, status: 'ACK', name: name, setup: setup.slice(), data: setup.slice() });
   };
   VM.prototype.usbHostFail = function (reason) {
     var h = this.usb.host;
@@ -5998,11 +6067,25 @@
       this.usbHostBeginStep(2);
       return;
     }
+    if (cur.kind === 'getCfgHead') {
+      var hd = cur.data;
+      if (hd.length < 9 || hd[0] < 9 || hd[1] !== 0x02) { this.usbHostFail('配置描述符头无效'); return; }
+      h.configTotal = hd[2] | (hd[3] << 8);
+      h.configValue = hd[5] || 0;
+      if (h.configTotal < 9 || h.configTotal > 1024) { this.usbHostFail('配置描述符总长异常：' + h.configTotal); return; }
+      h.lastEvent = '配置描述符头 9 字节 · 总长 ' + h.configTotal + ' B';
+      this.usbHostBeginStep(3);
+      return;
+    }
     if (cur.kind === 'getCfg') {
       var c = cur.data;
       if (c.length < 9 || c[0] < 9 || c[1] !== 0x02) { this.usbHostFail('配置描述符无效'); return; }
       h.configTotal = c[2] | (c[3] << 8);
       h.configValue = c[5] || 0;
+      if (c.length < h.configTotal) {
+        this.usbHostFail('配置描述符不完整：收到 ' + c.length + ' / ' + h.configTotal + ' B（EP0 多包传输未继续）');
+        return;
+      }
       var i = 0, eps = {}, epCount = 0, n;
       while (i + 1 < c.length) {
         var bl = c[i] & 0xFF, bt = c[i + 1] & 0xFF;
@@ -6026,7 +6109,7 @@
       if (!epCount) { this.usbHostFail('配置描述符未声明端点'); return; }
       h.descEps = eps;
       h.lastEvent = '收到配置描述符 ' + c.length + ' 字节 · ' + epCount + ' 个端点';
-      this.usbHostBeginStep(3);
+      this.usbHostBeginStep(4);
       return;
     }
     if (cur.kind === 'setCfg') {
@@ -6051,9 +6134,168 @@
       h.epConfigured = okCount > 0 && missing.length === 0;
       h.lastEvent = '配置完成 · ' + (parts.length ? parts.join(' ') : '无')
         + (missing.length ? ' · 未就绪 ' + missing.join('/') : '');
-      this.usbHostBeginStep(4);
+      this.usbHostBeginStep(5);
       return;
     }
+  };
+  /* ---------- 主机控制传输：任意标准/类/厂商请求，支持多包 IN 与 OUT 数据阶段 ---------- */
+  VM.prototype.usbHostCtrlDeliverSetup = function (c, isRetry) {
+    var u = this.usb, h = u.host, e0 = u.ep0;
+    c.phase = 'setup';
+    e0.outFifo = c.setup.slice();
+    e0.count = 8;
+    e0.inFifo = []; e0.inReady = false; e0.dataEnd = false;
+    e0.csr0 = (e0.csr0 & ~0x0D) | 0x01;
+    u.regs[2] |= 0x01;
+    h.setups++;
+    h.inToggle[0] = 1; h.outToggle[0] = 1;
+    if (isRetry) { c.inData = []; c.packets = 0; c.outOffset = 0; c.outPackets = 0; }
+    usbTraceAdd(u, { t: this.vtime, kind: 'SETUP', ep: 0, dir: 'SETUP', pid: 'SETUP', len: 8, status: 'ACK',
+      name: c.name, setup: c.setup.slice(), data: c.setup.slice(),
+      note: isRetry ? ('超时重试 ' + c.retriesUsed) : '' });
+  };
+  VM.prototype.usbHostCtrlFinish = function (c, ok, status, error) {
+    var h = this.usb.host;
+    h.ctrlSeq = (h.ctrlSeq || 0) + 1;
+    h.ctrlCount = (h.ctrlCount || 0) + 1;
+    h.lastCtrl = {
+      seq: h.ctrlSeq, name: c.name, setup: c.setup.slice(), dirIn: c.dirIn, wLength: c.wLength,
+      status: status, ok: !!ok, error: error || '', data: c.inData.slice(),
+      outData: c.outData.slice(), outSent: c.outOffset, packets: c.packets, outPackets: c.outPackets,
+      retries: c.retriesUsed, startedAt: c.startedAt, endedAt: Math.floor(this.vtime)
+    };
+    h.ctrl = null;
+    h.lastEvent = c.name + (ok ? ' 完成' : ' 失败：' + error);
+  };
+  VM.prototype.usbHostCtrlTimeout = function (c) {
+    var u = this.usb, h = u.host;
+    if (c.retriesLeft > 0) {
+      c.retriesLeft--;
+      c.retriesUsed++;
+      h.ctrlRetries = (h.ctrlRetries || 0) + 1;
+      c.startedAt = this.vtime;
+      this.usbHostCtrlDeliverSetup(c, true);
+      return;
+    }
+    usbTraceAdd(u, { t: this.vtime, kind: 'STATUS', ep: 0, dir: 'IN', pid: 'TIMEOUT', len: 0, status: 'TIMEOUT',
+      name: c.name, note: '等待固件响应超时' });
+    this.usbHostCtrlFinish(c, false, 'TIMEOUT', '等待固件响应超时');
+  };
+  VM.prototype.usbHostCtrlSendOutChunk = function (c) {
+    var u = this.usb, h = u.host, e0 = u.ep0;
+    var chunk = c.outData.slice(c.outOffset, c.outOffset + Math.min(64, e0.maxp || 64));
+    var pid = h.outToggle[0] ? 'DATA1' : 'DATA0';
+    h.outToggle[0] = h.outToggle[0] ? 0 : 1;
+    c.outOffset += chunk.length;
+    c.outPackets++;
+    c.startedAt = this.vtime;
+    e0.outFifo = chunk.slice();
+    e0.count = chunk.length;
+    e0.csr0 |= 0x01;                    /* OPRDY：EP0 OUT 收到一包数据 */
+    u.regs[2] |= 0x01;                  /* EP0IF */
+    c.phase = 'out';
+    usbTraceAdd(u, { t: this.vtime, kind: 'OUT', ep: 0, dir: 'OUT', pid: pid, len: chunk.length,
+      status: 'ACK', name: c.name, data: chunk });
+    h.lastEvent = c.name + ' 主机发送 OUT 数据 ' + chunk.length + ' B';
+  };
+  VM.prototype.usbHostCtrlAdvance = function (c) {
+    var u = this.usb, h = u.host, e0 = u.ep0;
+    if (e0.csr0 & 0x04) {                 /* STALL */
+      e0.csr0 &= ~0x04;
+      usbTraceAdd(u, { t: this.vtime, kind: 'STATUS', ep: 0, dir: 'IN', pid: 'STALL', len: 0, status: 'STALL',
+        name: c.name, note: '固件返回 STALL' });
+      this.usbHostCtrlFinish(c, false, 'STALL', c.name + ' 返回 STALL');
+      return;
+    }
+    var elapsed = this.vtime - c.startedAt;
+    if (c.dirIn) {
+      if (e0.csr0 & 0x02) {               /* IPRDY：取一包 IN 数据 */
+        var len = Math.min(e0.count, e0.inFifo.length, e0.maxp || 64);
+        if (len < 0) len = 0;
+        var chunk = e0.inFifo.splice(0, len);
+        c.inData = c.inData.concat(chunk);
+        c.packets++;
+        var pid = h.inToggle[0] ? 'DATA1' : 'DATA0';
+        h.inToggle[0] = h.inToggle[0] ? 0 : 1;
+        usbTraceAdd(u, { t: this.vtime, kind: 'IN', ep: 0, dir: 'IN', pid: pid, len: chunk.length,
+          status: 'ACK', name: c.name, data: chunk });
+        var last = !!(e0.csr0 & 0x08) || !!e0.dataEnd;
+        e0.csr0 &= ~0x02;
+        e0.inReady = false; e0.count = 0; e0.dataEnd = false;
+        if (last) {
+          e0.csr0 &= ~0x08;
+          usbTraceAdd(u, { t: this.vtime, kind: 'STATUS', ep: 0, dir: 'OUT', pid: 'DATA1', len: 0,
+            status: 'ACK', name: c.name, note: '控制读状态阶段' });
+          this.usbHostCtrlFinish(c, true, 'ACK', '');
+        } else if (c.packets < 16) {
+          c.startedAt = this.vtime;
+          u.regs[2] |= 0x01;              /* 再触发 EP0IF 读下一包 */
+          h.lastEvent = c.name + ' 继续读下一包';
+        } else {
+          this.usbHostCtrlFinish(c, false, 'ERROR', '响应包数过多');
+        }
+        return;
+      }
+      if (elapsed > c.timeoutMs) this.usbHostCtrlTimeout(c);
+      return;
+    }
+    if (c.wLength === 0) {                /* 无数据控制请求：等固件写 SOPRDY|DATEND */
+      if (e0.csr0 & 0x08) {
+        e0.csr0 &= ~0x08;
+        e0.dataEnd = false;
+        usbTraceAdd(u, { t: this.vtime, kind: 'STATUS', ep: 0, dir: 'IN', pid: 'DATA1', len: 0,
+          status: 'ACK', name: c.name, note: '控制无数据状态阶段' });
+        this.usbHostCtrlFinish(c, true, 'ACK', '');
+      } else if (elapsed > c.timeoutMs) {
+        this.usbHostCtrlTimeout(c);
+      }
+      return;
+    }
+    /* 控制写：先等固件清掉 OPRDY（读走 SETUP），再逐包发 OUT 数据；固件读完每包回 SOPRDY */
+    if (c.phase === 'setup') {
+      if (!(e0.csr0 & 0x01)) { this.usbHostCtrlSendOutChunk(c); return; }
+      if (elapsed > c.timeoutMs) this.usbHostCtrlTimeout(c);
+      return;
+    }
+    if (c.phase === 'out') {
+      if (!(e0.csr0 & 0x01)) {
+        if (c.outOffset < c.outData.length) { this.usbHostCtrlSendOutChunk(c); return; }
+        usbTraceAdd(u, { t: this.vtime, kind: 'STATUS', ep: 0, dir: 'IN', pid: 'DATA1', len: 0,
+          status: 'ACK', name: c.name, note: '控制写状态阶段' });
+        this.usbHostCtrlFinish(c, true, 'ACK', '');
+        return;
+      }
+      if (elapsed > c.timeoutMs) this.usbHostCtrlTimeout(c);
+    }
+  };
+  VM.prototype.usbHostControl = function (setup, opts) {
+    var u = this.usb, h = u && u.host;
+    if (!h) return { ok: false, reason: '当前芯片没有 USB 模型' };
+    if (!u.attached) return { ok: false, reason: 'USB 未接入主机' };
+    if (!h.ready) return { ok: false, reason: '主机尚未完成枚举' };
+    if (h.ctrl) return { ok: false, reason: '上一个控制传输尚未完成' };
+    if (!setup || setup.length < 8) return { ok: false, reason: 'SETUP 必须是 8 字节' };
+    opts = opts || {};
+    var i, s = [];
+    for (i = 0; i < 8; i++) s.push(setup[i] & 0xFF);
+    var dirIn = !!(s[0] & 0x80);
+    var wLength = s[6] | (s[7] << 8);
+    var outData = [];
+    if (!dirIn && wLength > 0) {
+      if (!opts.outData || !opts.outData.length) return { ok: false, reason: '控制写请求需要 outData' };
+      for (i = 0; i < opts.outData.length && i < wLength; i++) outData.push(opts.outData[i] & 0xFF);
+      while (outData.length < wLength) outData.push(0);
+    }
+    var name = this.usbControlName(s);
+    h.ctrl = {
+      setup: s, name: name, dirIn: dirIn, wLength: wLength, outData: outData,
+      outOffset: 0, inData: [], packets: 0, outPackets: 0, phase: 'setup',
+      startedAt: this.vtime, timeoutMs: opts.timeoutMs > 0 ? opts.timeoutMs : 40,
+      retriesLeft: opts.retries > 0 ? (opts.retries | 0) : 0, retriesUsed: 0
+    };
+    this.usbHostCtrlDeliverSetup(h.ctrl, false);
+    return { ok: true, queued: true, name: name, dirIn: dirIn, wLength: wLength,
+      timeoutMs: h.ctrl.timeoutMs, retries: h.ctrl.retriesLeft };
   };
   VM.prototype.usbHostAdvance = function () {
     var u = this.usb;
@@ -6075,9 +6317,14 @@
         h.logs.push({ dir: 'IN', ep: n, data: pkt });
         if (h.logs.length > 12) h.logs.shift();
         u.regs[2] |= (1 << n);                /* INTRIN1.EPnINIF：IN 事务完成 */
+        var inPid = h.inToggle[n] ? 'DATA1' : 'DATA0';
+        h.inToggle[n] = h.inToggle[n] ? 0 : 1;
+        usbTraceAdd(u, { t: this.vtime, kind: 'IN', ep: n, dir: 'IN', pid: inPid,
+          len: pkt.length, status: 'ACK', data: pkt });
         h.lastEvent = '主机收到 EP' + n + ' IN ' + pkt.length + ' 字节';
       }
     }
+    if (h.ctrl) { this.usbHostCtrlAdvance(h.ctrl); return; }
     if (h.phase === 'boot') {
       if (Math.floor(this.vtime) >= h.nextAt) this.usbHostBeginStep(0);
       return;
@@ -6088,6 +6335,8 @@
     var e0 = u.ep0;
     if (e0.csr0 & 0x04) {                     /* 固件发 STALL（SDSTL） */
       e0.csr0 &= ~0x04;
+      usbTraceAdd(u, { t: this.vtime, kind: 'STATUS', ep: 0, dir: 'IN', pid: 'STALL',
+        len: 0, status: 'STALL', name: cur.name, note: '固件返回 STALL' });
       this.usbHostFail(cur.name + ' 返回 STALL');
       return;
     }
@@ -6099,10 +6348,16 @@
         cur.data = cur.data.concat(chunk);
         cur.packets++;
         var last = !!(e0.csr0 & 0x08) || !!e0.dataEnd;
+        var ep0Pid = h.inToggle[0] ? 'DATA1' : 'DATA0';
+        h.inToggle[0] = h.inToggle[0] ? 0 : 1;
+        usbTraceAdd(u, { t: this.vtime, kind: 'IN', ep: 0, dir: 'IN', pid: ep0Pid,
+          len: chunk.length, status: 'ACK', name: cur.name, data: chunk });
         e0.csr0 &= ~0x02;
         e0.inReady = false; e0.count = 0; e0.dataEnd = false;
         if (last) {
           e0.csr0 &= ~0x08;
+          usbTraceAdd(u, { t: this.vtime, kind: 'STATUS', ep: 0, dir: 'OUT', pid: 'DATA1',
+            len: 0, status: 'ACK', name: cur.name, note: '控制读状态阶段' });
           this.usbHostComplete(cur);
         } else if (cur.packets < 8) {
           u.regs[2] |= 0x01;                  /* 再触发一次 EP0IF 读下一包 */
@@ -6114,6 +6369,8 @@
     } else if (e0.csr0 & 0x08) {              /* 无数据请求：固件写 SOPRDY|DATEND */
       e0.csr0 &= ~0x08;
       e0.dataEnd = false;
+      usbTraceAdd(u, { t: this.vtime, kind: 'STATUS', ep: 0, dir: 'IN', pid: 'DATA1',
+        len: 0, status: 'ACK', name: cur.name, note: '控制无数据状态阶段' });
       this.usbHostComplete(cur);
     }
   };
@@ -6130,7 +6387,15 @@
     if (!ep || !ep.out.maxp || !cf || !cf.out) {
       return { ok: false, reason: 'EP' + n + ' OUT 尚未配置，固件需在 SET_CONFIGURATION 里设置 OUTMAXP 与描述符一致' };
     }
-    if (ep.out.csr1 & 0x01) return { ok: false, reason: 'EP' + n + ' OUT 上一包尚未被固件取走' };
+    if (ep.out.csr1 & 0x01) {
+      var busyPkt = [];
+      for (var bi = 0; bi < bytes.length && bi < (ep.out.maxp || 8); bi++) busyPkt.push(bytes[bi] & 0xFF);
+      while (busyPkt.length < (ep.out.maxp || 8)) busyPkt.push(0);
+      usbTraceAdd(u, { t: this.vtime, kind: 'OUT', ep: n, dir: 'OUT',
+        pid: h.outToggle[n] ? 'DATA1' : 'DATA0', len: busyPkt.length, status: 'NAK',
+        note: '端点忙：上一包固件还没取走', data: busyPkt });
+      return { ok: false, reason: 'EP' + n + ' OUT 上一包尚未被固件取走' };
+    }
     var maxp = ep.out.maxp || 8;
     var pkt = [];
     for (var i = 0; i < bytes.length && i < maxp; i++) pkt.push(bytes[i] & 0xFF);
@@ -6143,8 +6408,19 @@
     h.outByEp[n] = (h.outByEp[n] || 0) + 1;
     h.logs.push({ dir: 'OUT', ep: n, data: pkt });
     if (h.logs.length > 12) h.logs.shift();
+    var outPid = h.outToggle[n] ? 'DATA1' : 'DATA0';
+    h.outToggle[n] = h.outToggle[n] ? 0 : 1;
+    usbTraceAdd(u, { t: this.vtime, kind: 'OUT', ep: n, dir: 'OUT', pid: outPid,
+      len: pkt.length, status: 'ACK', data: pkt });
     h.lastEvent = '主机发送 EP' + n + ' OUT ' + pkt.length + ' 字节';
     return { ok: true, ep: n, data: pkt, length: pkt.length };
+  };
+  VM.prototype.usbClearTrace = function () {
+    var h = this.usb && this.usb.host;
+    if (!h) return false;
+    h.trace = [];
+    h.traceSeq = 0;
+    return true;
   };
   VM.prototype.usbIrqPending = function () {
     var u = this.usb;
@@ -6180,6 +6456,15 @@
     for (var i = 0; i < h.logs.length; i++) {
       logs.push({ dir: h.logs[i].dir, ep: h.logs[i].ep || 1, data: h.logs[i].data.slice() });
     }
+    var trace = [];
+    for (var ti = 0; ti < h.trace.length; ti++) {
+      var tr = h.trace[ti];
+      trace.push({
+        seq: tr.seq, t: tr.t, kind: tr.kind, ep: tr.ep, dir: tr.dir, pid: tr.pid,
+        len: tr.len, status: tr.status, name: tr.name, note: tr.note,
+        setup: tr.setup ? tr.setup.slice() : null, data: tr.data.slice()
+      });
+    }
     var eps = [];
     for (var n = 1; n <= 5; n++) {
       var en = u.ep[n] || {};
@@ -6196,6 +6481,16 @@
         inConfigured: !!(cf && cf.in), outConfigured: !!(cf && cf.out),
         configured: !!(cf && (cf.in || cf.out))
       });
+    }
+    var lc = null;
+    if (h.lastCtrl) {
+      var src = h.lastCtrl;
+      lc = {
+        seq: src.seq, name: src.name, setup: src.setup.slice(), dirIn: src.dirIn, wLength: src.wLength,
+        status: src.status, ok: src.ok, error: src.error, data: src.data.slice(),
+        outData: src.outData.slice(), outSent: src.outSent, packets: src.packets,
+        outPackets: src.outPackets, retries: src.retries, startedAt: src.startedAt, endedAt: src.endedAt
+      };
     }
     return {
       enabled: !!(con & 0x80), pullup: !!(con & 0x10), attached: u.attached,
@@ -6217,6 +6512,9 @@
       configValue: h.configValue, configTotal: h.configTotal,
       hostOut: h.outPackets, hostIn: h.inPackets, setups: h.setups, hostLog: logs,
       hostOutByEp: h.outByEp, hostInByEp: h.inByEp, endpoints: eps,
+      trace: trace, traceSeq: h.traceSeq || 0, traceSession: h.traceSession || 0,
+      ctrlBusy: !!h.ctrl, ctrlSeq: h.ctrlSeq || 0, ctrlCount: h.ctrlCount || 0,
+      ctrlRetries: h.ctrlRetries || 0, lastCtrl: lc,
       ep0: { csr0: e0.csr0 & 0xFF, count: e0.count & 0xFF, maxp: e0.maxp & 0xFF,
              outLen: e0.outFifo.length, inLen: e0.inFifo.length, ready: !!e0.inReady },
       ep1: { inCsr1: ep1in.csr1 & 0xFF, inCsr2: ep1in.csr2 & 0xFF, inMaxp: ep1in.maxp & 0xFF,
