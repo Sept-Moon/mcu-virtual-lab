@@ -16,7 +16,7 @@
 - `src/vm.js` 新增 `usbTraceAdd`，记录 `BUS / SETUP / IN / OUT / STATUS` 事务，字段含 `seq/t/kind/ep/dir/pid/len/status/name/note/setup/data`；枚举、EP 收发、NAK、STALL 均入迹，环形保留最近 40 条；`usbInfo()` 暴露 `trace/traceSeq/traceSession`，新增 `usbClearTrace()`。
 - `src/index.template.html` 的 USB 卡片新增时间线、计数、暂停/继续、清空、详情区；`src/app.js` 新增 `renderUsbTrace` 与交互（暂停冻结快照、继续补齐、点击历史行固定查看详情）；`src/style.css` 与 `src/i18n.js` 同步样式与英文标签。
 - 详情区解码 `bmRequestType/bRequest/wValue/wIndex/wLength`、SETUP 原始 8 字节与 IN/OUT 数据十六进制 + ASCII。
-- `tools/check-chip8h-ui.js` 扩充到 63 条，覆盖 5 步枚举事务数（单端点 16 条、多端点 18 条）、两阶段配置头/全长行、暂停冻结（18 条）与继续补齐（20 条）、清空归零、主机控制请求面板与第五套长描述符示例等；重拍 `docs/screenshots/stc8h-*.png`。
+- `tools/check-chip8h-ui.js` 扩充到 72 条，覆盖 5 步枚举事务数（单端点 16 条、多端点 18 条）、两阶段配置头/全长行、暂停冻结（18 条）与继续补齐（20 条）、清空归零、主机控制请求面板、第五套长描述符示例、自定义 SETUP 与筛选器；重拍 `docs/screenshots/stc8h-*.png`。
 
 ### USB 主机协议补齐
 
@@ -29,9 +29,10 @@
 
 - `src/demo-firmware.js` 新增 `STC8H_USB_CTRL_DEMO_CODE`（示例 5）：设备 VID 0x1209 / PID 0x0005，配置描述符 88 B 声明 EP1~EP5 五对 IN/OUT 8 B 端点；EP0 分 64+24 两包发送配置描述符，支持 `GET_STATUS`、`GET_CONFIGURATION`、`GET_INTERFACE`、`SET_INTERFACE`，厂商 `0x40/0x10` OUT 数据阶段写入 `WrBuf/P1/P2`、`0xC0/0x11` IN 读回；`interrupt 24` 处理 EP1~EP5 回显。
 - `src/index.template.html` / `src/style.css` / `src/app.js` / `src/i18n.js` 在 USB 卡片新增「主机控制请求」面板：`GET_STATUS`、`GET_CONFIG`、`GET_IFACE`、`厂商 OUT→IN` 四个快捷按钮，枚举完成后启用，显示 ACK/STALL 结果与返回数据，并实时写入协议分析仪；无未实现请求时返回 `STALL`，厂商按钮按 `OUT 写 AB CD → IN 读回 AB CD` 顺序执行。
-- 工程菜单新增「打开 USB 控制传输示例工程（STC8H）」；`tools/check-chip8h-ui.js` 覆盖 88 B 配置描述符 15 条枚举事务、四次控制请求后共 30 条事务、EP5 回显与面板状态（63 条全通过）；`test-chip8h.js` 覆盖示例 5 固件的五步枚举、标准/厂商控制请求、STALL 与 EP5 收发（195 条全通过）。
+- 工程菜单新增「打开 USB 控制传输示例工程（STC8H）」；第二轮优化在面板内加入可展开的「自定义 SETUP」编辑器（`bmReq`、`bReq`、`wValue`、`wIndex`、`wLen` 与 OUT 数据十六进制输入，含字段校验、方向判定、wLength 上限 1024 和错误提示）；协议分析仪加入筛选下拉（全部 / 仅错误 NAK/STALL/超时 / EP0 控制 / EP1~EP5），筛选后自动选中最新可见事务并显示 `显示 n / total`，无匹配时给出空状态。
+- `tools/check-chip8h-ui.js` 覆盖 88 B 配置描述符 15 条枚举事务、四次控制请求后共 30 条事务、EP5 回显与面板状态、自定义 SETUP 校验/收发与筛选器（72 条全通过）；`test-chip8h.js` 覆盖示例 5 固件的五步枚举、标准/厂商控制请求、STALL 与 EP5 收发（195 条全通过）。
 - `tools/check-lesson-stc8-wdt-cmp-ui.js` 第 187 行文案断言同步为「CMP+ ADC 5.00V > CMP- REF 1.34V · 出 P4.1」，该脚本 36 项通过。
-- README / README.en / `docs/chips/stc8h8k64u.md` 同步为五套 STC8H 示例与主机控制请求面板；新增截图 `docs/screenshots/stc8h-usb-ctrl.png`。
+- README / README.en / `docs/chips/stc8h8k64u.md` 同步为五套 STC8H 示例、主机控制请求面板、自定义 SETUP 与筛选器；新增截图 `docs/screenshots/stc8h-usb-ctrl.png`、`docs/screenshots/stc8h-usb-trace-filter.png`。
 
 ### 构建与版本
 

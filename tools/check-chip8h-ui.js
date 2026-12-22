@@ -633,14 +633,98 @@ async function chooseChip(page, chipId) {
       && /> EP5 OUT 45 50 35 00 00 00 00 00\s+"EP5\.\.\.\.\."/.test(ctrlEp5.log)
       && /< EP5 IN\s+45 50 35 00 00 00 00 00\s+"EP5\.\.\.\.\."/.test(ctrlEp5.log),
       '长描述符示例：EP5 发送 EP5 可正常 OUT/IN 回显');
+    const setCustomFields = vals => page.evaluate(v => {
+      const set = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
+      set('usb-ctrl-rt', v.rt); set('usb-ctrl-req', v.req);
+      set('usb-ctrl-val', v.val); set('usb-ctrl-idx', v.idx);
+      set('usb-ctrl-len', v.len); set('usb-ctrl-out', v.out || '');
+      const d = document.getElementById('usb-ctrl-custom');
+      if (d) d.open = true;
+    }, vals);
+    await setCustomFields({ rt: 'ZZ', req: '00', val: '0000', idx: '0000', len: '00' });
+    await page.evaluate(() => document.getElementById('usb-ctrl-send').click());
+    const badHex = await waitCtrlText('bmReq 需填 1~2 位十六进制');
+    const afterBadHex = await page.evaluate(() => document.getElementById('usb-trace-count').textContent);
+    ok(afterBadHex === '32 条事务', '自定义 SETUP：非法 bmReq 被拦截且不产生事务：' + badHex);
+    await setCustomFields({ rt: '40', req: '10', val: '1234', idx: '0000', len: '02', out: '' });
+    await page.evaluate(() => document.getElementById('usb-ctrl-send').click());
+    const noOut = await waitCtrlText('控制写请求需要 OUT 数据（wLength=2）');
+    const afterNoOut = await page.evaluate(() => document.getElementById('usb-trace-count').textContent);
+    ok(afterNoOut === '32 条事务', '自定义 SETUP：OUT 请求缺数据被拦截并提示 wLength：' + noOut);
+
+    await setCustomFields({ rt: 'C0', req: '11', val: '0000', idx: '0000', len: '02', out: '' });
+    await page.evaluate(() => document.getElementById('usb-ctrl-send').click());
+    const customIn = await waitCtrlText('自定义：VENDOR IN 0x11 · ACK');
+    const afterCustomIn = await page.evaluate(() => document.getElementById('usb-trace-count').textContent);
+    ok(afterCustomIn === '35 条事务' && customIn.indexOf('数据 AB CD') >= 0,
+      '自定义 SETUP：C0/11 控制读返回 AB CD 并新增 3 条事务：' + customIn);
+    await setCustomFields({ rt: '40', req: '10', val: '1234', idx: '0000', len: '02', out: 'AB CD' });
+    await page.evaluate(() => document.getElementById('usb-ctrl-send').click());
+    const customOut = await waitCtrlText('自定义：VENDOR OUT 0x10 · ACK');
+    const afterCustomOut = await page.evaluate(() => document.getElementById('usb-trace-count').textContent);
+    ok(afterCustomOut === '38 条事务' && customOut.indexOf('OUT AB CD') >= 0,
+      '自定义 SETUP：40/10 控制写发送 AB CD 并新增 3 条事务：' + customOut);
+
     await page.evaluate(() => {
       const side = document.querySelector('.side');
       const card = document.getElementById('dev-usb-card');
       const top = card.getBoundingClientRect().top - side.getBoundingClientRect().top + side.scrollTop;
       side.scrollTop = Math.max(0, top + 20);
+      const list = document.getElementById('usb-trace-list');
+      if (list) list.scrollTop = list.scrollHeight;
     });
     await sleep(400);
     await page.screenshot({ path: path.join(OUT, 'stc8h-usb-ctrl.png') });
+
+    await setCustomFields({ rt: '00', req: '01', val: '0000', idx: '0000', len: '00', out: '' });
+    await page.evaluate(() => document.getElementById('usb-ctrl-send').click());
+    const customStall = await waitCtrlText('自定义：CLEAR_FEATURE · STALL');
+    const afterStall = await page.evaluate(() => document.getElementById('usb-trace-count').textContent);
+    ok(afterStall === '40 条事务', '自定义 SETUP：CLEAR_FEATURE 返回 STALL 并新增 2 条事务：' + customStall);
+
+    const setFilter = async value => {
+      await page.evaluate(v => {
+        const el = document.getElementById('usb-trace-filter');
+        el.value = v;
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      }, value);
+      await sleep(250);
+      return page.evaluate(() => ({
+        count: document.getElementById('usb-trace-count').textContent,
+        shown: document.getElementById('usb-trace-shown').textContent,
+        detailHidden: document.getElementById('usb-trace-detail').hidden,
+        detail: document.getElementById('usb-trace-detail').textContent,
+        rows: Array.from(document.querySelectorAll('#usb-trace-list .usb-tr')).map(r => ({
+          dir: r.querySelector('.usb-tr-dir').textContent,
+          main: r.querySelector('.usb-tr-main').textContent,
+          status: r.querySelector('.usb-tr-status').textContent
+        }))
+      }));
+    };
+    const fErr = await setFilter('err');
+    ok(fErr.count === '40 条事务' && fErr.shown === '显示 1 / 40' && fErr.rows.length === 1
+      && fErr.rows[0].status === 'STALL' && !fErr.detailHidden && /STALL/.test(fErr.detail),
+      '协议分析仪筛选「仅错误」：只显示 1 条 STALL 并自动选中详情：' + fErr.shown);
+    await page.evaluate(() => {
+      const side = document.querySelector('.side');
+      const card = document.getElementById('dev-usb-card');
+      const top = card.getBoundingClientRect().top - side.getBoundingClientRect().top + side.scrollTop;
+      side.scrollTop = Math.max(0, top + 330);
+    });
+    await sleep(350);
+    await page.screenshot({ path: path.join(OUT, 'stc8h-usb-trace-filter.png') });
+    const fEp5 = await setFilter('ep5');
+    ok(fEp5.shown === '显示 2 / 40' && fEp5.rows.length === 2
+      && fEp5.rows.every(r => r.main.indexOf('EP5') === 0)
+      && /EP5 IN · DATA0 · 8 B · ACK/.test(fEp5.detail),
+      '协议分析仪筛选 EP5：只保留 EP5 OUT/IN 两条事务：' + fEp5.shown);
+    const fEp0 = await setFilter('ep0');
+    ok(fEp0.shown === '显示 38 / 40' && fEp0.rows.length === 38
+      && !fEp0.rows.some(r => r.main.indexOf('EP5') === 0),
+      '协议分析仪筛选 EP0 / 控制：隐藏 EP5 数据事务后显示 38 条：' + fEp0.shown);
+    const fAll = await setFilter('all');
+    ok(fAll.shown === '显示全部' && fAll.rows.length === 40 && fAll.count === '40 条事务',
+      '协议分析仪筛选切回全部：恢复 40 条事务与「显示全部」');
 
     // 切回 STC8A：STC8H 专属卡片收起，PCA 卡片恢复
     await chooseChip(page, 'stc8a8k64s4a12');

@@ -558,6 +558,21 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                   <button type="button" class="ghost dev-action" data-usb-ctrl="vendor" title="0x40/0x10 写 AB CD，再 0xC0/0x11 读回 2 B">厂商 OUT→IN</button>
                 </div>
                 <div class="usb-ctrl-result" id="usb-ctrl-result">枚举完成后可发起控制请求，结果同步到协议分析仪。</div>
+                <details class="usb-ctrl-custom" id="usb-ctrl-custom">
+                  <summary>自定义 SETUP</summary>
+                  <div class="usb-ctrl-grid">
+                    <label>bmReq<input id="usb-ctrl-rt" type="text" value="80" maxlength="4" spellcheck="false" autocomplete="off" aria-label="bmRequestType（十六进制）"></label>
+                    <label>bReq<input id="usb-ctrl-req" type="text" value="00" maxlength="4" spellcheck="false" autocomplete="off" aria-label="bRequest（十六进制）"></label>
+                    <label>wValue<input id="usb-ctrl-val" type="text" value="0000" maxlength="6" spellcheck="false" autocomplete="off" aria-label="wValue（十六进制）"></label>
+                    <label>wIndex<input id="usb-ctrl-idx" type="text" value="0000" maxlength="6" spellcheck="false" autocomplete="off" aria-label="wIndex（十六进制）"></label>
+                    <label>wLen<input id="usb-ctrl-len" type="text" value="02" maxlength="4" spellcheck="false" autocomplete="off" aria-label="wLength（十六进制）"></label>
+                  </div>
+                  <div class="usb-ctrl-outrow">
+                    <input id="usb-ctrl-out" type="text" placeholder="OUT 数据 hex（如 AB CD）" spellcheck="false" autocomplete="off" aria-label="OUT 数据（十六进制）" />
+                    <button id="usb-ctrl-send" type="button" class="ghost dev-action">发送</button>
+                  </div>
+                  <div class="usb-ctrl-hint">数字按十六进制填写；bmReq 最高位 1=IN、0=OUT，OUT 数据按字节空格分隔。</div>
+                </details>
               </div>
               <div class="usb-trace" id="usb-trace">
                 <div class="usb-trace-head">
@@ -566,6 +581,16 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                   <span class="sp"></span>
                   <button type="button" id="usb-trace-pause" class="ghost dev-action" aria-pressed="false">暂停</button>
                   <button type="button" id="usb-trace-clear" class="ghost dev-action">清空</button>
+                </div>
+                <div class="usb-trace-filterbar">
+                  <label for="usb-trace-filter">筛选</label>
+                  <select id="usb-trace-filter" class="usb-trace-filter">
+                    <option value="all">全部事务</option>
+                    <option value="err">仅错误（NAK/STALL/超时）</option>
+                    <option value="ep0">EP0 / 控制</option>
+                    <option value="ep1">EP1</option><option value="ep2">EP2</option><option value="ep3">EP3</option><option value="ep4">EP4</option><option value="ep5">EP5</option>
+                  </select>
+                  <span id="usb-trace-shown" class="usb-trace-shown">显示全部</span>
                 </div>
                 <div id="usb-trace-list" class="usb-trace-list" role="listbox" aria-label="USB 协议分析时间线">
                   <div class="usb-trace-empty">等待 USB 事务…</div>
