@@ -114,6 +114,7 @@ async function waitVerdict(page, ms) {
     await openNotes(page);
 
     for (const c of CLASSIC) {
+      await openNotes(page);
       await pickLesson(page, c.i);
       const meta = await readVerdict(page);
       ok(meta.file.indexOf('STC89C52RC') >= 0, c.name + '：代码块标注 STC89C52RC');
@@ -122,9 +123,19 @@ async function waitVerdict(page, ms) {
       ok(v.cls.indexOf('ok') >= 0, c.name + '：判定通过（' + v.cls + '）' + (v.cls.indexOf('ok') < 0 ? '：' + v.text : ''));
       for (const w of c.want) ok(v.text.indexOf(w) >= 0, c.name + '：判定含「' + w + '」');
       ok(v.chip === c.chip, c.name + '：芯片是 ' + c.chip + '，实际 ' + v.chip);
+      if (c.i === 0) {
+        const jumped = await page.evaluate(() => ({
+          code: document.getElementById('page-code').classList.contains('active'),
+          notes: document.getElementById('page-notes').classList.contains('active'),
+          editor: document.getElementById('code').value
+        }));
+        ok(jumped.code && !jumped.notes, '载入后自动跳到 IDE 页');
+        ok(jumped.editor.indexOf('P2') >= 0, 'IDE 编辑器里是刚载入的例程代码');
+      }
     }
 
     for (const c of STC15) {
+      await openNotes(page);
       await pickLesson(page, c.i);
       await page.click('#lesson-code-run');
       const v = await waitVerdict(page);
@@ -134,6 +145,7 @@ async function waitVerdict(page, ms) {
     }
 
     for (const c of STC12) {
+      await openNotes(page);
       await pickLesson(page, c.i);
       const meta = await readVerdict(page);
       ok(meta.file.indexOf('STC12C5A60S2') >= 0, c.name + '：代码块标注 STC12C5A60S2');
@@ -145,6 +157,7 @@ async function waitVerdict(page, ms) {
     }
 
     for (const c of STC8) {
+      await openNotes(page);
       await pickLesson(page, c.i);
       const meta = await readVerdict(page);
       ok(meta.file.indexOf('STC8A8K64S4A12') >= 0, c.name + '：代码块标注 STC8A8K64S4A12');
@@ -156,6 +169,7 @@ async function waitVerdict(page, ms) {
     }
 
     /* 从 STC15 例程切回入门课：编辑器里仍是例程原文，应该一键直达，不弹确认 */
+    await openNotes(page);
     await pickLesson(page, 0);
     await page.click('#lesson-code-run');
     const back = await waitVerdict(page);
@@ -180,13 +194,19 @@ async function waitVerdict(page, ms) {
     await page.click('#lesson-code-run');
     const done = await waitVerdict(page);
     ok(done.cls.indexOf('ok') >= 0, '学生代码：确认后照常判定通过');
+    ok(await page.evaluate(() => document.getElementById('page-code').classList.contains('active')),
+      '学生代码：确认载入后也跳到 IDE 页');
 
     /* 390 宽：长判定文案（秒表）和按钮不溢出 */
     await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });
     await sleep(400);
+    await openNotes(page);
     await pickLesson(page, 11);
     await page.click('#lesson-code-run');
     await waitVerdict(page);
+    ok(await page.evaluate(() => document.getElementById('page-code').classList.contains('active')),
+      '390 宽：载入后也自动跳到 IDE 页');
+    await openNotes(page);
     const mobile = await page.evaluate(() => {
       const run = document.getElementById('lesson-code-run').getBoundingClientRect();
       return {
@@ -205,6 +225,7 @@ async function waitVerdict(page, ms) {
     await pickLesson(page, 24);
     await page.click('#lesson-code-run');
     await waitVerdict(page);
+    await openNotes(page);
     const mobile12 = await page.evaluate(() => ({
       doc: document.documentElement.scrollWidth,
       view: document.documentElement.clientWidth,

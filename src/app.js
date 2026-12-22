@@ -3126,6 +3126,14 @@
       box.appendChild(go);
     }
     box.hidden = false;
+    /* 例程载入后会自动跳到 IDE；此时详细判定留在讲义里，IDE 里用一条短提示告诉结果 */
+    if (curPage !== 'notes') {
+      if (cls === 'ok') {
+        showToast(text.indexOf('判定通过') >= 0 ? '例程判定通过，代码已载入 IDE' : '例程已载入并开始运行');
+      } else if (cls === 'err') {
+        showToast(text.indexOf('编译') >= 0 ? '例程编译失败，请看下方「编译输出」' : '例程未通过，回「讲义」查看详细判定');
+      }
+    }
   }
 
   function onLessonRun(ls) {
@@ -3173,9 +3181,12 @@
     refreshGutter();
     paintCode();
     saveProject();
+    /* 讲义里点「载入并运行」后直接切回 IDE，学生在编辑器里看到载入的代码和运行状态 */
+    setPage('code');
+    showToast('例程已载入 IDE，正在编译运行…');
     state = 'stopped';
     if (!build()) {
-      showLessonVerdict('err', '例程没能编译通过：切到「写代码」页，左下角「编译输出」里有具体报错行。');
+      showLessonVerdict('err', '例程没能编译通过：看下方「编译输出」里的具体报错行，改好后重新运行。');
       return;
     }
     state = 'running';

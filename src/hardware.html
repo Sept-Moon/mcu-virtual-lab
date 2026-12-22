@@ -746,6 +746,13 @@ html.embed .hover-pill { border-radius: 7px; background: rgba(255, 255, 255, .07
 /* 嵌入主应用时，引脚板由主编辑器驱动：隐藏左边的程序面板 */
 html.pin-bridged .pin-layout { grid-template-columns: minmax(0, 1fr) 280px; }
 html.pin-bridged .pin-left { display: none; }
+/* 嵌入时按 URL hash 预选目标页：iframe 第一帧就直接显示目标页，不会先闪一下默认的电路实验台 */
+html.boot-pindemo #page-lab,
+html.boot-eda #page-lab,
+html.boot-calc #page-lab { display: none; }
+html.boot-pindemo #page-pindemo,
+html.boot-eda #page-eda,
+html.boot-calc #page-calc { display: flex; }
 @media (max-width: 900px) {
   html.pin-bridged .pin-layout { grid-template-columns: 1fr; }
 }
@@ -1367,6 +1374,11 @@ html.ios .lib-tip span { color: inherit; }
 (function () {
   var embedded = window.self !== window.top;
   if (embedded) document.documentElement.classList.add('embed');
+  /* 首帧预选目标页：等底部桥接脚本执行完再由 applyView 接管并移除这个 boot 类 */
+  var bootHash = (location.hash || '').replace('#', '');
+  if (embedded && (bootHash === 'pindemo' || bootHash === 'eda' || bootHash === 'calc')) {
+    document.documentElement.classList.add('boot-' + bootHash);
+  }
   var theme = null;
   try { theme = new URLSearchParams(location.search).get('theme'); } catch (e) { /* 忽略 */ }
   /* 默认深色；只有父页面明确传浅色（或用户手动切到浅色）时才用浅色 */
@@ -11412,6 +11424,7 @@ window.addEventListener('message', function (e) {
     if (!VIEWS[v] || !window.__hwLab) return;
     document.documentElement.classList.toggle('pin-bridged', v === 'pindemo');
     window.__hwLab.setPage(v);
+    document.documentElement.classList.remove('boot-pindemo', 'boot-eda', 'boot-calc');
   }
   window.addEventListener('message', function (e) {
     if (e.source !== window.parent) return;
@@ -11431,6 +11444,7 @@ window.addEventListener('message', function (e) {
   });
   var h = (location.hash || '').replace('#', '');
   if (h) applyView(h);
+  document.documentElement.classList.remove('boot-pindemo', 'boot-eda', 'boot-calc');
   try { window.parent.postMessage({ type: 'hw:ready' }, '*'); } catch (e) {}
 })();
 </script>

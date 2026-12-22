@@ -112,10 +112,10 @@ The desktop app shares the same page core but has a native-style shell: a custom
 
 | Edition | File | Notes |
 | --- | --- | --- |
-| Portable | `McuLab-2.3.43-win-x64.exe` (110.86 MB) | Run directly, no registry writes; extracts to a temp folder on first launch |
-| Installer | `McuLab-Setup-2.3.43-x64.exe` (127.09 MB) | Choose install folder, desktop shortcut, uninstall from "Apps & features" |
+| Portable | `McuLab-2.3.44-win-x64.exe` (110.86 MB) | Run directly, no registry writes; extracts to a temp folder on first launch |
+| Installer | `McuLab-Setup-2.3.44-x64.exe` (127.09 MB) | Choose install folder, desktop shortcut, uninstall from "Apps & features" |
 
-Both 2.3.43 packages ship `sw.js` cache `c51lab-v93` and only keep the zh-CN / en-US Electron language packs; SHA-256 checksums are in `SHA256SUMS.txt` on the Release page. Older releases are on the [Releases](https://github.com/Sept-Moon/mcu-virtual-lab/releases) page.
+Both 2.3.44 packages ship `sw.js` cache `c51lab-v94` and only keep the zh-CN / en-US Electron language packs; SHA-256 checksums are in `SHA256SUMS.txt` on the Release page. Older releases are on the [Releases](https://github.com/Sept-Moon/mcu-virtual-lab/releases) page.
 
 - The desktop app is **offline**: `index.html`, `hardware.html` and the virtual machine are all inside the package. On first launch you get a blank `main.c`.
 - File pickers ("Open folder / disk project") work in Electron; only local file selection is granted, no Node API is exposed.
