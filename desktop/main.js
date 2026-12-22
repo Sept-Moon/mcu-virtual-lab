@@ -395,7 +395,9 @@ function createWindow() {
     height: bounds.height,
     minWidth: 960,
     minHeight: 600,
-    show: false,
+    /* 先显示深色窗口骨架，再让页面在内联样式/脚本加载完后绘制；
+       实测比等到 ready-to-show 再显示窗口能更早看到窗口，减少“点了没反应”的等待感。 */
+    show: true,
     autoHideMenuBar: true,
     backgroundColor: '#0a0b0e',
     title: 'MCU 虚拟实验台',
@@ -417,7 +419,6 @@ function createWindow() {
   mainWindow = new BrowserWindow(winOptions);
 
   mainWindow.removeMenu();
-  mainWindow.once('ready-to-show', () => mainWindow.show());
   mainWindow.webContents.on('did-finish-load', notifyWindowState);
   mainWindow.on('maximize', notifyWindowState);
   mainWindow.on('unmaximize', notifyWindowState);

@@ -71,6 +71,8 @@
     "artifactName": "McuLab-${version}-${os}-${arch}.${ext}",
     "asar": true,
     "npmRebuild": false,
+    "compression": "maximum",
+    "electronLanguages": ["zh-CN", "en-US"],
     "directories": {
       "output": "dist"
     },

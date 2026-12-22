@@ -501,6 +501,8 @@
     '正端': 'CMP+', '负端': 'CMP−', '迟滞': 'Hysteresis',
     '上拉': 'Pull-up',
     'USB 从机 · 基础寄存器': 'USB device · Basic registers',
+    'main.c 还是空的': 'main.c is empty',
+    '写代码按「运行」，或打开示例工程': 'Write code and press Run, or open an example',
     'USB 从机 · 枚举与端点': 'USB device · Enumeration & endpoints',
     '主机发 EP1 OUT（最多 8 字节）': 'Host EP1 OUT (up to 8 bytes)',
     '主机发所选端点 OUT（最多 8 字节）': 'Host OUT to selected endpoint (up to 8 bytes)',

@@ -1930,6 +1930,32 @@ html.light .src-menu .sep { background: rgba(20, 30, 40, .1); }
 #gutter div.err { color: var(--err); font-weight: 600; }
 
 .code-box { position: relative; flex: 1; min-width: 0; overflow: hidden; }
+/* 空白 main.c 的引导层：不拦鼠标，点下去仍然聚焦编辑器，输入第一个字符即消失 */
+.editor-empty {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: 84%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  pointer-events: none;
+  user-select: none;
+}
+.editor-empty[hidden] { display: none; }
+.editor-empty b {
+  color: var(--ink);
+  font: 600 var(--fs-5) var(--sans);
+  opacity: .72;
+}
+.editor-empty span {
+  color: var(--faint);
+  font: var(--fs-3) var(--sans);
+}
 /* 横向内容超出时，右边缘渐隐并提示还能横向滑动 */
 .code-box::after {
   content: "";

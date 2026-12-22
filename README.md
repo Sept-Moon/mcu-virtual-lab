@@ -151,10 +151,10 @@
 
 | 版本 | 文件 | 特点 |
 | --- | --- | --- |
-| 免安装绿色版 | `McuLab-2.3.36-win-x64.exe`（118.30 MB） | 双击即用，不写注册表；首次启动会解压到临时目录 |
-| 安装版 | `McuLab-Setup-2.3.36-x64.exe`（135.33 MB） | 可选安装目录、创建桌面快捷方式、可从"应用和功能"卸载 |
+| 免安装绿色版 | `McuLab-2.3.43-win-x64.exe`（110.86 MB） | 双击即用，不写注册表；首次启动会解压到临时目录 |
+| 安装版 | `McuLab-Setup-2.3.43-x64.exe`（127.09 MB） | 可选安装目录、创建桌面快捷方式、可从"应用和功能"卸载 |
 
-两个 2.3.36 包内 `sw.js` 均为 `c51lab-v86`；SHA-256 见 Release 里的 `SHA256SUMS.txt`，`dist/latest.yml` 对应安装版。已发布版本也可以从 [Releases](https://github.com/Sept-Moon/mcu-virtual-lab/releases) 页面下载。
+两个 2.3.43 包内 `sw.js` 均为 `c51lab-v93`（仅保留 zh-CN / en-US 语言包）；SHA-256 见 Release 里的 `SHA256SUMS.txt`，`dist/latest.yml` 对应安装版。已发布版本也可以从 [Releases](https://github.com/Sept-Moon/mcu-virtual-lab/releases) 页面下载。
 
 - 桌面版仍然是**离线**的：`index.html`、`hardware.html`和虚拟机都在安装包里，不联网也能运行；首次打开是一个空白 `main.c`。
 - 文件选择器（"打开文件夹 / 磁盘工程"）在 Electron 里可用，权限只给本地文件选择，不开放 Node API。
@@ -275,6 +275,7 @@ npm run test:desktop
 │   ├── diagnostics.js        # 编译诊断与静态提醒
 │   ├── lessons.js            # 讲义文本（知识点 + 可选例程；33 讲可载入运行）
 │   ├── desktop-menu.js       # 桌面标题栏菜单（文件 / 编辑 / 视图 / 运行 / 帮助）
+│   ├── demo-firmware.js      # STC8 / STC8H 示例固件源码（独立模块，构建时内联到 app.js 之前）
 │   ├── toolchain-export.js   # C51（.uvproj）/ SDCC 工程包生成器（纯函数，Node 可测）
 │   ├── app.js                # 界面、工程树、编辑器、时序图、分享
 │   └── hardware.html         # 硬件实验室（单文件）
@@ -295,12 +296,13 @@ npm run test:desktop
 ├── test-encoding.js      # 编码识别、写回与状态栏回归（30 条）
 ├── test-export.js        # C51 / SDCC 工程包结构回归（15 组）
 ├── test-lessons.js       # 讲义 UART2 + SPI Flash / 软件 PWM / PCA 捕获 / UART2 9 位帧 / PCA 比较 / SPI WCOL / UART2 奇偶校验 / STC12 ADC·PWM·BRT·SPI·LVD·PCA 捕获·时钟输出例程 / STC8 SPI + 串口2 / 看门狗+EEPROM / 比较器例程（193 条）
-├── test-desktop.js       # 真实 Electron 窗口的桌面壳回归（23 项）
+├── test-desktop.js       # 真实 Electron 窗口的桌面壳回归（24 项）
 ├── test-diagnostics.js   # 编译诊断与静态提醒
 ├── test-persistence.js   # 工程存档、空白启动与分享持久化
 ├── tools/
 │   ├── shots.js          # 用 puppeteer 生成网页版 README 截图
 │   ├── shots-desktop.js  # 用真实 Electron 窗口生成桌面版截图
+│   ├── minify-built.js   # 发布构建时用 esbuild 压缩内联 CSS/JS（可选，缺依赖自动跳过）
 │   ├── desktop-harness.js  # 启动 Electron + 连接调试端口
 │   ├── check-chip-ui.js  # 真实浏览器切芯验收与截图
 │   ├── check-uart2-spi-ui.js  # STC15 UART2/SPI 板级验收与截图
@@ -328,10 +330,10 @@ npm run test:desktop
 src/*.js + style.css + index.template.html
                   │
            python build.py
-                  │
+                  │  + tools/minify-built.js（压缩内联 CSS/JS）
         ┌─────────┴─────────┐
    index.html          hardware.html
-  （单文件 约 1866 KB）  （原样复制）
+  （单文件 约 1727 KB）  （独立页面）
 ```
 
 网页内核没有运行时 npm 依赖，拼字符串就是构建；桌面壳只在开发 / 打包阶段使用 Electron，产物仍把同一份 HTML 装进包里。
@@ -396,7 +398,7 @@ npm run test:uart2-parity-ui    # 只跑第 22 讲：代码块、复制、DU/EU 
 | `tools/check-stm32-ui.js` | 真实浏览器 STM32 面板验收（146 项）：开发板 35 格排针与引脚读数、TIM2 PWM 卡片与滑杆、EXTI 卡片与软件触发、ADC 卡片与电压滑杆、SPI1 卡片与位流条、七个示例切换与灰化、暂停/复位/关闭、底部「导出工程」真实下载 zip（PK 头、六个文件、器件行、启动向量、收发字节）、「载入固件」全流程（状态条四段信息、外部固件下示例失焦与导出被拒、坏固件转红且旧镜像继续跑、清除回示例） | `npm run test:stm32-ui` |
 | `tools/check-armboard-adv-ui.js` | 真实浏览器 STM32 高级外设验收（24 项）：20 个示例按钮、TIM1 卡片运行/1 kHz/100 拍死区/部分重映射引脚/三路主与互补占空比、点刹车后 MOE 关断与 AOE 释放恢复、IWDG 超时/剩余/进度条/喂狗计数、内部 RTC 运行 1 秒后命中闹钟并清标志、Flash 数据页 #1→#2→清空→#1 与魔数 0xA55A、390 宽单列不溢出、无脚本报错 | `npm run test:stm32-adv-ui` |
 
-桌面壳另有 `test-desktop.js`：真实 Electron 窗口里验证菜单入口、五个根菜单、文件子菜单返回、`Esc` 焦点恢复、点击外部关闭、960 宽无横向溢出、「视图 → 开发板」切页，以及引脚板 STC15 的 IE2/T2 实际运行与丝印同步，共 23 项。
+桌面壳另有 `test-desktop.js`：真实 Electron 窗口里验证菜单入口、五个根菜单、文件子菜单返回、`Esc` 焦点恢复、点击外部关闭、960 宽无横向溢出、「视图 → 开发板」切页，以及引脚板 STC15 的 IE2/T2 实际运行与丝印同步，共 24 项（另校验桌面版沿用网页统一皮肤 `html.ios.desktop`）。
 
 CI 在每次 push / PR 时跑两条 job（见 `.github/workflows/ci.yml`）：
 

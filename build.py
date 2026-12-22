@@ -50,23 +50,31 @@ for key, fn in [('STYLE', 'style.css'), ('VM', 'vm.js'), ('HW', 'hw.js'),
                 ('UPLOT', 'vendor/uplot.iife.min.js'),
                 ('ANIME', 'vendor/anime.min.js'),
                 ('CODEMIRROR', 'vendor/codemirror.bundle.js'),
+                ('DEMOFIRMWARE', 'demo-firmware.js'),
                 ('APP', 'app.js')]:
     tpl = tpl.replace('/*__%s__*/' % key, (src / fn).read_text(encoding='utf-8'))
 
 out = base / 'index.html'   # GitHub Pages 入口文件名
 out.write_text(tpl, encoding='utf-8', newline='\n')
-print('已生成:', out)
-print('构建戳:', stamp)
-print('大小: %.1f KB' % (out.stat().st_size / 1024))
 
 # 硬件篇是独立页面，由主应用的「硬件」页以 iframe 加载。
 # 解释器不再各自一份：引脚页里的 /*__VM__*/ 由 src/vm.js 内联，和 IDE 共用同一套引擎。
 hw_src = src / 'hardware.html'
+hw_out = base / 'hardware.html'
 if hw_src.exists():
-    hw_out = base / 'hardware.html'
     hw_text = hw_src.read_text(encoding='utf-8').replace('__BUILD__', stamp)
     hw_text = hw_text.replace('/*__VM__*/', (src / 'vm.js').read_text(encoding='utf-8'))
     hw_text = hw_text.replace('/*__I18N__*/', (src / 'i18n.js').read_text(encoding='utf-8'))
     hw_out.write_text(hw_text, encoding='utf-8', newline='\n')
+
+# 发布构建压缩：调 esbuild 把内联样式/脚本压小；没装 node_modules 时自动跳过，仍是可用单文件。
+import subprocess  # noqa: E402
+args = [str(out)] + ([str(hw_out)] if hw_src.exists() else [])
+subprocess.run(['node', str(base / 'tools' / 'minify-built.js')] + args, check=False)
+
+print('已生成:', out)
+print('构建戳:', stamp)
+print('大小: %.1f KB' % (out.stat().st_size / 1024))
+if hw_src.exists():
     print('已生成:', hw_out)
     print('大小: %.1f KB' % (hw_out.stat().st_size / 1024))

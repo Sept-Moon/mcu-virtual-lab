@@ -825,7 +825,8 @@ void main(){
 }
 /* 工程菜单里的 I2C 示例必须真的能跑：源码直接从 app.js 里取，避免测试和界面各写一份 */
 {
-  const appSrc = fs.readFileSync(path.join(__dirname, 'src', 'app.js'), 'utf8');
+  const appSrc = fs.readFileSync(path.join(__dirname, 'src', 'app.js'), 'utf8')
+    + '\n' + fs.readFileSync(path.join(__dirname, 'src', 'demo-firmware.js'), 'utf8');
   const m = appSrc.match(/var I2C_DEMO_CODE = \[([\s\S]*?)\]\.join\('\\n'\);/);
   ok(!!m, 'app.js 里有 I2C_DEMO_CODE');
   let demo = '';
@@ -1198,7 +1199,8 @@ void main(void) {
 }
 {
   /* 示例工程：从 app.js 里抽出 EPWM_DEMO_CODE 真跑一遍 */
-  const appSrc = fs.readFileSync(path.join(__dirname, 'src', 'app.js'), 'utf8');
+  const appSrc = fs.readFileSync(path.join(__dirname, 'src', 'app.js'), 'utf8')
+    + '\n' + fs.readFileSync(path.join(__dirname, 'src', 'demo-firmware.js'), 'utf8');
   const m = /var EPWM_DEMO_CODE = \[([\s\S]*?)\]\.join\('\\n'\);/.exec(appSrc);
   ok(!!m, 'app.js 里有 EPWM_DEMO_CODE');
   if (m) {
