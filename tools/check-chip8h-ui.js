@@ -726,6 +726,86 @@ async function chooseChip(page, chipId) {
     ok(fAll.shown === '显示全部' && fAll.rows.length === 40 && fAll.count === '40 条事务',
       '协议分析仪筛选切回全部：恢复 40 条事务与「显示全部」');
 
+    await page.evaluate(() => { const list = document.getElementById('usb-trace-list'); list.scrollTop = 0; });
+    await page.evaluate(() => document.getElementById('usb-trace-latest').click());
+    await sleep(250);
+    const latestState = await page.evaluate(() => {
+      const list = document.getElementById('usb-trace-list');
+      const sel = document.querySelector('#usb-trace-list .usb-tr[aria-selected="true"] .usb-tr-main');
+      return {
+        top: list.scrollTop,
+        max: list.scrollHeight - list.clientHeight,
+        selected: sel ? sel.textContent : ''
+      };
+    });
+    ok(latestState.max > 0 && latestState.top >= latestState.max - 2
+      && latestState.selected.indexOf('CLEAR_FEATURE') >= 0,
+      '协议分析仪「最新」按钮：滚回底部并选中最后一条 STALL 事务：' + latestState.selected);
+
+    await page.evaluate(() => {
+      const list = document.getElementById('usb-trace-list');
+      list.scrollTop = 70;
+      const rows = list.querySelectorAll('.usb-tr');
+      if (rows[4]) rows[4].click();
+    });
+    await sleep(250);
+    const scrollStay = await page.evaluate(() => {
+      const list = document.getElementById('usb-trace-list');
+      const sel = document.querySelector('#usb-trace-list .usb-tr[aria-selected="true"]');
+      return { top: list.scrollTop, seq: sel ? sel.getAttribute('data-seq') : '' };
+    });
+    ok(Math.abs(scrollStay.top - 70) <= 2 && scrollStay.seq === '5',
+      '协议分析仪手动选行后刷新：保留滚动位置 ' + scrollStay.top + ' 并选中 #' + scrollStay.seq);
+    await page.evaluate(() => document.getElementById('usb-trace-latest').click());
+    await sleep(200);
+
+    await page.evaluate(() => {
+      window.__copiedUsb = '';
+      try {
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText = function (t) { window.__copiedUsb = t; return Promise.resolve(); };
+        }
+      } catch (e) { /* 某些环境 clipboard 只读，下面用 execCommand 回退 */ }
+    });
+    await page.evaluate(() => document.getElementById('usb-trace-copy').click());
+    await sleep(300);
+    const copied = await page.evaluate(() => ({
+      text: window.__copiedUsb || '',
+      hint: document.getElementById('usb-trace-action-hint').textContent,
+      detail: document.getElementById('usb-trace-detail').textContent
+    }));
+    ok(copied.text.indexOf('#40') >= 0 && copied.text.indexOf('CLEAR_FEATURE') >= 0
+      && copied.text.indexOf('STALL') >= 0 && copied.hint.indexOf('已复制 #40 详情') >= 0,
+      '协议分析仪「复制详情」：复制当前选中事务 #40 的解码文本并提示：' + copied.hint);
+
+    await setFilter('err');
+    await page.evaluate(() => {
+      window.__usbExport = null;
+      window.__usbExportName = '';
+      const origCreate = URL.createObjectURL;
+      URL.createObjectURL = function (blob) { window.__usbExport = blob; return 'blob:usb-export-mock'; };
+      const origClick = HTMLAnchorElement.prototype.click;
+      HTMLAnchorElement.prototype.click = function () {
+        if (this.download) window.__usbExportName = this.download;
+        else origClick.call(this);
+      };
+    });
+    await page.evaluate(() => document.getElementById('usb-trace-export').click());
+    await sleep(250);
+    const exported = await page.evaluate(async () => ({
+      name: window.__usbExportName,
+      text: window.__usbExport ? await window.__usbExport.text() : '',
+      hint: document.getElementById('usb-trace-action-hint').textContent
+    }));
+    const csvLines = exported.text ? exported.text.replace(/^\ufeff/, '').trim().split(/\r?\n/) : [];
+    ok(exported.name === 'usb-trace-err.csv' && csvLines.length === 2
+      && csvLines[0] === 'seq,time_ms,kind,ep,dir,pid,len,status,name,setup_hex,data_hex'
+      && csvLines[1].indexOf('CLEAR_FEATURE') >= 0 && csvLines[1].indexOf('STALL') >= 0
+      && exported.hint.indexOf('已导出 1 条') >= 0,
+      '协议分析仪「导出 CSV」：按当前「仅错误」筛选导出 1 条 STALL 事务：' + exported.name);
+    await page.screenshot({ path: path.join(OUT, 'stc8h-usb-trace-actions.png') });
+    await setFilter('all');
+
     // 切回 STC8A：STC8H 专属卡片收起，PCA 卡片恢复
     await chooseChip(page, 'stc8a8k64s4a12');
     await page.click('#chip-new');

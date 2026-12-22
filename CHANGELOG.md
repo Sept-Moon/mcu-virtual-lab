@@ -2,7 +2,7 @@
 
 ## 2.3.45 — 2026-12-22（STC8H 四讲讲义 · USB 协议分析仪 · USB 主机协议补齐）
 
-三项按顺序落地：把 STC8H8K64U 的四套示例做成第 34～37 讲讲义；给 USB 从机卡片加入协议分析仪；补齐 USB 主机协议缺口（配置描述符两阶段读取与 >64 B 多包、通用控制传输 OUT 数据阶段、更多标准请求解码、STALL 与超时重试、EP5 FIFO）。随后继续把新主机能力接到界面上：新增「主机控制请求」快捷面板和第五套 88 B 长配置描述符 + 控制传输示例，并修正一条过期的 STC8 比较器界面断言。
+五项按顺序落地：把 STC8H8K64U 的四套示例做成第 34～37 讲讲义；给 USB 从机卡片加入协议分析仪；补齐 USB 主机协议缺口（配置描述符两阶段读取与 >64 B 多包、通用控制传输 OUT 数据阶段、更多标准请求解码、STALL 与超时重试、EP5 FIFO）。随后继续把新主机能力接到界面上：新增「主机控制请求」快捷面板和第五套 88 B 长配置描述符 + 控制传输示例，并修正一条过期的 STC8 比较器界面断言；最后给协议分析仪补上「最新」「复制详情」「导出当前筛选 CSV」以及自动跟底/手动选行保留滚动位置。
 
 ### 讲义第 34～37 讲（STC8H8K64U）
 
@@ -31,6 +31,7 @@
 - `src/index.template.html` / `src/style.css` / `src/app.js` / `src/i18n.js` 在 USB 卡片新增「主机控制请求」面板：`GET_STATUS`、`GET_CONFIG`、`GET_IFACE`、`厂商 OUT→IN` 四个快捷按钮，枚举完成后启用，显示 ACK/STALL 结果与返回数据，并实时写入协议分析仪；无未实现请求时返回 `STALL`，厂商按钮按 `OUT 写 AB CD → IN 读回 AB CD` 顺序执行。
 - 工程菜单新增「打开 USB 控制传输示例工程（STC8H）」；第二轮优化在面板内加入可展开的「自定义 SETUP」编辑器（`bmReq`、`bReq`、`wValue`、`wIndex`、`wLen` 与 OUT 数据十六进制输入，含字段校验、方向判定、wLength 上限 1024 和错误提示）；协议分析仪加入筛选下拉（全部 / 仅错误 NAK/STALL/超时 / EP0 控制 / EP1~EP5），筛选后自动选中最新可见事务并显示 `显示 n / total`，无匹配时给出空状态。
 - `tools/check-chip8h-ui.js` 覆盖 88 B 配置描述符 15 条枚举事务、四次控制请求后共 30 条事务、EP5 回显与面板状态、自定义 SETUP 校验/收发与筛选器（72 条全通过）；`test-chip8h.js` 覆盖示例 5 固件的五步枚举、标准/厂商控制请求、STALL 与 EP5 收发（195 条全通过）。
+- 协议分析仪操作优化：筛选栏新增「最新」按钮（取消手动固定、滚回底部并选中最后一条）；手动选行后列表刷新会保留当前滚动位置，未手动选行且未暂停时自动跟随底部；新增「复制详情」（优先异步剪贴板，失败回退 `execCommand`）与「导出 CSV」（导出当前筛选结果，UTF-8 BOM，文件名 `usb-trace-<筛选>.csv`）；无可选/可导出事务时按钮置灰，并在操作行显示短暂提示。`tools/check-chip8h-ui.js` 扩到 76 条并新增截图 `docs/screenshots/stc8h-usb-trace-actions.png`。
 - `tools/check-lesson-stc8-wdt-cmp-ui.js` 第 187 行文案断言同步为「CMP+ ADC 5.00V > CMP- REF 1.34V · 出 P4.1」，该脚本 36 项通过。
 - README / README.en / `docs/chips/stc8h8k64u.md` 同步为五套 STC8H 示例、主机控制请求面板、自定义 SETUP 与筛选器；新增截图 `docs/screenshots/stc8h-usb-ctrl.png`、`docs/screenshots/stc8h-usb-trace-filter.png`。
 

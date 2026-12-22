@@ -590,12 +590,18 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                     <option value="ep0">EP0 / 控制</option>
                     <option value="ep1">EP1</option><option value="ep2">EP2</option><option value="ep3">EP3</option><option value="ep4">EP4</option><option value="ep5">EP5</option>
                   </select>
+                  <button type="button" id="usb-trace-latest" class="ghost dev-action">最新</button>
                   <span id="usb-trace-shown" class="usb-trace-shown">显示全部</span>
                 </div>
                 <div id="usb-trace-list" class="usb-trace-list" role="listbox" aria-label="USB 协议分析时间线">
                   <div class="usb-trace-empty">等待 USB 事务…</div>
                 </div>
                 <div id="usb-trace-detail" class="usb-trace-detail" hidden></div>
+                <div class="usb-trace-actions">
+                  <button type="button" id="usb-trace-copy" class="ghost dev-action">复制详情</button>
+                  <button type="button" id="usb-trace-export" class="ghost dev-action">导出 CSV</button>
+                  <span id="usb-trace-action-hint" class="usb-trace-action-hint"></span>
+                </div>
               </div>
               <div class="dev-note" id="usb-note">ENUSB=0 · USBCON.ENUSB+PUEN 接入，USBADR/USBDAT 间址访问 SIE</div>
             </div>

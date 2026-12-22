@@ -1139,6 +1139,7 @@
   /* USB 协议分析仪视图状态：暂停时冻结快照，点击行固定查看某条事务 */
   var usbTracePaused = false, usbTraceSnapshot = [], usbTraceSnapshotKey = '', usbTraceRenderedKey = '',
     usbTracePicked = 0, usbTraceUserPicked = false, usbTraceSession = 0, usbTraceFilter = 'all';
+  var usbTraceHintTimer = 0, usbTracePickedRec = null;
   var usbCtrlNote = '', usbCtrlNoteTone = '', usbCtrlNoteSession = -1, usbCtrlToken = 0;
   try {
     if (localStorage.getItem('c51lab.spimode') === 'loop') devState.spiMode = 'loop';
@@ -1512,10 +1513,92 @@
       }
     });
   }
+  function usbTraceVisibleRecords() {
+    var snap = usbTraceSnapshot || [], out = [];
+    for (var i = 0; i < snap.length; i++) {
+      if (usbTraceMatch(snap[i], usbTraceFilter)) out.push(snap[i]);
+    }
+    return out;
+  }
+  function usbTraceCsvText(list) {
+    var rows = ['seq,time_ms,kind,ep,dir,pid,len,status,name,setup_hex,data_hex'];
+    for (var i = 0; i < list.length; i++) {
+      var rec = list[i];
+      var cols = [
+        rec.seq, rec.t, rec.kind || '', rec.ep == null ? '' : rec.ep, rec.dir || '',
+        rec.pid || '', rec.len == null ? '' : rec.len, rec.status || '', rec.name || '',
+        rec.setup ? usbTraceHex(rec.setup) : '', rec.data ? usbTraceHex(rec.data) : ''
+      ].map(function (v) {
+        var s = String(v == null ? '' : v);
+        return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+      });
+      rows.push(cols.join(','));
+    }
+    return '\ufeff' + rows.join('\r\n') + '\r\n';
+  }
+  function setUsbTraceHint(text) {
+    var el = $('usb-trace-action-hint');
+    if (!el) return;
+    el.textContent = text || '';
+    if (usbTraceHintTimer) { clearTimeout(usbTraceHintTimer); usbTraceHintTimer = 0; }
+    if (text) {
+      usbTraceHintTimer = setTimeout(function () {
+        usbTraceHintTimer = 0;
+        var cur = $('usb-trace-action-hint');
+        if (cur) cur.textContent = '';
+      }, 1800);
+    }
+  }
+  function copyTextFallback(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', 'readonly');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+  function copyUsbTraceDetail() {
+    var rec = usbTracePickedRec;
+    if (!rec) { setUsbTraceHint('没有可复制的事务'); return; }
+    var text = usbTraceDetailText(rec);
+    var done = function (ok) {
+      if (ok) setUsbTraceHint('已复制 #' + rec.seq + ' 详情');
+      else setUsbTraceHint('复制失败，请手动选择文本');
+    };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(copyTextFallback(text)); });
+        return;
+      }
+    } catch (e) { /* 走 execCommand 回退 */ }
+    done(copyTextFallback(text));
+  }
+  function exportUsbTraceCsv() {
+    var list = usbTraceVisibleRecords();
+    if (!list.length) { setUsbTraceHint('当前筛选没有可导出的事务'); return; }
+    var csv = usbTraceCsvText(list);
+    var name = 'usb-trace-' + (usbTraceFilter || 'all') + '.csv';
+    var blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 120);
+    setUsbTraceHint('已导出 ' + list.length + ' 条');
+  }
   function renderUsbTrace(usb) {
     var listEl = $('usb-trace-list'), detailEl = $('usb-trace-detail'),
       countEl = $('usb-trace-count'), pauseBtn = $('usb-trace-pause'),
-      filterEl = $('usb-trace-filter'), shownEl = $('usb-trace-shown');
+      filterEl = $('usb-trace-filter'), shownEl = $('usb-trace-shown'),
+      copyBtn = $('usb-trace-copy'), exportBtn = $('usb-trace-export');
     if (!listEl) return;
     var live = (usb && usb.trace) ? usb.trace : [];
     var sess = usb ? (usb.traceSession || 0) : 0;
@@ -1528,6 +1611,7 @@
       usbTracePicked = 0;
       usbTraceUserPicked = false;
       usbTraceFilter = 'all';
+      usbTracePickedRec = null;
     }
     if (!usbTracePaused) {
       var liveKey = sess + ':' + (usb ? (usb.traceSeq || 0) : 0) + ':' + live.length;
@@ -1544,6 +1628,11 @@
     if (!found) { usbTracePicked = 0; usbTraceUserPicked = false; }
     if (!usbTraceUserPicked || !usbTracePicked) usbTracePicked = visible.length ? visible[visible.length - 1].seq : 0;
     if (filterEl && filterEl.value !== usbTraceFilter) filterEl.value = usbTraceFilter;
+    var selectedRec = null;
+    for (i = 0; i < visible.length; i++) if (visible[i].seq === usbTracePicked) { selectedRec = visible[i]; break; }
+    usbTracePickedRec = selectedRec;
+    if (copyBtn) copyBtn.disabled = !selectedRec;
+    if (exportBtn) exportBtn.disabled = !visible.length;
     if (pauseBtn) {
       pauseBtn.textContent = usbTracePaused ? '继续' : '暂停';
       pauseBtn.setAttribute('aria-pressed', usbTracePaused ? 'true' : 'false');
@@ -1553,6 +1642,7 @@
     var renderKey = sess + ':' + usbTraceSnapshotKey + ':' + snap.length + ':' + visible.length + ':' + usbTracePicked + ':' + (usbTracePaused ? 1 : 0) + ':' + usbTraceFilter;
     if (renderKey === usbTraceRenderedKey) return;
     usbTraceRenderedKey = renderKey;
+    var oldTop = listEl.scrollTop;
     listEl.textContent = '';
     var selected = null;
     if (!snap.length) {
@@ -1602,6 +1692,9 @@
         listEl.appendChild(row);
       }
     }
+    var maxTop = Math.max(0, listEl.scrollHeight - listEl.clientHeight);
+    if (!usbTraceUserPicked && !usbTracePaused) listEl.scrollTop = maxTop;
+    else listEl.scrollTop = Math.min(oldTop, maxTop);
     if (detailEl) {
       if (selected) {
         detailEl.hidden = false;
@@ -2992,6 +3085,8 @@
         usbTraceRenderedKey = '';
         usbCtrlToken++;
         usbTraceFilter = 'all';
+        usbTracePickedRec = null;
+        setUsbTraceHint('');
         usbCtrlNote = '';
         usbCtrlNoteTone = '';
         usbCtrlNoteSession = -1;
@@ -3028,6 +3123,21 @@
         renderDevices();
       });
     }
+    var usbTraceLatest = $('usb-trace-latest');
+    if (usbTraceLatest && usbTraceLatest.addEventListener) {
+      usbTraceLatest.addEventListener('click', function () {
+        usbTracePicked = 0;
+        usbTraceUserPicked = false;
+        usbTraceRenderedKey = '';
+        renderDevices();
+        var list = $('usb-trace-list');
+        if (list) list.scrollTop = list.scrollHeight;
+      });
+    }
+    var usbTraceCopy = $('usb-trace-copy');
+    if (usbTraceCopy && usbTraceCopy.addEventListener) usbTraceCopy.addEventListener('click', copyUsbTraceDetail);
+    var usbTraceExport = $('usb-trace-export');
+    if (usbTraceExport && usbTraceExport.addEventListener) usbTraceExport.addEventListener('click', exportUsbTraceCsv);
     var usbTraceList = $('usb-trace-list');
     if (usbTraceList && usbTraceList.addEventListener) {
       usbTraceList.addEventListener('click', function (e) {
