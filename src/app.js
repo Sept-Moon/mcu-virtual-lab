@@ -1141,6 +1141,7 @@
     usbTracePicked = 0, usbTraceUserPicked = false, usbTraceSession = 0, usbTraceFilter = 'all';
   var usbTraceHintTimer = 0, usbTracePickedRec = null;
   var usbCtrlNote = '', usbCtrlNoteTone = '', usbCtrlNoteSession = -1, usbCtrlToken = 0;
+  var usbCtrlHistory = [], usbCtrlHistoryLoaded = false, usbCtrlCopyHintTimer = 0;
   try {
     if (localStorage.getItem('c51lab.spimode') === 'loop') devState.spiMode = 'loop';
   } catch (e) { /* 隐私模式忽略 */ }
@@ -1397,23 +1398,41 @@
     if (rec.kind === 'BUS') return 'BUS';
     return rec.kind || rec.dir || 'EVT';
   }
+  function usbTraceLoc(s) {
+    if (!(window.I18N && window.I18N.isEn && window.I18N.isEn()) || !s) return s;
+    return String(s)
+      .replace(/^数据：无（状态阶段）$/gm, 'Data: none (status stage)')
+      .replace(/^事务：/gm, 'Transaction: ')
+      .replace(/^SETUP 数据：/gm, 'SETUP data: ')
+      .replace(/^数据：/gm, 'Data: ')
+      .replace(/^ASCII：/gm, 'ASCII: ')
+      .replace(/接入主机/g, 'Attached')
+      .replace(/总线复位/g, 'bus reset')
+      .replace(/控制读状态阶段/g, 'control read status stage')
+      .replace(/控制无数据状态阶段/g, 'control no-data status stage')
+      .replace(/控制写状态阶段/g, 'control write status stage')
+      .replace(/状态阶段/g, 'status stage')
+      .replace(/固件返回 STALL/g, 'firmware returned STALL')
+      .replace(/EP0 标准请求/g, 'EP0 standard request')
+      .replace(/ · 头 (\d+) B/g, ' · header $1 B');
+  }
   function usbTraceSummaryText(rec) {
-    if (rec.kind === 'BUS') return '接入主机 · 总线复位';
-    if (rec.kind === 'SETUP') return rec.name || 'EP0 标准请求';
+    if (rec.kind === 'BUS') return usbTraceLoc('接入主机 · 总线复位');
+    if (rec.kind === 'SETUP') return usbTraceLoc(rec.name || 'EP0 标准请求');
     if (rec.kind === 'STATUS') {
-      return (rec.name || '状态阶段') + (rec.note ? ' · ' + rec.note : '');
+      return usbTraceLoc((rec.name || '状态阶段') + (rec.note ? ' · ' + rec.note : ''));
     }
     if (rec.kind === 'IN' || rec.kind === 'OUT') {
-      return 'EP' + rec.ep + ' · ' + rec.len + ' B' + (rec.len ? ' · "' + usbTraceAscii(rec.data) + '"' : '');
+      return usbTraceLoc('EP' + rec.ep + ' · ' + rec.len + ' B' + (rec.len ? ' · "' + usbTraceAscii(rec.data) + '"' : ''));
     }
-    return rec.note || rec.name || '';
+    return usbTraceLoc(rec.note || rec.name || '');
   }
   function usbTraceDetailText(rec) {
     var lines = [];
     lines.push('#' + rec.seq + ' · ' + usbTraceKindLabel(rec) + ' · ' + rec.t + ' ms');
     if (rec.kind === 'BUS') {
       lines.push((rec.name || '接入主机') + (rec.note ? ' · ' + rec.note : ''));
-      return lines.join('\n');
+      return usbTraceLoc(lines.join('\n'));
     }
     if (rec.name) lines.push('事务：' + rec.name + (rec.ep ? ' · EP' + rec.ep : ' · EP0'));
     if (rec.setup && rec.setup.length >= 8) {
@@ -1437,7 +1456,7 @@
     } else if (rec.kind === 'STATUS') {
       lines.push('数据：无（状态阶段）');
     }
-    return lines.join('\n');
+    return usbTraceLoc(lines.join('\n'));
   }
   function usbTraceMatch(rec, filter) {
     if (!filter || filter === 'all') return true;
@@ -1459,6 +1478,92 @@
     var out = [];
     for (var i = 0; i < s.length; i += 2) out.push(parseInt(s.slice(i, i + 2), 16));
     return out;
+  }
+  var USB_CTRL_HISTORY_KEY = 'c51lab.usbCtrlHistory';
+  var USB_CTRL_PRESETS = {
+    'status': { rt: '80', req: '00', val: '0000', idx: '0000', len: '02', out: '' },
+    'config': { rt: '00', req: '09', val: '0001', idx: '0000', len: '00', out: '' },
+    'vendor-in': { rt: 'C0', req: '11', val: '0000', idx: '0000', len: '02', out: '' },
+    'vendor-out': { rt: '40', req: '10', val: '1234', idx: '0000', len: '02', out: 'AB CD' }
+  };
+  function usbCtrlPadHex(v, width) {
+    return ('00000000' + (v & 0xFFFFFFFF).toString(16).toUpperCase()).slice(-width);
+  }
+  function usbCtrlLoadHistory() {
+    if (usbCtrlHistoryLoaded) return;
+    usbCtrlHistoryLoaded = true;
+    try {
+      var raw = localStorage.getItem(USB_CTRL_HISTORY_KEY);
+      var arr = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(arr)) {
+        usbCtrlHistory = arr.filter(function (p) {
+          return p && /^[0-9A-F]{1,4}$/.test(String(p.rt || '')) && /^[0-9A-F]{1,4}$/.test(String(p.req || ''));
+        }).slice(0, 5);
+      }
+    } catch (e) { usbCtrlHistory = []; }
+  }
+  function fillUsbCtrlForm(p) {
+    if (!p) return;
+    var map = { 'usb-ctrl-rt': p.rt, 'usb-ctrl-req': p.req, 'usb-ctrl-val': p.val,
+      'usb-ctrl-idx': p.idx, 'usb-ctrl-len': p.len, 'usb-ctrl-out': p.out || '' };
+    Object.keys(map).forEach(function (id) {
+      var el = $(id);
+      if (el) el.value = map[id] == null ? '' : String(map[id]);
+    });
+    var first = $('usb-ctrl-rt');
+    if (first && first.focus) first.focus();
+  }
+  function paintUsbCtrlHistory() {
+    usbCtrlLoadHistory();
+    var wrap = $('usb-ctrl-recent'), list = $('usb-ctrl-recent-list');
+    if (!wrap || !list) return;
+    list.textContent = '';
+    if (!usbCtrlHistory.length) { wrap.hidden = true; return; }
+    wrap.hidden = false;
+    usbCtrlHistory.forEach(function (p, i) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'ghost dev-action';
+      b.setAttribute('data-usb-hist', String(i));
+      b.title = 'bmReq 0x' + p.rt + ' · bReq 0x' + p.req + ' · wLen 0x' + p.len + (p.out ? ' · OUT ' + p.out : '');
+      b.textContent = p.rt + '/' + p.req + ' · ' + parseInt(p.len, 16) + 'B';
+      list.appendChild(b);
+    });
+  }
+  function recordUsbCtrlHistory(p) {
+    usbCtrlLoadHistory();
+    var key = [p.rt, p.req, p.val, p.idx, p.len, p.out || ''].join('|').toUpperCase();
+    usbCtrlHistory = usbCtrlHistory.filter(function (q) {
+      return [q.rt, q.req, q.val, q.idx, q.len, q.out || ''].join('|').toUpperCase() !== key;
+    });
+    usbCtrlHistory.unshift(p);
+    usbCtrlHistory = usbCtrlHistory.slice(0, 5);
+    try { localStorage.setItem(USB_CTRL_HISTORY_KEY, JSON.stringify(usbCtrlHistory)); } catch (e) { /* 隐私模式忽略 */ }
+    paintUsbCtrlHistory();
+  }
+  function setUsbCtrlCopyHint(text) {
+    var el = $('usb-ctrl-copy-hint');
+    if (!el) return;
+    el.textContent = text || '';
+    el.hidden = !text;
+    if (usbCtrlCopyHintTimer) { clearTimeout(usbCtrlCopyHintTimer); usbCtrlCopyHintTimer = 0; }
+    if (text) usbCtrlCopyHintTimer = setTimeout(function () {
+      el.textContent = '';
+      el.hidden = true;
+      usbCtrlCopyHintTimer = 0;
+    }, 1800);
+  }
+  function copyUsbCtrlResult() {
+    if (!usbCtrlNote) { setUsbCtrlCopyHint('没有可复制的结果'); return; }
+    var text = (window.I18N && window.I18N.translate) ? window.I18N.translate(usbCtrlNote) : usbCtrlNote;
+    var done = function (ok) { setUsbCtrlCopyHint(ok ? '已复制结果' : '复制失败，请手动选择文本'); };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(copyTextFallback(text)); });
+        return;
+      }
+    } catch (e) { /* 走 execCommand 回退 */ }
+    done(copyTextFallback(text));
   }
   function sendUsbCtrlCustom() {
     if (!vm || !vm.usbInfo || !vm.usbHostControl) return;
@@ -1494,6 +1599,10 @@
     if (outData) opts.outData = outData;
     var r = vm.usbHostControl(setup, opts);
     if (!r.ok) { setUsbCtrlNote(token, '控制请求被拒绝：' + r.reason, 'err', true); return; }
+    recordUsbCtrlHistory({
+      rt: usbCtrlPadHex(rt, 2), req: usbCtrlPadHex(req, 2), val: usbCtrlPadHex(val, 4),
+      idx: usbCtrlPadHex(idx, 4), len: usbCtrlPadHex(len, 4), out: outData ? usbTraceHex(outData) : ''
+    });
     setUsbCtrlNote(token, '正在执行控制传输…', '', false);
     usbCtrlPoll(token, 0, function (after) {
       if (token !== usbCtrlToken) return;
@@ -1639,7 +1748,8 @@
     }
     if (countEl) countEl.textContent = snap.length + ' 条事务' + (usbTracePaused ? ' · 已暂停' : '');
     if (shownEl) shownEl.textContent = usbTraceFilter === 'all' ? '显示全部' : '显示 ' + visible.length + ' / ' + snap.length;
-    var renderKey = sess + ':' + usbTraceSnapshotKey + ':' + snap.length + ':' + visible.length + ':' + usbTracePicked + ':' + (usbTracePaused ? 1 : 0) + ':' + usbTraceFilter;
+    var langKey = (window.I18N && window.I18N.lang) ? window.I18N.lang() : 'zh';
+    var renderKey = sess + ':' + usbTraceSnapshotKey + ':' + snap.length + ':' + visible.length + ':' + usbTracePicked + ':' + (usbTracePaused ? 1 : 0) + ':' + usbTraceFilter + ':' + langKey;
     if (renderKey === usbTraceRenderedKey) return;
     usbTraceRenderedKey = renderKey;
     var oldTop = listEl.scrollTop;
@@ -1784,7 +1894,7 @@
   function renderUsbCtrl(usb) {
     var panel = $('usb-ctrl-panel');
     if (!panel) return;
-    var stateEl = $('usb-ctrl-state'), resEl = $('usb-ctrl-result');
+    var stateEl = $('usb-ctrl-state'), resEl = $('usb-ctrl-result'), copyBtn = $('usb-ctrl-copy');
     var sess = usb ? (usb.traceSession || 0) : -1;
     if (sess !== usbCtrlNoteSession) {
       usbCtrlToken++;
@@ -1806,6 +1916,7 @@
     if (stateEl) {
       stateEl.textContent = !usb ? '未运行' : (!usb.attached ? '未接入' : (!usb.enumReady ? '等待枚举' : (busy ? '传输中' : '就绪')));
     }
+    if (copyBtn) copyBtn.disabled = !usbCtrlNote;
     if (resEl) {
       var text = usbCtrlNote;
       if (!text) {
@@ -2560,6 +2671,24 @@
           var rb8 = (vm.sfr.S2CON & 0x04) ? 1 : 0;
           u2mode.textContent = ubits + ' 位帧 · RB8=' + rb8;
         }
+        var u2stat = $('uart2-rxstat');
+        if (u2stat) {
+          var hasU2Stat = !!(vm && typeof vm.serial2Stats === 'function');
+          u2stat.hidden = !hasU2Stat;
+          if (hasU2Stat) {
+            var u2st = vm.serial2Stats();
+            var u2en = !!(window.I18N && window.I18N.isEn && window.I18N.isEn());
+            var u2stText = u2en
+              ? 'RX ' + u2st.accepted + ' · Drops ' + u2st.dropped
+              : '收 ' + u2st.accepted + ' · 丢帧 ' + u2st.dropped;
+            if (u2stat.textContent !== u2stText) u2stat.textContent = u2stText;
+            u2stat.classList.toggle('is-warn', u2st.dropped > 0);
+            var u2stTitle = u2en
+              ? 'UART2 receive statistics: frames delivered to S2BUF / frames lost because S2RI was still set'
+              : 'UART2 接收统计：成功写进 S2BUF 的帧数 / S2RI 未清时溢出丢失的帧数';
+            if (u2stat.title !== u2stTitle) u2stat.title = u2stTitle;
+          }
+        }
 
         /* SPI：引脚组随 P_SW1 变，Flash 内容跨运行保留 */
         var sp = hw && hw.spi ? hw.spi : null;
@@ -2688,7 +2817,7 @@
           if (clkOut.classList) clkOut.classList.toggle('is-idle', !anyClk);
         }
 
-        /* 定时器 T2 外部计数（STC15）：P3.1/T2 下降沿、独立重装值、溢出次数 */
+        /* 定时器 T2 外部计数（STC15 / STC8A / STC8H）：P3.1/T2 下降沿、独立重装值、溢出次数 */
         var t2 = vm && vm.t2Info ? vm.t2Info() : null;
         var t2Card = $('dev-t2-card');
         if (t2Card) t2Card.hidden = !t2;
@@ -2929,7 +3058,7 @@
     if (btnT2Pulse && btnT2Pulse.addEventListener) {
       btnT2Pulse.addEventListener('click', function () {
         if (!vm || !vm.injectT2Pulse) {
-          log('当前芯片没有 T2 外部计数（只有 STC15 的 T2 在 T2_CT=1 时对 P3.1 下降沿计数）。', 'warn');
+          log('当前芯片没有 T2 外部计数（STC15 / STC8A / STC8H 的 T2 在 T2_CT=1 时才对 P3.1 下降沿计数）。', 'warn');
           return;
         }
         vm.injectT2Pulse(1);
@@ -3097,13 +3226,28 @@
     var usbCtrlPanel = $('usb-ctrl-panel');
     if (usbCtrlPanel && usbCtrlPanel.addEventListener) {
       usbCtrlPanel.addEventListener('click', function (e) {
-        var btn = e.target && e.target.closest ? e.target.closest('[data-usb-ctrl]') : null;
+        var hit = e.target && e.target.closest ? e.target : null;
+        var pbtn = hit ? hit.closest('[data-usb-preset]') : null;
+        if (pbtn) {
+          fillUsbCtrlForm(USB_CTRL_PRESETS[pbtn.getAttribute('data-usb-preset')]);
+          return;
+        }
+        var hbtn = hit ? hit.closest('[data-usb-hist]') : null;
+        if (hbtn) {
+          usbCtrlLoadHistory();
+          fillUsbCtrlForm(usbCtrlHistory[parseInt(hbtn.getAttribute('data-usb-hist'), 10) || 0]);
+          return;
+        }
+        var btn = hit ? hit.closest('[data-usb-ctrl]') : null;
         if (!btn || btn.disabled) return;
         runUsbCtrlPreset(btn.getAttribute('data-usb-ctrl'));
       });
     }
     var usbCtrlSend = $('usb-ctrl-send');
     if (usbCtrlSend && usbCtrlSend.addEventListener) usbCtrlSend.addEventListener('click', sendUsbCtrlCustom);
+    var usbCtrlCopy = $('usb-ctrl-copy');
+    if (usbCtrlCopy && usbCtrlCopy.addEventListener) usbCtrlCopy.addEventListener('click', copyUsbCtrlResult);
+    paintUsbCtrlHistory();
     var usbCtrlCustom = $('usb-ctrl-custom');
     if (usbCtrlCustom && usbCtrlCustom.addEventListener) {
       usbCtrlCustom.addEventListener('keydown', function (e) {

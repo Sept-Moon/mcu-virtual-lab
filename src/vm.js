@@ -1662,7 +1662,7 @@
       SMOD: ['PCON', 7], SMOD0: ['PCON', 6], FE: ['SCON', 7],
       /* AUXR / IE2 / AUXINTIF 在真芯片上不可位寻址；这些是教学别名。 */
       T0x12: ['AUXR', 7], T1x12: ['AUXR', 6], UART_M0x6: ['AUXR', 5],
-      S1ST2: ['AUXR', 0], T2R: ['AUXR', 4], T2x12: ['AUXR', 2],
+      S1ST2: ['AUXR', 0], T2R: ['AUXR', 4], T2_CT: ['AUXR', 3], T2x12: ['AUXR', 2],
       ET2: ['IE2', 2], ESPI: ['IE2', 1], ES2: ['IE2', 0], T2IF: ['AUXINTIF', 0],
       /* 串口2 / SPI 的位名。STC8 的 S2CON 只有 S2SM0 一位选 8/9 位，
          下面这些别名只为讲义里按名字写 sbit 方便。 */
@@ -1696,7 +1696,7 @@
             auto: 'mode2', mode0: 'auto16', stopMode3: true, divBit: 0x40 },
       T2: { idx: 2, th: 'T2H', tl: 'T2L', tfReg: 'AUXINTIF', tfBit: 0x01,
             etReg: 'IE2', etBit: 0x04, vec: 12, auto: 'always',
-            divBit: 0x04, runBit: 0x10 }
+            divBit: 0x04, runBit: 0x10, ctBit: 0x08, ctPin: 'P3.1' }
     },
     timerOrder: ['T0', 'T1', 'T2'],
     externals: [
@@ -1920,7 +1920,7 @@
       REN: ['SCON', 4], SM2: ['SCON', 5], SM1: ['SCON', 6], SM0: ['SCON', 7],
       SMOD: ['PCON', 7], SMOD0: ['PCON', 6], FE: ['SCON', 7],
       T0x12: ['AUXR', 7], T1x12: ['AUXR', 6], UART_M0x6: ['AUXR', 5],
-      S1ST2: ['AUXR', 0], T2R: ['AUXR', 4], T2x12: ['AUXR', 2],
+      S1ST2: ['AUXR', 0], T2R: ['AUXR', 4], T2_CT: ['AUXR', 3], T2x12: ['AUXR', 2],
       S2RI: ['S2CON', 0], S2TI: ['S2CON', 1], S2RB8: ['S2CON', 2], S2TB8: ['S2CON', 3],
       S2REN: ['S2CON', 4], S2SM2: ['S2CON', 5], S2SM0: ['S2CON', 7],
       S3RI: ['S3CON', 0], S3TI: ['S3CON', 1], S3RB8: ['S3CON', 2], S3TB8: ['S3CON', 3],
@@ -1951,7 +1951,7 @@
             auto: 'mode2', mode0: 'auto16', stopMode3: true, divBit: 0x40 },
       T2: { idx: 2, th: 'T2H', tl: 'T2L', tfReg: 'AUXINTIF', tfBit: 0x01,
             etReg: 'IE2', etBit: 0x04, vec: 12, auto: 'always',
-            divBit: 0x04, runBit: 0x10, psReg: 'TM2PS' },
+            divBit: 0x04, runBit: 0x10, psReg: 'TM2PS', ctBit: 0x08, ctPin: 'P3.1' },
       T3: { idx: 3, th: 'T3H', tl: 'T3L', tfReg: 'AUXINTIF', tfBit: 0x02,
             etReg: 'IE2', etBit: 0x20, vec: 19, auto: 'always',
             ctrlReg: 'T4T3M', divBit: 0x02, ctBit: 0x04, runBit: 0x08, psReg: 'TM3PS' },
@@ -2027,7 +2027,8 @@
       T3: { bit: 0x01, reg: 'T4T3M', pin: 'P0.5', altPin: 'P0.1', altReg: 'T3T4PIN', altBit: 0x01 },
       T4: { bit: 0x10, reg: 'T4T3M', pin: 'P0.7', altPin: 'P0.3', altReg: 'T3T4PIN', altBit: 0x01 }
     },
-    usb: { con: 'USBCON', adr: 'USBADR', dat: 'USBDAT', clk: 'USBCLK', vec: 24 },
+    usb: { con: 'USBCON', adr: 'USBADR', dat: 'USBDAT', clk: 'USBCLK', vec: 24,
+           pins: ['P3.0', 'P3.1'] },
     i2c: { cfg: 'I2CCFG', mscr: 'I2CMSCR', msst: 'I2CMSST', txd: 'I2CTXD', rxd: 'I2CRXD',
            switchReg: 'P_SW2', switchMask: 0x30, switchShift: 4,
            pinGroups: [
@@ -2230,6 +2231,11 @@
     this.serial2LastRxFrame = null;
     this.serial2RxBusy = false;    /* 正在收一帧（按波特率计时） */
     this.serial2RxReady = false;   /* 一帧收完，等 serviceSerial2 送进 S2BUF */
+    this.serial2RxFrame = null;    /* 刚收完、待交付/丢弃的那一帧 */
+    this.serial2RxAccepted = 0;    /* 真正写进 S2BUF 的接收帧数 */
+    this.serial2RxDropped = 0;     /* S2RI 未清时又收完一帧导致的溢出丢帧数 */
+    this.serial2LastDrop = null;   /* 最近一次溢出：{ byte, bit8, at } */
+    this.serial2DropLogged = false;
     /* 串口3 / 串口4：与串口2同样的收发缓冲，供 STC8H 的 S3/S4 使用 */
     this.serial3 = '';
     this.serial3Dirty = false;
@@ -2693,7 +2699,7 @@
       countMode: !!(this.sfr.AUXR & t.ctBit),
       running: !!tm.on,
       count: Math.floor(this.timerCount('T2')) % span,
-      reload: tm.reload != null ? tm.reload : rawReload,
+      reload: t.reloadShadow && tm.reload != null ? tm.reload : rawReload,
       overflow: tm.overflows || 0,
       edges: tm.extEdges || 0,
       sourceOn: !!s.on,
@@ -3166,6 +3172,25 @@
     return (reg & this.core.uart2.switchBit)
       ? this.core.uart2.altPins : this.core.uart2.pins;
   };
+  VM.prototype.serial2Stats = function () {
+    return {
+      accepted: this.serial2RxAccepted || 0,
+      dropped: this.serial2RxDropped || 0,
+      lastDrop: this.serial2LastDrop || null,
+      pending: this.rx2Queue.length,
+      busy: !!this.serial2RxBusy
+    };
+  };
+  VM.prototype.serial2DropFrame = function (frame) {
+    this.serial2RxDropped = (this.serial2RxDropped || 0) + 1;
+    this.serial2LastDrop = { byte: frame.byte & 0xFF, bit8: frame.bit8 ? 1 : 0, at: this.vtime };
+    if (!this.serial2DropLogged) {
+      this.serial2DropLogged = true;
+      var hs = ('0' + (frame.byte & 0xFF).toString(16).toUpperCase()).slice(-2);
+      this.log('串口2 接收溢出：S2RI 还没清又收完一帧 0x' + hs + '，本帧被丢弃；'
+        + '程序要及时读 S2BUF 并清 S2RI（累计 ' + this.serial2RxDropped + ' 帧）。');
+    }
+  };
   /* UART1 的引脚组只在带 uart1 描述的芯片上存在（当前是 STC8）。
      P_SW1.B7:B6 = 0/1/2/3 对应 P3.0·P3.1 / P3.6·P3.7 / P1.6·P1.7 / P4.3·P4.4；
      其它芯片 UART1 固定 P3.0/P3.1，返回 null 表示“没有可选引脚组”。 */
@@ -3182,20 +3207,25 @@
     if (this.inIsr) return;
     var s = this.sfr, trig = false, self = this;
     /* S2REN=0 时不接收；9 位模式下 S2SM2=1 只收地址帧（第 9 位为 1），
-       非地址帧直接丢弃，S2RI 保持 0。 */
+       非地址帧直接丢弃，S2RI 保持 0。到点时若 S2RI 仍为 1，本帧按接收
+       溢出丢弃，不覆盖 S2BUF/第 9 位，也不清原来的 S2RI。 */
     if (this.serial2RxReady) {
       this.serial2RxReady = false;
-      if (this.rx2Queue.length && !(s.S2CON & 0x01) && (s.S2CON & 0x10)) {
-        var frame = this.rx2Queue.shift();
+      var frame = this.serial2RxFrame;
+      this.serial2RxFrame = null;
+      if (frame && (s.S2CON & 0x10)) {
         var mode9 = !!(s.S2CON & 0x80);
         if (mode9 && (s.S2CON & 0x20) && !frame.bit8) {
           trig = !!(s.S2CON & 0x02);
+        } else if (s.S2CON & 0x01) {
+          this.serial2DropFrame(frame);
         } else {
           this.serial2RxByte = frame.byte;
           s.S2BUF = frame.byte;
           if (mode9 && frame.bit8) s.S2CON |= 0x04;   /* S2RB8 */
           else s.S2CON &= ~0x04;
           s.S2CON |= 0x01;            /* S2RI = 1 */
+          this.serial2RxAccepted = (this.serial2RxAccepted || 0) + 1;
           this.serial2LastRxFrame = {
             byte: frame.byte,
             bit8: mode9 ? frame.bit8 : 0,
@@ -3204,15 +3234,20 @@
           trig = true;
         }
       }
-    } else if (this.rx2Queue.length && !this.serial2RxBusy
-      && !(s.S2CON & 0x01) && (s.S2CON & 0x10)) {
-      /* 接收也按波特率走：先排一帧的时间，到点再送进 S2BUF。 */
+    }
+    var fm = this.uart2FrameMs();
+    /* 按波特率计时的帧即使 S2RI 未清也照常收完，到点溢出丢弃；没有配置
+       波特率（baud=0 的教学兜底）时仍等 S2RI=0 再送下一帧，避免同一拍
+       连发多字节时被瞬时溢出全部丢掉。 */
+    if (!this.serial2RxBusy && this.rx2Queue.length && (s.S2CON & 0x10)
+      && (fm > 0 || !(s.S2CON & 0x01))) {
+      var next = this.rx2Queue.shift();
       this.serial2RxBusy = true;
       var arrive = function () {
         self.serial2RxBusy = false;
+        self.serial2RxFrame = next;
         self.serial2RxReady = true;
       };
-      var fm = this.uart2FrameMs();
       if (fm > 0) this.scheduleEvent(this.vtime + fm, arrive);
       else arrive();
     }
@@ -4897,6 +4932,13 @@
       s[c.cmd] = 0;
       return;
     }
+    if (c.tps && !(s[c.tps] & 0xFF)) {
+      s[c.contr] |= 0x10;                /* CMD_FAIL */
+      st.lastOp = { cmd: cmd, addr: addr, ok: false, why: 'IAP_TPS=0' };
+      this.log('IAP 操作被丢弃：STC8H 需先把系统时钟频率写入 IAP_TPS（24 MHz 写 24），否则 IAP 时序不正确。');
+      s[c.cmd] = 0;
+      return;
+    }
     if (cmd === 1) {
       s[c.data] = st.mem[addr] & 0xFF;
       st.lastOp = { cmd: 'read', addr: addr, ok: true };
@@ -6575,6 +6617,11 @@
     if (c.uart4 && (this.sfr.S4CON & 0x10)) {
       var p4 = this.uart34Pins(4) || c.uart4.pins;
       add(p4[0], '串口4 接收'); add(p4[1], '串口4 发送');
+    }
+    /* STC8H USB 从机：ENUSB=1 时 D-/D+ 固定占用 P3.0/P3.1（与 UART1 默认引脚复用） */
+    if (c.usb && ((this.sfr[c.usb.con || 'USBCON'] || 0) & 0x80)) {
+      var up = c.usb.pins || ['P3.0', 'P3.1'];
+      add(up[0], 'USB D-'); add(up[1], 'USB D+');
     }
     /* 硬件 I2C：ENI2C=1 时当前引脚组的 SCL/SDA 被占用 */
     if (c.i2c && this.i2c && ((this.sfr[c.i2c.cfg] || 0) & 0x80)) {

@@ -2753,30 +2753,68 @@ html.ios .dev-btn-grid .ghost:hover { border-color: rgba(63, 154, 214, .45); bac
 html.ios .dev-serial { background: var(--panel-soft); color: var(--ink); border-radius: var(--r-sm); }
 html.ios .dev-hex { border-radius: var(--r-sm); }
 
-/* USB 主机控制请求：常用标准/厂商控制传输快捷按钮 + 最近结果 */
+/* USB 主机控制请求 / 协议分析仪：可折叠分区，窄屏自动换行 */
+.usb-fold {
+  margin-top: 8px; border: 1px solid var(--line-soft); border-radius: var(--r-sm);
+  background: var(--inset); overflow: hidden;
+}
+.usb-fold-head {
+  display: flex; align-items: center; gap: 6px; min-width: 0;
+  padding: 5px 7px; cursor: pointer; user-select: none; list-style: none;
+  border-bottom: 1px solid var(--line-soft);
+}
+.usb-fold-head::-webkit-details-marker { display: none; }
+.usb-fold:not([open]) > .usb-fold-head { border-bottom: 0; }
+.usb-fold:not([open]) > .usb-fold-body { display: none; }
+.usb-fold-head b { flex: none; font-size: var(--fs-3); font-weight: 600; color: var(--ink); letter-spacing: .01em; }
+.usb-fold-head .sp { flex: 1; }
+.usb-fold-chev { flex: none; width: 14px; text-align: center; color: var(--faint); transition: transform .15s ease; }
+.usb-fold-chev::before { content: '▾'; }
+.usb-fold:not([open]) .usb-fold-chev { transform: rotate(-90deg); }
+.usb-fold-body .usb-ctrl, .usb-fold-body .usb-trace {
+  margin-top: 0; border: 0; border-radius: 0; background: transparent;
+}
 .usb-ctrl {
   margin-top: 8px; border: 1px solid var(--line-soft); border-radius: var(--r-sm);
   background: var(--inset); overflow: hidden;
 }
-.usb-ctrl-head {
-  display: flex; align-items: center; gap: 6px; min-width: 0;
-  padding: 5px 7px; border-bottom: 1px solid var(--line-soft);
-}
-.usb-ctrl-head b { flex: 1; min-width: 0; font-size: var(--fs-3); font-weight: 600; color: var(--ink); letter-spacing: .01em; }
-.usb-ctrl-state { flex: none; font: var(--fs-2) var(--mono); color: rgba(var(--fg-rgb), var(--a-3)); white-space: nowrap; }
+.usb-ctrl-state { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font: var(--fs-2) var(--mono); color: rgba(var(--fg-rgb), var(--a-3)); white-space: nowrap; }
 .usb-ctrl-btns { display: flex; flex-wrap: wrap; gap: 5px; padding: 6px 7px 2px; }
 .usb-ctrl-btns .dev-action {
   flex: 1 1 calc(50% - 5px); min-width: 0; height: 24px; margin: 0; padding: 0 6px;
   font: var(--fs-1) var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .usb-ctrl-btns .dev-action:disabled { opacity: .42; cursor: not-allowed; }
+.usb-ctrl-resultrow {
+  display: flex; align-items: flex-start; gap: 6px;
+  padding: 4px 7px 6px;
+}
 .usb-ctrl-result {
-  padding: 4px 7px 6px; font: var(--fs-2)/1.5 var(--mono); color: rgba(var(--fg-rgb), var(--a-2));
+  flex: 1; min-width: 0; padding: 0;
+  font: var(--fs-2)/1.5 var(--mono); color: rgba(var(--fg-rgb), var(--a-2));
   word-break: break-all;
 }
 .usb-ctrl-result.is-ok { color: #5ad18a; }
 .usb-ctrl-result.is-err { color: #f28070; }
+#usb-ctrl-copy {
+  flex: none; height: 22px; margin: 0; padding: 0 6px;
+  font-size: var(--fs-2);
+}
+#usb-ctrl-copy:disabled { opacity: .42; cursor: not-allowed; }
+.usb-ctrl-copy-hint {
+  padding: 0 7px 5px; font: var(--fs-1) var(--mono); color: var(--accent);
+}
 .usb-ctrl-custom { border-top: 1px solid var(--line-soft); padding: 5px 7px 6px; }
+.usb-ctrl-presets, .usb-ctrl-recent {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+  margin-top: 6px;
+}
+.usb-ctrl-presets-label { flex: none; font: var(--fs-1) var(--sans); color: var(--faint); margin-right: 2px; }
+.usb-ctrl-presets .dev-action, .usb-ctrl-recent .dev-action {
+  flex: none; height: 22px; margin: 0; padding: 0 6px;
+  font: var(--fs-1) var(--mono); white-space: nowrap;
+}
+.usb-ctrl-recent-list { display: inline-flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
 .usb-ctrl-custom summary {
   cursor: pointer; list-style: none; user-select: none;
   font: var(--fs-2) var(--mono); color: var(--accent);
@@ -2803,14 +2841,12 @@ html.ios .dev-hex { border-radius: var(--r-sm); }
   margin-top: 8px; border: 1px solid var(--line-soft); border-radius: var(--r-sm);
   background: var(--inset); overflow: hidden;
 }
-.usb-trace-head {
-  display: flex; align-items: center; gap: 6px; min-width: 0;
-  padding: 5px 7px; border-bottom: 1px solid var(--line-soft);
+.usb-trace-count { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font: var(--fs-2) var(--mono); color: rgba(var(--fg-rgb), var(--a-3)); white-space: nowrap; }
+.usb-trace-tools {
+  display: flex; justify-content: flex-end; gap: 5px;
+  padding: 5px 7px 0;
 }
-.usb-trace-head b { flex: none; font-size: var(--fs-3); font-weight: 600; color: var(--ink); letter-spacing: .01em; }
-.usb-trace-head .sp { flex: 1; }
-.usb-trace-count { flex: none; font: var(--fs-2) var(--mono); color: rgba(var(--fg-rgb), var(--a-3)); white-space: nowrap; }
-.usb-trace-head .dev-action { flex: none; height: 22px; margin-left: 0; padding: 0 6px; font-size: var(--fs-2); }
+.usb-trace-tools .dev-action { flex: none; height: 22px; margin: 0; padding: 0 6px; font-size: var(--fs-2); }
 #usb-trace-pause[aria-pressed="true"] {
   color: var(--accent); border-color: rgba(77, 163, 255, .45); background: var(--accent-soft);
 }
@@ -2880,6 +2916,16 @@ html.ios.light .usb-tr-dir.is-setup { color: #7c3aed; }
 html.ios.light .usb-tr-dir.is-in { color: #0062cc; }
 html.ios.light .usb-tr-dir.is-out { color: #1a7f37; }
 html.ios.light .usb-tr-dir.is-status { color: #9a6400; }
+@media (max-width: 430px) {
+  .usb-ctrl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .usb-trace-filterbar { flex-wrap: wrap; row-gap: 4px; }
+  .usb-trace-filter { flex: 1 1 130px; }
+  .usb-trace-shown { margin-left: auto; }
+  .usb-trace-actions { flex-wrap: wrap; row-gap: 4px; }
+  .usb-trace-action-hint { flex: 1 1 100%; }
+  .usb-fold-head { padding: 6px 7px; }
+  .usb-fold-head b { font-size: var(--fs-2); }
+}
 /* 桌面端侧栏独立滚动：标题吸顶，滚动条收细 */
 .side { scrollbar-width: thin; scrollbar-color: rgba(var(--fg-rgb), var(--a-5)) transparent; }
 .side::-webkit-scrollbar { width: 7px; }
@@ -2901,7 +2947,7 @@ html.ios.light .usb-tr-dir.is-status { color: #9a6400; }
   .dev-body, .dev-group { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 680px) {
-  .dev-body, .dev-group { grid-template-columns: 1fr; }
+  .dev-body, .dev-group { grid-template-columns: minmax(0, 1fr); }
   .dev-sub { display: none; }
 }
 

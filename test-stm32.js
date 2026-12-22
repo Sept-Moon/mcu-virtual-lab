@@ -444,13 +444,15 @@ function withVectors(reset, handler15) {
   st.write32(T + 0x2C, 999);
   ok(st.tim2.arrAct === 999, 'ARPE=0 时写 ARR 立即生效');
 
-  /* 未建模模式：向下计数必须停表并记账，不能静默算错 */
+  /* 向下计数：DIR=1 时从 ARR 开始递减，不再是未建模模式 */
   st.write32(T + 0x00, 0x0011);                      /* CEN | DIR */
-  ok(st.tim2.unsupported === true, 'DIR=1 被标记为未建模');
-  ok(st.tim2Running() === false, '未建模模式下定时器停表');
-  ok(st.board.faults.some(f => f.indexOf('向下计数') >= 0), '未建模模式记入 faults');
+  ok(st.tim2.unsupported === false && st.tim2Running() === true && st.tim2.dir === 1
+    && st.tim2.cnt === 999, 'DIR=1 时 TIM2 可运行并从 ARR=999 开始向下计数');
+  const downBefore = st.tim2.updates;
+  st.advance(72);
+  ok(st.tim2.cnt === 998 && st.tim2.updates === downBefore, '推进一个计数节拍后 CNT 由 999 减到 998');
   st.write32(T + 0x00, 0x0000);
-  ok(st.tim2.unsupported === false, '清掉 DIR 后恢复可运行');
+  ok(st.tim2.unsupported === false && st.tim2.dir === 0, '清掉 DIR 后恢复向上计数');
 }
 
 /* ---------- TIM2 PWM 输出与引脚 ---------- */
@@ -666,13 +668,165 @@ function withVectors(reset, handler15) {
     'TIM4 固定 CH3/CH4 驱动 PB8/PB9');
   ok(st.pendingTim4 === true, 'TIM4 UIE 挂起中断');
 
-  /* 未建模模式：TIM3 DIR=1 必须停表并记账 */
+  /* 向下计数：TIM3 DIR=1 也是已建模能力，不再写未建模告警 */
   st.write32(T3 + 0x00, 0x0011);
-  ok(st.tim3.unsupported === true && st.timRunning(3) === false, 'TIM3 DIR=1 停表并标记未建模');
-  ok(st.board.faults.some(f => f.indexOf('TIM3 尚未建模') >= 0 && f.indexOf('向下计数') >= 0),
-    'TIM3 告警写明 TIM3 与原因');
+  ok(st.tim3.unsupported === false && st.timRunning(3) === true && st.tim3.dir === 1,
+    'TIM3 DIR=1 正常向下计数，不再停表');
+  ok(!st.board.faults.some(f => f.indexOf('TIM3 尚未建模') >= 0 && f.indexOf('向下计数') >= 0),
+    'TIM3 向下计数不再记入 faults');
   st.write32(T3 + 0x00, 0x0000);
-  ok(st.tim3.unsupported === false, 'TIM3 清掉 DIR 后恢复可运行');
+  ok(st.tim3.unsupported === false && st.tim3.dir === 0, 'TIM3 清掉 DIR 后恢复向上计数');
+}
+
+/* ---------- TIM2~4 向下计数 / 中央对齐 / 输入捕获 / 从模式 ---------- */
+{
+  function timerSetup(id) {
+    const x = new STM32F103();
+    const RCC = 0x40021000;
+    x.write32(RCC + 0x04, (7 << 18) | (1 << 16) | 2);
+    x.write32(RCC, 0x01010000);
+    x.write32(RCC + 0x1C, 1 << (id - 2));
+    const base = id === 2 ? 0x40000000 : id === 3 ? 0x40000400 : 0x40000800;
+    return { x, base };
+  }
+
+  [2, 3, 4].forEach(function (id) {
+    /* 向下计数：ARR=4 → 4,3,2,1,0 后重装 4 并产生更新 */
+    let q = timerSetup(id);
+    q.x.write32(q.base + 0x28, 0);
+    q.x.write32(q.base + 0x2C, 4);
+    q.x.write32(q.base + 0x14, 1);                 /* UG 装载 */
+    q.x.write32(q.base + 0x00, 0x0011);            /* CEN | DIR */
+    ok(q.x.timerInfo(id).dir === 1 && q.x.timerInfo(id).cnt === 4
+      && q.x.timRunning(id) === true, 'TIM' + id + ' 向下计数从 ARR=4 启动');
+    q.x.advance(4);
+    ok(q.x.timerInfo(id).cnt === 0 && q.x.timerInfo(id).updates === 0,
+      'TIM' + id + ' 向下计数 4 拍后到 0，尚未重装');
+    q.x.advance(1);
+    ok(q.x.timerInfo(id).cnt === 4 && q.x.timerInfo(id).updates === 1
+      && (q.x.readTim(id, 0x10) & 1) === 1, 'TIM' + id + ' 向下溢出重装 ARR=4 并置 UIF');
+
+    /* 中央对齐：CMS=01，ARR=4，周期 2×ARR=8 拍，方向位由硬件翻转 */
+    q = timerSetup(id);
+    q.x.write32(q.base + 0x28, 0);
+    q.x.write32(q.base + 0x2C, 4);
+    q.x.write32(q.base + 0x00, 0x0021);            /* CEN | CMS=01 */
+    ok(q.x.timerInfo(id).centerAligned === 1 && q.x.timPeriodCounts(id) === 8
+      && near(q.x.timFreq(id), 9000000, 1),
+      'TIM' + id + ' 中央对齐 ARR=4 时周期 8 拍、频率 9 MHz（72 MHz 时钟）');
+    q.x.advance(4);
+    ok(q.x.timerInfo(id).cnt === 4 && q.x.timerInfo(id).dir === 1
+      && (q.x.timers[id].cr1 & 0x10) !== 0 && q.x.timerInfo(id).updates === 1,
+      'TIM' + id + ' 中央对齐上数到 ARR=4 后转向下并产生上溢更新');
+    q.x.advance(4);
+    ok(q.x.timerInfo(id).cnt === 0 && q.x.timerInfo(id).dir === 0
+      && (q.x.timers[id].cr1 & 0x10) === 0 && q.x.timerInfo(id).updates === 2,
+      'TIM' + id + ' 中央对齐下数到 0 转向上并产生下溢更新');
+  });
+
+  /* 输入捕获：IC1PSC=01 每 2 个有效沿捕获一次；CC1OF 记录未读走又捕获 */
+  [2, 3, 4].forEach(function (id) {
+    const q = timerSetup(id);
+    q.x.write32(q.base + 0x28, 0);
+    q.x.write32(q.base + 0x2C, 100);
+    q.x.write32(q.base + 0x18, 0x0005);            /* CH1 输入 TI1，IC1PSC=01（2 分频） */
+    q.x.write32(q.base + 0x20, 0x0001);            /* CC1E=1，CC1P=0 上升沿 */
+    q.x.write32(q.base + 0x0C, 0x0002);            /* CC1IE */
+    q.x.write32(q.base + 0x00, 0x0001);            /* CEN */
+    q.x.advance(7);
+    let r = q.x.timInputEdge(id, 0, true, 1);
+    ok(r.captured === false && (q.x.readTim(id, 0x10) & 0x02) === 0,
+      'TIM' + id + ' 输入捕获 IC1PSC=01 第 1 个上升沿被分频跳过');
+    r = q.x.timInputEdge(id, 0, true, 1);
+    ok(r.captured === true && (q.x.readTim(id, 0x10) & 0x02) !== 0
+      && q.x.readTim(id, 0x34) === 7 && q.x.timerInfo(id).channels[0].captures === 1
+      && q.x.timerInfo(id).channels[0].capture === true,
+      'TIM' + id + ' 第 2 个上升沿捕获 CNT=7 到 CCR1，置 CC1IF 并计数 1 次');
+    const p = id === 2 ? 'pendingTim2' : id === 3 ? 'pendingTim3' : 'pendingTim4';
+    ok(q.x[p] === true, 'TIM' + id + ' CC1IE=1 时捕获置起通道中断挂起');
+    q.x.advance(2);
+    q.x.timInputEdge(id, 0, true, 1);
+    q.x.timInputEdge(id, 0, true, 1);
+    ok((q.x.readTim(id, 0x10) & 0x02) !== 0 && (q.x.readTim(id, 0x10) & 0x200) !== 0
+      && q.x.readTim(id, 0x34) === 9,
+      'TIM' + id + ' CC1IF 未清时再次捕获置 CC1OF，CCR1 更新为 CNT=9');
+    q.x.write32(q.base + 0x20, 0x0003);            /* CC1P=1 下降沿 */
+    r = q.x.timInputEdge(id, 0, true, 1);
+    const still9 = q.x.readTim(id, 0x34) === 9;
+    q.x.advance(1);
+    r = q.x.timInputEdge(id, 0, false, 0);         /* IC1PSC=01 下第 1 个下降沿被分频跳过 */
+    const skipped = r.captured === false;
+    q.x.advance(1);
+    r = q.x.timInputEdge(id, 0, false, 0);
+    ok(still9 && skipped && r.captured === true && q.x.readTim(id, 0x34) === 11,
+      'TIM' + id + ' CC1P=1 后忽略上升沿、每 2 个下降沿捕获 CNT=11');
+  });
+
+  /* 从模式：复位 / 门控 / 触发启动 / 外部时钟 1（TIM2，TS=TI1FP1 或 TI2FP2） */
+  let s = timerSetup(2);
+  s.x.write32(s.base + 0x28, 0);
+  s.x.write32(s.base + 0x2C, 100);
+  s.x.write32(s.base + 0x08, 0x03 | (6 << 4));     /* SMS=011 复位，TS=110 TI2FP2 */
+  s.x.write32(s.base + 0x00, 0x0001);
+  s.x.advance(10);
+  ok(s.x.timerInfo(2).cnt === 10 && s.x.tim2.unsupported === false, 'TIM2 复位模式前先计到 10');
+  const ru = s.x.tim2.updates;
+  s.x.timInputEdge(2, 1, true, 1);
+  ok(s.x.timerInfo(2).cnt === 0 && s.x.tim2.updates === ru + 1
+    && (s.x.readTim(2, 0x10) & 1) === 1 && s.x.tim2.unsupported === false,
+    'TIM2 复位模式：TI2 上升沿清 CNT 并产生更新事件');
+
+  s = timerSetup(2);
+  s.x.write32(s.base + 0x28, 0);
+  s.x.write32(s.base + 0x2C, 100);
+  s.x.write32(s.base + 0x08, 0x04 | (6 << 4));     /* SMS=100 门控，TS=TI2FP2 */
+  s.x.write32(s.base + 0x00, 0x0001);
+  s.x.advance(10);
+  const g0 = s.x.timerInfo(2).cnt;
+  s.x.timInputEdge(2, 1, true, 1);                 /* 门控高 */
+  s.x.advance(5);
+  const g1 = s.x.timerInfo(2).cnt;
+  s.x.timInputEdge(2, 1, false, 0);                /* 门控低 */
+  s.x.advance(10);
+  ok(g0 === 0 && g1 === 5 && s.x.timerInfo(2).cnt === 5 && s.x.tim2.gateLevel === 0,
+    'TIM2 门控模式：TI2 高电平期间计 5 拍，低电平停表保持 5');
+
+  s = timerSetup(2);
+  s.x.write32(s.base + 0x28, 0);
+  s.x.write32(s.base + 0x2C, 100);
+  s.x.write32(s.base + 0x08, 0x05 | (5 << 4));     /* SMS=101 触发，TS=TI1FP1 */
+  s.x.write32(s.base + 0x00, 0x0000);              /* 不置 CEN，等触发沿启动 */
+  s.x.advance(5);
+  const t0 = s.x.timerInfo(2).cnt;
+  ok(s.x.timRunning(2) === false && t0 === 0, 'TIM2 触发模式：触发沿前不计数');
+  s.x.timInputEdge(2, 0, true, 1);
+  s.x.advance(5);
+  ok(s.x.timRunning(2) === true && s.x.timerInfo(2).cnt === 5,
+    'TIM2 触发模式：TI1 上升沿启动计数，5 拍后 CNT=5');
+
+  s = timerSetup(2);
+  s.x.write32(s.base + 0x28, 1);                   /* PSC=1：外部沿 2 分频 */
+  s.x.write32(s.base + 0x2C, 100);
+  s.x.write32(s.base + 0x08, 0x06 | (6 << 4));     /* SMS=110 外部时钟 1，TS=TI2FP2 */
+  s.x.write32(s.base + 0x00, 0x0001);
+  s.x.advance(1000);
+  ok(s.x.timerInfo(2).cnt === 0, 'TIM2 外部时钟模式 1：内部时钟不再推进 CNT');
+  for (let k = 0; k < 4; k++) s.x.timInputEdge(2, 1, k % 2 === 0, k % 2);
+  ok(s.x.timerInfo(2).cnt === 2 && s.x.tim2.unsupported === false,
+    'TIM2 外部时钟模式 1：4 个 TI2 上升沿经 PSC=1 分频后 CNT=2');
+
+  /* 真正未建模的编码器模式 / 外部时钟 2 仍停表并记账 */
+  const enc = timerSetup(2);
+  enc.x.write32(enc.base + 0x08, 0x01);            /* SMS=001 编码器 1 */
+  ok(enc.x.tim2.unsupported === true && enc.x.timRunning(2) === false
+    && enc.x.board.faults.some(f => f.indexOf('TIM2 尚未建模') >= 0 && f.indexOf('编码器模式') >= 0),
+    'TIM2 编码器模式未建模：停表并写 faults');
+  enc.x.write32(enc.base + 0x08, 0x07);            /* SMS=111 外部时钟 2 */
+  ok(enc.x.tim2.unsupported === true && enc.x.timRunning(2) === false
+    && enc.x.board.faults.some(f => f.indexOf('外部时钟模式 2') >= 0),
+    'TIM2 外部时钟模式 2 未建模：停表并写 faults');
+  enc.x.write32(enc.base + 0x08, 0x00);
+  ok(enc.x.tim2.unsupported === false, 'TIM2 清掉 SMCR 后恢复可运行');
 }
 
 /* ---------- TIM3 / TIM4 更新中断 ---------- */
@@ -1542,6 +1696,74 @@ const SPI_CR1_562K = 0x374;
   st.reset();
   ok(st.usartRxCount(1) === 0 && st.board.usartRx[1].length === 0 && st.board.rxAll.length === 0 &&
     st.pendingUsart[1] === false, '复位清空三路接收队列、计数与挂起标志');
+}
+
+/* ---------- USART1~3 线路逐位采样、帧错误与校验错误 ---------- */
+{
+  const RCC = 0x40021000;
+  function lineSetup(n, cr1Extra) {
+    const x = new STM32F103();
+    x.write32(RCC + 0x04, (7 << 18) | (1 << 16) | 2);
+    x.write32(RCC, 0x01010000);
+    const base = n === 1 ? 0x40013800 : n === 2 ? 0x40004400 : 0x40004800;
+    const enReg = n === 1 ? RCC + 0x18 : RCC + 0x1C;
+    const enBit = n === 1 ? 14 : n === 2 ? 17 : 18;
+    x.write32(enReg, 1 << enBit);
+    x.write32(base + 0x08, 0x271);                      /* 本用例 APB1 也未分频：72 MHz / 115200 */
+    x.write32(base + 0x0C, 0x200C | (cr1Extra || 0));   /* UE | TE | RE */
+    return { x, base };
+  }
+
+  [1, 2, 3].forEach(function (n) {
+    const s = lineSetup(n);
+    const x = s.x;
+    const bitCycles = x.hclk() / x.usartBaud(n);
+    ok(near(x.hclk(), 72000000, 1) && bitCycles > 600 && bitCycles < 650,
+      'USART' + n + ' 线路采样：72 MHz / 115200 约 625 周期一位');
+    ok(x.injectUsartRx(n, 'A', { sampled: true }) === 1 && x.usartInfo(n).rxFrames === 1
+      && x.usartInfo(n).rxCount === 0 && (x.readUsart(n, 0) & 0x20) === 0,
+      'USART' + n + ' 线路注入 1 帧后先排在线路上，采样未完成不置 RXNE');
+    x.advance(Math.ceil(bitCycles * 0.4));
+    ok((x.readUsart(n, 0) & 0x20) === 0, 'USART' + n + ' 起始位中点前 RXNE 保持 0（按位推进，不是瞬间入队）');
+    x.advance(Math.ceil(bitCycles * 10));
+    ok(x.usartInfo(n).rxFrames === 0 && (x.readUsart(n, 0) & 0x20) !== 0
+      && x.readUsart(n, 0x04) === 0x41 && x.usartRxCount(n) === 1 && x.usartInfo(n).frameErrors === 0,
+      'USART' + n + ' 采样完起始位+8 数据位+停止位：收到 0x41，RXNE 置位且无帧错误');
+  });
+
+  /* 帧错误 FE：停止位采样到 0；CR3.EIE 可单独触发错误中断，读 DR 清 FE */
+  const fe = lineSetup(2);
+  fe.x.write32(fe.base + 0x14, 0x01);                    /* CR3.EIE */
+  ok(fe.x.injectUsartRxFrame(2, 0x55, { stopBit: 0 }) === true,
+    'USART2 注入停止位为低的 0x55 帧');
+  fe.x.advance(Math.ceil((fe.x.hclk() / fe.x.usartBaud(2)) * 11));
+  ok(fe.x.usartInfo(2).fe === true && fe.x.usartInfo(2).frameErrors === 1
+    && (fe.x.readUsart(2, 0) & 0x02) !== 0 && fe.x.usartIrqPending(2) === true,
+    '停止位为低置 SR.FE、帧错误计数 1，CR3.EIE=1 时无需 RXNEIE 也请求中断');
+  ok(fe.x.readUsart(2, 0x04) === 0x55 && (fe.x.readUsart(2, 0) & 0x02) === 0,
+    '错误帧数据仍为 0x55，读 DR 后 FE 清零');
+
+  /* 9 位数据 + 偶校验：M=1 读回 9 位；校验错置 PE */
+  const p9 = lineSetup(1, 0x1000 | 0x0400);             /* M=1, PCE=1, PS=0 偶校验 */
+  const p9bits = Math.ceil((p9.x.hclk() / p9.x.usartBaud(1)) * 12);
+  p9.x.injectUsartRxFrame(1, 0x1A5);
+  p9.x.advance(p9bits);
+  ok(p9.x.readUsart(1, 0x04) === 0x1A5 && p9.x.usartInfo(1).pe === false
+    && p9.x.usartInfo(1).parityErrors === 0,
+    'M=1 时采样 9 位数据 0x1A5，偶校验正确读 DR 返回完整 9 位');
+  p9.x.injectUsartRxFrame(1, 0x1A5, { parityBit: 0 });
+  p9.x.advance(p9bits);
+  ok(p9.x.usartInfo(1).pe === true && p9.x.usartInfo(1).parityErrors === 1
+    && (p9.x.readUsart(1, 0) & 0x01) !== 0, '校验位与偶校验预期不符置 SR.PE 并累计 parityErrors');
+  p9.x.readUsart(1, 0x04);
+  ok((p9.x.readUsart(1, 0) & 0x01) === 0, '读 DR 后 PE 清零');
+
+  /* 假起始位：起始位采样为高，整帧丢弃且不置 RXNE */
+  const before = p9.x.usartRxCount(1);
+  p9.x.injectUsartRxFrame(1, 0x3C, { startBit: 1 });
+  p9.x.advance(p9bits);
+  ok(p9.x.usartRxCount(1) === before && p9.x.usartInfo(1).rxFrames === 0
+    && (p9.x.readUsart(1, 0) & 0x20) === 0, '起始位中点仍为高判假起始位，丢弃该帧且不置 RXNE');
 }
 
 /* ---------- 板载数码管（74HC595 + 74HC138）与蜂鸣器 ---------- */

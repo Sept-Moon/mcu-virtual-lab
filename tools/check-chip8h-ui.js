@@ -682,6 +682,55 @@ async function chooseChip(page, chipId) {
     const afterStall = await page.evaluate(() => document.getElementById('usb-trace-count').textContent);
     ok(afterStall === '40 条事务', '自定义 SETUP：CLEAR_FEATURE 返回 STALL 并新增 2 条事务：' + customStall);
 
+    const presetInfo = await page.evaluate(() => ({
+      count: document.querySelectorAll('#usb-ctrl-presets [data-usb-preset]').length,
+      recent: Array.from(document.querySelectorAll('#usb-ctrl-recent-list [data-usb-hist]'))
+        .map(b => b.textContent),
+      recentHidden: document.getElementById('usb-ctrl-recent').hidden,
+      saved: (() => { try { return JSON.parse(localStorage.getItem('c51lab.usbCtrlHistory') || '[]').length; } catch (e) { return -1; } })()
+    }));
+    ok(presetInfo.count === 4 && !presetInfo.recentHidden && presetInfo.recent.length === 3
+      && presetInfo.recent[0] === '00/01 · 0B' && presetInfo.recent[1] === '40/10 · 2B'
+      && presetInfo.recent[2] === 'C0/11 · 2B' && presetInfo.saved === 3,
+      '自定义 SETUP：4 个常用预设，3 次成功发送记入最近历史（非法/缺数据拦截不记录）');
+    await page.evaluate(() => document.querySelector('#usb-ctrl-presets [data-usb-preset="vendor-out"]').click());
+    const filledPreset = await page.evaluate(() => ({
+      rt: document.getElementById('usb-ctrl-rt').value, req: document.getElementById('usb-ctrl-req').value,
+      val: document.getElementById('usb-ctrl-val').value, idx: document.getElementById('usb-ctrl-idx').value,
+      len: document.getElementById('usb-ctrl-len').value, out: document.getElementById('usb-ctrl-out').value
+    }));
+    ok(filledPreset.rt === '40' && filledPreset.req === '10' && filledPreset.val === '1234'
+      && filledPreset.idx === '0000' && filledPreset.len === '02' && filledPreset.out === 'AB CD',
+      '自定义 SETUP：点「厂商 OUT」预设填入 40/10/1234/0000/02 与 OUT AB CD');
+    await page.evaluate(() => document.querySelectorAll('#usb-ctrl-recent-list [data-usb-hist]')[1].click());
+    const filledRecent = await page.evaluate(() => ({
+      rt: document.getElementById('usb-ctrl-rt').value, req: document.getElementById('usb-ctrl-req').value,
+      val: document.getElementById('usb-ctrl-val').value, idx: document.getElementById('usb-ctrl-idx').value,
+      len: document.getElementById('usb-ctrl-len').value, out: document.getElementById('usb-ctrl-out').value
+    }));
+    ok(filledRecent.rt === '40' && filledRecent.req === '10' && parseInt(filledRecent.len, 16) === 2
+      && filledRecent.out === 'AB CD', '自定义 SETUP：点最近历史第 2 条恢复 40/10 写 AB CD 的全部字段：' + JSON.stringify(filledRecent));
+
+    await page.evaluate(() => {
+      window.__copiedCtrl = '';
+      try {
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText = function (t) { window.__copiedCtrl = t; return Promise.resolve(); };
+        }
+      } catch (e) { /* 回退路径由页面处理 */ }
+    });
+    await page.evaluate(() => document.getElementById('usb-ctrl-copy').click());
+    await sleep(250);
+    const copiedCtrl = await page.evaluate(() => ({
+      text: window.__copiedCtrl || '',
+      hint: document.getElementById('usb-ctrl-copy-hint').textContent,
+      hintHidden: document.getElementById('usb-ctrl-copy-hint').hidden,
+      disabled: document.getElementById('usb-ctrl-copy').disabled
+    }));
+    ok(copiedCtrl.text.indexOf('CLEAR_FEATURE') >= 0 && copiedCtrl.text.indexOf('STALL') >= 0
+      && copiedCtrl.hint === '已复制结果' && !copiedCtrl.hintHidden && !copiedCtrl.disabled,
+      '自定义 SETUP「复制结果」：复制上次 STALL 结果并提示已复制：' + copiedCtrl.hint);
+
     const setFilter = async value => {
       await page.evaluate(v => {
         const el = document.getElementById('usb-trace-filter');
@@ -805,6 +854,140 @@ async function chooseChip(page, chipId) {
       '协议分析仪「导出 CSV」：按当前「仅错误」筛选导出 1 条 STALL 事务：' + exported.name);
     await page.screenshot({ path: path.join(OUT, 'stc8h-usb-trace-actions.png') });
     await setFilter('all');
+
+    /* 2.3.45 USB 卡片分区折叠：默认展开，点标题可收起/展开，状态栏仍可见 */
+    const foldDefault = await page.evaluate(() => ({
+      ctrl: document.getElementById('usb-ctrl-fold').open,
+      trace: document.getElementById('usb-trace-fold').open,
+      ctrlHead: document.querySelector('#usb-ctrl-fold > summary').textContent,
+      traceHead: document.querySelector('#usb-trace-fold > summary').textContent
+    }));
+    ok(foldDefault.ctrl && foldDefault.trace
+      && foldDefault.ctrlHead.indexOf('主机控制请求') >= 0 && foldDefault.ctrlHead.length > 6
+      && foldDefault.traceHead.indexOf('协议分析仪') >= 0 && foldDefault.traceHead.indexOf('40 条') >= 0,
+      'USB 卡片默认展开「主机控制请求」「协议分析仪」两个分区，标题行带状态与事务数');
+    await page.evaluate(() => document.querySelector('#usb-trace-fold > summary').click());
+    await sleep(150);
+    const collapsed = await page.evaluate(() => ({
+      traceOpen: document.getElementById('usb-trace-fold').open,
+      ctrlOpen: document.getElementById('usb-ctrl-fold').open,
+      listH: document.getElementById('usb-trace-list').getBoundingClientRect().height
+    }));
+    ok(!collapsed.traceOpen && collapsed.ctrlOpen && collapsed.listH === 0,
+      '点协议分析仪标题可收起时间线，主机控制请求分区保持展开：' + JSON.stringify(collapsed));
+    await page.evaluate(() => document.querySelector('#usb-trace-fold > summary').click());
+    await sleep(150);
+    const reopened = await page.evaluate(() => ({
+      traceOpen: document.getElementById('usb-trace-fold').open,
+      rows: document.querySelectorAll('#usb-trace-list .usb-tr').length
+    }));
+    ok(reopened.traceOpen && reopened.rows === 40,
+      '再次点击协议分析仪标题展开，40 条事务仍保留');
+
+    /* 390px 窄屏：两个折叠分区与工具行不横向溢出 */
+    await page.setViewport({ width: 390, height: 900 });
+    await sleep(350);
+    await page.evaluate(() => {
+      const side = document.querySelector('.side');
+      const card = document.getElementById('dev-usb-card');
+      if (side) {
+        const top = card.getBoundingClientRect().top - side.getBoundingClientRect().top + side.scrollTop;
+        side.scrollTop = Math.max(0, top - 40);
+      }
+    });
+    await sleep(150);
+    const narrow = await page.evaluate(() => {
+      const card = document.getElementById('dev-usb-card');
+      const head = document.querySelector('#usb-trace-fold > summary');
+      const actions = document.querySelector('.usb-trace-actions');
+      const r = head.getBoundingClientRect();
+      const cr = card.getBoundingClientRect();
+      return {
+        innerW: window.innerWidth,
+        docW: document.documentElement.scrollWidth,
+        viewW: document.documentElement.clientWidth,
+        cardW: Math.round(cr.width),
+        cardLeft: Math.round(cr.left),
+        cardRight: Math.round(cr.right),
+        pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        cardOverflow: card.scrollWidth - card.clientWidth,
+        headLeft: Math.round(r.left),
+        headRight: Math.round(r.right),
+        actionsRight: Math.round(actions.getBoundingClientRect().right),
+        rows: document.querySelectorAll('#usb-trace-list .usb-tr').length
+      };
+    });
+    ok(narrow.pageOverflow <= 1 && narrow.cardOverflow <= 1
+      && narrow.headLeft >= narrow.cardLeft - 1 && narrow.headRight <= narrow.cardRight + 1
+      && narrow.actionsRight <= narrow.cardRight + 1,
+      '390px 窄屏：USB 卡片与折叠标题/操作行不横向溢出：' + JSON.stringify(narrow));
+    await page.screenshot({ path: path.join(OUT, 'stc8h-usb-fold-390.png') });
+    await page.setViewport({ width: 1440, height: 900 });
+    await sleep(300);
+
+    /* 2.3.45 STC8H T2 外部计数卡片：加载示例、单步脉冲与溢出重装 */
+    await page.evaluate(() => document.querySelector('.nav-item[data-page="code"]').click());
+    await sleep(300);
+    await page.evaluate(() => {
+      const el = document.getElementById('code');
+      el.value = 'unsigned char ovf;\nvoid T2ISR() interrupt 12 { ovf++; }\nvoid main() {\n'
+        + '  SCON = 0x50;\n  T2_CT = 1; T2H = 0xFF; T2L = 0xF0;\n'
+        + '  IE2 |= 0x04; EA = 1; AUXR |= 0x10;\n  while (1) { }\n}';
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await sleep(350);
+    await page.evaluate(() => document.getElementById('btn-run').click());
+    await sleep(900);
+    await page.evaluate(() => document.querySelector('.nav-item[data-page="board"]').click());
+    await sleep(500);
+    const t2pre = await page.evaluate(() => ({
+      hidden: document.getElementById('dev-t2-card').hidden,
+      head: document.querySelector('#dev-t2-card .dev-head b').textContent.trim(),
+      pin: document.getElementById('t2-pin').textContent.trim(),
+      out: document.getElementById('t2-out').textContent.trim(),
+      count: document.getElementById('t2-count').textContent.trim(),
+      reload: document.getElementById('t2-reload').textContent.trim(),
+      edges: document.getElementById('t2-edges').textContent.trim(),
+      note: document.getElementById('t2-note').textContent.trim()
+    }));
+    ok(!t2pre.hidden && t2pre.head === '定时器 T2 · 外部计数' && t2pre.pin === 'P3.1/T2'
+      && t2pre.out === '计数中' && t2pre.count === '0xFFF0' && t2pre.reload === '0xFFF0'
+      && t2pre.edges === '0' && /P3\.1\/T2 下降沿/.test(t2pre.note),
+      'STC8H 开发板显示 T2 外部计数卡片，运行后为计数中、初值 0xFFF0、边沿 0：' + JSON.stringify(t2pre));
+    await page.evaluate(() => {
+      const b = document.getElementById('btn-t2-pulse');
+      for (let i = 0; i < 3; i++) b.click();
+    });
+    await sleep(250);
+    const t2p3 = await page.evaluate(() => ({
+      count: document.getElementById('t2-count').textContent.trim(),
+      edges: document.getElementById('t2-edges').textContent.trim(),
+      ovf: document.getElementById('t2-ovf').textContent.trim()
+    }));
+    ok(t2p3.count === '0xFFF3' && t2p3.edges === '3' && t2p3.ovf === '0',
+      'STC8H T2 单步脉冲 3 次：计数 0xFFF3、边沿 3、溢出 0');
+    await page.evaluate(() => {
+      const b = document.getElementById('btn-t2-pulse');
+      for (let i = 0; i < 13; i++) b.click();
+    });
+    await sleep(250);
+    const t2p16 = await page.evaluate(() => ({
+      count: document.getElementById('t2-count').textContent.trim(),
+      edges: document.getElementById('t2-edges').textContent.trim(),
+      ovf: document.getElementById('t2-ovf').textContent.trim()
+    }));
+    ok(t2p16.ovf === '1' && t2p16.count === '0xFFF0' && t2p16.edges === '16',
+      'STC8H T2 累计 16 个下降沿：溢出 1 次并重装 0xFFF0：' + JSON.stringify(t2p16));
+    await page.evaluate(() => {
+      const side = document.querySelector('.side');
+      const card = document.getElementById('dev-t2-card');
+      if (side && card) {
+        const top = card.getBoundingClientRect().top - side.getBoundingClientRect().top + side.scrollTop;
+        side.scrollTop = Math.max(0, top - 60);
+      }
+    });
+    await sleep(200);
+    await page.screenshot({ path: path.join(OUT, 'stc8h-t2.png') });
 
     // 切回 STC8A：STC8H 专属卡片收起，PCA 卡片恢复
     await chooseChip(page, 'stc8a8k64s4a12');

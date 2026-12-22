@@ -128,6 +128,33 @@ async function setCode(page, lines) {
     }));
     ok(u2rx.log.indexOf('OK') >= 0, '从 UART2 卡发送 OK 后程序回显，实际 ' + JSON.stringify(u2rx.log));
     ok(u2rx.out.indexOf('已发') === 0, '回显后 UART2 卡状态仍是已发，实际 ' + u2rx.out);
+    const u2stat0 = await page.evaluate(() => {
+      const el = document.getElementById('uart2-rxstat');
+      return { hidden: el.hidden, text: el.textContent.trim(), warn: el.classList.contains('is-warn'), title: el.title };
+    });
+    ok(u2stat0.hidden === false && u2stat0.text === '收 2 · 丢帧 0' && u2stat0.warn === false
+      && /统计/.test(u2stat0.title),
+      'UART2 卡片显示接收统计「收 2 · 丢帧 0」且未标红：' + JSON.stringify(u2stat0));
+
+    /* 程序不读 S2RI：连发 3 帧只收下第 1 帧，后 2 帧溢出丢失，卡片实时标红 */
+    await setCode(page, [
+      '#include <REGX52.H>',
+      'void main() { S2CON = 0x50; T2H = 0xFF; T2L = 0x00; AUXR = 0x14; while (1) { Delay(10); } }'
+    ]);
+    await page.evaluate(() => document.getElementById('btn-run').click());
+    await sleep(700);
+    await page.evaluate(() => {
+      const el = document.getElementById('uart2-tx');
+      el.value = 'ABC';
+      document.getElementById('btn-uart2-send').click();
+    });
+    await sleep(1900);
+    const u2statDrop = await page.evaluate(() => {
+      const el = document.getElementById('uart2-rxstat');
+      return { hidden: el.hidden, text: el.textContent.trim(), warn: el.classList.contains('is-warn') };
+    });
+    ok(u2statDrop.hidden === false && u2statDrop.text === '收 1 · 丢帧 2' && u2statDrop.warn === true,
+      'UART2 程序不读 S2RI 时连发 3 帧：卡片显示「收 1 · 丢帧 2」并标红：' + JSON.stringify(u2statDrop));
 
     /* SPI：写 0x5A 到地址 0，再读回；卡片应显示 Flash 首字节 */
     await setCode(page, [

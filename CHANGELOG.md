@@ -35,6 +35,14 @@
 - `tools/check-lesson-stc8-wdt-cmp-ui.js` 第 187 行文案断言同步为「CMP+ ADC 5.00V > CMP- REF 1.34V · 出 P4.1」，该脚本 36 项通过。
 - README / README.en / `docs/chips/stc8h8k64u.md` 同步为五套 STC8H 示例、主机控制请求面板、自定义 SETUP 与筛选器；新增截图 `docs/screenshots/stc8h-usb-ctrl.png`、`docs/screenshots/stc8h-usb-trace-filter.png`。
 
+### 2.3.45 体验与内核边界收口（发布冻结，仅本地验证）
+
+- **USB / STC8H 体验**：USB 协议分析仪两个 `<details>` 分区修复折叠（补 `.usb-fold:not([open]) > .usb-fold-body { display:none }`），390px 窄屏设备卡片网格改为 `minmax(0,1fr)` 且控制状态/事务计数省略溢出；新增自定义 SETUP 预设（status/config/vendor-in/vendor-out）、最近 5 条历史（本地持久化、非法请求不记录）与「复制结果」（按当前语言提示）；补齐英文 STC8H 专项验收与动态文案。新增截图 `docs/screenshots/stc8h-usb-fold-390.png`。
+- **跨芯片仿真内核**：STC8A / STC8H T2 统一支持 `T2_CT` 外部计数（P3.1/T2 下降沿、溢出中断 12、非影子芯片卡片直接显示 `T2H/T2L` 重装值）；STC8H 新增 USB 占用 P3.0/P3.1 与串口1/T2 的引脚冲突检测、EAXFR 严格/宽松双路径回归、`IAP_TPS=0` 时 IAP 拦截置 `CMD_FAIL`；STC15 UART2 接收溢出统计与日志接入开发板串口卡片（收/丢帧显示与标红）。STC8H 开发板补「定时器 T2 · 外部计数」浏览器验收与截图 `docs/screenshots/stc8h-t2.png`。
+- **STM32**：USART1–3 RX 从整字节注入升级为按波特率线路逐位采样（起始位中点有效性检查、8/9 位、可选校验、1/2 停止位、FE/PE/ORE 标志、EIE/PEIE 错误中断、64 字节队列、假起始位丢弃）；TIM2–4 支持向下计数、中央对齐（周期 2×ARR 与方向翻转）、输入捕获（ICxPSC 1/2/4/8、CCxP 极性、CCxIF/CCxOF、CCxIE）、从模式复位/门控/触发/外部时钟模式 1（ETR/ITR 触发源），编码器模式 SMS=1/2 与外部时钟模式 2 仍停表并写 faults；开发板定时器卡片对捕获通道显示捕获次数。
+- **回归与全量验证**：`test-chip.js` 199、`test-chip8.js` 254、`test-chip8h.js` 206、`test-stm32.js` 867（新增 TIM2~4 向下/中央/捕获/从模式与 USART 逐位采样共 42 条）；`tools/check-chip8h-ui.js` 87、`tools/check-uart2-spi-ui.js` 31、`tools/check-chip8-ui.js` 99、`tools/check-i18n-ui.js` 全过；`npm run lint`、`npm run test:wording`、`npm test` 全绿（导出/工具链/固件 HEX 装载闭环测试保持通过）。`ci.yml` 的 Windows 浏览器任务新增 `check-chip8h-ui.js`。桌面壳回归（`test-desktop.js`）同步通过；本轮按用户要求不执行 git push、tag、Release、Pages 与桌面打包安装。
+- **文档同步**：README / README.en / `docs/chips/stc15f2k60s2.md` / `stc8a8k64s4a12.md` / `stc8h8k64u.md` 更新测试条数、T2 外部计数跨芯片说明、STM32 USART/TIM 边界与截图区；CHANGELOG 增补本节。
+
 ### 构建与版本
 
 - `package.json` / `package-lock.json` 升 `2.3.45`，`sw.js` 缓存升 `c51lab-v95`；重新构建网页产物，更新 README / README.en / `docs/chips/stc8h8k64u.md`。

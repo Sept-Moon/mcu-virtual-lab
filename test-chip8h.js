@@ -149,6 +149,10 @@ ok(core.exportable === true, 'STC8H 标记为可导出工程');
     unsigned char xdata *p;
     void main(){ p = (unsigned char xdata *)0xFE01; *p = 0x55; while(1){} }`, 2);
   ok(v3.sfr.CLKDIV === 0 && !v3.xdata.has(0xFE01), '门控关闭时 XFR 写被丢弃，不落进 XRAM、不改寄存器');
+  const v4 = runVm(`
+    void main(){ CLKDIV = 0xAA; P1 = CLKDIV; while(1){} }`, 2);
+  ok(v4.ports.P1 === 0xAA && v4.sfr.CLKDIV === 0xAA && !v4.xfrEnabled(),
+    'EAXFR=0 时教学别名 CLKDIV 仍可按名直接读写（宽松路径），与 xdata 严格门控区分');
 }
 
 /* ---------- 5. 定时器 T3 / T4 ---------- */
@@ -478,6 +482,18 @@ ok(core.exportable === true, 'STC8H 标记为可导出工程');
   wd.writeSfr('WDT_CONTR', 0x20);
   pumpTo(wd, 50);
   ok(wd.done && wd.resetBy === 'watchdog' && wd.wdt.resets === 1, '不喂狗 32.768 ms 后看门狗复位');
+
+  const iapBad = runVm('void main(){ while(1){} }', 1);
+  iapBad.writeSfr('IAP_CONTR', 0x80);
+  iapBad.writeSfr('IAP_CMD', 0x02);
+  iapBad.writeSfr('IAP_ADDRH', 0);
+  iapBad.writeSfr('IAP_ADDRL', 0x41);
+  iapBad.writeSfr('IAP_DATA', 0x77);
+  iapBad.writeSfr('IAP_TRIG', 0x5A);
+  iapBad.writeSfr('IAP_TRIG', 0xA5);
+  ok((iapBad.sfr.IAP_CONTR & 0x10) && iapBad.iap.lastOp.why === 'IAP_TPS=0'
+    && iapBad.iap.mem[0x41] === 0xFF,
+    'STC8H IAP_TPS=0 时写 EEPROM 被拦截：CMD_FAIL=1，不落盘');
 
   const iap = runVm('void main(){ while(1){} }', 1);
   iap.writeSfr('IAP_TPS', 24);
@@ -1463,6 +1479,80 @@ void main(void) {
     '示例 5：EP5 FIFO（0x25）收发回显正常');
   lc = ctrl([0x00, 0x01, 0, 0, 0, 0, 0, 0]);
   ok(lc && !lc.ok && lc.status === 'STALL', '示例 5：未实现请求（CLEAR_FEATURE）返回 STALL 并记录到 lastCtrl');
+}
+
+/* ---------- 2.3.45 USB D-/D+ 与 UART1 复用引脚冲突检测 ---------- */
+{
+  const vm = runVm([
+    'void main() {',
+    '  SCON = 0x50;',
+    '  USBCON = 0x90;',
+    '  while (1) { }',
+    '}'
+  ].join('\n'), 4);
+  const list = vm.pinConflicts();
+  const c0 = list.find(x => x.pin === 'P3.0');
+  const c1 = list.find(x => x.pin === 'P3.1');
+  ok(c0 && c0.users.indexOf('串口1 接收') >= 0 && c0.users.indexOf('USB D-') >= 0,
+    'USBCON.ENUSB=1 且 UART1 使能时，P3.0 报「串口1 接收 / USB D-」冲突');
+  ok(c1 && c1.users.indexOf('串口1 发送') >= 0 && c1.users.indexOf('USB D+') >= 0,
+    'USBCON.ENUSB=1 且 UART1 使能时，P3.1 报「串口1 发送 / USB D+」冲突');
+  const alt = runVm([
+    'void main() {',
+    '  P_SW1 = 0x40;',
+    '  SCON = 0x50;',
+    '  USBCON = 0x90;',
+    '  while (1) { }',
+    '}'
+  ].join('\n'), 4);
+  ok(!alt.pinConflicts().some(x => x.users.indexOf('USB') >= 0),
+    'UART1 切到 P3.6/P3.7 后，USB 不再与 UART1 抢 P3.0/P3.1');
+  const off = runVm([
+    'void main() {',
+    '  SCON = 0x50;',
+    '  USBCON = 0x80;',
+    '  while (1) { }',
+    '}'
+  ].join('\n'), 4);
+  ok(off.pinConflicts().every(x => x.users.indexOf('USB') < 0),
+    'USBCON 只有 ENUSB、PUEN=0 时仍检测 USB 占用（USBCON=0x80）');
+  const disabled = runVm([
+    'void main() {',
+    '  SCON = 0x50;',
+    '  USBCON = 0x10;',
+    '  while (1) { }',
+    '}'
+  ].join('\n'), 4);
+  ok(disabled.pinConflicts().every(x => x.users.indexOf('USB') < 0),
+    'ENUSB=0（仅 PUEN=1）时 USB 未使能，不报 D-/D+ 冲突');
+}
+
+/* ---------- 2.3.45 STC8H T2 外部计数：AUXR.T2_CT=1 时对 P3.1 下降沿计数 ---------- */
+{
+  const vm = runVm([
+    'unsigned char ovf;',
+    'void T2ISR() interrupt 12 { ovf++; }',
+    'void main() {',
+    '  T2_CT = 1;',
+    '  T2H = 0xFF; T2L = 0xF0;',
+    '  IE2 |= 0x04; EA = 1;',
+    '  AUXR |= 0x10;',
+    '  while (1) { }',
+    '}'
+  ].join('\n'), 1);
+  ok(!vm.error && (vm.sfr.AUXR & 0x18) === 0x18 && vm.t2Info() && vm.t2Info().available,
+    'STC8H 核表支持 T2_CT 别名：T2_CT/T2R 置 1（AUXR=0x' + vm.sfr.AUXR.toString(16).toUpperCase() + '）');
+  ok(vm.t2Info().reload === 0xFFF0, 'STC8H T2 非影子重装直接取 T2H/T2L，卡片重装值为 0xFFF0');
+  vm.injectT2Pulse(10);
+  pumpTo(vm, 1.05);
+  ok((vm.globals.ovf | 0) === 0 && vm.timerCount('T2') === 0xFFFA && vm.t2Info().edges === 10
+    && vm.t2Info().countMode === true && vm.t2Info().pin === 'P3.1',
+    'STC8H 注入 10 个下降沿：0xFFF0→0xFFFA、有效边沿 10、计数模式 P3.1/T2');
+  vm.injectT2Pulse(6);
+  pumpTo(vm, 1.1);
+  ok((vm.globals.ovf | 0) === 1 && vm.timerCount('T2') === 0xFFF0
+    && vm.timers.T2.overflows === 1 && vm.t2Info().overflow === 1,
+    'STC8H 再注入 6 个沿：溢出进 interrupt 12 并重装回 0xFFF0');
 }
 
 /* ---------- 汇总 ---------- */

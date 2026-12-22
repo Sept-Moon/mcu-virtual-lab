@@ -295,7 +295,8 @@
     for (var un = 1; un <= 3; un++) {
       this.usarts[un] = {
         sr: 0x000000C0, dr: 0, brr: 0, cr1: 0, cr2: 0, cr3: 0,
-        rxQueue: [], overrun: 0, rxTotal: 0
+        rxQueue: [], overrun: 0, rxTotal: 0,
+        rxFrames: [], rxNextFree: 0, frameErrors: 0, parityErrors: 0
       };
     }
     this.usart1 = this.usarts[1];
@@ -370,6 +371,9 @@
         compLevel: [0, 0, 0, 0], ref: [false, false, false, false],
         pendingMain: [-1, -1, -1, -1], pendingComp: [-1, -1, -1, -1],
         rcr: 0, rep: 0, bdtr: 0, timTicks: 0, bkinLevel: 1,
+        /* 计数方向/中央对齐、输入捕获与从模式状态 */
+        dir: 0, icPsc: [0, 0, 0, 0], icCnt: [0, 0, 0, 0], captureCount: [0, 0, 0, 0],
+        slaveMode: 0, triggerSel: 0, gateLevel: 0, slaveRun: false,
         unsupported: false
       };
     }
@@ -1092,6 +1096,7 @@
       default: break;
     }
     g.odr &= 0xFFFF;
+    this.sampleTimInputs(port);
     this.updateLed();
     this.tickBoard();
     this.tickSensors();
@@ -1999,10 +2004,12 @@
   };
 
   /* ---------- USART1 / USART2 / USART3（收发） ----------
-   发送沿用队列模型；接收侧维护 64 字节队列：注入字节 → SR.RXNE=1，
-   读 DR 弹出并清 RXNE；CR1.RXNEIE=1 时拉高对应 USART 全局中断
-   （IRQ 37/38/39 → 异常 53/54/55）。未建模：波特率时序误差、帧错误、
-   噪声、LIN/同步模式与 TXE/TC 中断。 */
+   发送沿用队列模型；接收侧既支持「终端整字节入队」的快速路径，也支持
+   按 BRR 波特率逐位采样的线路路径：起始位中点确认 → 8/9 位数据（LSB 先）
+   → 可选校验位 → 1/2 位停止位；停止位为低置 SR.FE，校验错置 SR.PE。
+   64 字节 RX 队列、RXNE/ORE、CR1.RXNEIE、CR3.EIE、CR1.PEIE 及全局中断
+   （IRQ 37/38/39 → 异常 53/54/55）。未建模：噪声标志 NE、LIN/同步模式
+   与 TXE/TC 中断。 */
 
   STM32F103.prototype.usartClockOn = function (n) {
     var info = USART_INFO[n];
@@ -2069,12 +2076,13 @@
       case 0x04:
         if ((u.sr & 0x20) && u.rxQueue.length) {
           var item = u.rxQueue.shift();
-          u.dr = item.byte & 0xFF;
-          u.sr &= ~0x08;                      /* 读 DR 清 ORE */
+          var use9 = (u.cr1 & 0x1000) !== 0;
+          u.dr = use9 ? (item.byte & 0x1FF) : (item.byte & 0xFF);
+          u.sr &= ~0x0B;                      /* 读 DR 清 PE / FE / ORE */
           if (!u.rxQueue.length) {
             u.sr &= ~0x20;
             this.pendingUsart[n] = false;
-          } else if (u.cr1 & 0x20) {
+          } else if (this.usartIrqPending(n)) {
             this.pendingUsart[n] = true;      /* 队列还有字节：清完当前字节后继续进中断 */
           }
           return u.dr >>> 0;
@@ -2109,6 +2117,10 @@
       case 0x08: u.brr = value & 0xFFFF; break;
       case 0x0C:
         u.cr1 = value & 0x3FFF;
+        if (!(u.cr1 & 0x2000) || !(u.cr1 & 0x0004)) {
+          u.rxFrames.length = 0;              /* 关 UE/RE：丢弃还没采完的线路帧 */
+          u.rxNextFree = 0;
+        }
         if (!(u.cr1 & 0x20) || !(u.cr1 & 0x2000)) this.pendingUsart[n] = false;
         else if (u.rxQueue.length && (u.sr & 0x20)) this.pendingUsart[n] = true;
         break;
@@ -2120,9 +2132,7 @@
 
   /* 从板级虚拟终端向某路 USART 注入接收字节；data 可以是字符串/字节数组/单字节。
      返回实际入队的字节数；未开 UE/RE 时丢弃，队列超过 64 字节置 ORE 并丢弃。 */
-  STM32F103.prototype.injectUsartRx = function (n, data) {
-    var u = this.usarts[n];
-    if (!u || !this.usartRxEnabled(n)) return 0;
+  STM32F103.prototype.usartRxBytes = function (data) {
     var bytes = [];
     var i;
     if (typeof data === 'string') {
@@ -2132,8 +2142,121 @@
     } else if (data && data.length !== undefined) {
       for (i = 0; i < data.length; i++) bytes.push(data[i] & 0xFF);
     }
+    return bytes;
+  };
+
+  /* 把一帧按当前 BRR/CR1/CR2 展开成位序列并排到 RX 线路上：起始位 0，
+     数据 LSB 先（M=1 时 9 位），可选校验位（PS=0 偶 / 1 奇），1 或 2 位停止位。
+     opts 可覆盖 startBit / parityBit / stopBit，用来构造帧错误与校验错误。 */
+  STM32F103.prototype.injectUsartRxFrame = function (n, byte, opts) {
+    var u = this.usarts[n];
+    if (!u || !this.usartRxEnabled(n)) return false;
+    var hz = this.hclk(), baud = this.usartBaud(n);
+    if (!(hz > 0) || !(baud > 0)) return false;
+    opts = opts || {};
+    var m9 = (u.cr1 & 0x1000) !== 0;
+    var pce = (u.cr1 & 0x0400) !== 0;
+    var ps = (u.cr1 & 0x0200) !== 0;
+    var dataBits = m9 ? 9 : 8;
+    var stopBits = ((u.cr2 >> 12) & 3) === 2 ? 2 : 1;
+    var value = byte & (m9 ? 0x1FF : 0xFF);
+    var bits = [opts.startBit === undefined ? 0 : (opts.startBit & 1)];
+    var ones = 0;
+    for (var i = 0; i < dataBits; i++) {
+      var b = (value >> i) & 1;
+      bits.push(b);
+      ones += b;
+    }
+    var expectedParity = 0;
+    if (pce) {
+      expectedParity = (ones & 1) ^ (ps ? 1 : 0);
+      bits.push(opts.parityBit === undefined ? expectedParity : (opts.parityBit & 1));
+    }
+    var stopLevel = opts.stopBit === undefined ? 1 : (opts.stopBit ? 1 : 0);
+    for (var s = 0; s < stopBits; s++) bits.push(stopLevel);
+    var bitCycles = hz / baud;
+    var startAt = Math.max(this.cycles, u.rxNextFree || 0);
+    u.rxNextFree = startAt + bits.length * bitCycles;
+    u.rxFrames.push({
+      bits: bits, bitCycles: bitCycles, startAt: startAt, idx: 0,
+      value: 0, dataBits: dataBits, m9: m9, pce: pce,
+      parityExpected: expectedParity, pe: false, fe: false
+    });
+    return true;
+  };
+
+  /* 线级注入：把字节逐个排成一帧帧串行波形，返回排入的帧数；实际收完要看
+     tickUsart 逐位采样（每位的 0.5 位处采样）。 */
+  STM32F103.prototype.injectUsartRxLine = function (n, data, opts) {
+    var bytes = this.usartRxBytes(data);
     var accepted = 0;
-    for (i = 0; i < bytes.length; i++) {
+    for (var i = 0; i < bytes.length; i++) {
+      if (this.injectUsartRxFrame(n, bytes[i], opts)) accepted++;
+    }
+    return accepted;
+  };
+
+  /* 逐位采样：起始位中点若为高判假起始位丢弃；数据位按 LSB 先移入；
+     校验位与预期不符置 PE；任一停止位为低置 FE。全部位采完才入 RX 队列。 */
+  STM32F103.prototype.tickUsart = function () {
+    for (var n = 1; n <= 3; n++) {
+      var u = this.usarts[n];
+      if (!u || !u.rxFrames.length) continue;
+      if (!this.usartRxEnabled(n)) {
+        u.rxFrames.length = 0;
+        u.rxNextFree = 0;
+        continue;
+      }
+      while (u.rxFrames.length) {
+        var f = u.rxFrames[0];
+        var when = f.startAt + (f.idx + 0.5) * f.bitCycles;
+        if (this.cycles + 1e-9 < when) break;
+        var idx = f.idx++;
+        var level = f.bits[idx] & 1;
+        if (idx === 0) {
+          if (level !== 0) {                 /* 假起始位：线没拉低，丢弃这一帧 */
+            u.rxFrames.shift();
+            continue;
+          }
+        } else if (idx <= f.dataBits) {
+          if (level) f.value |= (1 << (idx - 1));
+        } else if (f.pce && idx === f.dataBits + 1) {
+          if (level !== f.parityExpected) f.pe = true;
+        } else if (level === 0) {
+          f.fe = true;                       /* 停止位采样到低电平：帧错误 */
+        }
+        if (f.idx < f.bits.length) continue;
+        u.rxFrames.shift();
+        if (u.rxQueue.length >= 64) {
+          u.sr |= 0x08;
+          u.overrun++;
+          continue;
+        }
+        var received = {
+          byte: f.m9 ? (f.value & 0x1FF) : (f.value & 0xFF),
+          cycles: when, fe: f.fe, pe: f.pe
+        };
+        u.rxQueue.push(received);
+        this.board.usartRx[n].push(received);
+        this.board.rxAll.push({ port: n, byte: received.byte, cycles: when });
+        u.rxTotal++;
+        u.sr |= 0x20;
+        if (f.fe) { u.sr |= 0x02; u.frameErrors++; }
+        if (f.pe) { u.sr |= 0x01; u.parityErrors++; }
+        if ((u.cr1 & 0x20) && (u.cr1 & 0x2000)) this.pendingUsart[n] = true;
+      }
+    }
+  };
+
+  /* 快速路径：直接从板级虚拟终端把整字节放进 RX 队列（不经过线路时序）；
+     opts.sampled=true 时改走 injectUsartRxLine 的逐位采样路径。 */
+  STM32F103.prototype.injectUsartRx = function (n, data, opts) {
+    var u = this.usarts[n];
+    if (!u || !this.usartRxEnabled(n)) return 0;
+    if (opts && opts.sampled) return this.injectUsartRxLine(n, data, opts);
+    var bytes = this.usartRxBytes(data);
+    var accepted = 0;
+    for (var i = 0; i < bytes.length; i++) {
       if (u.rxQueue.length >= 64) {
         u.sr |= 0x08;
         u.overrun++;
@@ -2147,14 +2270,17 @@
       u.sr |= 0x20;
       accepted++;
     }
-    if (accepted && (u.cr1 & 0x20) && (u.cr1 & 0x2000)) this.pendingUsart[n] = true;
+    if (accepted && this.usartIrqPending(n)) this.pendingUsart[n] = true;
     return accepted;
   };
 
   STM32F103.prototype.usartIrqPending = function (n) {
     var u = this.usarts[n];
     if (!u || !this.usartClockOn(n) || !(u.cr1 & 0x2000)) return false;
-    return (u.sr & 0x20) !== 0 && (u.cr1 & 0x20) !== 0;
+    if ((u.sr & 0x20) && (u.cr1 & 0x20)) return true;       /* RXNE + RXNEIE */
+    if ((u.sr & 0x0E) && (u.cr3 & 0x01)) return true;       /* FE/NE/ORE + EIE */
+    if ((u.sr & 0x01) && (u.cr1 & 0x100)) return true;      /* PE + PEIE */
+    return false;
   };
 
   /* 给界面/测试用的串口快照：三个口的时钟、波特率、引脚与收发字节数 */
@@ -2176,7 +2302,12 @@
       txCount: this.usartTxCount(n),
       rxCount: this.usartRxCount(n),
       rxPending: u.rxQueue.length,
+      rxFrames: u.rxFrames.length,
       overrun: u.overrun,
+      frameErrors: u.frameErrors,
+      parityErrors: u.parityErrors,
+      fe: (u.sr & 0x02) !== 0,
+      pe: (u.sr & 0x01) !== 0,
       bytes: this.board.usartTx[n].slice(-8)
     };
   };
@@ -2609,12 +2740,14 @@
     }
   };
 
-  /* ---------- TIM2 / TIM3 / TIM4（向上计数 / 输出比较 / PWM / 更新与比较中断） ----------
+  /* ---------- TIM2 / TIM3 / TIM4（通用定时器） ----------
    TIM2/TIM3/TIM4 同在 APB1，寄存器布局一致，共用这一套通用定时器逻辑：
    PSC/ARR/CCR 影子寄存器、8 种输出比较模式、PWM1/PWM2、CCxIF/UIF、
-   UIE/CCxIE 中断；TIM2 支持 AFIO_MAPR bit9:8 重映射，TIM3 支持 bit11:10
-   部分/完全重映射，TIM4 固定 PB6~PB9。未建模输入捕获、向下计数、
-   中央对齐、从模式、编码器与 DMA——遇到时停表并写 board.faults。 */
+   UIE/CCxIE 中断；向上/向下计数、中央对齐（CMS 1/2/3，周期 2×ARR）；
+   输入捕获（CCxS=01/10，ICxPSC 分频、CCxP 极性、CCxOF 溢出）；
+   从模式（SMS=3 复位 / 4 门控 / 5 触发 / 7 外部时钟 1，TS 选 TI1/TI2）。
+   未建模：编码器模式（SMS=1/2）、外部时钟模式 2（ECE）、TRC 捕获、
+   ITR 内部触发与 DMA——遇到时停表并写 board.faults。 */
 
   STM32F103.prototype.timPending = function (id) {
     if (id === 1) return this.pendingTim1 || this.pendingTim1CC || this.pendingTim1Brk;
@@ -2647,12 +2780,16 @@
 
   STM32F103.prototype.timRunning = function (id) {
     var t = this.timers[id];
-    return !!(t && this.timOn(id) && (t.cr1 & 1) === 1 && !t.unsupported);
+    if (!t || !this.timOn(id) || t.unsupported) return false;
+    if (t.slaveMode === 5) return !!t.slaveRun;      /* 触发模式：触发沿启动后才计数 */
+    return (t.cr1 & 1) === 1;
   };
 
   STM32F103.prototype.timPeriodCounts = function (id) {
     var t = this.timers[id];
-    return (t.pscAct + 1) * (t.arrAct + 1);
+    var cms = (t.cr1 >>> 5) & 3;
+    var span = cms ? Math.max(1, 2 * t.arrAct) : (t.arrAct + 1);
+    return (t.pscAct + 1) * span;
   };
 
   STM32F103.prototype.timFreq = function (id) {
@@ -2675,7 +2812,8 @@
     if (!t || t.ccs[i] !== 0) return -1;
     var mode = t.ocm[i];
     if (mode !== 6 && mode !== 7) return -1;
-    var total = t.arrAct + 1;
+    var center = ((t.cr1 >>> 5) & 3) !== 0;
+    var total = center ? t.arrAct : t.arrAct + 1;
     if (!total) return -1;
     var ratio = Math.min(1, Math.max(0, t.ccrAct[i] / total));
     var high = mode === 6 ? ratio : 1 - ratio;
@@ -2700,6 +2838,8 @@
       name: w.port + w.pin,
       enabled: t.cce[i] === 1,
       mode: t.ocm[i],
+      capture: t.ccs[i] !== 0,
+      captures: t.captureCount[i] || 0,
       pwm: this.timDuty(id, i) >= 0,
       duty: this.timDuty(id, i),
       level: w.level,
@@ -2730,6 +2870,10 @@
       psc: t.pscAct,
       arr: t.arrAct,
       cnt: t.cnt,
+      dir: t.dir,
+      centerAligned: (t.cr1 >>> 5) & 3,
+      slaveMode: t.slaveMode,
+      triggerSel: t.triggerSel,
       channels: chs
     };
   };
@@ -2753,17 +2897,29 @@
       t.ccs[i] = (f.word >>> f.shift) & 3;
       t.ocm[i] = (f.word >>> (f.shift + 4)) & 7;
       t.ope[i] = ((f.word >>> (f.shift + 3)) & 1) === 1;
+      t.icPsc[i] = (f.word >>> (f.shift + 2)) & 3;
       t.pol[i] = (t.ccer >>> (i * 4 + 1)) & 1;
       t.cce[i] = (t.ccer >>> (i * 4)) & 1;
       if (id === 1) {
         t.ccne[i] = (t.ccer >>> (i * 4 + 2)) & 1;
         t.ccnp[i] = (t.ccer >>> (i * 4 + 3)) & 1;
       }
-      if (t.ccs[i] !== 0) bad.push('CH' + (i + 1) + ' 输入捕获');
+      if (id === 1) {
+        if (t.ccs[i] !== 0) bad.push('CH' + (i + 1) + ' 输入捕获');
+      } else if (t.ccs[i] === 3) {
+        bad.push('CH' + (i + 1) + ' TRC 捕获');
+      }
     }
-    if (t.cr1 & 0x10) bad.push('向下计数');
-    if ((t.cr1 >>> 5) & 3) bad.push('中央对齐');
-    if (t.smcr & 7) bad.push('从模式');
+    t.slaveMode = t.smcr & 7;
+    t.triggerSel = (t.smcr >>> 4) & 7;
+    if (id === 1) {
+      if (t.cr1 & 0x10) bad.push('向下计数');
+      if ((t.cr1 >>> 5) & 3) bad.push('中央对齐');
+      if (t.smcr & 7) bad.push('从模式');
+    } else {
+      if (t.slaveMode === 1 || t.slaveMode === 2) bad.push('编码器模式');
+      if (t.slaveMode === 7) bad.push('外部时钟模式 2');
+    }
     t.unsupported = bad.length > 0;
     if (bad.length) this.timFault(id, bad.join('、'));
   };
@@ -2796,14 +2952,30 @@
     if (!this.timOn(id)) return;
     var t = this.timers[id];
     switch (off) {
-      case 0x00:
+      case 0x00: {
+        var prevCen = (t.cr1 & 1) === 1;
+        var prevCms = (t.cr1 >>> 5) & 3;
         t.cr1 = value & 0x03FF;
+        if (id >= 2) {
+          var cms = (t.cr1 >>> 5) & 3;
+          if (cms) {
+            if (!prevCms) t.dir = 0;
+            t.cr1 &= ~0x10;                       /* 中央对齐时 DIR 由硬件翻转、只读 */
+          } else {
+            t.dir = (t.cr1 & 0x10) ? 1 : 0;
+            if (t.dir && !prevCen && (t.cr1 & 1)) t.cnt = t.arrAct;
+          }
+          if (!(t.cr1 & 1)) t.slaveRun = false;
+        }
         this.timRefresh(id);
         this.timDrive(id);
         return;
+      }
       case 0x04: t.cr2 = value & 0xFFFF; return;
       case 0x08:
         t.smcr = value & 0xFFFF;
+        t.slaveRun = false;
+        t.gateLevel = 0;
         this.timRefresh(id);
         return;
       case 0x0C: t.dier = value & 0x7FFF; return;
@@ -2862,10 +3034,18 @@
   STM32F103.prototype.timEgr = function (id, value) {
     var t = this.timers[id];
     if (value & 1) {                                   /* UG：强制更新 */
-      t.cnt = 0;
       t.pscCnt = 0;
       t.rep = 0;
       this.timLoadShadows(id);
+      if (id >= 2 && t.dir === 1 && !((t.cr1 >>> 5) & 3)) {
+        t.cnt = t.arrAct;                              /* 向下计数：重装 ARR */
+      } else {
+        t.cnt = 0;
+        if (id >= 2 && ((t.cr1 >>> 5) & 3)) {
+          t.dir = 0;
+          t.cr1 &= ~0x10;                              /* 中央对齐：方向复位为向上 */
+        }
+      }
       t.sr |= 1;
       if (t.dier & 1) {
         if (id === 1) this.pendingTim1 = true; else this.setTimPending(id, true);
@@ -3270,31 +3450,160 @@
     };
   };
 
-  /* 推进一个定时器时钟节拍 */
-  STM32F103.prototype.stepTim = function (id) {
+  /* 输入捕获与从模式触发都在同一条「引脚边沿」入口汇合：
+     ch=0..3 对应 TI1..TI4，ch=-1 代表 ETR（外部触发）。
+   同时做三件事：输入通道按极性/ICxPSC 捕获 CNT；触发选择 TS=4/5/6/7
+   命中时驱动从模式（复位/门控/触发启动/外部时钟 1）。 */
+  STM32F103.prototype.timTriggerEvent = function (id, rising) {
+    var t = this.timers[id];
+    if (!t || !this.timOn(id) || t.unsupported) return;
+    if (t.slaveMode === 3) {                 /* 复位模式：清零 CNT/PSC 并发更新 */
+      t.cnt = 0;
+      t.pscCnt = 0;
+      if ((t.cr1 >>> 5) & 3) { t.dir = 0; t.cr1 &= ~0x10; }
+      this.timUpdate(id);
+    } else if (t.slaveMode === 5) {          /* 触发模式：触发沿启动计数 */
+      t.slaveRun = true;
+    } else if (t.slaveMode === 6 && (t.cr1 & 1)) {   /* 外部时钟 1：每个触发沿走一拍 */
+      t.slaveRun = true;
+      this.stepTim(id, true);
+    }
+  };
+
+  STM32F103.prototype.timInputEdge = function (id, ch, rising, level) {
+    if (id === 1) return null;
+    var t = this.timers[id];
+    if (!t || !this.timOn(id) || t.unsupported) return null;
+    rising = !!rising;
+    if (level === undefined) level = rising ? 1 : 0; else level = level ? 1 : 0;
+    var out = { captured: false, trigger: false };
+    if (ch >= 0 && ch < 4 && (t.ccs[ch] === 1 || t.ccs[ch] === 2) && t.cce[ch]) {
+      var wantRising = t.pol[ch] ? false : true;
+      if (rising === wantRising) {
+        var div = 1 << (t.icPsc[ch] || 0);
+        t.icCnt[ch] = (t.icCnt[ch] || 0) + 1;
+        if (t.icCnt[ch] >= div) {
+          t.icCnt[ch] = 0;
+          if (t.sr & (2 << ch)) t.sr |= 1 << (9 + ch);       /* 上次还没读走 → CCxOF */
+          t.ccr[ch] = t.cnt & 0xFFFF;
+          t.ccrAct[ch] = t.cnt & 0xFFFF;
+          t.captureCount[ch] = (t.captureCount[ch] || 0) + 1;
+          t.sr |= 2 << ch;                                   /* CCxIF */
+          if (t.dier & (2 << ch)) this.setTimPending(id, true);
+          out.captured = true;
+        }
+      }
+    }
+    var ts = t.triggerSel;
+    var match = (ts === 4 && ch === 0) || (ts === 5 && ch === 0) ||
+      (ts === 6 && ch === 1) || (ts === 7 && ch === -1);
+    if (match) {
+      var pol = ch >= 0 ? t.pol[ch] : ((t.smcr & 0x8000) ? 1 : 0);
+      var activeLevel = pol ? (level === 0) : (level === 1);
+      if (t.slaveMode === 4) t.gateLevel = activeLevel ? 1 : 0;
+      var edge = ts === 4 ? true : activeLevel;
+      if (edge) {
+        out.trigger = true;
+        this.timTriggerEvent(id, rising);
+      }
+    }
+    return out;
+  };
+
+  STM32F103.prototype.timExternalTrigger = function (id, rising, level) {
+    return this.timInputEdge(id, -1, rising, level);
+  };
+
+  /* GPIO 输出电平变化时，同时送给同引脚的定时器输入通道（便于自测/回环） */
+  STM32F103.prototype.sampleTimInputs = function (port) {
+    var g = this.gpio[port];
+    if (!g) return;
+    for (var id = 2; id <= 4; id++) {
+      var t = this.timers[id];
+      if (!t || !this.timOn(id)) continue;
+      var pins = this.timPins(id);
+      for (var ch = 0; ch < 4; ch++) {
+        if (pins[ch][0] !== port) continue;
+        var lv = (g.odr >>> pins[ch][1]) & 1;
+        if (t.inputLevel === undefined) t.inputLevel = [1, 1, 1, 1];
+        if (lv !== t.inputLevel[ch]) {
+          t.inputLevel[ch] = lv;
+          this.timInputEdge(id, ch, lv === 1, lv);
+        }
+      }
+    }
+  };
+
+  /* 推进一个定时器时钟节拍；external=true 表示来自外部时钟模式 1 的触发沿 */
+  STM32F103.prototype.stepTim = function (id, external) {
     if (id === 1) { this.tim1Step(); return; }
     var t = this.timers[id];
+    if (t.slaveMode === 6 && !external) return;
+    if (t.slaveMode === 4 && !t.gateLevel) return;
+    if (t.slaveMode === 5 && !t.slaveRun) return;
     if (t.pscCnt < t.pscAct) { t.pscCnt++; return; }
     t.pscCnt = 0;
-    t.cnt++;
-    if (t.cnt > t.arrAct) {
-      t.cnt = 0;
-      this.timUpdate(id);
+    var cms = (t.cr1 >>> 5) & 3;
+    if (cms) {                                         /* 中央对齐：0→ARR→0 */
+      var arr = t.arrAct;
+      if (arr <= 1) {
+        t.cnt = 0;
+        t.dir = 0;
+        t.cr1 &= ~0x10;
+        this.timUpdate(id, true);
+      } else if (t.dir === 0) {
+        if (t.cnt >= arr - 1) {
+          t.cnt = arr;
+          t.dir = 1;
+          t.cr1 |= 0x10;
+          this.timUpdate(id, true);                    /* 上溢 */
+        } else t.cnt++;
+      } else {
+        if (t.cnt <= 1) {
+          t.cnt = 0;
+          t.dir = 0;
+          t.cr1 &= ~0x10;
+          this.timUpdate(id, false);                   /* 下溢 */
+        } else t.cnt--;
+      }
+    } else if (t.dir === 1) {                          /* 向下计数 */
+      if (t.cnt === 0) {
+        t.cnt = t.arrAct;
+        this.timUpdate(id, false);
+      } else t.cnt--;
+    } else {
+      t.cnt++;
+      if (t.cnt > t.arrAct) {
+        t.cnt = 0;
+        this.timUpdate(id, true);
+      }
     }
     var cnt = t.cnt;
+    var cmsNow = (t.cr1 >>> 5) & 3;
     for (var i = 0; i < 4; i++) {
       if (t.ccs[i] !== 0) continue;
       var mode = t.ocm[i];
       var ccr = t.ccrAct[i];
       var match = cnt === ccr;
-      if (match) {
+      var allowMatch = true;
+      if (cmsNow === 1 && t.dir === 0) allowMatch = false;
+      if (cmsNow === 2 && t.dir === 1) allowMatch = false;
+      if (match && allowMatch) {
         t.sr |= 2 << i;
         if (t.dier & (2 << i)) this.setTimPending(id, true);
       }
       var level = t.level[i];
-      if (mode === 6) level = cnt < ccr ? this.timActive(id, i) : this.timInact(id, i);
-      else if (mode === 7) level = cnt < ccr ? this.timInact(id, i) : this.timActive(id, i);
-      else if (match && mode === 1) level = this.timActive(id, i);
+      if (mode === 6) {
+        level = cmsNow
+          ? (t.dir === 0 ? (cnt < ccr ? this.timActive(id, i) : this.timInact(id, i))
+            : (cnt > ccr ? this.timInact(id, i) : this.timActive(id, i)))
+          : (cnt < ccr ? this.timActive(id, i) : this.timInact(id, i));
+      } else if (mode === 7) {
+        level = cmsNow
+          ? (t.dir === 0 ? (cnt < ccr ? this.timInact(id, i) : this.timActive(id, i))
+            : (cnt > ccr ? this.timActive(id, i) : this.timInact(id, i)))
+          : (cnt < ccr ? this.timInact(id, i) : this.timActive(id, i));
+      } else if (match && mode === 1) level = this.timActive(id, i);
       else if (match && mode === 2) level = this.timInact(id, i);
       else if (match && mode === 3) level = level ? 0 : 1;
       else if (mode === 4) level = this.timInact(id, i);
@@ -3308,6 +3617,7 @@
 
   STM32F103.prototype.tickTim = function (id, cycles) {
     if (!this.timRunning(id)) return;
+    if (id >= 2 && this.timers[id].slaveMode === 6) return;   /* 外部时钟 1 不跟内部时钟走 */
     var hclk = this.hclk();
     if (!hclk) return;
     this.timerFraction[id] += cycles * this.timClock(id) / hclk;
@@ -3484,6 +3794,7 @@
     this.tickTim(4, cycles);
     this.tickAdc(cycles);
     this.tickSpi(cycles);
+    this.tickUsart();
     this.tickBoard();
     this.tickSensors();
     this.tickRtcPeriph(cycles);

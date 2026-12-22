@@ -1205,5 +1205,45 @@ ok(pwmGroup.seen[0] && pwmGroup.seen[0].pin === 'P3.5',
     '中断里及时读 SBUF 并清 RI：3 帧全部收下、无丢帧（sum=' + (vm.globals.sum | 0) + '）');
 }
 
+/* 42. 2.3.45 UART2 接收溢出：S2RI 未清时新帧按波特率收完后丢弃并计数，无硬件状态位 */
+{
+  const hw = { onPortWrite() {}, onBitWrite() {}, readPort() { return 0xFF; }, service() {}, syncAll() {} };
+  const vm = new C51.VM([
+    'void main() {',
+    '  AUXR = 0x14; T2H = 0xFF; T2L = 0xF0;',
+    '  S2CON = 0x50;',
+    '  while (1) { }',
+    '}'
+  ].join('\n'), hw, null, 'stc15f2k60s2');
+  vm.pump(2000, 0.01);
+  vm.receive2(0x41); vm.receive2(0x42); vm.receive2(0x43);
+  vm.pump(40000, 5);
+  const st = vm.serial2Stats();
+  ok(st.accepted === 1 && st.dropped === 2,
+    'S2RI 一直不清：3 帧只收下 1 帧，后 2 帧溢出丢弃（accepted/dropped=' + st.accepted + '/' + st.dropped + '）');
+  ok(st.lastDrop && st.lastDrop.byte === 0x43 && (vm.sfr.S2BUF & 0xFF) === 0x41 && (vm.sfr.S2CON & 0x01) !== 0,
+    '溢出时 S2BUF 仍保留首帧 0x41、S2RI 保持 1，最近丢帧记录 0x43');
+  ok(vm.logs.some(l => /串口2 接收溢出/.test(l) && /0x42/.test(l)),
+    '首次溢出写日志提示 S2RI 未清并给出丢掉的字节');
+}
+{
+  const hw = { onPortWrite() {}, onBitWrite() {}, readPort() { return 0xFF; }, service() {}, syncAll() {} };
+  const vm = new C51.VM([
+    'unsigned int sum;',
+    'void U2ISR() interrupt 8 { if (S2RI) { sum += S2BUF; S2RI = 0; } }',
+    'void main() {',
+    '  AUXR = 0x14; T2H = 0xFF; T2L = 0xF0;',
+    '  S2CON = 0x50; IE2 = 0x01; EA = 1;',
+    '  while (1) { }',
+    '}'
+  ].join('\n'), hw, null, 'stc15f2k60s2');
+  vm.pump(2000, 0.01);
+  vm.receive2(0x41); vm.receive2(0x42); vm.receive2(0x43);
+  vm.pump(40000, 10);
+  const st = vm.serial2Stats();
+  ok(st.accepted === 3 && st.dropped === 0 && (vm.globals.sum | 0) === 198,
+    '中断里及时读 S2BUF 并清 S2RI：3 帧全部收下、无丢帧（sum=' + (vm.globals.sum | 0) + '）');
+}
+
 console.log('\n--- STC15 批次：通过 ' + pass + ' 项，失败 ' + fail + ' 项 ---');
 process.exit(fail ? 1 : 0);

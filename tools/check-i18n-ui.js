@@ -122,6 +122,92 @@ function countChinese(frameOrPage, exclude) {
     ok(left.length === 0, '电路实验台默认视图无残留中文' + (left.length ? '：' + left.slice(0, 5).join(' / ') : ''));
   }
 
+  /* 5b. 英文界面下的 STC8H USB 卡片与协议分析仪 */
+  await page.evaluate(() => document.querySelector('[data-page="code"]').click());
+  await sleep(300);
+  await page.evaluate(() => document.getElementById('src-badge').click());
+  await sleep(220);
+  const menuEn = await page.evaluate(() => [...document.querySelectorAll('#src-menu button')].map(b => b.textContent));
+  ok(menuEn.some(t => t.indexOf('USB enumeration + EP1') >= 0), '英文工程菜单列出 USB 枚举 + EP1 示例');
+  await page.evaluate(() => {
+    const b = [...document.querySelectorAll('#src-menu button')].find(x => x.textContent.indexOf('USB enumeration + EP1') >= 0);
+    if (b) b.click();
+  });
+  await sleep(1400);
+  await page.evaluate(() => document.querySelector('[data-page="board"]').click());
+  await sleep(300);
+  await page.evaluate(() => {
+    const b = document.querySelector('#board-view-tabs button[data-view="native"]');
+    if (b) b.click();
+  });
+  await sleep(550);
+  let usbEn = await page.evaluate(() => ({
+    chip: document.getElementById('chip-select').value,
+    ctrlTitle: document.querySelector('#usb-ctrl-fold > summary b').textContent.trim(),
+    traceTitle: document.querySelector('#usb-trace-fold > summary b').textContent.trim(),
+    traceCount: document.getElementById('usb-trace-count').textContent.trim(),
+    traceShown: document.getElementById('usb-trace-shown').textContent.trim(),
+    ctrlState: document.getElementById('usb-ctrl-state').textContent.trim(),
+    copyBtn: document.getElementById('usb-ctrl-copy').textContent.trim(),
+    presetLabel: document.querySelector('#usb-ctrl-presets .usb-ctrl-presets-label').textContent.trim(),
+    recentLabel: document.querySelector('#usb-ctrl-recent .usb-ctrl-presets-label').textContent.trim(),
+    presets: [...document.querySelectorAll('#usb-ctrl-presets button')].map(b => b.textContent.trim()),
+    rows: document.querySelectorAll('#usb-trace-list .usb-tr').length,
+    usbOut: document.getElementById('usb-out').textContent.trim(),
+    cardHidden: document.getElementById('dev-usb-card').hidden,
+    cardW: Math.round(document.getElementById('dev-usb-card').getBoundingClientRect().width)
+  }));
+  ok(usbEn.chip === 'stc8h8k64u' && usbEn.ctrlTitle === 'Host control requests'
+    && usbEn.traceTitle === 'Protocol analyzer' && usbEn.copyBtn === 'Copy result'
+    && usbEn.presetLabel === 'Presets' && usbEn.recentLabel === 'Recent'
+    && usbEn.presets.includes('Vendor IN') && usbEn.presets.includes('Vendor OUT')
+    && /^\d+ transactions$/.test(usbEn.traceCount) && usbEn.traceShown === 'Showing all'
+    && usbEn.rows > 0 && usbEn.ctrlState === 'Ready',
+    '英文 STC8H USB 卡片标题/按钮/计数均已翻译：' + JSON.stringify(usbEn));
+  const usbZh = await page.evaluate(() => {
+    const root = document.getElementById('dev-usb-card');
+    const bad = new Set();
+    const skip = 'script,style,noscript,pre,code,textarea,option';
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let n;
+    while ((n = w.nextNode())) {
+      const t = n.nodeValue.trim();
+      if (!/[\u4e00-\u9fa5]/.test(t)) continue;
+      const el = n.parentElement;
+      if (!el || el.closest(skip)) continue;
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      const cs = getComputedStyle(el);
+      if (cs.visibility === 'hidden' || cs.display === 'none') continue;
+      bad.add(t);
+    }
+    return [...bad];
+  });
+  ok(usbZh.length === 0, '英文 STC8H USB 卡片无残留中文' + (usbZh.length ? '：' + usbZh.slice(0, 20).join(' / ') : ''));
+  await page.evaluate(() => document.getElementById('usb-ctrl-custom').open = true);
+  await sleep(120);
+  await page.evaluate(() => {
+    window.__copiedCtrlEn = '';
+    try {
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText = function (t) { window.__copiedCtrlEn = t; return Promise.resolve(); };
+      }
+    } catch (e) {}
+  });
+  await page.evaluate(() => document.querySelector('[data-usb-ctrl="status"]').click());
+  await sleep(700);
+  await page.evaluate(() => document.getElementById('usb-ctrl-copy').click());
+  await sleep(260);
+  const ctrlEn = await page.evaluate(() => ({
+    result: document.getElementById('usb-ctrl-result').textContent.trim(),
+    hint: document.getElementById('usb-ctrl-copy-hint').textContent.trim(),
+    copied: window.__copiedCtrlEn || '',
+    disabled: document.getElementById('usb-ctrl-copy').disabled
+  }));
+  ok(/^Last: GET_STATUS · (ACK|STALL)/.test(ctrlEn.result) && !/[\u4e00-\u9fa5]/.test(ctrlEn.result)
+    && ctrlEn.hint === 'Result copied' && ctrlEn.copied === ctrlEn.result && !ctrlEn.disabled,
+    '英文 USB 控制结果与「Copy result」提示翻译：' + JSON.stringify(ctrlEn));
+
   /* 6. 切回中文并刷新验证持久化 */
   await page.evaluate(() => document.querySelector('[data-page="code"]').click());
   await sleep(200);

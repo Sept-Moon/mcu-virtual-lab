@@ -89,6 +89,9 @@ jobs:
       - name: STM32 / ARM 开发板浏览器验收
         run: node tools/check-armboard-ui.js
 
+      - name: STC8H USB 与协议分析仪浏览器验收
+        run: node tools/check-chip8h-ui.js
+
       - name: 手机软键盘工具条验收
         run: node tools/check-softkeys-ui.js
 

@@ -1279,5 +1279,35 @@ void main(void) {
     'STC8 ISR 读到 0x41 与 FE=1，清 FE 后 SCON.7=0 且方式 1 不被破坏');
 }
 
+/* 2.3.45 STC8A T2 外部计数：AUXR.T2_CT=1 时 P3.1 下降沿计 1，溢出进中断 12 */
+{
+  const hw = { onPortWrite() {}, onBitWrite() {}, readPort() { return 0xFF; }, service() {}, syncAll() {} };
+  const vm = new C51.VM([
+    'unsigned char ovf;',
+    'void T2ISR() interrupt 12 { ovf++; }',
+    'void main() {',
+    '  T2_CT = 1;',
+    '  T2H = 0xFF; T2L = 0xF0;',
+    '  IE2 |= 0x04; EA = 1;',
+    '  AUXR |= 0x10;',
+    '  while (1) { }',
+    '}'
+  ].join('\n'), hw, null, CHIP);
+  pumpTo(vm, 1);
+  ok(!vm.error && (vm.sfr.AUXR & 0x18) === 0x18,
+    'STC8A 核表支持 T2_CT 别名：T2_CT/T2R 置 1（AUXR=0x' + vm.sfr.AUXR.toString(16).toUpperCase() + '）');
+  vm.injectT2Pulse(10);
+  pumpTo(vm, 1.05);
+  ok((vm.globals.ovf | 0) === 0 && vm.timerCount('T2') === 0xFFFA && vm.t2Info().edges === 10,
+    'STC8A 注入 10 个下降沿：0xFFF0→0xFFFA、有效边沿 10、未溢出');
+  ok(vm.t2Info().countMode === true && vm.t2Info().pin === 'P3.1',
+    'STC8A t2Info 报告计数模式与 P3.1/T2 引脚');
+  vm.injectT2Pulse(6);
+  pumpTo(vm, 1.1);
+  ok((vm.globals.ovf | 0) === 1 && vm.timerCount('T2') === 0xFFF0
+    && vm.timers.T2.overflows === 1 && vm.t2Info().overflow === 1,
+    'STC8A 再注入 6 个沿：溢出进 interrupt 12 并重装回 0xFFF0');
+}
+
 console.log('\n' + (fail ? '失败 ' + fail + ' 项' : '全部通过（' + pass + ' 项）'));
 process.exit(fail ? 1 : 0);

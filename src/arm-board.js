@@ -612,7 +612,8 @@
         var ch = info ? info.channels[i] : null;
         setText('ba-t' + id + '-p' + i, ch ? 'P' + ch.port + ch.pin : '—');
         var duty = '—';
-        if (ch && ch.enabled && info.running && ch.duty >= 0) duty = Math.round(ch.duty * 100) + '%';
+        if (ch && ch.enabled && info.running && ch.capture) duty = '捕获 ' + (ch.captures || 0);
+        else if (ch && ch.enabled && info.running && ch.duty >= 0) duty = Math.round(ch.duty * 100) + '%';
         setText('ba-t' + id + '-d' + i, duty);
         var cell = $('ba-t' + id + '-c' + i);
         if (cell) cell.classList.toggle('on', !!(ch && ch.enabled && info.running));

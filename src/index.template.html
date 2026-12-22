@@ -471,6 +471,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <div class="dev-meta"><span>RxD2 <b id="uart2-rx">P1.0</b></span><span>TxD2 <b id="uart2-txpin">P1.1</b></span><span id="uart2-baud">T2 · —</span></div>
               <div class="dev-row">
                 <span class="dev-note" id="uart2-mode">8 位帧 · RB8=0</span>
+                <span class="serial-fe-state" id="uart2-rxstat">收 0 · 丢帧 0</span>
                 <label class="dev-pin"><span>第9位</span><select id="uart2-bit8"><option value="0">0</option><option value="1">1</option></select></label>
               </div>
               <div class="dev-note">9 位模式只收地址帧</div>
@@ -546,20 +547,39 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                 <button id="btn-usb-send" class="ghost dev-action" type="button">发送</button>
               </div>
               <pre id="usb-log" class="dev-hex">EP 日志：等待主机接入</pre>
-              <div class="usb-ctrl" id="usb-ctrl-panel">
-                <div class="usb-ctrl-head">
+              <details class="usb-fold" id="usb-ctrl-fold" open>
+                <summary class="usb-fold-head">
                   <b>主机控制请求</b>
                   <span id="usb-ctrl-state" class="usb-ctrl-state">等待枚举</span>
-                </div>
+                  <span class="sp"></span>
+                  <span class="usb-fold-chev" aria-hidden="true"></span>
+                </summary>
+                <div class="usb-fold-body">
+              <div class="usb-ctrl" id="usb-ctrl-panel">
                 <div class="usb-ctrl-btns">
                   <button type="button" class="ghost dev-action" data-usb-ctrl="status" title="bmRequestType=0x80 bRequest=0x00 wLength=2">GET_STATUS</button>
                   <button type="button" class="ghost dev-action" data-usb-ctrl="config" title="GET_CONFIGURATION · bmRequestType=0x80 bRequest=0x08 wLength=1">GET_CONFIG</button>
                   <button type="button" class="ghost dev-action" data-usb-ctrl="iface" title="GET_INTERFACE · bmRequestType=0x81 bRequest=0x0A wLength=1">GET_IFACE</button>
                   <button type="button" class="ghost dev-action" data-usb-ctrl="vendor" title="0x40/0x10 写 AB CD，再 0xC0/0x11 读回 2 B">厂商 OUT→IN</button>
                 </div>
-                <div class="usb-ctrl-result" id="usb-ctrl-result">枚举完成后可发起控制请求，结果同步到协议分析仪。</div>
+                <div class="usb-ctrl-resultrow">
+                  <div class="usb-ctrl-result" id="usb-ctrl-result">枚举完成后可发起控制请求，结果同步到协议分析仪。</div>
+                  <button id="usb-ctrl-copy" type="button" class="ghost dev-action" disabled>复制结果</button>
+                </div>
+                <div id="usb-ctrl-copy-hint" class="usb-ctrl-copy-hint" hidden></div>
                 <details class="usb-ctrl-custom" id="usb-ctrl-custom">
                   <summary>自定义 SETUP</summary>
+                  <div class="usb-ctrl-presets" id="usb-ctrl-presets">
+                    <span class="usb-ctrl-presets-label">常用预设</span>
+                    <button type="button" class="ghost dev-action" data-usb-preset="status" title="bmRequestType=0x80 bRequest=0x00 wLength=2">GET_STATUS</button>
+                    <button type="button" class="ghost dev-action" data-usb-preset="config" title="bmRequestType=0x00 bRequest=0x09 wValue=1 wLength=0">SET_CONFIG 1</button>
+                    <button type="button" class="ghost dev-action" data-usb-preset="vendor-in" title="bmRequestType=0xC0 bRequest=0x11 wLength=2">厂商 IN</button>
+                    <button type="button" class="ghost dev-action" data-usb-preset="vendor-out" title="bmRequestType=0x40 bRequest=0x10 wLength=2，OUT AB CD">厂商 OUT</button>
+                  </div>
+                  <div class="usb-ctrl-recent" id="usb-ctrl-recent" hidden>
+                    <span class="usb-ctrl-presets-label">最近使用</span>
+                    <span id="usb-ctrl-recent-list" class="usb-ctrl-recent-list"></span>
+                  </div>
                   <div class="usb-ctrl-grid">
                     <label>bmReq<input id="usb-ctrl-rt" type="text" value="80" maxlength="4" spellcheck="false" autocomplete="off" aria-label="bmRequestType（十六进制）"></label>
                     <label>bReq<input id="usb-ctrl-req" type="text" value="00" maxlength="4" spellcheck="false" autocomplete="off" aria-label="bRequest（十六进制）"></label>
@@ -574,11 +594,18 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                   <div class="usb-ctrl-hint">数字按十六进制填写；bmReq 最高位 1=IN、0=OUT，OUT 数据按字节空格分隔。</div>
                 </details>
               </div>
-              <div class="usb-trace" id="usb-trace">
-                <div class="usb-trace-head">
+                </div>
+              </details>
+              <details class="usb-fold" id="usb-trace-fold" open>
+                <summary class="usb-fold-head">
                   <b>协议分析仪</b>
                   <span id="usb-trace-count" class="usb-trace-count">0 条事务</span>
                   <span class="sp"></span>
+                  <span class="usb-fold-chev" aria-hidden="true"></span>
+                </summary>
+                <div class="usb-fold-body">
+              <div class="usb-trace" id="usb-trace">
+                <div class="usb-trace-tools">
                   <button type="button" id="usb-trace-pause" class="ghost dev-action" aria-pressed="false">暂停</button>
                   <button type="button" id="usb-trace-clear" class="ghost dev-action">清空</button>
                 </div>
@@ -603,6 +630,8 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                   <span id="usb-trace-action-hint" class="usb-trace-action-hint"></span>
                 </div>
               </div>
+                </div>
+              </details>
               <div class="dev-note" id="usb-note">ENUSB=0 · USBCON.ENUSB+PUEN 接入，USBADR/USBDAT 间址访问 SIE</div>
             </div>
             <div class="dev-card" id="dev-mdu-card" hidden>
