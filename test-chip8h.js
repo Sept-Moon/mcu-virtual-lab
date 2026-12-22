@@ -1416,6 +1416,55 @@ void main(void) {
     '协议分析仪：超时重试留下 3 次 SETUP + 1 条 TIMEOUT 记录');
 }
 
+/* ---------- 15d. STC8H 示例 5 固件：88 B 配置描述符 + 标准/厂商控制传输 + EP5 回显 ---------- */
+{
+  const win = {};
+  new Function('window', fs.readFileSync(path.join(__dirname, 'src', 'demo-firmware.js'), 'utf8'))(win);
+  const DEMO = win.C51DemoFirmware || {};
+  const CODE = DEMO.STC8H_USB_CTRL_DEMO_CODE || '';
+  ok(!!CODE && CODE.indexOf('CfgDesc[88]') >= 0 && CODE.indexOf('void UsbIsr') >= 0,
+    '示例 5 固件已拆到 demo-firmware：配置描述符 88 B 与 interrupt 24 服务函数');
+  const hw = { onPortWrite() {}, onBitWrite() {}, readPort(p, v) { return v; }, service() {}, syncAll() {} };
+  const vm = new C51.VM(CODE, hw, null, CHIP);
+  pumpTo(vm, 20);
+  let u = vm.usbInfo();
+  ok(!vm.error && u.enumReady && u.epConfigured && u.configTotal === 88 && u.configuredCount === 5 && u.setups === 5,
+    '示例 5：配置描述符 88 B 分两阶段读取，EP1~EP5 共 5 个端点全部就绪');
+  const cfgLens = u.trace.filter(t => t.kind === 'IN' && t.ep === 0 && /Config/.test(t.name)).map(t => t.len);
+  ok(cfgLens.join(',') === '9,64,24',
+    '示例 5：分析仪记录配置头 9 B + 全长 64 B + 24 B 三笔 IN 数据');
+  function ctrl(setup, opts) {
+    const r = vm.usbHostControl(setup, opts);
+    pumpTo(vm, Math.ceil(vm.vtime) + 10);
+    return vm.usbInfo().lastCtrl;
+  }
+  let lc = ctrl([0x80, 0x00, 0, 0, 0, 0, 2, 0]);
+  ok(lc && lc.ok && lc.name === 'GET_STATUS' && lc.data.join(',') === '0,0',
+    '示例 5：GET_STATUS 控制读返回 2 字节 00 00');
+  lc = ctrl([0x80, 0x08, 0, 0, 0, 0, 1, 0]);
+  ok(lc && lc.ok && lc.name === 'GET_CONFIGURATION' && lc.data.join(',') === '1',
+    '示例 5：GET_CONFIGURATION 控制读返回 1 字节配置值 0x01');
+  lc = ctrl([0x81, 0x0A, 0, 0, 0, 0, 1, 0]);
+  ok(lc && lc.ok && lc.name === 'GET_INTERFACE' && lc.data.join(',') === '0',
+    '示例 5：GET_INTERFACE 控制读返回 1 字节接口号 0x00');
+  const out = ctrl([0x40, 0x10, 0x34, 0x12, 0, 0, 2, 0], { outData: [0xAB, 0xCD] });
+  ok(out && out.ok && out.name === 'VENDOR OUT 0x10' && out.outSent === 2
+    && vm.ports.P1 === 0xAB && vm.ports.P2 === 0xCD,
+    '示例 5：厂商控制 OUT 数据阶段收到 2 字节并写入 P1/P2');
+  const back = ctrl([0xC0, 0x11, 0, 0, 0, 0, 2, 0]);
+  ok(back && back.ok && back.name === 'VENDOR IN 0x11' && back.data.join(',') === '171,205',
+    '示例 5：厂商控制 IN 读回刚刚写入的 AB CD');
+  const ep5 = vm.usbHostSend([0x45, 0x50, 0x35], 5);
+  pumpTo(vm, Math.ceil(vm.vtime) + 5);
+  u = vm.usbInfo();
+  const last2 = u.hostLog.slice(-2);
+  ok(ep5.ok && last2.length === 2 && last2[0].dir === 'OUT' && last2[0].ep === 5
+    && last2[1].dir === 'IN' && last2[1].ep === 5 && last2[1].data.slice(0, 3).join(',') === '69,80,53',
+    '示例 5：EP5 FIFO（0x25）收发回显正常');
+  lc = ctrl([0x00, 0x01, 0, 0, 0, 0, 0, 0]);
+  ok(lc && !lc.ok && lc.status === 'STALL', '示例 5：未实现请求（CLEAR_FEATURE）返回 STALL 并记录到 lastCtrl');
+}
+
 /* ---------- 汇总 ---------- */
 console.log('\nSTC8H8K64U 回归：' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

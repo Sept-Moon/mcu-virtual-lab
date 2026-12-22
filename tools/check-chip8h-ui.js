@@ -1,6 +1,7 @@
 /* 2.3.42 STC8H8K64U 板级界面验收：
    第六颗芯片能新建、芯片菜单标明预览、STC8H 专属卡片（高级 PWM / MDU16 / UART3·4 / 时钟输出 5 行 / USB 从机 / 比较器 B）显示正确；
-   四套示例工程能跑通（含 USB 枚举 + EP1 回显、多端点 EP1~EP3 切换回显与未声明 EP4 拒绝），切回 STC8A 能正确收起，并截图留档。 */
+   五套示例工程能跑通（含 USB 枚举 + EP1 回显、多端点 EP1~EP3 切换回显与未声明 EP4 拒绝、
+   长配置描述符 88 B + 主机控制请求面板 + EP5 回显），切回 STC8A 能正确收起，并截图留档。 */
 const puppeteer = require('puppeteer');
 const path = require('path');
 const { pathToFileURL } = require('url');
@@ -535,6 +536,111 @@ async function chooseChip(page, chipId) {
     ok(cleared.count === '0 条事务' && cleared.rows === 0 && cleared.empty === '等待 USB 事务…'
       && cleared.detailHidden === true && cleared.pauseLabel === '暂停',
       '协议分析仪：清空后事务归零、列表回到空状态、详情收起、暂停自动恢复');
+
+    // 第五套 STC8H 示例：USB 长配置描述符（88 B）+ 主机控制请求面板
+    await page.evaluate(() => document.querySelector('.nav-item[data-page="code"]').click());
+    await sleep(300);
+    await page.click('#src-badge');
+    await sleep(200);
+    const hasCtrlDemo = await page.evaluate(() => Array.from(document.getElementById('src-menu').querySelectorAll('button'))
+      .some(b => b.textContent.indexOf('打开 USB 控制传输示例工程') >= 0));
+    ok(hasCtrlDemo, '工程菜单里有「打开 USB 控制传输示例工程（STC8H）」');
+    await page.evaluate(() => {
+      const btn = Array.from(document.getElementById('src-menu').querySelectorAll('button'))
+        .find(b => b.textContent.indexOf('打开 USB 控制传输示例工程') >= 0);
+      if (btn) btn.click();
+    });
+    await sleep(2400);
+    const ctrlReady = await page.evaluate(() => ({
+      chip: document.getElementById('chip-select').value,
+      status: document.getElementById('status').textContent,
+      problems: document.getElementById('build-sum').textContent,
+      out: document.getElementById('usb-out').textContent,
+      enumTxt: document.getElementById('usb-enum').textContent,
+      eps: document.getElementById('usb-eps').textContent,
+      ctrlState: document.getElementById('usb-ctrl-state').textContent,
+      ctrlResult: document.getElementById('usb-ctrl-result').textContent,
+      btnDisabled: Array.from(document.querySelectorAll('#usb-ctrl-panel [data-usb-ctrl]')).map(b => b.disabled),
+      traceCount: document.getElementById('usb-trace-count').textContent,
+      rows: Array.from(document.querySelectorAll('#usb-trace-list .usb-tr')).map(r => ({
+        dir: r.querySelector('.usb-tr-dir').textContent,
+        main: r.querySelector('.usb-tr-main').textContent
+      }))
+    }));
+    ok(ctrlReady.chip === 'stc8h8k64u' && /运行中/.test(ctrlReady.status) && /^0 Error/.test(ctrlReady.problems),
+      'USB 控制传输示例编译运行 0 错误：' + ctrlReady.status + ' / ' + ctrlReady.problems);
+    ok(ctrlReady.out === '已枚举' && /已枚举 · 5 个端点就绪/.test(ctrlReady.enumTxt)
+      && /EP5 IN\/OUT 8 B/.test(ctrlReady.eps),
+      '长配置描述符示例：88 B 配置描述符枚举成功，EP1~EP5 五个端点就绪：' + ctrlReady.eps);
+    ok(ctrlReady.ctrlState === '就绪' && ctrlReady.btnDisabled.join(',') === 'false,false,false,false'
+      && /点击按钮发起标准\/厂商控制请求/.test(ctrlReady.ctrlResult),
+      '主机控制请求面板：枚举完成后四个按钮启用，并给出操作提示');
+    ok(ctrlReady.traceCount === '15 条事务'
+      && ctrlReady.rows.some(r => r.dir === 'SETUP' && r.main.indexOf('GET_DESCRIPTOR(Config · 头 9 B)') >= 0)
+      && ctrlReady.rows.some(r => r.dir === 'IN' && r.main.indexOf('EP0') === 0 && r.main.indexOf('9 B') >= 0)
+      && ctrlReady.rows.some(r => r.dir === 'IN' && r.main.indexOf('EP0') === 0 && r.main.indexOf('64 B') >= 0)
+      && ctrlReady.rows.some(r => r.dir === 'IN' && r.main.indexOf('EP0') === 0 && r.main.indexOf('24 B') >= 0),
+      '协议分析仪：88 B 配置描述符按 9 B 头 + 64 B + 24 B 三笔数据读完：' + ctrlReady.traceCount);
+
+    const waitCtrlText = async want => {
+      await page.waitForFunction(w => {
+        const el = document.getElementById('usb-ctrl-result');
+        return el && el.textContent.indexOf(w) >= 0;
+      }, { timeout: 4000 }, want);
+      return page.evaluate(() => document.getElementById('usb-ctrl-result').textContent);
+    };
+    await page.evaluate(() => document.querySelector('#usb-ctrl-panel [data-usb-ctrl="status"]').click());
+    const statusText = await waitCtrlText('GET_STATUS · ACK');
+    ok(statusText.indexOf('数据 00 00') >= 0, 'GET_STATUS 按钮：返回 2 字节 00 00：' + statusText);
+    await page.evaluate(() => document.querySelector('#usb-ctrl-panel [data-usb-ctrl="config"]').click());
+    const configText = await waitCtrlText('GET_CONFIGURATION · ACK');
+    ok(configText.indexOf('数据 01') >= 0, 'GET_CONFIGURATION 按钮：返回 1 字节配置值 01：' + configText);
+    await page.evaluate(() => document.querySelector('#usb-ctrl-panel [data-usb-ctrl="iface"]').click());
+    const ifaceText = await waitCtrlText('GET_INTERFACE · ACK');
+    ok(ifaceText.indexOf('数据 00') >= 0, 'GET_INTERFACE 按钮：返回 1 字节接口号 00：' + ifaceText);
+    await page.evaluate(() => document.querySelector('#usb-ctrl-panel [data-usb-ctrl="vendor"]').click());
+    const vendorText = await waitCtrlText('厂商 OUT→IN · 写 AB CD / 读 AB CD · ACK');
+    ok(vendorText.indexOf('写 AB CD / 读 AB CD') >= 0, '厂商 OUT→IN 按钮：OUT 写 AB CD，再经 IN 读回 AB CD：' + vendorText);
+    const ctrlTrace = await page.evaluate(() => ({
+      count: document.getElementById('usb-trace-count').textContent,
+      rows: Array.from(document.querySelectorAll('#usb-trace-list .usb-tr')).map(r => ({
+        dir: r.querySelector('.usb-tr-dir').textContent,
+        main: r.querySelector('.usb-tr-main').textContent,
+        status: r.querySelector('.usb-tr-status').textContent
+      }))
+    }));
+    ok(ctrlTrace.count === '30 条事务'
+      && ctrlTrace.rows.some(r => r.dir === 'SETUP' && r.main.indexOf('GET_STATUS') >= 0)
+      && ctrlTrace.rows.some(r => r.dir === 'SETUP' && r.main.indexOf('GET_CONFIGURATION') >= 0)
+      && ctrlTrace.rows.some(r => r.dir === 'SETUP' && r.main.indexOf('GET_INTERFACE') >= 0)
+      && ctrlTrace.rows.some(r => r.dir === 'SETUP' && r.main.indexOf('VENDOR OUT 0x10') >= 0)
+      && ctrlTrace.rows.some(r => r.dir === 'SETUP' && r.main.indexOf('VENDOR IN 0x11') >= 0)
+      && ctrlTrace.rows.some(r => r.dir === 'OUT' && r.main.indexOf('EP0') === 0 && r.main.indexOf('2 B') >= 0),
+      '协议分析仪：四次控制请求共新增 15 条事务（含厂商 OUT 2 B 与 IN 读回）：' + ctrlTrace.count);
+
+    await page.evaluate(() => {
+      document.getElementById('usb-host-ep').value = '5';
+      document.getElementById('usb-host-tx').value = 'EP5';
+      document.getElementById('btn-usb-send').click();
+    });
+    await sleep(600);
+    const ctrlEp5 = await page.evaluate(() => ({
+      hostCount: document.getElementById('usb-host-count').textContent,
+      log: document.getElementById('usb-log').textContent,
+      consoleLog: document.getElementById('console').textContent
+    }));
+    ok(ctrlEp5.hostCount === 'OUT 1 · IN 1'
+      && /> EP5 OUT 45 50 35 00 00 00 00 00\s+"EP5\.\.\.\.\."/.test(ctrlEp5.log)
+      && /< EP5 IN\s+45 50 35 00 00 00 00 00\s+"EP5\.\.\.\.\."/.test(ctrlEp5.log),
+      '长描述符示例：EP5 发送 EP5 可正常 OUT/IN 回显');
+    await page.evaluate(() => {
+      const side = document.querySelector('.side');
+      const card = document.getElementById('dev-usb-card');
+      const top = card.getBoundingClientRect().top - side.getBoundingClientRect().top + side.scrollTop;
+      side.scrollTop = Math.max(0, top + 20);
+    });
+    await sleep(400);
+    await page.screenshot({ path: path.join(OUT, 'stc8h-usb-ctrl.png') });
 
     // 切回 STC8A：STC8H 专属卡片收起，PCA 卡片恢复
     await chooseChip(page, 'stc8a8k64s4a12');

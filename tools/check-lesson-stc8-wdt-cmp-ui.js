@@ -184,8 +184,8 @@ async function setAdc(page, ch, val) {
       p4: (document.getElementById('ext-p4') || {}).textContent || ''
     }));
     ok(hi.bits.replace(/ /g, '').charAt(6) === '1', 'ADC 拉满后 P4.1 位图置 1，实际 ' + JSON.stringify(hi.bits));
-    ok(hi.cmp === '1' && hi.note.indexOf('CMP+ 5.00V > CMP- 1.34V') >= 0,
-      '比较器卡显示 CMPRES=1 且 CMP+ 5.00V > CMP- 1.34V，实际 ' + JSON.stringify(hi.cmp + ' / ' + hi.note));
+    ok(hi.cmp === '1' && hi.note.indexOf('CMP+ ADC 5.00V > CMP- REF 1.34V') >= 0 && hi.note.indexOf('P4.1') >= 0,
+      '比较器卡显示 CMPRES=1 且 CMP+ ADC 5.00V > CMP- REF 1.34V · 出 P4.1，实际 ' + JSON.stringify(hi.cmp + ' / ' + hi.note));
     await page.screenshot({ path: SHOT_CMP });
 
     await setAdc(page, 0, 0);

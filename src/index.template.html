@@ -546,6 +546,19 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                 <button id="btn-usb-send" class="ghost dev-action" type="button">发送</button>
               </div>
               <pre id="usb-log" class="dev-hex">EP 日志：等待主机接入</pre>
+              <div class="usb-ctrl" id="usb-ctrl-panel">
+                <div class="usb-ctrl-head">
+                  <b>主机控制请求</b>
+                  <span id="usb-ctrl-state" class="usb-ctrl-state">等待枚举</span>
+                </div>
+                <div class="usb-ctrl-btns">
+                  <button type="button" class="ghost dev-action" data-usb-ctrl="status" title="bmRequestType=0x80 bRequest=0x00 wLength=2">GET_STATUS</button>
+                  <button type="button" class="ghost dev-action" data-usb-ctrl="config" title="GET_CONFIGURATION · bmRequestType=0x80 bRequest=0x08 wLength=1">GET_CONFIG</button>
+                  <button type="button" class="ghost dev-action" data-usb-ctrl="iface" title="GET_INTERFACE · bmRequestType=0x81 bRequest=0x0A wLength=1">GET_IFACE</button>
+                  <button type="button" class="ghost dev-action" data-usb-ctrl="vendor" title="0x40/0x10 写 AB CD，再 0xC0/0x11 读回 2 B">厂商 OUT→IN</button>
+                </div>
+                <div class="usb-ctrl-result" id="usb-ctrl-result">枚举完成后可发起控制请求，结果同步到协议分析仪。</div>
+              </div>
               <div class="usb-trace" id="usb-trace">
                 <div class="usb-trace-head">
                   <b>协议分析仪</b>

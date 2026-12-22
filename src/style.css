@@ -2753,6 +2753,30 @@ html.ios .dev-btn-grid .ghost:hover { border-color: rgba(63, 154, 214, .45); bac
 html.ios .dev-serial { background: var(--panel-soft); color: var(--ink); border-radius: var(--r-sm); }
 html.ios .dev-hex { border-radius: var(--r-sm); }
 
+/* USB 主机控制请求：常用标准/厂商控制传输快捷按钮 + 最近结果 */
+.usb-ctrl {
+  margin-top: 8px; border: 1px solid var(--line-soft); border-radius: var(--r-sm);
+  background: var(--inset); overflow: hidden;
+}
+.usb-ctrl-head {
+  display: flex; align-items: center; gap: 6px; min-width: 0;
+  padding: 5px 7px; border-bottom: 1px solid var(--line-soft);
+}
+.usb-ctrl-head b { flex: 1; min-width: 0; font-size: var(--fs-3); font-weight: 600; color: var(--ink); letter-spacing: .01em; }
+.usb-ctrl-state { flex: none; font: var(--fs-2) var(--mono); color: rgba(var(--fg-rgb), var(--a-3)); white-space: nowrap; }
+.usb-ctrl-btns { display: flex; flex-wrap: wrap; gap: 5px; padding: 6px 7px 2px; }
+.usb-ctrl-btns .dev-action {
+  flex: 1 1 calc(50% - 5px); min-width: 0; height: 24px; margin: 0; padding: 0 6px;
+  font: var(--fs-1) var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.usb-ctrl-btns .dev-action:disabled { opacity: .42; cursor: not-allowed; }
+.usb-ctrl-result {
+  padding: 4px 7px 6px; font: var(--fs-2)/1.5 var(--mono); color: rgba(var(--fg-rgb), var(--a-2));
+  word-break: break-all;
+}
+.usb-ctrl-result.is-ok { color: #5ad18a; }
+.usb-ctrl-result.is-err { color: #f28070; }
+
 /* USB 协议分析仪：SETUP / IN / OUT / STATUS 事务时间线 + 选中详情 */
 .usb-trace {
   margin-top: 8px; border: 1px solid var(--line-soft); border-radius: var(--r-sm);

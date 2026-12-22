@@ -2,7 +2,7 @@
 
 ## 2.3.45 — 2026-12-22（STC8H 四讲讲义 · USB 协议分析仪 · USB 主机协议补齐）
 
-三项按顺序落地：把 STC8H8K64U 的四套示例做成第 34～37 讲讲义；给 USB 从机卡片加入协议分析仪；补齐 USB 主机协议缺口（配置描述符两阶段读取与 >64 B 多包、通用控制传输 OUT 数据阶段、更多标准请求解码、STALL 与超时重试、EP5 FIFO）。
+三项按顺序落地：把 STC8H8K64U 的四套示例做成第 34～37 讲讲义；给 USB 从机卡片加入协议分析仪；补齐 USB 主机协议缺口（配置描述符两阶段读取与 >64 B 多包、通用控制传输 OUT 数据阶段、更多标准请求解码、STALL 与超时重试、EP5 FIFO）。随后继续把新主机能力接到界面上：新增「主机控制请求」快捷面板和第五套 88 B 长配置描述符 + 控制传输示例，并修正一条过期的 STC8 比较器界面断言。
 
 ### 讲义第 34～37 讲（STC8H8K64U）
 
@@ -16,14 +16,22 @@
 - `src/vm.js` 新增 `usbTraceAdd`，记录 `BUS / SETUP / IN / OUT / STATUS` 事务，字段含 `seq/t/kind/ep/dir/pid/len/status/name/note/setup/data`；枚举、EP 收发、NAK、STALL 均入迹，环形保留最近 40 条；`usbInfo()` 暴露 `trace/traceSeq/traceSession`，新增 `usbClearTrace()`。
 - `src/index.template.html` 的 USB 卡片新增时间线、计数、暂停/继续、清空、详情区；`src/app.js` 新增 `renderUsbTrace` 与交互（暂停冻结快照、继续补齐、点击历史行固定查看详情）；`src/style.css` 与 `src/i18n.js` 同步样式与英文标签。
 - 详情区解码 `bmRequestType/bRequest/wValue/wIndex/wLength`、SETUP 原始 8 字节与 IN/OUT 数据十六进制 + ASCII。
-- `tools/check-chip8h-ui.js` 扩充到 52 条，覆盖 5 步枚举事务数（单端点 16 条、多端点 18 条）、两阶段配置头/全长行、暂停冻结（18 条）与继续补齐（20 条）、清空归零等；重拍 `docs/screenshots/stc8h-*.png`。
+- `tools/check-chip8h-ui.js` 扩充到 63 条，覆盖 5 步枚举事务数（单端点 16 条、多端点 18 条）、两阶段配置头/全长行、暂停冻结（18 条）与继续补齐（20 条）、清空归零、主机控制请求面板与第五套长描述符示例等；重拍 `docs/screenshots/stc8h-*.png`。
 
 ### USB 主机协议补齐
 
 - 枚举改为 5 步：`GET_DESCRIPTOR(Device)` → `SET_ADDRESS(0x15)` → `GET_DESCRIPTOR(Config · 头 9 B)` → `GET_DESCRIPTOR(Config · 全长)` → `SET_CONFIGURATION(1)`；校验配置头与完整长度，EP0 多包读取支持配置描述符 >64 B（已用 88 B / 10 端点固件验证 9 + 64 + 24 三笔事务，并正确解析 EP5）。
 - 新增 `VM.prototype.usbHostControl(setup, opts)` 及 `usbControlName`：支持任意标准/类/厂商控制请求；IN 数据阶段多包（每包 64 B、最多 16 包）；OUT 数据阶段按 64 B 分包并等待固件 SOPRDY；无数据请求走状态阶段；`timeoutMs`（默认 40 ms）与 `retries` 超时重试；STALL 直接失败不重试；结果写入 `lastCtrl` 并累计 `ctrlCount/ctrlRetries/ctrlSeq/ctrlBusy`。
 - 标准请求名补全：`GET_STATUS`（设备/接口/端点）、`GET_CONFIGURATION`、`SET_CONFIGURATION`、`SET_ADDRESS`、`SET_INTERFACE`、`GET_INTERFACE`、`SET_FEATURE`、`CLEAR_FEATURE`。
-- EP5 FIFO 修正并验证 `FIFO5=0x25` 可读写回显；`test-chip8h.js` 扩到 185 条，新增长描述符多包拼接、EP5 收发、`GET_CONFIGURATION`、`GET_STATUS`、厂商 OUT 数据阶段、STALL、屏蔽 USB 中断后的超时重试 2 次等断言。
+- EP5 FIFO 修正并验证 `FIFO5=0x25` 可读写回显；`test-chip8h.js` 扩到 195 条，新增长描述符多包拼接、EP5 收发、`GET_CONFIGURATION`、`GET_STATUS`、厂商 OUT 数据阶段、STALL、屏蔽 USB 中断后的超时重试 2 次、示例 5 固件端到端控制传输等断言。
+
+### 继续优化：主机控制请求面板 + 第五套长描述符示例
+
+- `src/demo-firmware.js` 新增 `STC8H_USB_CTRL_DEMO_CODE`（示例 5）：设备 VID 0x1209 / PID 0x0005，配置描述符 88 B 声明 EP1~EP5 五对 IN/OUT 8 B 端点；EP0 分 64+24 两包发送配置描述符，支持 `GET_STATUS`、`GET_CONFIGURATION`、`GET_INTERFACE`、`SET_INTERFACE`，厂商 `0x40/0x10` OUT 数据阶段写入 `WrBuf/P1/P2`、`0xC0/0x11` IN 读回；`interrupt 24` 处理 EP1~EP5 回显。
+- `src/index.template.html` / `src/style.css` / `src/app.js` / `src/i18n.js` 在 USB 卡片新增「主机控制请求」面板：`GET_STATUS`、`GET_CONFIG`、`GET_IFACE`、`厂商 OUT→IN` 四个快捷按钮，枚举完成后启用，显示 ACK/STALL 结果与返回数据，并实时写入协议分析仪；无未实现请求时返回 `STALL`，厂商按钮按 `OUT 写 AB CD → IN 读回 AB CD` 顺序执行。
+- 工程菜单新增「打开 USB 控制传输示例工程（STC8H）」；`tools/check-chip8h-ui.js` 覆盖 88 B 配置描述符 15 条枚举事务、四次控制请求后共 30 条事务、EP5 回显与面板状态（63 条全通过）；`test-chip8h.js` 覆盖示例 5 固件的五步枚举、标准/厂商控制请求、STALL 与 EP5 收发（195 条全通过）。
+- `tools/check-lesson-stc8-wdt-cmp-ui.js` 第 187 行文案断言同步为「CMP+ ADC 5.00V > CMP- REF 1.34V · 出 P4.1」，该脚本 36 项通过。
+- README / README.en / `docs/chips/stc8h8k64u.md` 同步为五套 STC8H 示例与主机控制请求面板；新增截图 `docs/screenshots/stc8h-usb-ctrl.png`。
 
 ### 构建与版本
 
