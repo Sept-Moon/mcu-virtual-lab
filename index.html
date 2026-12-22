@@ -5720,11 +5720,10 @@ try {
   if (localStorage.getItem('c51.lang') === 'en') document.documentElement.setAttribute('lang', 'en');
 } catch (e) {}
 /* 桌面版标记：只在 Electron 里显示软件外壳，网页保持原样。
-   桌面版不套 iOS 皮肤，只撤掉 ios；亮暗选择仍沿用用户上次的设置（标题栏里有开关）。 */
+   桌面版沿用网页同一套深色/浅色皮肤，只额外加 desktop 类显示标题栏；亮暗选择仍沿用用户上次的设置。 */
 if (window.c51Desktop && window.c51Desktop.isDesktop) {
   var de = document.documentElement;
   de.classList.add('desktop');
-  de.classList.remove('ios');
   var tc = document.querySelector('meta[name="theme-color"]');
   if (tc) tc.setAttribute('content', de.classList.contains('light') ? '#f2f2f7' : '#0a0c11');
 }

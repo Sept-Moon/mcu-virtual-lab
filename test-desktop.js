@@ -17,6 +17,16 @@ const VERSION = require('./package.json').version;
     assert.ok(await page.$eval('#desktop-chrome', el => !!el && el.offsetParent !== null), '桌面标题栏应可见');
     pass('桌面标题栏可见');
 
+    const skin = await page.evaluate(() => ({
+      cls: document.documentElement.className,
+      accent: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(),
+      pageHeadHidden: getComputedStyle(document.querySelector('.page-head')).display === 'none'
+    }));
+    assert.ok(skin.cls.split(/\s+/).includes('desktop') && skin.cls.split(/\s+/).includes('ios')
+      && skin.accent === '#4da3ff' && skin.pageHeadHidden,
+      '桌面版应沿用网页统一皮肤（html.ios.desktop，--accent #4da3ff），实际：' + JSON.stringify(skin));
+    pass('桌面版沿用网页统一皮肤：ios + desktop，网页页头隐藏');
+
     const info = await page.evaluate(() => window.c51Desktop.getAppInfo());
     assert.strictEqual(info.version, VERSION);
     pass('应用版本与 package.json 一致：' + info.version);
