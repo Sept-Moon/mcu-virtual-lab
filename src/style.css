@@ -2715,6 +2715,7 @@ html.ios .dev-btn-grid .ghost:hover { border-color: rgba(63, 154, 214, .45); bac
 .dev-serial::-webkit-scrollbar-thumb { background: rgba(var(--fg-rgb), var(--fill)); border-radius: var(--r-xs); }
 .dev-uart-row { margin-bottom: 2px; }
 .dev-uart-row .serial-tx { flex: 1 1 auto; min-width: 0; }
+.dev-uart-row .usb-ep-pick { flex: 0 0 auto; width: 68px; min-width: 68px; padding-left: 6px; padding-right: 4px; }
 .dev-uart-row .ghost { flex: none; padding: 4px 8px; font-size: var(--fs-2); }
 /* SPI Flash 前 16 字节的十六进制预览 */
 .dev-hex {

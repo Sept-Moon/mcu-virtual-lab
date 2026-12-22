@@ -1,4 +1,4 @@
-/* STC8H8K64U 第六颗芯片回归（2.3.41）：
+/* STC8H8K64U 第六颗芯片回归（2.3.42）：
    核表/复位、P0~P7 GPIO 与端口模式、EAXFR 门控、T3/T4 预分频与中断、
    UART3/4（T2/T3/T4 波特率与引脚切换）、SPI 四组引脚、硬件 I2C、
    15+1 路 ADC（1.19 V 基准）、高级 PWM（PWMA 互补 + PWMB）、看门狗、
@@ -906,6 +906,145 @@ void main(void) {
     'EP0 返回 STALL 时主机枚举失败并记录原因：' + wi.failReason);
   ok(waitVm.usb && waitVm.usbSIEByte(0x02) === 0x01,
     '读 INTRIN1 返回 EP0IF 并自动清零');
+}
+
+/* ---------- 11c3. USB 多端点：配置描述符解析 EP1/EP2 并各自回显 ---------- */
+{
+  const MULTI_FW = String.raw`
+#include <reg52.h>
+sfr IE2 = 0xAF;
+sfr USBCON = 0xF4;
+sfr USBDAT = 0xEC;
+sfr USBADR = 0xFC;
+sfr USBCLK = 0xDC;
+unsigned char code DevDesc[18] = {
+  0x12,0x01,0x00,0x02,0x00,0x00,0x00,0x40,
+  0x09,0x12,0x03,0x00,0x00,0x01,0x01,0x02,0x00,0x01
+};
+unsigned char code CfgDesc[46] = {
+  0x09,0x02,0x2E,0x00,0x01,0x01,0x00,0x80,0x32,
+  0x09,0x04,0x00,0x00,0x04,0xFF,0x00,0x00,0x00,
+  0x07,0x05,0x01,0x03,0x08,0x00,0x0A,
+  0x07,0x05,0x81,0x03,0x08,0x00,0x0A,
+  0x07,0x05,0x02,0x03,0x08,0x00,0x0A,
+  0x07,0x05,0x82,0x03,0x08,0x00,0x0A
+};
+unsigned char Buf[8];
+unsigned char Kind;
+unsigned char Len;
+unsigned char Echo;
+unsigned char Rd(unsigned char a) { USBADR = a | 0x80; return USBDAT; }
+void Wr(unsigned char a, unsigned char v) { USBADR = a & 0x7F; USBDAT = v; }
+unsigned char DescByte(unsigned char i) {
+  if (Kind == 1) return DevDesc[i];
+  if (Kind == 2) return CfgDesc[i];
+  return 0;
+}
+void Setup(void) {
+  unsigned char i, n, typ, req, lo, hi;
+  unsigned int wl;
+  n = Rd(0x16);
+  for (i = 0; i < 8; i++) Buf[i] = i < n ? Rd(0x20) : 0;
+  typ = Buf[0]; req = Buf[1]; lo = Buf[2]; hi = Buf[3];
+  wl = Buf[6] + (unsigned int)Buf[7] * 256;
+  if (typ == 0x00 && req == 0x05) { Wr(0x00, lo); Wr(0x11, 0x48); return; }
+  if (typ == 0x00 && req == 0x09) {
+    for (n = 1; n <= 2; n++) {
+      Wr(0x0E, n); Wr(0x12, 0x20); Wr(0x10, 0x08);
+      Wr(0x12, 0x00); Wr(0x13, 0x08);
+    }
+    Wr(0x0E, 0x00); Wr(0x11, 0x48); return;
+  }
+  if (typ == 0x80 && req == 0x06) {
+    Kind = 0; Len = 0;
+    if (hi == 0x01) { Kind = 1; Len = 18; }
+    else if (hi == 0x02) { Kind = 2; Len = 46; }
+    if (Len == 0) { Wr(0x11, 0x60); return; }
+    if ((unsigned int)Len > wl) Len = (unsigned char)wl;
+    Wr(0x11, 0x40);
+    for (i = 0; i < Len; i++) Wr(0x20, DescByte(i));
+    Wr(0x16, Len); Wr(0x11, 0x0A); return;
+  }
+  Wr(0x11, 0x60);
+}
+void UsbIsr(void) interrupt 24 {
+  unsigned char iu, ii, io, csr, cnt, i, n;
+  iu = Rd(0x06); ii = Rd(0x02); io = Rd(0x04);
+  if (iu & 0x04) {
+    for (n = 1; n <= 2; n++) {
+      Wr(0x0E, n); Wr(0x11, 0x40); Wr(0x14, 0x80);
+    }
+    Wr(0x0E, 0x00);
+  }
+  if (ii & 0x01) {
+    Wr(0x0E, 0x00); csr = Rd(0x11);
+    if (csr & 0x04) Wr(0x11, csr & 0xFB);
+    if (csr & 0x01) Setup();
+  }
+  if (io & 0x06) {
+    for (n = 1; n <= 2; n++) {
+      if (io & (1 << n)) {
+        Wr(0x0E, n); csr = Rd(0x14);
+        if (csr & 0x01) {
+          cnt = Rd(0x16);
+          for (i = 0; i < 8; i++) Buf[i] = i < cnt ? Rd(0x20 + n) : 0;
+          Wr(0x14, 0x00);
+          for (i = 0; i < 8; i++) Wr(0x20 + n, Buf[i]);
+          Wr(0x11, 0x01); Echo++;
+        }
+      }
+    }
+    Wr(0x0E, 0x00);
+  }
+}
+void main(void) {
+  USBCLK = 0x20; USBCON = 0x90;
+  Wr(0x00, 0x00); Wr(0x01, 0x08); Wr(0x07, 0x7F);
+  Wr(0x09, 0x3F); Wr(0x0B, 0x04); Wr(0x01, 0x01);
+  IE2 |= 0x80; EA = 1;
+  while (1) {}
+}`;
+  const hw = { onPortWrite() {}, onBitWrite() {}, readPort(p, v) { return v; }, service() {}, syncAll() {} };
+  const vm = new C51.VM(MULTI_FW, hw, null, CHIP);
+  pumpTo(vm, 12);
+  let ui = vm.usbInfo();
+  const configured = ui.endpoints.filter(e => e.configured).map(e => e.n);
+  ok(!vm.error && ui.enumReady && ui.epConfigured && ui.configuredCount === 2
+    && configured.join(',') === '1,2' && ui.configTotal === 46 && ui.setups === 4,
+    '主机解析配置描述符的 2 个端点（EP1/EP2 IN/OUT 8 字节），枚举后 2 个端点就绪');
+  const ep2First = vm.usbHostSend([0x45, 0x50, 0x32], 2);   /* EP2 */
+  const ep2Second = vm.usbHostSend([0x58], 2);
+  ok(ep2First.ok && ep2First.ep === 2 && ep2First.data.join(',') === '69,80,50,0,0,0,0,0'
+    && !ep2Second.ok && /上一包/.test(ep2Second.reason),
+    '向 EP2 OUT 发送 3 字节补 0 成 8 字节，上一包未取走时拒绝再发');
+  const endAt = vm.vtime + 1;
+  let guard = 0;
+  while (vm.vtime < endAt && !vm.error && guard++ < 200000) vm.pump(200, 5);
+  ui = vm.usbInfo();
+  const last2 = ui.hostLog.slice(-2);
+  ok(ui.hostOut === 1 && ui.hostIn === 1 && last2[0].dir === 'OUT' && last2[0].ep === 2
+    && last2[1].dir === 'IN' && last2[1].ep === 2 && last2[1].data.join(',') === '69,80,50,0,0,0,0,0'
+    && ui.hostOutByEp[2] === 1 && ui.hostInByEp[2] === 1,
+    'EP2 OUT 经中断 24 回显到 EP2 IN，日志记录 EP2 且收发计数按端点分开');
+  const ep1Send = vm.usbHostSend([0x31], 1);
+  const endAt2 = vm.vtime + 1;
+  guard = 0;
+  while (vm.vtime < endAt2 && !vm.error && guard++ < 200000) vm.pump(200, 5);
+  ui = vm.usbInfo();
+  ok(ep1Send.ok && ep1Send.ep === 1 && vm.globals.Echo === 2
+    && ui.hostOut === 2 && ui.hostIn === 2 && ui.hostOutByEp[1] === 1 && ui.hostInByEp[1] === 1
+    && ui.hostLog[ui.hostLog.length - 2].ep === 1 && ui.hostLog[ui.hostLog.length - 2].dir === 'OUT'
+    && ui.hostLog[ui.hostLog.length - 1].ep === 1 && ui.hostLog[ui.hostLog.length - 1].dir === 'IN',
+    '同一固件再向 EP1 OUT 发送也能回显，EP1 与 EP2 计数独立累计');
+  const ep3 = vm.usbHostSend([0x41], 3);
+  const ep0 = vm.usbHostSend([0x41], 0);
+  const ep9 = vm.usbHostSend([0x41], 9);
+  ok(!ep3.ok && /未在配置描述符中声明/.test(ep3.reason)
+    && !ep0.ok && /EP1~EP5/.test(ep0.reason) && !ep9.ok && /EP1~EP5/.test(ep9.reason),
+    '未声明的 EP3 与非法端点号被拒绝并说明原因');
+  ok(ui.endpoints[1].outCsr1 === 0 && ui.endpoints[1].inCsr1 === 0
+    && ui.endpoints[1].outLen === 0 && ui.endpoints[1].inLen === 0,
+    'EP2 收发后 0x04/0x01 清除、两侧 FIFO 为空');
 }
 
 /* ---------- 11d. 引脚冲突覆盖新外设 ---------- */

@@ -1,5 +1,32 @@
 # 更新记录
 
+## 2.3.42 — 2026-12-22（STC8H8K64U USB 主机多端点：EP1~EP5 调度 · 端点选择 · 第四套示例）
+
+把 2.3.41 只支持 EP1 的简化主机扩成多端点调度：解析配置描述符里的全部端点，枚举后按端点校验 MAXP，主机可向任意已配置的 OUT 端点发包并自动接收各 IN 端点回显；板级 USB 卡片新增端点列表、EP1~EP5 选择与带端点号的日志，并新增第四套示例工程。
+
+### 内核与外设（`src/vm.js`）
+
+- 配置描述符解析改为收集 EP1~EP5 所有端点描述符的 `inMaxp/outMaxp`、传输类型与 interval，保存到 `host.descEps`；`SET_CONFIGURATION` 时逐个核对固件 `INMAXP/OUTMAXP` 与描述符一致，写入 `host.configured` 与 `configuredCount`，全部一致才标记 `epConfigured`；缺端点或 MAXP 不一致时保持已枚举但标记端点未就绪。
+- 主机发送 `usbHostSend(bytes, epNum)`：`epNum` 默认 1（兼容 2.3.41 调用）；校验端点号 1~5、必须在配置描述符中声明且 OUT 已配置；按所选端点 MAXP 截断/补 0，置 `OUTCSR1` 与 `INTROUT1` 对应位（`1 << epNum`），日志记录 `ep`，按端点累计 `outByEp`。
+- 主机接收 `usbHostAdvance`：遍历 EP1~EP5 中已配置的 IN 端点，发现 `INIPRDY` 即取包、清 CSR、记日志、置 `INTRIN1` 对应位（`1 << epNum`）并按端点累计 `inByEp`；日志上限 12 条。
+- `usbInfo()` 新增 `endpoints`（每个端点的 IN/OUT CSR、MAXP、FIFO 长度、描述符声明与配置状态、描述符 MAXP）、`configuredCount`、`hostOutByEp/inByEp`，`hostLog` 条目带 `ep` 字段；保留原有 `ep1` 摘要字段兼容旧 UI/测试。
+
+### 板级 UI 与示例
+
+- USB 卡片新增「端点」摘要行（列出已配置的 `EPn IN/OUT 8 B`）与发送端点下拉（EP1~EP5）；发送输入框改为固定提示「文字发 OUT（≤8B）」；未声明或未配置的端点发送时在控制台给出明确原因且不清空输入。
+- EP1 日志区改称「EP 日志」，每行显示端点号与前缀：`> EP2 OUT ...` / `< EP2 IN  ...`；枚举状态显示「已枚举 · N 个端点就绪」；既有 EP1 摘要、主机 OUT/IN 总计数保留。
+- 工程菜单新增「打开多端点 USB 回显示例工程（STC8H）」：设备描述符 PID 0x0003，配置描述符 60 B 声明 EP1~EP3 共 3 对 IN/OUT 8 字节端点；`SET_CONFIGURATION` 循环配置 EP1~EP3，`interrupt 24` 按 `INTROUT1` 位逐个读 FIFO1~3 并回写到对应 IN FIFO，打开全部 IN/OUT 中断使能。
+
+### 测试、文档与版本
+
+- `test-chip8h.js` 扩至 157 条：新增 EP1/EP2 多端点固件回归——描述符解析 2 个端点、EP2 发送/补零/上一包未取走拒绝、EP2 OUT→IN 回显与按端点计数、同固件 EP1 再回显、未声明 EP3 与非法端点号拒绝、EP2 CSR/FIFO 清空。
+- `tools/check-chip8h-ui.js` 扩至 43 条：更新既有示例 3 的端点文案/日志前缀断言，新增第四套示例打开、3 个端点就绪与列表、下拉选项、EP2/EP3 切换发送回显、EP4 拒绝保留输入、截图 `docs/screenshots/stc8h-usb-multi.png`。
+- `docs/chips/stc8h8k64u.md`、README / README.en、`docs/chip-architecture.md` 同步 2.3.42 口径；`package.json` / `package-lock.json` 升 `2.3.42`，`sw.js` 缓存升 `c51lab-v92`。
+
+### 已知边界
+
+- 主机仍为教学简化模型：仍只发 4 个标准请求、每端点单包 8 字节、IN 包在固件置 `INIPRDY` 后由主机自动取走；未模拟批量/同步端点的分包与传输类型节拍、控制传输 OUT 数据阶段、配置描述符超过 64 B 的示例固件分包（主机本身支持多包读取，示例 4 用 60 B 单包）。
+
 ## 2.3.41 — 2026-12-21（STC8H8K64U USB 从机协议层：EP0 枚举 · EP1 收发回显 · 中断向量 24 · 简化主机）
 
 把 2.3.40 的 USB 基础寄存器模型扩成可用的从机协议层：SIE 间址端点寄存器与 FIFO、EP0 控制传输、简化主机自动枚举、EP1 IN/OUT 数据包收发与中断向量 24 派发；板级 USB 卡片升级为「USB 从机 · 枚举与端点」，并新增第三套示例工程与主机发送交互。

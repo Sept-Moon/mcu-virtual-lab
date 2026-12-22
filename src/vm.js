@@ -5728,7 +5728,8 @@
      OUTMAXP(13h)、OUTCSR1(14h)、OUTCSR2(15h)、COUNT0/OUTCOUNT(16h)、FIFO0~5(20h~24h)。
      简化主机：上电 1 ms 后发 GET_DESCRIPTOR(Device) → SET_ADDRESS(0x15) →
      GET_DESCRIPTOR(Config) → SET_CONFIGURATION(1)，全部由固件 interrupt 24
-     处理；枚举完成后可在板上向 EP1 OUT 发 8 字节包，由固件回显到 EP1 IN。 */
+     处理；解析配置描述符里的全部端点（EP1~EP5），枚举完成后可向任意已配置的
+     OUT 端点发 8 字节包，并自动接收固件写入 INIPRDY 的 IN 端点包。 */
   function newUsbEpState() {
     return {
       in: { csr1: 0, csr2: 0, maxp: 0, fifo: [], ready: false },
@@ -5740,7 +5741,8 @@
       phase: 'idle', step: 0, total: 4, nextAt: 0, current: null,
       ready: false, epConfigured: false, assignedAddr: 0x15,
       vendorId: 0, productId: 0, configValue: 0, configTotal: 0,
-      descEp1: { inMaxp: 0, outMaxp: 0 },
+      descEps: {}, configured: {}, configuredCount: 0,
+      outByEp: {}, inByEp: {},
       enumCount: 0, setups: 0, outPackets: 0, inPackets: 0,
       errors: 0, failReason: '', lastEvent: '', logs: []
     };
@@ -5770,12 +5772,14 @@
     h.phase = 'boot'; h.step = 0; h.nextAt = Math.floor(this.vtime) + 1; h.current = null;
     h.ready = false; h.epConfigured = false;
     h.vendorId = 0; h.productId = 0; h.configValue = 0; h.configTotal = 0;
-    h.descEp1 = { inMaxp: 0, outMaxp: 0 };
+    h.descEps = {}; h.configured = {}; h.configuredCount = 0;
+    h.outByEp = {}; h.inByEp = {};
     h.failReason = ''; h.lastEvent = '总线复位';
   };
   VM.prototype.usbHostDetach = function () {
     var h = this.usb.host;
     h.phase = 'idle'; h.current = null; h.ready = false; h.epConfigured = false;
+    h.descEps = {}; h.configured = {}; h.configuredCount = 0;
     h.failReason = ''; h.lastEvent = '已断开';
   };
   VM.prototype.writeUsbCon = function (val) {
@@ -5999,28 +6003,54 @@
       if (c.length < 9 || c[0] < 9 || c[1] !== 0x02) { this.usbHostFail('配置描述符无效'); return; }
       h.configTotal = c[2] | (c[3] << 8);
       h.configValue = c[5] || 0;
-      var i = 0, inMaxp = 0, outMaxp = 0;
+      var i = 0, eps = {}, epCount = 0, n;
       while (i + 1 < c.length) {
         var bl = c[i] & 0xFF, bt = c[i + 1] & 0xFF;
         if (bl < 2) break;
-        if (bt === 5 && i + 6 < c.length) {
-          var ea = c[i + 2] & 0xFF, mp = (c[i + 4] & 0xFF) | ((c[i + 5] & 0xFF) << 8);
-          if ((ea & 0x0F) === 1) {
-            if (ea & 0x80) inMaxp = mp; else outMaxp = mp;
+        if (bt === 5 && i + 6 < c.length) {   /* 端点描述符 */
+          var ea = c[i + 2] & 0xFF, attr = c[i + 3] & 0xFF;
+          var mp = (c[i + 4] & 0xFF) | ((c[i + 5] & 0xFF) << 8);
+          var interval = c[i + 6] & 0xFF;
+          n = ea & 0x0F;
+          if (n >= 1 && n <= 5 && mp > 0) {
+            if (!eps[n]) { eps[n] = { inMaxp: 0, outMaxp: 0, inType: 0, outType: 0, inInterval: 0, outInterval: 0 }; epCount++; }
+            if (ea & 0x80) {
+              eps[n].inMaxp = mp; eps[n].inType = attr & 0x03; eps[n].inInterval = interval;
+            } else {
+              eps[n].outMaxp = mp; eps[n].outType = attr & 0x03; eps[n].outInterval = interval;
+            }
           }
         }
         i += bl;
       }
-      h.descEp1 = { inMaxp: inMaxp, outMaxp: outMaxp };
-      h.lastEvent = '收到配置描述符 ' + c.length + ' 字节';
+      if (!epCount) { this.usbHostFail('配置描述符未声明端点'); return; }
+      h.descEps = eps;
+      h.lastEvent = '收到配置描述符 ' + c.length + ' 字节 · ' + epCount + ' 个端点';
       this.usbHostBeginStep(3);
       return;
     }
     if (cur.kind === 'setCfg') {
-      var ep1 = u.ep[1] || {};
-      h.epConfigured = !!((ep1.in && ep1.in.maxp) && (ep1.out && ep1.out.maxp));
-      h.lastEvent = '配置完成 · EP1 IN/OUT '
-        + ((ep1.in && ep1.in.maxp) || 0) + '/' + ((ep1.out && ep1.out.maxp) || 0);
+      var configured = {}, okCount = 0, parts = [], missing = [];
+      for (var en = 1; en <= 5; en++) {
+        var desc = h.descEps[en];
+        if (!desc) continue;
+        var e = u.ep[en] || {};
+        var needIn = desc.inMaxp > 0, needOut = desc.outMaxp > 0;
+        var inOk = !needIn || !!(e.in && e.in.maxp && e.in.maxp === desc.inMaxp);
+        var outOk = !needOut || !!(e.out && e.out.maxp && e.out.maxp === desc.outMaxp);
+        if (inOk && outOk) {
+          configured[en] = { in: needIn, out: needOut };
+          okCount++;
+          parts.push('EP' + en + ' ' + (needIn ? 'IN ' + desc.inMaxp : '') + (needIn && needOut ? '/' : '') + (needOut ? 'OUT ' + desc.outMaxp : ''));
+        } else {
+          missing.push('EP' + en);
+        }
+      }
+      h.configured = configured;
+      h.configuredCount = okCount;
+      h.epConfigured = okCount > 0 && missing.length === 0;
+      h.lastEvent = '配置完成 · ' + (parts.length ? parts.join(' ') : '无')
+        + (missing.length ? ' · 未就绪 ' + missing.join('/') : '');
       this.usbHostBeginStep(4);
       return;
     }
@@ -6031,18 +6061,21 @@
     var h = u.host;
     if (!u.attached) return;
     if (h.ready) {
-      var ep1 = u.ep[1];
-      if (ep1 && (ep1.in.csr1 & 0x01)) {      /* 固件写了 INIPRDY，主机收 IN 包 */
-        var maxp = ep1.in.maxp || 8;
-        var pkt = ep1.in.fifo.slice(0, maxp);
-        ep1.in.fifo = [];
-        ep1.in.csr1 &= ~0x01;
-        ep1.in.ready = false;
+      for (var n = 1; n <= 5; n++) {
+        var en = u.ep[n], cf = h.configured && h.configured[n];
+        if (!en || !cf || !cf.in) continue;
+        if (!(en.in.csr1 & 0x01)) continue;     /* 固件写了 INIPRDY，主机收 IN 包 */
+        var maxp = en.in.maxp || 8;
+        var pkt = en.in.fifo.slice(0, maxp);
+        en.in.fifo = [];
+        en.in.csr1 &= ~0x01;
+        en.in.ready = false;
         h.inPackets++;
-        h.logs.push({ dir: 'IN', data: pkt });
-        if (h.logs.length > 8) h.logs.shift();
-        u.regs[2] |= 0x02;                    /* INTRIN1.EP1INIF：IN 事务完成 */
-        h.lastEvent = '主机收到 EP1 IN ' + pkt.length + ' 字节';
+        h.inByEp[n] = (h.inByEp[n] || 0) + 1;
+        h.logs.push({ dir: 'IN', ep: n, data: pkt });
+        if (h.logs.length > 12) h.logs.shift();
+        u.regs[2] |= (1 << n);                /* INTRIN1.EPnINIF：IN 事务完成 */
+        h.lastEvent = '主机收到 EP' + n + ' IN ' + pkt.length + ' 字节';
       }
     }
     if (h.phase === 'boot') {
@@ -6084,15 +6117,20 @@
       this.usbHostComplete(cur);
     }
   };
-  VM.prototype.usbHostSend = function (bytes) {
+  VM.prototype.usbHostSend = function (bytes, epNum) {
     var u = this.usb, h = u && u.host;
+    var n = epNum === undefined || epNum === null ? 1 : Number(epNum);
     if (!u || !u.attached) return { ok: false, reason: 'USB 未接入主机' };
     if (!h.ready) return { ok: false, reason: '主机尚未完成枚举，先让固件打开 USB 中断并响应 EP0' };
-    var ep = u.ep[1];
-    if (!ep || !ep.out.maxp || !ep.in.maxp) {
-      return { ok: false, reason: 'EP1 尚未配置，固件需在 SET_CONFIGURATION 里设置 INMAXP/OUTMAXP' };
+    if (!(n >= 1 && n <= 5) || Math.floor(n) !== n) return { ok: false, reason: '端点号必须是 EP1~EP5' };
+    var desc = h.descEps && h.descEps[n];
+    if (!desc) return { ok: false, reason: 'EP' + n + ' 未在配置描述符中声明' };
+    var cf = h.configured && h.configured[n];
+    var ep = u.ep[n];
+    if (!ep || !ep.out.maxp || !cf || !cf.out) {
+      return { ok: false, reason: 'EP' + n + ' OUT 尚未配置，固件需在 SET_CONFIGURATION 里设置 OUTMAXP 与描述符一致' };
     }
-    if (ep.out.csr1 & 0x01) return { ok: false, reason: 'EP1 OUT 上一包尚未被固件取走' };
+    if (ep.out.csr1 & 0x01) return { ok: false, reason: 'EP' + n + ' OUT 上一包尚未被固件取走' };
     var maxp = ep.out.maxp || 8;
     var pkt = [];
     for (var i = 0; i < bytes.length && i < maxp; i++) pkt.push(bytes[i] & 0xFF);
@@ -6100,12 +6138,13 @@
     ep.out.fifo = pkt.slice();
     ep.out.count = pkt.length;
     ep.out.csr1 |= 0x01;                      /* OUTOPRDY */
-    u.regs[4] |= 0x02;                        /* INTROUT1.EP1OUTIF */
+    u.regs[4] |= (1 << n);                    /* INTROUT1.EPnOUTIF */
     h.outPackets++;
-    h.logs.push({ dir: 'OUT', data: pkt });
-    if (h.logs.length > 8) h.logs.shift();
-    h.lastEvent = '主机发送 EP1 OUT ' + pkt.length + ' 字节';
-    return { ok: true, data: pkt, length: pkt.length };
+    h.outByEp[n] = (h.outByEp[n] || 0) + 1;
+    h.logs.push({ dir: 'OUT', ep: n, data: pkt });
+    if (h.logs.length > 12) h.logs.shift();
+    h.lastEvent = '主机发送 EP' + n + ' OUT ' + pkt.length + ' 字节';
+    return { ok: true, ep: n, data: pkt, length: pkt.length };
   };
   VM.prototype.usbIrqPending = function () {
     var u = this.usb;
@@ -6138,7 +6177,26 @@
     var pendingUsb = (u.regs[6] & u.regs[0x0B]) || 0;
     var inmaxp = u.index === 0 ? e0.maxp : (u.ep[u.index] ? u.ep[u.index].in.maxp : 0);
     var logs = [];
-    for (var i = 0; i < h.logs.length; i++) logs.push({ dir: h.logs[i].dir, data: h.logs[i].data.slice() });
+    for (var i = 0; i < h.logs.length; i++) {
+      logs.push({ dir: h.logs[i].dir, ep: h.logs[i].ep || 1, data: h.logs[i].data.slice() });
+    }
+    var eps = [];
+    for (var n = 1; n <= 5; n++) {
+      var en = u.ep[n] || {};
+      var ein = en.in || { csr1: 0, csr2: 0, maxp: 0, fifo: [], ready: false };
+      var eout = en.out || { csr1: 0, csr2: 0, maxp: 0, fifo: [], count: 0 };
+      var d = (h.descEps && h.descEps[n]) || null;
+      var cf = (h.configured && h.configured[n]) || null;
+      eps.push({
+        n: n, inMaxp: ein.maxp & 0xFF, outMaxp: eout.maxp & 0xFF,
+        inCsr1: ein.csr1 & 0xFF, inCsr2: ein.csr2 & 0xFF, inLen: ein.fifo.length,
+        outCsr1: eout.csr1 & 0xFF, outCsr2: eout.csr2 & 0xFF,
+        outCount: eout.count & 0xFF, outLen: eout.fifo.length,
+        descIn: d ? d.inMaxp : 0, descOut: d ? d.outMaxp : 0,
+        inConfigured: !!(cf && cf.in), outConfigured: !!(cf && cf.out),
+        configured: !!(cf && (cf.in || cf.out))
+      });
+    }
     return {
       enabled: !!(con & 0x80), pullup: !!(con & 0x10), attached: u.attached,
       con: con, clk: s.USBCLK || 0, adr: adr, dat: s.USBDAT || 0,
@@ -6153,11 +6211,12 @@
       reads: u.reads, writes: u.writes, resets: u.resets, vec: c.vec,
       enumState: h.phase, enumStep: h.step, enumTotal: h.total,
       enumReq: h.current ? h.current.name : '', enumReady: !!h.ready,
-      enumCount: h.enumCount, epConfigured: !!h.epConfigured,
+      enumCount: h.enumCount, epConfigured: !!h.epConfigured, configuredCount: h.configuredCount || 0,
       failReason: h.failReason || '', lastEvent: h.lastEvent || '', errors: h.errors,
       vendorId: h.vendorId, productId: h.productId,
       configValue: h.configValue, configTotal: h.configTotal,
       hostOut: h.outPackets, hostIn: h.inPackets, setups: h.setups, hostLog: logs,
+      hostOutByEp: h.outByEp, hostInByEp: h.inByEp, endpoints: eps,
       ep0: { csr0: e0.csr0 & 0xFF, count: e0.count & 0xFF, maxp: e0.maxp & 0xFF,
              outLen: e0.outFifo.length, inLen: e0.inFifo.length, ready: !!e0.inReady },
       ep1: { inCsr1: ep1in.csr1 & 0xFF, inCsr2: ep1in.csr2 & 0xFF, inMaxp: ep1in.maxp & 0xFF,

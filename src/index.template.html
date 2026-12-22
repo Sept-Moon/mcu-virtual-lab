@@ -534,11 +534,15 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <div class="dev-meta"><span>EP0 <b id="usb-ep0">CSR0 0x00 · CNT 0</b></span></div>
               <div class="dev-meta"><span>EP1 OUT <b id="usb-ep1-out">0x00 · 0 B</b></span><span>IN <b id="usb-ep1-in">0x00 · 0 B</b></span></div>
               <div class="dev-meta"><span>枚举 <b id="usb-enum">未连接</b></span><span id="usb-host-count">OUT 0 · IN 0</span></div>
+              <div class="dev-note" id="usb-eps">端点：未配置</div>
               <div class="dev-row dev-uart-row">
-                <input id="usb-host-tx" class="serial-tx" type="text" maxlength="16" placeholder="主机发 EP1 OUT（最多 8 字节）" />
+                <select id="usb-host-ep" class="serial-tx usb-ep-pick" aria-label="主机发送端点">
+                  <option value="1">EP1</option><option value="2">EP2</option><option value="3">EP3</option><option value="4">EP4</option><option value="5">EP5</option>
+                </select>
+                <input id="usb-host-tx" class="serial-tx" type="text" maxlength="16" placeholder="文字发 OUT（≤8B）" />
                 <button id="btn-usb-send" class="ghost dev-action" type="button">发送</button>
               </div>
-              <pre id="usb-log" class="dev-hex">EP1 日志：等待主机接入</pre>
+              <pre id="usb-log" class="dev-hex">EP 日志：等待主机接入</pre>
               <div class="dev-note" id="usb-note">ENUSB=0 · USBCON.ENUSB+PUEN 接入，USBADR/USBDAT 间址访问 SIE</div>
             </div>
             <div class="dev-card" id="dev-mdu-card" hidden>
