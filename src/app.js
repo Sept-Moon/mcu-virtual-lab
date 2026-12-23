@@ -2393,11 +2393,28 @@
               setTxt('usb-host-count', 'OUT ' + usb.hostOut + ' · IN ' + usb.hostIn);
               var bw = usb.bandwidth || null;
               if (bw) {
-                setTxt('usb-bw', '同步 ' + bw.isoPerFrame + ' 包/帧 · 批量 ' + bw.bulkPerFrame
-                  + ' 包/帧 · 丢弃 ' + bw.dropped + ' · NAK ' + bw.nak);
+                var bwTxt = '同步 ' + bw.isoPerFrame + ' 包/帧 · 批量 ' + bw.bulkPerFrame
+                  + ' 包/帧 · 丢弃 ' + bw.dropped + ' · NAK ' + bw.nak;
+                if (bw.inDropped || bw.inNak) bwTxt += ' · IN 丢弃 ' + bw.inDropped + ' · IN NAK ' + bw.inNak;
+                setTxt('usb-bw', bwTxt);
               } else {
                 setTxt('usb-bw', '—');
               }
+              var fifoPeakIn = 0, fifoPeakOut = 0, fifoOverflow = 0, hshParts = [];
+              for (var fi = 0; fi < epList.length; fi++) {
+                var eRow = epList[fi];
+                if (!eRow.configured) continue;
+                fifoPeakIn = Math.max(fifoPeakIn, eRow.inPeak || 0);
+                fifoPeakOut = Math.max(fifoPeakOut, eRow.outPeak || 0);
+                fifoOverflow += (eRow.inOverflow || 0) + (eRow.outOverflow || 0);
+                if (eRow.handshake && eRow.handshake.last && eRow.handshake.last !== 'IDLE') {
+                  hshParts.push('EP' + eRow.n + ' ' + eRow.handshake.last);
+                }
+              }
+              setTxt('usb-fifo', (fifoPeakIn || fifoPeakOut)
+                ? 'IN 峰值 ' + fifoPeakIn + ' B · OUT 峰值 ' + fifoPeakOut + ' B · 溢出 ' + fifoOverflow
+                : '—');
+              setTxt('usb-handshake', hshParts.length ? hshParts.join(' · ') : '—');
               setTxt('usb-autoread-state', '枚举后自动读取字符串：' + (usb.autoReadOnEnum ? '开' : '关'));
               var arEl = $('usb-enum-autoread');
               if (arEl && arEl.checked !== !!usb.autoReadOnEnum) arEl.checked = !!usb.autoReadOnEnum;

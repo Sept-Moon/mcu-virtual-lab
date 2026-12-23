@@ -5774,9 +5774,9 @@
      OUT 端点发 8 字节包，并自动接收固件写入 INIPRDY 的 IN 端点包。 */
   function newUsbEpState() {
     return {
-      in: { csr1: 0, csr2: 0, maxp: 0, fifo: [], ready: false },
-      out: { csr1: 0, csr2: 0, maxp: 0, fifo: [], count: 0 },
-      outQueue: [], halted: false
+      in: { csr1: 0, csr2: 0, maxp: 0, fifo: [], ready: false, overflow: 0, peak: 0 },
+      out: { csr1: 0, csr2: 0, maxp: 0, fifo: [], count: 0, overflow: 0, peak: 0 },
+      outQueue: [], halted: false, inReadyFrame: -1
     };
   }
   function newUsbHostState() {
@@ -5798,7 +5798,8 @@
       /* 帧调度 / 带宽语义：1 ms 帧节拍下按端点类型分配帧预算 */
       autoReadOnEnum: false, lastServedFrame: -1, frameUsed: {}, frameBulkUsed: 0,
       nakPerEpFrame: {}, isoPerFrame: 1, bulkPerFrame: 4,
-      bandwidthDropped: 0, bandwidthNak: 0
+      bandwidthDropped: 0, bandwidthNak: 0,
+      inBandwidthDropped: 0, inBandwidthNak: 0, epHandshake: {}
     };
   }
   /* 协议分析仪的原始事务记录：SETUP / IN / OUT / STATUS / BUS，最多保留 40 条 */
@@ -5861,6 +5862,7 @@
     h.statusWord = 0; h.configuredConfig = 0; h.altSetting = {}; h.epHalted = {}; h.epLast = {};
     h.lastServedFrame = -1; h.frameUsed = {}; h.frameBulkUsed = 0; h.nakPerEpFrame = {};
     h.bandwidthDropped = 0; h.bandwidthNak = 0;
+    h.inBandwidthDropped = 0; h.inBandwidthNak = 0; h.epHandshake = {};
   };
   VM.prototype.usbHostDetach = function () {
     var h = this.usb.host;
@@ -5972,11 +5974,14 @@
     if (val & 0x20) st.csr1 |= 0x20;            /* INSTSTL */
     if (val & 0x10) st.csr1 |= 0x10;            /* INSDSTL */
     if (val & 0x08) {                           /* INFLUSH */
-      st.fifo = []; st.csr1 &= ~0x01; st.ready = false;
+      st.fifo = []; st.csr1 &= ~0x01; st.ready = false; ep.inReadyFrame = -1;
     }
     if (val & 0x04) st.csr1 &= ~0x04;           /* 清 INUNDRUN */
     if (val & 0x02) st.csr1 |= 0x02;            /* INFIFONE */
-    if (val & 0x01) { st.csr1 |= 0x01; st.ready = true; }   /* INIPRDY */
+    if (val & 0x01) {
+      st.csr1 |= 0x01; st.ready = true;
+      ep.inReadyFrame = u.frame;                /* 记录数据就绪所在帧，供跨帧调度判断 */
+    }
   };
   VM.prototype.writeUsbOutCsr1 = function (val) {
     var u = this.usb, ep = u.ep[u.index];
@@ -6027,7 +6032,12 @@
         if (u.ep0.inFifo.length < 64) u.ep0.inFifo.push(val);
       } else {
         var en = u.ep[n];
-        if (en && en.in.fifo.length < 256) en.in.fifo.push(val);
+        if (en) {
+          var inCap = en.in.maxp || 8;
+          if (en.in.fifo.length < inCap) en.in.fifo.push(val);
+          else en.in.overflow++;                /* FIFO 满：字节被丢弃并记溢出计数 */
+          if (en.in.fifo.length > en.in.peak) en.in.peak = en.in.fifo.length;
+        }
       }
     } else if (target === 0x02 || target === 0x04 || target === 0x06) {
       u.regs[target] = (u.regs[target] & ~val) & 0xFF;   /* 兼容写 1 清标志 */
@@ -6088,11 +6098,31 @@
     if (!h.nakPerEpFrame[key]) {
       h.nakPerEpFrame[key] = true;
       h.bandwidthNak = (h.bandwidthNak || 0) + 1;
+      if (dir === 'in') h.inBandwidthNak = (h.inBandwidthNak || 0) + 1;
       usbTraceAdd(u, { t: this.vtime, kind: dir === 'in' ? 'IN' : 'OUT', ep: n, dir: dir === 'in' ? 'IN' : 'OUT',
         pid: 'NAK', len: 0, status: 'NAK', etype: schedule.type,
         name: this.usbEpTypeLabel(schedule.type) + ' EP' + n + ' 本帧未调度',
         note: schedule.reason });
     }
+  };
+  /* 非 EP0 端点握手机制教学模型：记录 ACK / NAK / STALL 计数与最近一次握手结果，
+     按方向（in/out）分别统计；同步端点不参与握手（见 IN/OUT 分支）。 */
+  VM.prototype.usbEpHandshake = function (n, kind, dir) {
+    var h = this.usb && this.usb.host;
+    if (!h) return;
+    var rec = h.epHandshake[n] = h.epHandshake[n] || {
+      in: { ack: 0, nak: 0, stall: 0, last: 'IDLE' },
+      out: { ack: 0, nak: 0, stall: 0, last: 'IDLE' }, last: 'IDLE'
+    };
+    var side = dir === 'in' ? rec.in : rec.out;
+    side[kind] = (side[kind] || 0) + 1;
+    side.last = kind === 'ack' ? 'ACK' : kind === 'nak' ? 'NAK' : 'STALL';
+    rec.last = side.last;
+  };
+  /* 端点 FIFO 水位线：容量取 wMaxPacketSize（未配置时按 8 B 教学默认），
+     水位 = 当前缓冲字节数；峰值为历史最高水位，溢出计数记录 FIFO 满后被丢弃的字节数。 */
+  VM.prototype.usbEpFifoCap = function (en, side) {
+    return (en && en[side] && en[side].maxp) || 8;
   };
   VM.prototype.usbHostSetBandwidth = function (opts) {
     var h = this.usb && this.usb.host;
@@ -6356,10 +6386,11 @@
         if (wVal === 0) {                       /* 特性 0 = 端点停止（HALT） */
           var featEp = wIdx & 0x0F;
           h.epHalted[featEp] = (req === 0x03);
-          if (req === 0x01) {                   /* 清除 HALT：复位数据翻转 */
+          if (req === 0x01) {                   /* 清除 HALT：复位数据翻转与握手记录 */
             h.outToggle[featEp] = 1; h.inToggle[featEp] = 1;
             var epClr = this.usb.ep[featEp];
             if (epClr) { epClr.halted = false; epClr.outQueue = []; }
+            if (h.epHandshake[featEp]) delete h.epHandshake[featEp];
           } else if (this.usb.ep[featEp]) {
             this.usb.ep[featEp].halted = true;
           }
@@ -6548,15 +6579,49 @@
       for (var n = 1; n <= 5; n++) {
         var en = u.ep[n], cf = h.configured && h.configured[n];
         if (!en || !cf || !cf.in) continue;
-        if (!(en.in.csr1 & 0x01)) continue;     /* 固件写了 INIPRDY，主机收 IN 包 */
+        if (!(en.in.csr1 & 0x01)) continue;     /* 固件写了 INIPRDY，主机轮询 IN 包 */
+        /* 端点处于 HALT：IN 令牌返回 STALL，不取出 FIFO，固件保持就绪等待解除停止 */
+        if (en.halted || h.epHalted[n]) {
+          this.usbEpHandshake(n, 'stall', 'in');
+          usbTraceAdd(u, { t: this.vtime, kind: 'IN', ep: n, dir: 'IN', pid: 'STALL',
+            len: 0, status: 'STALL', etype: h.descEps && h.descEps[n] ? h.descEps[n].inType & 0x03 : 0,
+            name: '停止的端点 EP' + n + ' IN 返回 STALL' });
+          continue;
+        }
+        var inSched = this.usbEpSchedule(n, 'in');
+        /* 跨帧仍未就绪才按 bInterval / 批量窗口 NAK；本帧刚就绪的包先在本帧应答，兼容既有回显用例 */
+        var waited = en.inReadyFrame >= 0 && en.inReadyFrame !== u.frame;
+        if (waited && !inSched.due) {
+          this.usbBandwidthNak(n, 'in', inSched);
+          this.usbEpHandshake(n, 'nak', 'in');
+          continue;
+        }
+        /* 同步 IN：超本帧包数预算的就绪包直接丢弃（教学模型，不重传） */
+        if (inSched.type === 1 && (h.frameUsed[n] || 0) >= h.isoPerFrame) {
+          var isoDrop = en.in.fifo.slice(0, en.in.maxp || 8);
+          en.in.fifo = []; en.in.csr1 &= ~0x01; en.in.ready = false; en.inReadyFrame = -1;
+          h.bandwidthDropped++; h.inBandwidthDropped++;
+          usbTraceAdd(u, { t: this.vtime, kind: 'IN', ep: n, dir: 'IN', pid: 'DROP',
+            len: isoDrop.length, status: 'DROP', etype: 1, data: isoDrop,
+            name: '同步 IN EP' + n + ' 超本帧预算丢弃', note: '每帧最多 ' + h.isoPerFrame + ' 包' });
+          continue;
+        }
+        /* 批量 IN：共享每帧批量窗口，窗口外 NAK 等待下一帧 */
+        if (inSched.type === 2 && h.frameBulkUsed >= h.bulkPerFrame) {
+          this.usbBandwidthNak(n, 'in', inSched);
+          this.usbEpHandshake(n, 'nak', 'in');
+          continue;
+        }
         var maxp = en.in.maxp || 8;
         var pkt = en.in.fifo.slice(0, maxp);
         en.in.fifo = [];
         en.in.csr1 &= ~0x01;
         en.in.ready = false;
+        en.inReadyFrame = -1;
         h.inPackets++;
         h.inByEp[n] = (h.inByEp[n] || 0) + 1;
         h.frameUsed[n] = (h.frameUsed[n] || 0) + 1;
+        if (inSched.type === 2) h.frameBulkUsed++;
         h.logs.push({ dir: 'IN', ep: n, data: pkt });
         if (h.logs.length > 12) h.logs.shift();
         u.regs[2] |= (1 << n);                /* INTRIN1.EPnINIF：IN 事务完成 */
@@ -6565,6 +6630,7 @@
         /* 同步端点不使用数据翻转；批量/中断按 DATA0/DATA1 交替 */
         var inPid = inType === 1 ? 'DATA0' : (h.inToggle[n] ? 'DATA1' : 'DATA0');
         if (inType !== 1) h.inToggle[n] = h.inToggle[n] ? 0 : 1;
+        this.usbEpHandshake(n, 'ack', 'in');
         usbTraceAdd(u, { t: this.vtime, kind: 'IN', ep: n, dir: 'IN', pid: inPid,
           len: pkt.length, status: 'ACK', etype: inType, data: pkt });
         h.lastEvent = '主机收到 EP' + n + ' IN ' + pkt.length + ' 字节';
@@ -6579,7 +6645,7 @@
         if (oType0 !== 1 && (oen.out.csr1 & 0x01) && oen.out.fifo.length) continue;
         if (!oen.outQueue.length) continue;
         var oSched = this.usbEpSchedule(on, 'out');
-        if (!oSched.due) { this.usbBandwidthNak(on, 'out', oSched); continue; }
+        if (!oSched.due) { this.usbBandwidthNak(on, 'out', oSched); this.usbEpHandshake(on, 'nak', 'out'); continue; }
         if (oSched.type === 1 && (h.frameUsed[on] || 0) >= h.isoPerFrame) {
           /* 同步端点超本帧预算：丢弃超额包（ISO 不重试、不阻塞后续帧） */
           var dropPkt = oen.outQueue.shift();
@@ -6590,12 +6656,13 @@
           continue;
         }
         if (oSched.type === 2 && h.frameBulkUsed >= h.bulkPerFrame) {
-          this.usbBandwidthNak(on, 'out', oSched); continue;
+          this.usbBandwidthNak(on, 'out', oSched); this.usbEpHandshake(on, 'nak', 'out'); continue;
         }
         var oDesc = h.descEps && h.descEps[on];
         var oType = oDesc ? oDesc.outType & 0x03 : 0;
         var oPkt = oen.outQueue.shift();
         oen.out.fifo = oPkt.slice(); oen.out.count = oPkt.length;
+        if (oen.out.fifo.length > oen.out.peak) oen.out.peak = oen.out.fifo.length;
         oen.out.csr1 |= 0x01;
         u.regs[4] |= (1 << on);
         h.outPackets++; h.outByEp[on] = (h.outByEp[on] || 0) + 1;
@@ -6605,6 +6672,7 @@
         if (h.logs.length > 12) h.logs.shift();
         var oPid = oType === 1 ? 'DATA0' : (h.outToggle[on] ? 'DATA1' : 'DATA0');
         if (oType !== 1) h.outToggle[on] = h.outToggle[on] ? 0 : 1;
+        if (oType !== 1) this.usbEpHandshake(on, 'ack', 'out');   /* 同步端点无握手 */
         usbTraceAdd(u, { t: this.vtime, kind: 'OUT', ep: on, dir: 'OUT', pid: oPid,
           len: oPkt.length, status: 'ACK', etype: oType, data: oPkt });
         h.lastEvent = '主机发送 EP' + on + ' OUT ' + oPkt.length + ' 字节';
@@ -6687,6 +6755,7 @@
       return { ok: false, reason: 'EP' + n + ' OUT 尚未配置，固件需在 SET_CONFIGURATION 里设置 OUTMAXP 与描述符一致' };
     }
     if (ep.halted || h.epHalted[n]) {
+      this.usbEpHandshake(n, 'stall', 'out');
       usbTraceAdd(u, { t: this.vtime, kind: 'OUT', ep: n, dir: 'OUT', pid: 'STALL',
         len: 0, status: 'STALL', etype: outType, note: '端点已停止（HALT），需 CLEAR_FEATURE 清除' });
       return { ok: false, reason: 'EP' + n + ' 端点已停止（HALT），主机返回 STALL' };
@@ -6719,6 +6788,7 @@
     }
     if (ep.out.csr1 & 0x01) {
       var busyPkt = packets[0];
+      this.usbEpHandshake(n, 'nak', 'out');
       usbTraceAdd(u, { t: this.vtime, kind: 'OUT', ep: n, dir: 'OUT',
         pid: h.outToggle[n] ? 'DATA1' : 'DATA0', len: busyPkt.length, status: 'NAK',
         etype: outType, note: '端点忙：上一包固件还没取走', data: busyPkt });
@@ -6728,6 +6798,7 @@
     ep.outQueue = packets.slice(1);
     ep.out.fifo = pkt.slice();
     ep.out.count = pkt.length;
+    if (ep.out.fifo.length > ep.out.peak) ep.out.peak = ep.out.fifo.length;
     ep.out.csr1 |= 0x01;                      /* OUTOPRDY */
     u.regs[4] |= (1 << n);                    /* INTROUT1.EPnOUTIF */
     h.outPackets++;
@@ -6736,6 +6807,7 @@
     if (h.logs.length > 12) h.logs.shift();
     var outPid = h.outToggle[n] ? 'DATA1' : 'DATA0';
     h.outToggle[n] = h.outToggle[n] ? 0 : 1;
+    this.usbEpHandshake(n, 'ack', 'out');
     usbTraceAdd(u, { t: this.vtime, kind: 'OUT', ep: n, dir: 'OUT', pid: outPid,
       len: pkt.length, status: 'ACK', etype: outType, data: pkt });
     h.lastEvent = '主机发送 EP' + n + ' OUT ' + pkt.length + ' 字节';
@@ -6802,6 +6874,8 @@
       var cf = (h.configured && h.configured[n]) || null;
       var dInSched = this.usbEpSchedule(n, 'in');
       var dOutSched = this.usbEpSchedule(n, 'out');
+      var hsh = h.epHandshake[n] || null;
+      var inCap = this.usbEpFifoCap(en, 'in'), outCap = this.usbEpFifoCap(en, 'out');
       eps.push({
         n: n, inMaxp: ein.maxp & 0xFF, outMaxp: eout.maxp & 0xFF,
         inCsr1: ein.csr1 & 0xFF, inCsr2: ein.csr2 & 0xFF, inLen: ein.fifo.length,
@@ -6817,7 +6891,15 @@
         inTypeLabel: this.usbEpTypeLabel(d ? d.inType : 0),
         outTypeLabel: this.usbEpTypeLabel(d ? d.outType : 0),
         inConfigured: !!(cf && cf.in), outConfigured: !!(cf && cf.out),
-        configured: !!(cf && (cf.in || cf.out))
+        configured: !!(cf && (cf.in || cf.out)),
+        /* FIFO 水位线：容量 / 当前水位 / 峰值 / 溢出字节数 / 满空标志 */
+        inCap: inCap, outCap: outCap,
+        inPeak: ein.peak || 0, outPeak: eout.peak || 0,
+        inOverflow: ein.overflow || 0, outOverflow: eout.overflow || 0,
+        inFull: !!ein.fifo.length && ein.fifo.length >= inCap,
+        outFull: !!eout.fifo.length && eout.fifo.length >= outCap,
+        inEmpty: !ein.fifo.length, outEmpty: !eout.fifo.length,
+        handshake: hsh ? { in: hsh.in, out: hsh.out, last: hsh.last } : null
       });
     }
     var lc = null;
@@ -6858,7 +6940,8 @@
       autoReadOnEnum: !!h.autoReadOnEnum, autoReadEnumKick: !!(h.autoRead && h.autoRead.enumKick),
       bandwidth: { isoPerFrame: h.isoPerFrame, bulkPerFrame: h.bulkPerFrame,
         bulkUsed: h.frameBulkUsed || 0, served: h.frameUsed || {},
-        dropped: h.bandwidthDropped || 0, nak: h.bandwidthNak || 0 },
+        dropped: h.bandwidthDropped || 0, nak: h.bandwidthNak || 0,
+        inDropped: h.inBandwidthDropped || 0, inNak: h.inBandwidthNak || 0 },
       trace: trace, traceSeq: h.traceSeq || 0, traceSession: h.traceSession || 0,
       ctrlBusy: !!h.ctrl, ctrlSeq: h.ctrlSeq || 0, ctrlCount: h.ctrlCount || 0,
       ctrlRetries: h.ctrlRetries || 0, lastCtrl: lc,
