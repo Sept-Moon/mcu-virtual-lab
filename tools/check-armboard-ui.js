@@ -410,6 +410,38 @@ async function overlays(page) {
   const t4PinDetail = await page.evaluate(() => document.getElementById('ba-detail').textContent);
   ok(/TIM4_CH3/.test(t4PinDetail) && /50\.0%/.test(t4PinDetail), '点 PB8 显示 TIM4_CH3 占空比 50.0%', t4PinDetail);
 
+  /* 7.8b TIM 编码器 1 / 外部时钟 2 / ITR：面板模式、方向与触发源读数 */
+  const timModeUi = await page.evaluate(() => {
+    if (!window.STM32F103 || !window.ArmBoard) return { error: 'VM 未加载' };
+    const vm = new window.STM32F103.STM32F103(window.ArmBoard.WIRING);
+    const wr = (a, v) => vm.write32(a, v >>> 0);
+    const B2 = 0x40000000, B3 = 0x40000400, B4 = 0x40000800;
+    wr(0x4002101C, (1 << 0) | (1 << 1) | (1 << 2));
+    /* TIM2 编码器 1：SMS=001，CC1S=01 / CC2S=10 */
+    wr(B2 + 0x08, 0x0001);
+    wr(B2 + 0x18, 0x0201);
+    wr(B2 + 0x00, 0x0001);
+    /* TIM3 外部时钟 2：SMS=111（ETR） */
+    wr(B3 + 0x08, 0x0007);
+    wr(B3 + 0x00, 0x0001);
+    /* TIM4 ITR1 复位从模式：SMS=011，TS=001 */
+    wr(B4 + 0x08, 0x03 | (1 << 4));
+    wr(B4 + 0x00, 0x0001);
+    window.ArmBoard.render(vm, { running: true });
+    const read = (id) => ({
+      mode: document.getElementById('ba-t' + id + '-mode').textContent,
+      dir: document.getElementById('ba-t' + id + '-dir').textContent,
+      tag: document.getElementById('ba-t' + id + '-tag').textContent
+    });
+    return { t2: read(2), t3: read(3), t4: read(4) };
+  });
+  ok(!timModeUi.error && timModeUi.t2.mode === '编码器 1' && timModeUi.t2.dir === '向上',
+    'TIM2 面板显示编码器模式 1 与计数方向：' + JSON.stringify(timModeUi.t2));
+  ok(!timModeUi.error && timModeUi.t3.mode === '外部时钟 2' && timModeUi.t3.dir === 'ETR',
+    'TIM3 面板显示外部时钟模式 2（ETR）：' + JSON.stringify(timModeUi.t3));
+  ok(!timModeUi.error && timModeUi.t4.mode === '复位' && timModeUi.t4.dir === 'ITR1',
+    'TIM4 面板显示 ITR1 复位从模式：' + JSON.stringify(timModeUi.t4));
+
   /* 7.9 USART1 RX 回显示例：RXNE 中断、注入文本、回显计数与引脚角色 */
   await page.evaluate(() => document.querySelector('[data-ba-demo="uartrx"]').click());
   await sleep(800);

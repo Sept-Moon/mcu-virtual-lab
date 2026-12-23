@@ -133,6 +133,10 @@
 | --- | --- |
 | ![STC8H T2 外部计数](docs/screenshots/stc8h-t2.png) | ![STC8H USB 折叠窄屏](docs/screenshots/stc8h-usb-fold-390.png) |
 
+| STM32：TIM2/3/4 编码器 1/2、外部时钟 2（ETR）、ITR 复位/触发 | STC8H：字符串描述符与多类型端点（批量/中断/同步） |
+| --- | --- |
+| ![STM32 TIM 编码器 / 外部时钟 2 / ITR 面板](docs/screenshots/stm32-tim-modes.png) | ![STC8H USB 字符串描述符与端点类型](docs/screenshots/stc8h-usb-str.png) |
+
 手机上也能用（开发板页会自适应竖屏）：
 
 <img src="docs/screenshots/mobile.png" alt="移动端" width="320">
@@ -315,6 +319,7 @@ npm run test:desktop
 ├── test-persistence.js   # 工程存档、空白启动与分享持久化
 ├── tools/
 │   ├── shots.js          # 用 puppeteer 生成网页版 README 截图
+│   ├── shots-tim-modes.js # 重拍 STM32 TIM2/3/4 编码器/外部时钟 2/ITR 面板截图
 │   ├── shots-desktop.js  # 用真实 Electron 窗口生成桌面版截图
 │   ├── minify-built.js   # 发布构建时用 esbuild 压缩内联 CSS/JS（可选，缺依赖自动跳过）
 │   ├── desktop-harness.js  # 启动 Electron + 连接调试端口
@@ -395,7 +400,7 @@ npm run test:uart2-parity-ui    # 只跑第 22 讲：代码块、复制、DU/EU 
 | `tools/check-chip8-ui.js` | 真实浏览器 STC8 验收（99 项）：菜单「预览」标记、新建空白工程、板级 ADC/PCA 分组、4 路 PWM/CCP 引脚、12 位量程、通道 15 锁死滑杆并显示 1101、波形源选项与 PWM 读数、引脚板 LQFP64 预览丝印、C51 / SDCC 确认框与导出快照、成功日志显示 STC8 目标器件/芯片头、`P4=0xFE` 与 UART1 发送 `S`、编译目标显示 STC8、SPI 第 4 组引脚与 2.7 µs 时序、串口2 的 T2 波特率与收发、串口条按 `P_SW1.B7:B6` 显示 UART1 四组引脚、工程菜单 I2C 示例（卡片读数 + 串口 `I2C:5A`）、增强型 PWM 示例（周期 4095 / 2930 Hz / 62.5% / 75.0% / P1.4 / P6.5）、互补死区预设（PWM2/3、0.5 µs→6 计数、两路 49.9%、波形两路矩形与两段死区、四组一键后八路 49.9%、三相互补（相位 0/1365/2731、波形三条高边与六段死区、两条相位参考线、游标随计数移动）、故障注入按钮（按住高阻 + 波形压灰 + 松开恢复）、PWM 触发 ADC 示例（周期 1023 / 50.0% / TADC 512 / 中断计数累加 / 串口 ADC 与 IRQ 值））、390 宽不溢出 | `npm run test:chip8-ui` |
 | `tools/check-ext-memory-ui.js` | 真实浏览器 STC8 扩展口与存储容量验收（14 项）：32 个扩展排针引脚、P4=0x55/P5=0x0F/P6=0xF0/P7=0x00 的 12 高/20 低着色、扩展口卡片同步、悬停 P4.0 提示、64 KB/256 B/8 KB 容量、静态 18 B/栈 2 B、0x2000 越界提示、切到 STC15 后隐藏排针并只显示 P4/P5、390 宽不溢出 | `npm run test:ext-memory-ui` |
 | `tools/check-t2-serial-ui.js` | 真实浏览器 STC15 T2 外部计数与串口接收统计验收（14 项）：STC15 下 T2 卡片显示、P3.1/T2 与初值/重装 0xFFF0、单步 3 次计 0xFFF3、累计 16 个沿溢出 1 次并重装、1 kHz 脉冲源边沿持续增长、串口卡「收 1 · 丢帧 2」标红、错误帧控件与 FE 状态、390 宽不溢出 | `npm run test:t2-serial-ui` |
-| `tools/check-chip8h-ui.js` | 真实浏览器 STC8H 验收（91 项）：芯片菜单/新建、高级 PWM·MDU16·串口 3/4·比较器 B·USB 卡片、六套示例（含 USB 字符串描述符与多类型端点）、USB 协议分析仪筛选/复制/导出/折叠、自定义 SETUP 预设与最近历史、STC8H T2 外部计数卡片（初值/重装 0xFFF0、单步 3 次 0xFFF3、累计 16 沿溢出重装）、390px 窄屏不溢出、切回 STC8A 收起 | `node tools/check-chip8h-ui.js` |
+| `tools/check-chip8h-ui.js` | 真实浏览器 STC8H 验收（95 项）：芯片菜单/新建、高级 PWM·MDU16·串口 3/4·比较器 B·USB 卡片、六套示例（含 USB 字符串描述符与多类型端点：EP1 批量 64 B、EP2 中断 8 B 周期 10、EP3 同步 16 B，制造商/产品名/序列号解码）、USB 协议分析仪筛选/复制/导出/折叠、自定义 SETUP 预设与最近历史、STC8H T2 外部计数卡片（初值/重装 0xFFF0、单步 3 次 0xFFF3、累计 16 沿溢出重装）、390px 窄屏不溢出、切回 STC8A 收起 | `node tools/check-chip8h-ui.js` |
 | `tools/check-uart2-spi-ui.js` | 真实浏览器 STC15 UART2/SPI 验收（31 项）：卡片展开、UART2 发送/回显/引脚/波特率、UART2 接收统计「收 2 · 丢帧 0」与程序不读 S2RI 时连发 3 帧「收 1 · 丢帧 2」标红、SPI Flash ID/读写/回环/擦除/首字节、三组引脚与无效组合、切回 89C52 收起 | `npm run test:uart2-spi` |
 | `tools/check-ccp-ui.js` | 真实浏览器 STC15 CCP 验收：捕获模式与 16 位读数、`ECOM+MAT` 比较、`CCF` 状态、`P_SW1=01` 两卡同步、`11` 无效、390px 窄屏不溢出 | `npm run test:ccp-ui` |
 | `tools/check-stc15-batch3-ui.js` | 真实浏览器 STC15 第三批验收：7 位 PWM 占空比与位数、16 位软件 PWM 周期/频率、T0CLKO/SysClkO 频率、UART2 9 位帧回显、SPI 从机/CPOL/CPHA、390px 窄屏不溢出 | `npm run test:batch3` |
@@ -411,7 +416,7 @@ npm run test:uart2-parity-ui    # 只跑第 22 讲：代码块、复制、DU/EU 
 | `tools/check-lesson-run-ui.js` | 真实浏览器讲义闭环：入门十五讲、STC15 七讲、STC12 七讲、STC8 第 30 讲与 STC8H 第 34～37 讲（PWMA/PWMB + MDU16 + UART3、比较器 B + T3 + USB 接入、USB 枚举回显、USB 多端点回显）都能一键载入、自动切芯并判定通过；载入后自动跳到 IDE；例程互切不弹确认、学生代码先确认、390px 不溢出 | `npm run test:lesson-run` |
 | `tools/check-lesson-nav-ui.js` | 真实浏览器讲义导航验收：五组芯片与 16/7/7/3/4 讲计数、保留原讲次编号（第 33 讲挂在 8051 组末尾，第 34～37 讲挂在 STC8H 组）、组头折叠、搜索跨组命中与 `n / 37 讲` 计数、空状态、清除与 `Esc`、搜索结果直接选中第 25 讲、题目板块已不存在、390 宽胶囊排可横滑且页面不溢出 | `npm run test:lesson-nav` |
 | `tools/check-softkeys-ui.js` | 真实浏览器手机软键盘验收：390 宽工具条显示、软键 36px、点按不丢焦点/选区、失焦后按记住的光标插入、「收起」主动 blur、方向键移动、页面不横向溢出 | `npm run test:softkeys-ui` |
-| `tools/check-stm32-ui.js` | 真实浏览器 STM32 面板验收（146 项）：开发板 35 格排针与引脚读数、TIM2 PWM 卡片与滑杆、EXTI 卡片与软件触发、ADC 卡片与电压滑杆、SPI1 卡片与位流条、七个示例切换与灰化、暂停/复位/关闭、底部「导出工程」真实下载 zip（PK 头、六个文件、器件行、启动向量、收发字节）、「载入固件」全流程（状态条四段信息、外部固件下示例失焦与导出被拒、坏固件转红且旧镜像继续跑、清除回示例） | `npm run test:stm32-ui` |
+| `tools/check-stm32-ui.js` | 真实浏览器 STM32 面板验收（85 项）：开发板 35 格排针与引脚读数、TIM2/3/4 卡片（PWM 占空比、编码器 1/2、外部时钟 2（ETR）、ITR1 复位从模式的模式与方向读数）、EXTI 卡片与软件触发、ADC 卡片与电压滑杆、SPI1 卡片与位流条、七个示例切换与灰化、暂停/复位/关闭、底部「导出工程」真实下载 zip（PK 头、六个文件、器件行、启动向量、收发字节）、「载入固件」全流程（状态条四段信息、外部固件下示例失焦与导出被拒、坏固件转红且旧镜像继续跑、清除回示例） | `npm run test:stm32-ui` |
 | `tools/check-armboard-adv-ui.js` | 真实浏览器 STM32 高级外设验收（24 项）：20 个示例按钮、TIM1 卡片运行/1 kHz/100 拍死区/部分重映射引脚/三路主与互补占空比、点刹车后 MOE 关断与 AOE 释放恢复、IWDG 超时/剩余/进度条/喂狗计数、内部 RTC 运行 1 秒后命中闹钟并清标志、Flash 数据页 #1→#2→清空→#1 与魔数 0xA55A、390 宽单列不溢出、无脚本报错 | `npm run test:stm32-adv-ui` |
 
 桌面壳另有 `test-desktop.js`：真实 Electron 窗口里验证菜单入口、五个根菜单、文件子菜单返回、`Esc` 焦点恢复、点击外部关闭、960 宽无横向溢出、「视图 → 开发板」切页，以及引脚板 STC15 的 IE2/T2 实际运行与丝印同步，共 24 项（另校验桌面版沿用网页统一皮肤 `html.ios.desktop`）。

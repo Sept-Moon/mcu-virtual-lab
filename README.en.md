@@ -92,6 +92,22 @@ It does not try to replace a commercial IDE plus a real board. The goal is to **
 | --- | --- | --- |
 | ![Lesson directory](docs/screenshots/lesson-nav.png) | ![STC12 lessons](docs/screenshots/stc12-lessons-29.png) | ![PCA capture](docs/screenshots/stc12-28-pca-signal.png) |
 
+| Demo verdict: SPI reads back Flash ID | Lesson 28 verdict: 5000 / 10000 counts |
+| --- | --- |
+| ![SPI verdict](docs/screenshots/stc12-26-spi.png) | ![PCA verdict](docs/screenshots/stc12-28-pca-compare.png) |
+
+| Lesson 30: STC8 hardware SPI + UART2 | After run: Flash ID read back and echoed |
+| --- | --- |
+| ![STC8 lesson 30](docs/screenshots/stc8-lesson-30.png) | ![STC8 running](docs/screenshots/stc8-lesson-30-run.png) |
+
+| STC8H: T2 external counter card (reload / overflow / edges) | 390 px narrow screen: USB card folded, tool row fits |
+| --- | --- |
+| ![STC8H T2 external counter](docs/screenshots/stc8h-t2.png) | ![STC8H USB folded narrow screen](docs/screenshots/stc8h-usb-fold-390.png) |
+
+| STM32: TIM2/3/4 encoder 1/2, external clock 2 (ETR), ITR reset/trigger | STC8H: string descriptors and multi-type endpoints (bulk/interrupt/isochronous) |
+| --- | --- |
+| ![STM32 TIM encoder / external clock 2 / ITR panel](docs/screenshots/stm32-tim-modes.png) | ![STC8H USB string descriptors and endpoint types](docs/screenshots/stc8h-usb-str.png) |
+
 Also usable on phones (the board view adapts to portrait):
 
 <img src="docs/screenshots/mobile.png" alt="Mobile" width="320">
