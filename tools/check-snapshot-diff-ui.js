@@ -1,0 +1,180 @@
+/* 快照差异对比 / 恢复撤销 / 问题面板筛选后跳转的真实界面回归。
+   用法：node tools/check-snapshot-diff-ui.js */
+'use strict';
+const path = require('path');
+const { pathToFileURL } = require('url');
+const puppeteer = require('puppeteer');
+
+const ROOT = path.resolve(__dirname, '..');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let failed = 0;
+function ok(cond, msg) {
+  if (cond) console.log('PASS  ' + msg);
+  else { failed++; console.error('FAIL  ' + msg); }
+}
+
+const BAD_CODE = [
+  'void main() {',
+  '  undefinedVar = 1;',
+  '  anotherMissing = 2;',
+  '  P2 = thirdMissing;',
+  '}'
+].join('\n');
+
+(async () => {
+  const browser = await puppeteer.launch({ headless: 'new' });
+  const page = await browser.newPage();
+  await page.setViewport({ width: 1440, height: 940 });
+  const errs = [];
+  page.on('pageerror', e => errs.push(String(e)));
+  await page.goto(pathToFileURL(path.join(ROOT, 'index.html')).href, { waitUntil: 'load' });
+  await sleep(500);
+
+  await page.evaluate(() => {
+    localStorage.setItem('c51.snapshots', JSON.stringify([
+      { name: '定时器秒表完成版', time: '2026-12-22 20:14:03', data: { files: [{ path: 'main.c', content: 'void main(){ while(1){} }' }] } },
+      { name: '中断实验初稿', time: '2026-12-21 18:02:47', data: { files: [{ path: 'main.c', content: 'void t0() interrupt 1 {}' }] } }
+    ]));
+  });
+  await page.reload({ waitUntil: 'load' });
+  await sleep(500);
+  await page.evaluate(src => {
+    const el = document.getElementById('code');
+    el.value = src;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }, BAD_CODE);
+  await sleep(200);
+
+  /* 打开快照面板 */
+  await page.click('#src-badge');
+  await sleep(200);
+  await page.evaluate(() => {
+    const it = [...document.querySelectorAll('#src-menu button')].find(b => b.textContent.trim() === '工程快照…');
+    if (it) it.click();
+  });
+  await sleep(300);
+
+  const rowBtns = await page.evaluate(() => {
+    const row = document.querySelector('#snap-list .snap-row');
+    return row ? [...row.querySelectorAll('button')].map(b => b.textContent.trim()) : [];
+  });
+  ok(rowBtns.includes('恢复') && rowBtns.includes('对比'), '快照行含「恢复」与「对比」按钮：' + rowBtns.join('/'));
+
+  /* 差异对比 */
+  await page.evaluate(() => {
+    const row = document.querySelector('#snap-list .snap-row');
+    const btn = [...row.querySelectorAll('button')].find(b => b.textContent.trim() === '对比');
+    btn.click();
+  });
+  await sleep(300);
+  const diff = await page.evaluate(() => ({
+    open: document.getElementById('dlg-snap-diff').classList.contains('on'),
+    summary: document.getElementById('snap-diff-summary').textContent.trim(),
+    rows: document.querySelectorAll('#snap-diff-list .diff-row').length,
+    badges: [...document.querySelectorAll('#snap-diff-list .diff-badge')].map(b => b.textContent.trim())
+  }));
+  ok(diff.open, '差异对比弹窗打开');
+  ok(/新增 \d+ · 删除 \d+ · 修改 \d+ · 未变 \d+/.test(diff.summary), '差异汇总格式正确：' + diff.summary);
+  ok(diff.rows >= 1, '至少展示一条差异文件：' + diff.rows);
+  ok(diff.badges.some(b => b === '修改'), '差异含「修改」标记：' + diff.badges.join('/'));
+
+  /* 切换另一侧为第二个快照 */
+  await page.evaluate(() => {
+    const sel = document.getElementById('snap-diff-other');
+    sel.value = '1';
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await sleep(250);
+  const diffOther = await page.evaluate(() => ({
+    sideA: document.getElementById('snap-diff-side-a').textContent.trim(),
+    rows: document.querySelectorAll('#snap-diff-list .diff-row').length
+  }));
+  ok(diffOther.rows >= 1, '切换对比对象后仍展示差异：' + diffOther.rows);
+  await page.click('#snap-diff-close');
+  await sleep(200);
+
+  /* 恢复确认弹窗 */
+  await page.evaluate(() => {
+    const row = document.querySelector('#snap-list .snap-row');
+    const btn = [...row.querySelectorAll('button')].find(b => b.textContent.trim() === '恢复');
+    btn.click();
+  });
+  await sleep(300);
+  const confirm = await page.evaluate(() => ({
+    open: document.getElementById('dlg').classList.contains('on'),
+    msg: document.getElementById('dlg-msg').textContent.trim()
+  }));
+  ok(confirm.open, '恢复二次确认弹窗打开');
+  ok(confirm.msg.indexOf('替换当前工程') >= 0 && confirm.msg.indexOf('撤销') >= 0, '确认文案说明替换与可撤销：' + confirm.msg);
+  await page.click('#dlg-cancel');
+  await sleep(200);
+
+  /* 真正恢复 → 出现撤销 → 撤销回退 */
+  const beforeRestore = await page.evaluate(() => document.getElementById('code').value);
+  await page.evaluate(() => {
+    const row = document.querySelector('#snap-list .snap-row');
+    const btn = [...row.querySelectorAll('button')].find(b => b.textContent.trim() === '恢复');
+    btn.click();
+  });
+  await sleep(300);
+  await page.click('#dlg-ok');
+  await sleep(400);
+  const undoVisible = await page.evaluate(() => {
+    const b = document.getElementById('snap-undo');
+    return !!b && !b.hidden && b.textContent.trim() === '撤销上次恢复';
+  });
+  ok(undoVisible, '恢复后出现「撤销上次恢复」按钮');
+  const restored = await page.evaluate(() => document.getElementById('code').value);
+  ok(restored.indexOf('void main(){ while(1){} }') >= 0, '工作区已恢复为快照内容');
+
+  await page.evaluate(() => document.getElementById('snap-undo').click());
+  await sleep(400);
+  const afterUndo = await page.evaluate(() => ({
+    code: document.getElementById('code').value,
+    hidden: document.getElementById('snap-undo').hidden
+  }));
+  ok(afterUndo.code === beforeRestore, '撤销后回到恢复前代码');
+  ok(afterUndo.hidden, '撤销后按钮隐藏');
+
+  /* 问题面板：关键词筛选 + 上一个 / 下一个 + x/y */
+  await page.evaluate(() => { const m = document.getElementById('dlg-snap'); if (m) m.classList.remove('on'); });
+  await sleep(200);
+  await page.click('#btn-run');
+  await sleep(900);
+  const collapsed = await page.evaluate(() => {
+    const t = document.getElementById('btn-build-toggle');
+    return t && t.textContent.trim() === '展开';
+  });
+  if (collapsed) { await page.click('#btn-build-toggle'); await sleep(250); }
+
+  await page.evaluate(() => {
+    const q = document.querySelector('.prob-search');
+    q.value = 'undefinedVar';
+    q.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await sleep(250);
+  await page.evaluate(() => {
+    const b = document.querySelector('.prob-next');
+    if (b && !b.disabled) b.click();
+  });
+  await sleep(250);
+  const filtered = await page.evaluate(() => ({
+    rows: [...document.querySelectorAll('#build-problems .prob-row:not(.prob-head)')],
+    count: document.querySelector('.prob-count').textContent.trim(),
+    active: document.querySelectorAll('#build-problems .prob-row.active').length
+  }));
+  ok(filtered.rows.length === 1, '关键词筛选后只剩匹配问题：' + filtered.rows.length);
+  ok(/^\d+ \/ \d+$/.test(filtered.count), '指示器显示当前 x/y：' + filtered.count);
+  ok(filtered.active === 1, '跳转后当前行高亮唯一');
+
+  /* 上一个回到第一条边界：循环模式下不报错 */
+  await page.evaluate(() => { const b = document.querySelector('.prob-prev'); if (b && !b.disabled) b.click(); });
+  await sleep(200);
+  const prevCount = await page.evaluate(() => document.querySelector('.prob-count').textContent.trim());
+  ok(/^\d+ \/ \d+$/.test(prevCount), '上一个后指示器仍有效：' + prevCount);
+
+  ok(errs.length === 0, '无页面脚本报错' + (errs.length ? '：' + errs.join(' | ') : ''));
+  await browser.close();
+  console.log(failed ? `\n结果：${failed} 项失败` : '\n结果：全部通过');
+  process.exit(failed ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

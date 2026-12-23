@@ -8868,6 +8868,11 @@
   var SNAP_KEY = 'c51.snapshots';
   var Snap = (typeof C51Snapshots !== 'undefined' && C51Snapshots) ||
     (typeof window !== 'undefined' && window.C51Snapshots) || null;
+  /* 一步撤销：记录上一次恢复前的工程，恢复后可退回；不写 localStorage，刷新即清空 */
+  var undoRestore = null;
+  /* 差异对比：snapDiffIndex 为被对比快照下标，snapDiffOther 为另一侧（'current' 或快照下标字符串） */
+  var snapDiffIndex = -1;
+  var snapDiffOther = 'current';
   function snapAll() {
     try {
       var arr = JSON.parse(localStorage.getItem(SNAP_KEY) || '[]');
@@ -8890,6 +8895,128 @@
     if (!m) return;
     m.classList.remove('on');
     m.setAttribute('aria-hidden', 'true');
+  }
+  /* 差异对比：base 快照为一侧，另一侧为当前工程或另一个快照；只读，不改工作区 */
+  function snapDiffPair() {
+    var arr = snapAll();
+    var base = arr[snapDiffIndex];
+    if (!base) return null;
+    var other = snapDiffOther === 'current' ? projectData() : arr[Number(snapDiffOther)];
+    if (!other) return null;
+    return { from: base.data, to: other, baseName: base.name || ('快照 ' + (snapDiffIndex + 1)) };
+  }
+  function snapDiffStatusLabel(status) {
+    if (status === 'added') return '新增';
+    if (status === 'removed') return '移除';
+    if (status === 'changed') return '修改';
+    return '未变';
+  }
+  function renderSnapDiff() {
+    var host = $('snap-diff-list');
+    var summaryEl = $('snap-diff-summary');
+    var sideA = $('snap-diff-side-a');
+    var sel = $('snap-diff-other');
+    if (!host) return;
+    var pair = snapDiffPair();
+    if (!pair || !Snap) {
+      if (summaryEl) summaryEl.textContent = '没有可对比的快照。';
+      host.innerHTML = '';
+      return;
+    }
+    if (sideA) sideA.textContent = pair.baseName;
+    if (sel) {
+      sel.innerHTML = '';
+      var cur = document.createElement('option');
+      cur.value = 'current';
+      cur.textContent = '当前工程';
+      sel.appendChild(cur);
+      snapAll().forEach(function (s, i) {
+        if (i === snapDiffIndex) return;
+        var opt = document.createElement('option');
+        opt.value = String(i);
+        opt.textContent = (i + 1) + '. ' + (s.name || ('快照 ' + (i + 1)));
+        sel.appendChild(opt);
+      });
+      sel.value = snapDiffOther;
+    }
+    var diff = Snap.diffProjects(pair.from, pair.to);
+    var sm = diff.summary;
+    if (summaryEl) {
+      summaryEl.textContent = '新增 ' + sm.added + ' · 删除 ' + sm.removed +
+        ' · 修改 ' + sm.changed + ' · 未变 ' + sm.unchanged;
+    }
+    host.innerHTML = '';
+    if (!diff.files.length) {
+      var empty = document.createElement('div');
+      empty.className = 'snap-empty';
+      empty.textContent = '两侧工程完全一致。';
+      host.appendChild(empty);
+      return;
+    }
+    diff.files.forEach(function (f) {
+      var row = document.createElement('div');
+      row.className = 'diff-row diff-' + f.status;
+      var head = document.createElement('div');
+      head.className = 'diff-head';
+      var badge = document.createElement('span');
+      badge.className = 'diff-badge';
+      badge.textContent = snapDiffStatusLabel(f.status);
+      var pathEl = document.createElement('span');
+      pathEl.className = 'diff-path';
+      pathEl.textContent = f.path;
+      head.appendChild(badge);
+      head.appendChild(pathEl);
+      if (f.status === 'changed') {
+        var counts = document.createElement('span');
+        counts.className = 'diff-count';
+        counts.textContent = '+ ' + f.linesAdded + ' / - ' + f.linesRemoved;
+        head.appendChild(counts);
+      }
+      row.appendChild(head);
+      if (f.hunks && f.hunks.length) {
+        var body = document.createElement('div');
+        body.className = 'diff-hunks';
+        f.hunks.forEach(function (h) {
+          var line = document.createElement('div');
+          line.className = 'diff-line diff-' + h.type;
+          line.textContent = (h.type === 'add' ? '+ ' : h.type === 'del' ? '- ' : '  ') + h.text;
+          body.appendChild(line);
+        });
+        if (f.truncated) {
+          var note = document.createElement('div');
+          note.className = 'diff-note';
+          note.textContent = '… 仅展示前 80 行';
+          body.appendChild(note);
+        }
+        row.appendChild(body);
+      }
+      host.appendChild(row);
+    });
+  }
+  function openSnapDiff(i) {
+    snapDiffIndex = i;
+    snapDiffOther = 'current';
+    var m = $('dlg-snap-diff');
+    if (!m) return;
+    renderSnapDiff();
+    m.classList.add('on');
+    m.setAttribute('aria-hidden', 'false');
+  }
+  function closeSnapDiff() {
+    var m = $('dlg-snap-diff');
+    if (!m) return;
+    m.classList.remove('on');
+    m.setAttribute('aria-hidden', 'true');
+  }
+  /* 撤销上一次恢复：把恢复前的工程写回工作区 */
+  function snapUndoRestore() {
+    if (!undoRestore) return;
+    var back = undoRestore;
+    undoRestore = null;
+    applyProjectData(back.data, back.name);
+    snapRender();
+    renderSnapDiff();
+    showToast('已撤销上次恢复');
   }
   function snapSafeFileName(name) {
     return String(name || 'snapshot').replace(/[\\/:*?"<>|]/g, '_').slice(0, 60) || 'snapshot';
@@ -8978,6 +9105,8 @@
   }
   function snapRender() {
     var host = $('snap-list');
+    var undoBtn = $('snap-undo');
+    if (undoBtn) undoBtn.hidden = !undoRestore;
     if (!host) return;
     var arr = snapAll();
     if (!arr.length) {
@@ -9003,14 +9132,24 @@
       open.textContent = '恢复';
       open.onclick = function () {
         askModal('恢复快照', {
-          msg: '会用快照「' + (s.name || '') + '」替换当前工程，没存过的改动会丢。继续？',
+          msg: '会用快照「' + (s.name || '') + '」替换当前工程，未保存的改动会丢失；恢复后可在本面板撤销。继续？',
           input: false, ok: '恢复'
         }).then(function (yes) {
           if (!yes) return;
+          /* 先留下恢复前的一步退路，再把快照写回工作区 */
+          undoRestore = { name: project.name || '工程', data: projectData() };
           applyProjectData(s.data);
           snapClose();
+          snapRender();
+          showToast('已恢复快照「' + (s.name || '') + '」');
         });
       };
+      var diffBtn = document.createElement('button');
+      diffBtn.type = 'button';
+      diffBtn.className = 'ghost';
+      diffBtn.textContent = '对比';
+      diffBtn.setAttribute('aria-label', '对比快照「' + (s.name || '') + '」');
+      diffBtn.onclick = function () { openSnapDiff(i); };
       var rename = document.createElement('button');
       rename.type = 'button';
       rename.className = 'ghost';
@@ -9029,10 +9168,12 @@
         var arr2 = snapAll();
         arr2.splice(i, 1);
         snapWrite(arr2);
+        undoRestore = null;
         snapRender();
       };
       row.appendChild(meta);
       row.appendChild(open);
+      row.appendChild(diffBtn);
       row.appendChild(rename);
       row.appendChild(exportBtn);
       row.appendChild(del);
@@ -9073,6 +9214,15 @@
   if ($('snap-name')) $('snap-name').addEventListener('keydown', function (e) {
     if (e.key === 'Enter') { e.preventDefault(); snapSave(); }
   });
+  if ($('snap-undo')) $('snap-undo').onclick = snapUndoRestore;
+  var diffSel = $('snap-diff-other');
+  if (diffSel) diffSel.addEventListener('change', function () {
+    snapDiffOther = diffSel.value;
+    renderSnapDiff();
+  });
+  if ($('snap-diff-close')) $('snap-diff-close').onclick = closeSnapDiff;
+  var diffMask = $('dlg-snap-diff');
+  if (diffMask) diffMask.addEventListener('click', function (e) { if (e.target === diffMask) closeSnapDiff(); });
 
   /* ---------------- 工程芯片：下拉 + 切芯确认 ----------------
      工程绑定芯片，不能原地改 chipId。切换前先保存当前工程并写一份快照，
@@ -11408,6 +11558,7 @@
   /* 编译输出：仿 IDE 的 Build Output，错误行可点 */
   var problems = [];
   var probFilter = 'all';
+  var probQuery = '';
   var probCursor = -1;
   var ProbNav = (typeof C51ProbNav !== 'undefined' && C51ProbNav) ||
     (typeof window !== 'undefined' && window.C51ProbNav) || null;
@@ -11417,6 +11568,7 @@
     if (h) h.innerHTML = '';
     problems = [];
     probFilter = 'all';
+    probQuery = '';
     probCursor = -1;
     renderProblems();
   }
@@ -11443,8 +11595,12 @@
     host.hidden = !problems.length || !!(log && log.hidden);
   }
   function filteredProblems() {
+    var q = String(probQuery || '').trim().toLowerCase();
     return problems.filter(function (p) {
-      return probFilter === 'all' || p.level === probFilter;
+      if (probFilter !== 'all' && p.level !== probFilter) return false;
+      if (!q) return true;
+      return (p.msg || '').toLowerCase().indexOf(q) >= 0 ||
+        (p.file || '').toLowerCase().indexOf(q) >= 0;
     });
   }
   /* 跳到指定问题：打开对应文件、定位到行，编辑器槽位与面板行同时高亮 */
@@ -11495,8 +11651,25 @@
         b.addEventListener('click', function () { probFilter = it[0]; probCursor = -1; renderProblems(); });
         filterBox.appendChild(b);
       });
+    var queryBox = document.createElement('input');
+    queryBox.type = 'search';
+    queryBox.className = 'prob-search';
+    queryBox.placeholder = '搜索问题…';
+    queryBox.value = probQuery;
+    queryBox.setAttribute('aria-label', '搜索问题');
+    queryBox.addEventListener('input', function () {
+      probQuery = queryBox.value;
+      probCursor = -1;
+      renderProblems();
+      var q = host.querySelector('.prob-search');
+      if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+    });
     var navBox = document.createElement('div');
     navBox.className = 'prob-nav';
+    var countEl = document.createElement('span');
+    countEl.className = 'prob-count';
+    countEl.setAttribute('aria-live', 'polite');
+    countEl.textContent = (probCursor >= 0 ? probCursor + 1 : 0) + ' / ' + filtered.length;
     var prevBtn = document.createElement('button');
     prevBtn.type = 'button';
     prevBtn.className = 'ghost prob-prev';
@@ -11514,8 +11687,10 @@
     nextBtn.disabled = !filtered.length;
     nextBtn.addEventListener('click', function () { navProblem(1); });
     navBox.appendChild(prevBtn);
+    navBox.appendChild(countEl);
     navBox.appendChild(nextBtn);
     bar.appendChild(filterBox);
+    bar.appendChild(queryBox);
     bar.appendChild(navBox);
     host.appendChild(bar);
 

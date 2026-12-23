@@ -125,6 +125,95 @@
     return { merged: merged, added: added, skippedDup: skippedDup, renamed: renamed };
   }
 
+  /* 文件路径 → 内容 的索引；容错：缺 files / 坏条目都按空工程处理 */
+  function fileMap(data) {
+    var map = {};
+    var files = data && Array.isArray(data.files) ? data.files : [];
+    files.forEach(function (f) {
+      if (f && typeof f.path === 'string' && f.path) {
+        map[f.path] = String(f.content == null ? '' : f.content);
+      }
+    });
+    return map;
+  }
+
+  /* 按行做最小编辑对比（LCS）。返回 { hunks, added, removed }；
+     hunks 元素 { type: 'same'|'add'|'del', text }，截断到 80 条避免大工程撑爆弹窗。 */
+  function lineDiff(aText, bText) {
+    var A = String(aText == null ? '' : aText).split('\n');
+    var B = String(bText == null ? '' : bText).split('\n');
+    var tooLarge = A.length > 1500 || B.length > 1500;
+    if (tooLarge) {
+      return { hunks: [], added: 0, removed: 0, truncated: true };
+    }
+    var m = A.length, n = B.length;
+    var dp = [];
+    for (var i = 0; i <= m; i++) dp.push(new Array(n + 1).fill(0));
+    for (var x = 1; x <= m; x++) {
+      for (var y = 1; y <= n; y++) {
+        dp[x][y] = A[x - 1] === B[y - 1] ? dp[x - 1][y - 1] + 1
+          : Math.max(dp[x - 1][y], dp[x][y - 1]);
+      }
+    }
+    var back = [];
+    var p = m, q = n;
+    while (p > 0 || q > 0) {
+      if (p > 0 && q > 0 && A[p - 1] === B[q - 1]) {
+        back.push({ type: 'same', text: A[p - 1] }); p--; q--;
+      } else if (q > 0 && (p === 0 || dp[p][q - 1] >= dp[p - 1][q])) {
+        back.push({ type: 'add', text: B[q - 1] }); q--;
+      } else {
+        back.push({ type: 'del', text: A[p - 1] }); p--;
+      }
+    }
+    back.reverse();
+    var added = 0, removed = 0;
+    back.forEach(function (h) {
+      if (h.type === 'add') added++;
+      else if (h.type === 'del') removed++;
+    });
+    var truncated = back.length > 80;
+    return { hunks: truncated ? back.slice(0, 80) : back, added: added, removed: removed, truncated: truncated };
+  }
+
+  /* 对比两份工程数据：from → to 的增 / 删 / 改 / 未变。
+     纯结构对比，不读 DOM；缺字段按空工程处理。
+     返回 { summary: { totalFrom, totalTo, added, removed, changed, unchanged },
+            files: [{ path, status, linesAdded, linesRemoved, hunks, truncated }] } */
+  function diffProjects(from, to) {
+    var a = fileMap(from), b = fileMap(to);
+    var paths = Object.keys(a).concat(Object.keys(b)).filter(function (p, idx, arr) {
+      return arr.indexOf(p) === idx;
+    }).sort();
+    var files = [];
+    var summary = { totalFrom: Object.keys(a).length, totalTo: Object.keys(b).length,
+      added: 0, removed: 0, changed: 0, unchanged: 0 };
+    paths.forEach(function (path) {
+      var inA = Object.prototype.hasOwnProperty.call(a, path);
+      var inB = Object.prototype.hasOwnProperty.call(b, path);
+      var entry = { path: path, status: 'unchanged', linesAdded: 0, linesRemoved: 0, hunks: [], truncated: false };
+      if (inA && !inB) {
+        entry.status = 'removed';
+        summary.removed++;
+      } else if (!inA && inB) {
+        entry.status = 'added';
+        summary.added++;
+      } else if (a[path] !== b[path]) {
+        var d = lineDiff(a[path], b[path]);
+        entry.status = 'changed';
+        entry.linesAdded = d.added;
+        entry.linesRemoved = d.removed;
+        entry.hunks = d.hunks;
+        entry.truncated = !!d.truncated;
+        summary.changed++;
+      } else {
+        summary.unchanged++;
+      }
+      files.push(entry);
+    });
+    return { summary: summary, files: files };
+  }
+
   /* 打包导出文件内容（不直接触发下载） */
   function buildExport(entries) {
     return {
@@ -148,6 +237,8 @@
     mergeInto: mergeInto,
     buildExport: buildExport,
     entryKey: entryKey,
-    validEntry: validEntry
+    validEntry: validEntry,
+    diffProjects: diffProjects,
+    lineDiff: lineDiff
   };
 }));

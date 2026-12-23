@@ -1742,7 +1742,25 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
       <input id="snap-file" type="file" accept=".json,application/json" hidden>
     </div>
     <div class="snap-list" id="snap-list"></div>
-    <div class="dlg-f"><button id="snap-close" type="button">关闭</button></div>
+    <div class="dlg-f">
+      <button id="snap-undo" type="button" hidden>撤销上次恢复</button>
+      <button id="snap-close" type="button">关闭</button>
+    </div>
+  </div>
+</div>
+
+<div class="dlg-mask" id="dlg-snap-diff" aria-hidden="true">
+  <div class="dlg dlg-item" role="dialog" aria-modal="true" aria-labelledby="snap-diff-title">
+    <h3 id="snap-diff-title">快照差异对比</h3>
+    <div class="diff-side">
+      <span class="diff-side-label">对比快照</span>
+      <span id="snap-diff-side-a" class="diff-side-a"></span>
+      <span class="diff-arrow">→</span>
+      <select id="snap-diff-other" aria-label="选择对比对象"></select>
+    </div>
+    <div id="snap-diff-summary" class="diff-summary"></div>
+    <div class="snap-list diff-list" id="snap-diff-list"></div>
+    <div class="dlg-f"><button id="snap-diff-close" type="button">关闭</button></div>
   </div>
 </div>
 

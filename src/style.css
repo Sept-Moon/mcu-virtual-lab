@@ -2256,9 +2256,29 @@ body.resizing-build { cursor: row-resize; user-select: none; }
 .prob-filter button.on { color: var(--ink); border-color: rgba(var(--fg-rgb), var(--hair)); background: rgba(var(--fg-rgb), var(--fill)); }
 .prob-filter { justify-content: space-between; align-items: center; }
 .prob-filter-btns { display: flex; gap: 8px; flex-wrap: wrap; }
-.prob-nav { display: flex; gap: 6px; margin-left: auto; }
+.prob-search {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--fs-2);
+  padding: 2px 8px;
+  border-radius: var(--r-sm);
+  min-width: 120px;
+  flex: 0 1 180px;
+}
+.prob-search::placeholder { color: var(--faint); }
+.prob-nav { display: flex; gap: 6px; margin-left: auto; align-items: center; }
 .prob-nav button:disabled { opacity: .38; cursor: default; }
 .prob-nav button:not(:disabled):hover { color: var(--ink); }
+.prob-count {
+  font-size: var(--fs-2);
+  color: var(--faint);
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  min-width: 44px;
+  text-align: center;
+}
 .prob-row.active { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
 .prob-row {
   display: grid;
@@ -3390,6 +3410,36 @@ html.light .bit.one {
 .snap-row .snap-time { display: block; font-size: var(--fs-2); color: var(--faint); font-family: var(--mono); }
 .snap-row button { flex: none; font-size: var(--fs-3); }
 .snap-empty { color: var(--faint); font-size: var(--fs-3); padding: 12px 2px; }
+
+/* 快照差异对比对话框 */
+.diff-side { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; font-size: var(--fs-3); }
+.diff-side-label { color: var(--faint); }
+.diff-side-a { color: var(--ink); font-weight: 600; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.diff-arrow { color: var(--faint); }
+.diff-side select {
+  appearance: none; border: 1px solid var(--line); background: transparent; color: var(--ink);
+  font-size: var(--fs-3); padding: 2px 8px; border-radius: var(--r-sm); max-width: 220px;
+}
+.diff-summary { font-size: var(--fs-2); color: var(--muted); margin-bottom: 8px; font-variant-numeric: tabular-nums; }
+.diff-list { max-height: 260px; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
+.diff-row { border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--panel-soft); padding: 8px; }
+.diff-row.diff-unchanged { opacity: .62; }
+.diff-head { display: flex; gap: 8px; align-items: baseline; }
+.diff-badge {
+  flex: none; font-size: var(--fs-1); padding: 1px 7px; border-radius: var(--r-sm); border: 1px solid var(--line);
+}
+.diff-added .diff-badge { color: var(--ok); }
+.diff-removed .diff-badge { color: var(--err); }
+.diff-changed .diff-badge { color: var(--warn); }
+.diff-unchanged .diff-badge { color: var(--faint); }
+.diff-path { flex: 1; min-width: 0; font-family: var(--mono); font-size: var(--fs-3); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.diff-count { flex: none; font-family: var(--mono); font-size: var(--fs-2); color: var(--faint); font-variant-numeric: tabular-nums; }
+.diff-hunks { margin-top: 6px; border-left: 1px solid var(--line); padding-left: 8px; display: flex; flex-direction: column; gap: 1px; max-height: 180px; overflow: auto; }
+.diff-line { font-family: var(--mono); font-size: var(--fs-2); white-space: pre-wrap; word-break: break-word; line-height: 1.5; }
+.diff-line.add { color: var(--ok); }
+.diff-line.del { color: var(--err); }
+.diff-line.same { color: var(--muted); }
+.diff-note { font-size: var(--fs-1); color: var(--faint); padding-top: 4px; }
 
 @media (prefers-reduced-motion: reduce) {
   .reticle, .board-tip, .circle, .play, .savebtn,
