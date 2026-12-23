@@ -172,6 +172,63 @@ console.log('快照差异对比');
   eq(ld.removed, 1, '行差异移除一行');
 }
 
+/* ---------- 恢复撤销栈持久化 ---------- */
+console.log('恢复撤销栈持久化');
+{
+  const entry = { name: '改前工程', data: { files: [{ path: 'main.c', content: 'P1 = 0;' }] } };
+  const stack = Snap.buildUndoStack(entry);
+  eq(stack.format, Snap.UNDO_FORMAT, '撤销栈格式标记正确');
+  eq(stack.version, Snap.UNDO_VERSION, '撤销栈版本号正确');
+  eq(stack.entries.length, Snap.MAX_UNDO, '撤销栈条数受上限约束');
+
+  const parsed = Snap.parseUndoStack(JSON.stringify(stack));
+  eq(parsed.entries.length, 1, '持久化记录能读回');
+  eq(parsed.entries[0].name, '改前工程', '退路工程名保留');
+  eq(parsed.entries[0].data.files[0].content, 'P1 = 0;', '退路工程文件保留');
+
+  /* 损坏 JSON / 坏格式 / 坏版本兜底为空 */
+  eq(Snap.parseUndoStack('{ bad json').entries.length, 0, '损坏 JSON 返回空栈');
+  eq(Snap.parseUndoStack({ format: 'other', version: 1, entries: [] }).entries.length, 0, '格式不符返回空栈');
+  eq(Snap.parseUndoStack({ format: Snap.UNDO_FORMAT, version: 99, entries: [] }).entries.length, 0, '版本过新返回空栈');
+
+  /* 旧数据兼容：裸条目 / 裸数组 */
+  eq(Snap.parseUndoStack(entry).entries.length, 1, '旧版裸条目可读');
+  const legacyArr = Snap.parseUndoStack([entry, { name: '坏' }]);
+  eq(legacyArr.entries.length, 1, '旧版裸数组丢弃坏条目');
+
+  /* 坏条目（缺 files / 缺名）丢弃 */
+  const mixed = Snap.parseUndoStack({ entries: [entry, { name: 'x', data: {} }, { data: { files: [] } }] });
+  eq(mixed.entries.length, 1, '损坏条目被过滤');
+
+  eq(Snap.parseUndoStack(null).entries.length, 0, '空输入返回空栈');
+  eq(Snap.parseUndoStack(undefined).entries.length, 0, 'undefined 输入返回空栈');
+}
+
+/* ---------- 问题搜索：分词 / AND / 行号 ---------- */
+console.log('问题搜索增强');
+{
+  const probs = [
+    { level: 'error', file: 'main.c', line: 3, msg: 'undefinedVar is not defined' },
+    { level: 'error', file: 'other.c', line: 7, msg: 'anotherMissing undeclared' },
+    { level: 'warn', file: 'main.c', line: 9, msg: 'uninitialized variable x' }
+  ];
+  eq(Nav.tokenize('  Main.C  undefinedVar  ').join(','), 'main.c,undefinedvar', '分词转小写去空白');
+  eq(Nav.tokenize('a a b').length, 2, '重复关键词去重');
+
+  assert(Nav.matchProblem(probs[0], ['undefinedvar']), '单词命中说明');
+  assert(Nav.matchProblem(probs[0], ['main.c']), '单词命中文件名');
+  assert(Nav.matchProblem(probs[0], ['3']), '纯数字命中行号');
+  assert(!Nav.matchProblem(probs[0], ['undefinedvar', 'other.c']), '多关键词 AND：文件名不命中');
+  assert(Nav.matchProblem(probs[0], ['main.c', 'undefinedvar']), '多关键词 AND 同时命中');
+  assert(!Nav.matchProblem(probs[0], ['99']), '行号不命中');
+
+  eq(Nav.filterProblems(probs, [], 'all').length, 3, '空关键词不过滤');
+  eq(Nav.filterProblems(probs, [], 'error').length, 2, '级别筛选错误');
+  eq(Nav.filterProblems(probs, [], 'warn').length, 1, '级别筛选警告');
+  eq(Nav.filterProblems(probs, Nav.tokenize('main.c undefinedvar'), 'all').length, 1, '多关键词 + 级别组合后唯一命中');
+  eq(Nav.filterProblems(probs, Nav.tokenize('nomatch'), 'all').length, 0, '无匹配返回空');
+}
+
 /* ---------- 问题面板导航 ---------- */
 console.log('上一个 / 下一个错误导航');
 {

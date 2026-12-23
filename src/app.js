@@ -3964,6 +3964,7 @@
         + '为免丢代码，这次不载入；可以先「导出工程」备份。');
       return;
     }
+    undoClear();
     openBlankProject(true, ls.chipId);
     /* 12864 图形例程要先把板载屏切到 12864，否则程序写的是 1602 */
     if (ls.id === 'lcd12864-gfx' && lcdKind !== '12864') setLcdKind('12864');
@@ -6580,6 +6581,7 @@
       if (!yes) return;
       /* 先落盘，再换空白工程；最后清掉 free 存档，刷新后也不会把旧工程捡回来 */
       flushSave();
+      undoClear();
       try { window.localStorage.removeItem(PROJ_PREFIX + 'free'); } catch (e) {}
       openBlankProject(true);
       log('已关闭工程，回到空白工程。', 'dim');
@@ -8531,6 +8533,7 @@
       input: false, ok: '打开'
     }).then(function (yes) {
       if (!yes) return;
+      undoClear();
       applyProjectData(data, fileName);
     });
   }
@@ -8588,6 +8591,7 @@
           if (r.missing.length) msg += '\n另外这些文件没读到：' + r.missing.slice(0, 6).join('、');
           return askModal('导入 C51 工程', { msg: msg, input: false, ok: '导入' }).then(function (yes) {
             if (!yes) return;
+            undoClear();
             applyProjectData(data, projName);
             var encs = encodingSummary(r.files).filter(function (x) { return x !== 'UTF-8'; });
             log('已导入 C51 工程「' + data.name + '」：' + r.files.length + ' 个文件'
@@ -8811,6 +8815,7 @@
     if (!saveProject()) { log('当前工程保存失败，已取消切换。', 'err'); return; }
     var data = readProject('slot.' + id);
     if (!data) { log('槽位数据读不出来，可能已被清理。', 'err'); slotRender(); return; }
+    undoClear();
     if (!applyProjectData(data, '')) return;
     project.slotId = id;
     saveProject();
@@ -8866,10 +8871,13 @@
 
   /* ---------------- 工程快照：存到 localStorage，随时恢复 ---------------- */
   var SNAP_KEY = 'c51.snapshots';
+  var UNDO_KEY = 'c51.restore-undo';
   var Snap = (typeof C51Snapshots !== 'undefined' && C51Snapshots) ||
     (typeof window !== 'undefined' && window.C51Snapshots) || null;
-  /* 一步撤销：记录上一次恢复前的工程，恢复后可退回；不写 localStorage，刷新即清空 */
+  /* 一步撤销：记录上一次恢复前的工程；持久化到 localStorage，刷新/重启后仍可退回。
+     undoLoaded 懒加载一次旧记录；栈损坏、版本过新或超限时兜底为空。 */
   var undoRestore = null;
+  var undoLoaded = false;
   /* 差异对比：snapDiffIndex 为被对比快照下标，snapDiffOther 为另一侧（'current' 或快照下标字符串） */
   var snapDiffIndex = -1;
   var snapDiffOther = 'current';
@@ -8882,6 +8890,34 @@
   function snapWrite(arr) {
     try { localStorage.setItem(SNAP_KEY, JSON.stringify(arr)); return true; }
     catch (e) { log('快照保存失败：浏览器存储空间不足，可以先删掉几个旧快照。', 'err'); return false; }
+  }
+  /* 撤销栈：读旧记录（坏数据返回 null）、落盘（超限/失败只保留内存态）、清空 */
+  function undoLoadEntry() {
+    if (!Snap) return null;
+    var raw = null;
+    try { raw = localStorage.getItem(UNDO_KEY); } catch (e) { raw = null; }
+    var parsed = Snap.parseUndoStack(raw);
+    return parsed.entries.length ? parsed.entries[0] : null;
+  }
+  function undoEnsureLoaded() {
+    if (undoLoaded) return;
+    undoLoaded = true;
+    if (!undoRestore) undoRestore = undoLoadEntry();
+  }
+  function undoPersist(entry) {
+    if (!Snap) return;
+    try {
+      var stack = Snap.buildUndoStack(entry);
+      var text = JSON.stringify(stack);
+      if (text.length > Snap.MAX_UNDO_BYTES) { localStorage.removeItem(UNDO_KEY); return; }
+      localStorage.setItem(UNDO_KEY, text);
+    } catch (e) { /* 存储空间不足等：只保留内存态，不落盘 */ }
+  }
+  function undoClear() {
+    undoRestore = null;
+    try { localStorage.removeItem(UNDO_KEY); } catch (e) { /* 忽略 */ }
+    var b = $('snap-undo');
+    if (b) b.hidden = true;
   }
   function snapOpen() {
     var m = $('dlg-snap');
@@ -9010,9 +9046,10 @@
   }
   /* 撤销上一次恢复：把恢复前的工程写回工作区 */
   function snapUndoRestore() {
+    undoEnsureLoaded();
     if (!undoRestore) return;
     var back = undoRestore;
-    undoRestore = null;
+    undoClear();
     applyProjectData(back.data, back.name);
     snapRender();
     renderSnapDiff();
@@ -9106,6 +9143,7 @@
   function snapRender() {
     var host = $('snap-list');
     var undoBtn = $('snap-undo');
+    undoEnsureLoaded();
     if (undoBtn) undoBtn.hidden = !undoRestore;
     if (!host) return;
     var arr = snapAll();
@@ -9136,8 +9174,9 @@
           input: false, ok: '恢复'
         }).then(function (yes) {
           if (!yes) return;
-          /* 先留下恢复前的一步退路，再把快照写回工作区 */
+          /* 先留下恢复前的一步退路，再把快照写回工作区；退路持久化，刷新后仍可撤销 */
           undoRestore = { name: project.name || '工程', data: projectData() };
+          undoPersist(undoRestore);
           applyProjectData(s.data);
           snapClose();
           snapRender();
@@ -9168,7 +9207,7 @@
         var arr2 = snapAll();
         arr2.splice(i, 1);
         snapWrite(arr2);
-        undoRestore = null;
+        undoClear();
         snapRender();
       };
       row.appendChild(meta);
@@ -9496,6 +9535,7 @@
       renderChipSelect();
       return;
     }
+    undoClear();
     var oldName = project.name || '工程';
     if (mode === 'copy') {
       var data = projectData();
@@ -11595,12 +11635,43 @@
     host.hidden = !problems.length || !!(log && log.hidden);
   }
   function filteredProblems() {
-    var q = String(probQuery || '').trim().toLowerCase();
-    return problems.filter(function (p) {
-      if (probFilter !== 'all' && p.level !== probFilter) return false;
-      if (!q) return true;
-      return (p.msg || '').toLowerCase().indexOf(q) >= 0 ||
-        (p.file || '').toLowerCase().indexOf(q) >= 0;
+    var tokens = ProbNav ? ProbNav.tokenize(probQuery) : [];
+    return ProbNav ? ProbNav.filterProblems(problems, tokens, probFilter)
+      : problems.filter(function (p) { return probFilter === 'all' || p.level === probFilter; });
+  }
+  /* 把文本按命中关键词切分：命中片段包进 <mark class="prob-mark">，其余保留文本节点 */
+  function highlightProblemText(el, text, tokens) {
+    el.innerHTML = '';
+    if (!tokens || !tokens.length) { el.textContent = text; return; }
+    var segments = [{ t: text, hit: false }];
+    tokens.forEach(function (tok) {
+      if (!tok) return;
+      var next = [];
+      segments.forEach(function (seg) {
+        if (seg.hit) { next.push(seg); return; }
+        var at = seg.t.toLowerCase().indexOf(tok);
+        if (at < 0) { next.push(seg); return; }
+        var start = 0;
+        while (at >= 0) {
+          if (at > start) next.push({ t: seg.t.slice(start, at), hit: false });
+          next.push({ t: seg.t.slice(at, at + tok.length), hit: true });
+          start = at + tok.length;
+          at = seg.t.toLowerCase().indexOf(tok, start);
+        }
+        if (start < seg.t.length) next.push({ t: seg.t.slice(start), hit: false });
+      });
+      segments = next;
+    });
+    segments.forEach(function (seg) {
+      if (!seg.t) return;
+      if (seg.hit) {
+        var mark = document.createElement('mark');
+        mark.className = 'prob-mark';
+        mark.textContent = seg.t;
+        el.appendChild(mark);
+      } else {
+        el.appendChild(document.createTextNode(seg.t));
+      }
     });
   }
   /* 跳到指定问题：打开对应文件、定位到行，编辑器槽位与面板行同时高亮 */
@@ -11633,10 +11704,12 @@
     }
     host.hidden = false;
     host.innerHTML = '';
+    var tokens = ProbNav ? ProbNav.tokenize(probQuery) : [];
     var filtered = filteredProblems();
     if (probCursor >= filtered.length) probCursor = -1;
     var nErr = problems.filter(function (p) { return p.level === 'error'; }).length;
     var nWarn = problems.length - nErr;
+    var isFiltering = probFilter !== 'all' || tokens.length > 0;
 
     var bar = document.createElement('div');
     bar.className = 'prob-filter';
@@ -11654,9 +11727,9 @@
     var queryBox = document.createElement('input');
     queryBox.type = 'search';
     queryBox.className = 'prob-search';
-    queryBox.placeholder = '搜索问题…';
+    queryBox.placeholder = '搜索问题（关键词、文件名或行号）';
     queryBox.value = probQuery;
-    queryBox.setAttribute('aria-label', '搜索问题');
+    queryBox.setAttribute('aria-label', '搜索问题（关键词、文件名或行号）');
     queryBox.addEventListener('input', function () {
       probQuery = queryBox.value;
       probCursor = -1;
@@ -11664,12 +11737,24 @@
       var q = host.querySelector('.prob-search');
       if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
     });
+    queryBox.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      probQuery = '';
+      probCursor = -1;
+      renderProblems();
+      var q = host.querySelector('.prob-search');
+      if (q) q.focus();
+    });
     var navBox = document.createElement('div');
     navBox.className = 'prob-nav';
     var countEl = document.createElement('span');
     countEl.className = 'prob-count';
     countEl.setAttribute('aria-live', 'polite');
-    countEl.textContent = (probCursor >= 0 ? probCursor + 1 : 0) + ' / ' + filtered.length;
+    var countText = (probCursor >= 0 ? probCursor + 1 : 0) + ' / ' + filtered.length;
+    if (isFiltering) countText += ' · 共 ' + problems.length;
+    countEl.textContent = countText;
+    countEl.setAttribute('aria-label', '当前 ' + (probCursor >= 0 ? probCursor + 1 : 0) + ' 条，过滤后 ' + filtered.length + ' 条，共 ' + problems.length + ' 条');
     var prevBtn = document.createElement('button');
     prevBtn.type = 'button';
     prevBtn.className = 'ghost prob-prev';
@@ -11703,6 +11788,15 @@
     });
     host.appendChild(head);
 
+    if (!filtered.length) {
+      var empty = document.createElement('div');
+      empty.className = 'prob-empty';
+      empty.textContent = '没有匹配的问题。';
+      host.appendChild(empty);
+      syncBuildProblems();
+      return;
+    }
+
     filtered.forEach(function (p, idx) {
       var row = document.createElement('div');
       row.className = 'prob-row ' + (p.level === 'error' ? 'err' : 'warn');
@@ -11711,12 +11805,12 @@
       a.className = 'lvl';
       a.textContent = p.level === 'error' ? '错误' : '警告';
       var b = document.createElement('span');
-      b.textContent = p.file || '-';
+      highlightProblemText(b, p.file || '-', tokens);
       var c = document.createElement('span');
       c.textContent = p.line ? String(p.line) : '-';
       var d = document.createElement('span');
       d.className = 'msg';
-      d.textContent = p.msg;
+      highlightProblemText(d, p.msg, tokens);
       row.appendChild(a);
       row.appendChild(b);
       row.appendChild(c);
@@ -14306,6 +14400,10 @@
   renderWatch();
   updateFsUi();
   restoreDir();
+  /* 启动时读回持久化的撤销退路，并同步撤销按钮显隐 */
+  undoEnsureLoaded();
+  var bootUndoBtn = $('snap-undo');
+  if (bootUndoBtn) bootUndoBtn.hidden = !undoRestore;
   var pm = /page=(code|notes|board|circuit|scope)/.exec(hash);
   if (pm) openPage(pm[1]);
   var pmatch = /[#&]p=([A-Za-z0-9_-]+)/.exec(hash);
@@ -14335,6 +14433,7 @@
         ensureGroups(project);
         if (!project.open.length) project.open = [project.files[0].path];
         if (!fileOf(project.active)) project.active = project.files[0].path;
+        undoClear();
         setCodeValue(fileOf(project.active).content);
         renderTabs();
         renderTree();

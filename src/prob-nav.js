@@ -24,5 +24,42 @@
     return count <= 0;
   }
 
-  return { navigate: navigate, disabled: disabled };
+  /* 问题搜索：空白切词、去重、转小写；多关键词按 AND 匹配。纯逻辑，不依赖 DOM。 */
+  function tokenize(query) {
+    var tokens = String(query == null ? '' : query)
+      .toLowerCase().split(/\s+/).filter(Boolean);
+    var seen = {};
+    return tokens.filter(function (t) {
+      if (seen[t]) return false;
+      seen[t] = true;
+      return true;
+    });
+  }
+
+  /* 单条问题是否命中全部关键词：纯数字词同时匹配行号；其余匹配说明或文件名。 */
+  function matchProblem(p, tokens) {
+    if (!tokens || !tokens.length) return true;
+    var msg = String(p && p.msg == null ? '' : p.msg).toLowerCase();
+    var file = String(p && p.file == null ? '' : p.file).toLowerCase();
+    var line = String(p && p.line == null ? '' : p.line);
+    for (var i = 0; i < tokens.length; i++) {
+      var t = tokens[i];
+      var hit = /^\d+$/.test(t)
+        ? (line === t || msg.indexOf(t) >= 0 || file.indexOf(t) >= 0)
+        : (msg.indexOf(t) >= 0 || file.indexOf(t) >= 0);
+      if (!hit) return false;
+    }
+    return true;
+  }
+
+  /* 先按级别、再按关键词过滤；problems 为问题数组，level ∈ all/error/warn。 */
+  function filterProblems(problems, tokens, level) {
+    return (problems || []).filter(function (p) {
+      if (level && level !== 'all' && p.level !== level) return false;
+      return matchProblem(p, tokens);
+    });
+  }
+
+  return { navigate: navigate, disabled: disabled, tokenize: tokenize,
+    matchProblem: matchProblem, filterProblems: filterProblems };
 }));
