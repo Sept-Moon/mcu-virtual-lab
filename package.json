@@ -55,6 +55,8 @@
     "desktop": "electron .",
     "dist:portable": "electron-builder --win portable --x64 --publish never",
     "dist:installer": "electron-builder --win nsis --x64 --publish never",
+    "dist:dir": "electron-builder --win dir --x64 --publish never",
+    "dist:zip": "electron-builder --win zip --x64 --publish never",
     "dist:win": "electron-builder --win --x64 --publish never",
     "arm:slim": "node tools/make-arm-slim.js",
     "shots": "node tools/shots.js",
