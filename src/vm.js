@@ -5794,7 +5794,11 @@
       strings: {}, lastString: null,
       autoRead: null, autoReadCount: 0,
       statusWord: 0, configuredConfig: 0, altSetting: {}, epHalted: {},
-      epLast: {}
+      epLast: {},
+      /* 帧调度 / 带宽语义：1 ms 帧节拍下按端点类型分配帧预算 */
+      autoReadOnEnum: false, lastServedFrame: -1, frameUsed: {}, frameBulkUsed: 0,
+      nakPerEpFrame: {}, isoPerFrame: 1, bulkPerFrame: 4,
+      bandwidthDropped: 0, bandwidthNak: 0
     };
   }
   /* 协议分析仪的原始事务记录：SETUP / IN / OUT / STATUS / BUS，最多保留 40 条 */
@@ -5855,6 +5859,8 @@
     h.strings = {}; h.lastString = null;
     h.autoRead = null; h.autoReadCount = 0;
     h.statusWord = 0; h.configuredConfig = 0; h.altSetting = {}; h.epHalted = {}; h.epLast = {};
+    h.lastServedFrame = -1; h.frameUsed = {}; h.frameBulkUsed = 0; h.nakPerEpFrame = {};
+    h.bandwidthDropped = 0; h.bandwidthNak = 0;
   };
   VM.prototype.usbHostDetach = function () {
     var h = this.usb.host;
@@ -6042,6 +6048,66 @@
       default: return '控制';
     }
   };
+  /* 1 ms 帧节拍下的端点调度判断：
+     - 中断(3)：每 bInterval 帧轮询一次，窗口外 NAK；
+     - 同步(1)：每 bInterval 帧传一次，每帧最多 isoPerFrame 包，超预算丢弃；
+     - 批量(2)：每帧可传，但全部批量端点共享 bulkPerFrame 包/帧窗口，窗口外 NAK。 */
+  VM.prototype.usbEpSchedule = function (n, dir) {
+    var h = this.usb.host;
+    var d = (h.descEps && h.descEps[n]) || null;
+    if (!d) return { due: false, type: 0, interval: 0, reason: '未声明' };
+    var type = dir === 'in' ? (d.inType & 0x03) : (d.outType & 0x03);
+    var interval = dir === 'in' ? d.inInterval : d.outInterval;
+    var frame = this.usb.frame;
+    if (type === 3) {
+      var iv = Math.max(1, interval || 1);
+      return { due: (frame % iv) === 0, type: type, interval: iv, reason: '中断轮询周期 ' + iv + ' 帧' };
+    }
+    if (type === 1) {
+      var iv2 = Math.max(1, interval || 1);
+      return { due: (frame % iv2) === 0, type: type, interval: iv2, reason: '同步帧周期 ' + iv2 + ' 帧' };
+    }
+    if (type === 2) {
+      return { due: h.frameBulkUsed < h.bulkPerFrame, type: type, interval: 1, reason: '批量帧窗口' };
+    }
+    return { due: true, type: type, interval: 1, reason: '控制端点' };
+  };
+  /* 每进入新帧（1 ms）清零本帧预算计数；NAK 记录每帧每端点只记一条，避免分析仪被刷屏。 */
+  VM.prototype.usbFrameSvc = function () {
+    var u = this.usb, h = u.host;
+    if (h.lastServedFrame !== u.frame) {
+      h.lastServedFrame = u.frame;
+      h.frameUsed = {};
+      h.frameBulkUsed = 0;
+      h.nakPerEpFrame = {};
+    }
+  };
+  VM.prototype.usbBandwidthNak = function (n, dir, schedule) {
+    var u = this.usb, h = u.host;
+    var key = n + ':' + dir;
+    if (!h.nakPerEpFrame[key]) {
+      h.nakPerEpFrame[key] = true;
+      h.bandwidthNak = (h.bandwidthNak || 0) + 1;
+      usbTraceAdd(u, { t: this.vtime, kind: dir === 'in' ? 'IN' : 'OUT', ep: n, dir: dir === 'in' ? 'IN' : 'OUT',
+        pid: 'NAK', len: 0, status: 'NAK', etype: schedule.type,
+        name: this.usbEpTypeLabel(schedule.type) + ' EP' + n + ' 本帧未调度',
+        note: schedule.reason });
+    }
+  };
+  VM.prototype.usbHostSetBandwidth = function (opts) {
+    var h = this.usb && this.usb.host;
+    if (!h) return { ok: false, reason: '当前芯片没有 USB 模型' };
+    opts = opts || {};
+    if (opts.isoPerFrame != null) h.isoPerFrame = Math.max(1, opts.isoPerFrame | 0);
+    if (opts.bulkPerFrame != null) h.bulkPerFrame = Math.max(1, opts.bulkPerFrame | 0);
+    return { ok: true, isoPerFrame: h.isoPerFrame, bulkPerFrame: h.bulkPerFrame };
+  };
+  VM.prototype.usbHostSetEnumAutoRead = function (on) {
+    var h = this.usb && this.usb.host;
+    if (!h) return { ok: false, reason: '当前芯片没有 USB 模型' };
+    h.autoReadOnEnum = !!on;
+    return { ok: true, autoReadOnEnum: h.autoReadOnEnum };
+  };
   /* 解析 UTF-16LE 字符串描述符：返回 { index, langId, langIds, text, length }；
      索引 0 为语言 ID 列表（每个 2 字节），其余为字符串本体；格式非法返回 null。 */
   VM.prototype.usbDecodeStringDesc = function (bytes) {
@@ -6118,6 +6184,12 @@
       h.phase = 'ready'; h.ready = true; h.step = 5; h.current = null;
       h.enumCount++;
       h.lastEvent = '枚举完成';
+      /* 枚举 5 步完成后，按兼容开关自动串联读取字符串描述符（索引 0→1→2→3）；
+         关闭后保持 2.3.47 行为：字符串只能由面板按钮/独立 API 手动读取。 */
+      if (h.autoReadOnEnum) {
+        this.usbHostStartAutoReadStrings({ indices: [0, 1, 2, 3], enumKick: true });
+        h.lastEvent = '枚举完成 · 自动读取字符串描述符';
+      }
       return;
     }
     h.step = step; h.phase = 'req';
@@ -6455,7 +6527,7 @@
     if (h.ctrl) return { ok: false, reason: '上一个控制传输尚未完成' };
     opts = opts || {};
     var indices = (opts.indices && opts.indices.length) ? opts.indices.slice() : [0, 1, 2, 3];
-    h.autoRead = { pending: indices.map(function (x) { return x & 0xFF; }) };
+    h.autoRead = { pending: indices.map(function (x) { return x & 0xFF; }), enumKick: !!opts.enumKick };
     h.autoReadCount = 0;
     return { ok: true, queued: h.autoRead.pending.slice() };
   };
@@ -6472,6 +6544,7 @@
     var h = u.host;
     if (!u.attached) return;
     if (h.ready) {
+      this.usbFrameSvc();
       for (var n = 1; n <= 5; n++) {
         var en = u.ep[n], cf = h.configured && h.configured[n];
         if (!en || !cf || !cf.in) continue;
@@ -6483,6 +6556,7 @@
         en.in.ready = false;
         h.inPackets++;
         h.inByEp[n] = (h.inByEp[n] || 0) + 1;
+        h.frameUsed[n] = (h.frameUsed[n] || 0) + 1;
         h.logs.push({ dir: 'IN', ep: n, data: pkt });
         if (h.logs.length > 12) h.logs.shift();
         u.regs[2] |= (1 << n);                /* INTRIN1.EPnINIF：IN 事务完成 */
@@ -6495,12 +6569,29 @@
           len: pkt.length, status: 'ACK', etype: inType, data: pkt });
         h.lastEvent = '主机收到 EP' + n + ' IN ' + pkt.length + ' 字节';
       }
-      /* OUT 分帧队列：上一包被固件取走（清 OPRDY）后，再投递下一包 */
+      /* OUT 分帧队列：上一包被固件取走（清 OPRDY）后，再按帧调度/带宽预算投递下一包 */
       for (var on = 1; on <= 5; on++) {
         var oen = u.ep[on], ocf = h.configured && h.configured[on];
         if (!oen || !ocf || !ocf.out) continue;
-        if ((oen.out.csr1 & 0x01) && oen.out.fifo.length) continue;
+        var oDesc0 = h.descEps && h.descEps[on];
+        var oType0 = oDesc0 ? oDesc0.outType & 0x03 : 0;
+        /* 同步端点为流式无握手：不阻塞于上一包 FIFO 未取走，按帧预算直接投递/丢弃 */
+        if (oType0 !== 1 && (oen.out.csr1 & 0x01) && oen.out.fifo.length) continue;
         if (!oen.outQueue.length) continue;
+        var oSched = this.usbEpSchedule(on, 'out');
+        if (!oSched.due) { this.usbBandwidthNak(on, 'out', oSched); continue; }
+        if (oSched.type === 1 && (h.frameUsed[on] || 0) >= h.isoPerFrame) {
+          /* 同步端点超本帧预算：丢弃超额包（ISO 不重试、不阻塞后续帧） */
+          var dropPkt = oen.outQueue.shift();
+          h.bandwidthDropped = (h.bandwidthDropped || 0) + 1;
+          usbTraceAdd(u, { t: this.vtime, kind: 'OUT', ep: on, dir: 'OUT', pid: 'DROP',
+            len: dropPkt.length, status: 'DROP', etype: oSched.type,
+            name: '同步 EP' + on + ' 超本帧预算丢弃', note: '每帧最多 ' + h.isoPerFrame + ' 包', data: dropPkt });
+          continue;
+        }
+        if (oSched.type === 2 && h.frameBulkUsed >= h.bulkPerFrame) {
+          this.usbBandwidthNak(on, 'out', oSched); continue;
+        }
         var oDesc = h.descEps && h.descEps[on];
         var oType = oDesc ? oDesc.outType & 0x03 : 0;
         var oPkt = oen.outQueue.shift();
@@ -6508,6 +6599,8 @@
         oen.out.csr1 |= 0x01;
         u.regs[4] |= (1 << on);
         h.outPackets++; h.outByEp[on] = (h.outByEp[on] || 0) + 1;
+        h.frameUsed[on] = (h.frameUsed[on] || 0) + 1;
+        if (oSched.type === 2) h.frameBulkUsed++;
         h.logs.push({ dir: 'OUT', ep: on, data: oPkt });
         if (h.logs.length > 12) h.logs.shift();
         var oPid = oType === 1 ? 'DATA0' : (h.outToggle[on] ? 'DATA1' : 'DATA0');
@@ -6707,6 +6800,8 @@
       var eout = en.out || { csr1: 0, csr2: 0, maxp: 0, fifo: [], count: 0 };
       var d = (h.descEps && h.descEps[n]) || null;
       var cf = (h.configured && h.configured[n]) || null;
+      var dInSched = this.usbEpSchedule(n, 'in');
+      var dOutSched = this.usbEpSchedule(n, 'out');
       eps.push({
         n: n, inMaxp: ein.maxp & 0xFF, outMaxp: eout.maxp & 0xFF,
         inCsr1: ein.csr1 & 0xFF, inCsr2: ein.csr2 & 0xFF, inLen: ein.fifo.length,
@@ -6717,6 +6812,8 @@
         descIn: d ? d.inMaxp : 0, descOut: d ? d.outMaxp : 0,
         descInType: d ? d.inType & 0x03 : 0, descOutType: d ? d.outType & 0x03 : 0,
         descInInterval: d ? d.inInterval : 0, descOutInterval: d ? d.outInterval : 0,
+        inDue: !!dInSched.due, outDue: !!dOutSched.due,
+        inSchedReason: dInSched.reason, outSchedReason: dOutSched.reason,
         inTypeLabel: this.usbEpTypeLabel(d ? d.inType : 0),
         outTypeLabel: this.usbEpTypeLabel(d ? d.outType : 0),
         inConfigured: !!(cf && cf.in), outConfigured: !!(cf && cf.out),
@@ -6758,6 +6855,10 @@
       statusWord: h.statusWord, configuredConfig: h.configuredConfig,
       altSetting: h.altSetting, epHalted: h.epHalted,
       autoReadCount: h.autoReadCount || 0, autoReadPending: (h.autoRead && h.autoRead.pending) || [],
+      autoReadOnEnum: !!h.autoReadOnEnum, autoReadEnumKick: !!(h.autoRead && h.autoRead.enumKick),
+      bandwidth: { isoPerFrame: h.isoPerFrame, bulkPerFrame: h.bulkPerFrame,
+        bulkUsed: h.frameBulkUsed || 0, served: h.frameUsed || {},
+        dropped: h.bandwidthDropped || 0, nak: h.bandwidthNak || 0 },
       trace: trace, traceSeq: h.traceSeq || 0, traceSession: h.traceSession || 0,
       ctrlBusy: !!h.ctrl, ctrlSeq: h.ctrlSeq || 0, ctrlCount: h.ctrlCount || 0,
       ctrlRetries: h.ctrlRetries || 0, lastCtrl: lc,
