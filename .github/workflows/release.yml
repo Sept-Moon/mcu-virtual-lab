@@ -84,9 +84,9 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
           $files = @(
-            Join-Path 'dist' "McuLab-$version-win-x64.exe",
-            Join-Path 'dist' "McuLab-Setup-$version-x64.exe",
-            Join-Path 'dist' "McuLab-$version-win-x64.zip"
+            (Join-Path 'dist' "McuLab-$version-win-x64.exe"),
+            (Join-Path 'dist' "McuLab-Setup-$version-x64.exe"),
+            (Join-Path 'dist' "McuLab-$version-win-x64.zip")
           )
           $lines = foreach ($file in $files) {
             if (-not (Test-Path -LiteralPath $file)) { throw "缺少校验文件：$file" }
