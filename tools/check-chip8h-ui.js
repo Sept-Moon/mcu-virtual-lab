@@ -572,9 +572,10 @@ async function chooseChip(page, chipId) {
     ok(ctrlReady.out === '已枚举' && /已枚举 · 5 个端点就绪/.test(ctrlReady.enumTxt)
       && /EP5 IN\/OUT 8 B/.test(ctrlReady.eps),
       '长配置描述符示例：88 B 配置描述符枚举成功，EP1~EP5 五个端点就绪：' + ctrlReady.eps);
-    ok(ctrlReady.ctrlState === '就绪' && ctrlReady.btnDisabled.join(',') === 'false,false,false,false'
+    ok(ctrlReady.ctrlState === '就绪' && ctrlReady.btnDisabled.length === 8
+      && ctrlReady.btnDisabled.every(d => d === false)
       && /点击按钮发起标准\/厂商控制请求/.test(ctrlReady.ctrlResult),
-      '主机控制请求面板：枚举完成后四个按钮启用，并给出操作提示');
+      '主机控制请求面板：枚举完成后八个按钮启用，并给出操作提示');
     ok(ctrlReady.traceCount === '15 条事务'
       && ctrlReady.rows.some(r => r.dir === 'SETUP' && r.main.indexOf('GET_DESCRIPTOR(Config · 头 9 B)') >= 0)
       && ctrlReady.rows.some(r => r.dir === 'IN' && r.main.indexOf('EP0') === 0 && r.main.indexOf('9 B') >= 0)
@@ -995,6 +996,68 @@ const strSerial = await readString('string-serial', '序列号');
     });
     await sleep(400);
     await page.screenshot({ path: path.join(OUT, 'stc8h-usb-str.png') });
+
+    /* 示例 7：复合端点 + 类请求 + 端点停止；帧调度/带宽行与枚举自动读取开关可见 */
+    await page.evaluate(() => document.querySelector('.nav-item[data-page="code"]').click());
+    await sleep(300);
+    await page.click('#src-badge');
+    await sleep(200);
+    const hasClassDemo = await page.evaluate(() => Array.from(document.getElementById('src-menu').querySelectorAll('button'))
+      .some(b => b.textContent.indexOf('打开 USB 类请求与端点停止示例工程') >= 0));
+    ok(hasClassDemo, '工程菜单里有「打开 USB 类请求与端点停止示例工程（STC8H）」');
+    const presetButtons = await page.evaluate(() => Array.from(document.querySelectorAll('#usb-ctrl-panel [data-usb-ctrl]'))
+      .map(b => b.getAttribute('data-usb-ctrl')));
+    ok(['ep-status', 'set-feature', 'clear-feature', 'class-in'].every(k => presetButtons.indexOf(k) >= 0),
+      '主机控制面板新增 GET_STATUS(EP)/停止/解除停止/类 IN 四个预设按钮');
+    await page.evaluate(() => {
+      const btn = Array.from(document.getElementById('src-menu').querySelectorAll('button'))
+        .find(b => b.textContent.indexOf('打开 USB 类请求与端点停止示例工程') >= 0);
+      if (btn) btn.click();
+    });
+    await sleep(2200);
+    const classReady = await page.evaluate(() => ({
+      chip: document.getElementById('chip-select').value,
+      status: document.getElementById('status').textContent,
+      problems: document.getElementById('build-sum').textContent,
+      out: document.getElementById('usb-out').textContent,
+      eps: document.getElementById('usb-eps').textContent,
+      bw: document.getElementById('usb-bw').textContent,
+      arState: document.getElementById('usb-autoread-state').textContent,
+      arToggle: !!document.getElementById('usb-enum-autoread')
+    }));
+    ok(classReady.chip === 'stc8h8k64u' && /运行中/.test(classReady.status) && /^0 Error/.test(classReady.problems),
+      '示例 7 编译运行 0 错误：' + classReady.status + ' / ' + classReady.problems);
+    ok(classReady.out === '已枚举' && /批量/.test(classReady.eps) && /中断/.test(classReady.eps) && /同步/.test(classReady.eps),
+      '示例 7 枚举成功，端点卡片标注批量/中断/同步类型：' + classReady.eps);
+    ok(/同步 \d+ 包\/帧/.test(classReady.bw) && /批量 \d+ 包\/帧/.test(classReady.bw) && /丢弃 \d+/.test(classReady.bw) && /NAK \d+/.test(classReady.bw),
+      '帧调度/带宽行显示每帧包数、丢弃与 NAK 计数：' + classReady.bw);
+    ok(classReady.arToggle && /枚举后自动读取字符串：关/.test(classReady.arState),
+      '枚举自动读取开关存在且默认关闭：' + classReady.arState);
+    const clickCtrl = async (key) => {
+      await page.evaluate((k) => document.querySelector('#usb-ctrl-panel [data-usb-ctrl="' + k + '"]').click(), key);
+      await sleep(700);
+      return page.evaluate(() => document.getElementById('usb-ctrl-result').textContent);
+    };
+    const cEp1 = await clickCtrl('ep-status');
+    ok(/GET_STATUS/.test(cEp1) && /ACK/.test(cEp1), '示例 7：GET_STATUS(EP1) 返回 ACK：' + cEp1);
+    await clickCtrl('set-feature');
+    const cEp1Halted = await clickCtrl('ep-status');
+    ok(/ACK/.test(cEp1Halted), '示例 7：SET_FEATURE 停止 EP1 后 GET_STATUS(EP1) 返回 ACK');
+    await clickCtrl('clear-feature');
+    const cEp1Clear = await clickCtrl('ep-status');
+    ok(/ACK/.test(cEp1Clear), '示例 7：CLEAR_FEATURE 解除停止后 GET_STATUS(EP1) 返回 ACK');
+    const cClass = await clickCtrl('class-in');
+    ok(/ACK/.test(cClass) && /01 00|02 00/.test(cClass), '示例 7：类接口 IN 返回 2 B 计数并 ACK：' + cClass);
+    await page.evaluate(() => {
+      const side = document.querySelector('.side');
+      const card = document.getElementById('dev-usb-card');
+      if (side && card) {
+        const top = card.getBoundingClientRect().top - side.getBoundingClientRect().top + side.scrollTop;
+        side.scrollTop = Math.max(0, top + 20);
+      }
+    });
+    await sleep(400);
+    await page.screenshot({ path: path.join(OUT, 'stc8h-usb-class.png') });
 
     /* 2.3.45 STC8H T2 外部计数卡片：加载示例、单步脉冲与溢出重装 */
     await page.evaluate(() => document.querySelector('.nav-item[data-page="code"]').click());

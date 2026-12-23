@@ -1676,6 +1676,125 @@ void main(void) {
   ok(uiC.altSetting[0] === 1, 'SET_INTERFACE 缓存接口 0 备用设置 1');
 }
 
+/* ---------- 11g. 帧调度/带宽 + 枚举自动读取开关 + 示例 7 类请求 + 导出头宏 ---------- */
+{
+  const win = {};
+  new Function('window', fs.readFileSync(path.join(__dirname, 'src', 'demo-firmware.js'), 'utf8'))(win);
+  const DEMO = win.C51DemoFirmware || {};
+  const STR_CODE0 = DEMO.STC8H_USB_STR_DEMO_CODE || '';
+  const hw0 = { onPortWrite() {}, onBitWrite() {}, readPort(p, v) { return v; }, service() {}, syncAll() {} };
+
+  /* 默认兼容：枚举完成后不自动读取字符串（保持 2.3.47 行为），可由 API/UI 打开 */
+  const vmDef = new C51.VM(STR_CODE0, hw0, null, CHIP);
+  pumpTo(vmDef, 10);
+  let uiDef = vmDef.usbInfo();
+  ok(uiDef.enumReady && uiDef.autoReadOnEnum === false && uiDef.autoReadCount === 0,
+    '枚举自动读取默认关闭：枚举完成后不串联读取字符串');
+  ok(typeof vmDef.usbHostSetEnumAutoRead === 'function' && typeof vmDef.usbHostSetBandwidth === 'function',
+    '主机暴露枚举自动读取开关与带宽预算设置 API');
+
+  /* 打开开关后：枚举完成自动串联读取 0→1→2→3，字符串缓存到主机 */
+  const vmOn = new C51.VM(STR_CODE0, hw0, null, CHIP);
+  const sw = vmOn.usbHostSetEnumAutoRead(true);
+  ok(sw.ok && sw.autoReadOnEnum === true, 'usbHostSetEnumAutoRead(true) 打开枚举自动读取');
+  pumpTo(vmOn, 10);
+  uiDef = vmOn.usbInfo();
+  ok(uiDef.autoReadOnEnum === true, '状态面板记录枚举自动读取为开');
+  pumpTo(vmOn, Math.ceil(vmOn.vtime) + 30);
+  uiDef = vmOn.usbInfo();
+  ok(uiDef.autoReadCount === 4 && uiDef.autoReadPending.length === 0,
+    '枚举自动读取串联完成四条字符串，队列排空');
+  ok(!!uiDef.strings[1] && uiDef.strings[1].text === 'McuLab' && !!uiDef.strings[3] && uiDef.strings[3].text === 'SN20261223',
+    '枚举自动读取缓存制造商/序列号字符串');
+  const swOff = vmOn.usbHostSetEnumAutoRead(false);
+  ok(swOff.ok && swOff.autoReadOnEnum === false, 'usbHostSetEnumAutoRead(false) 可关闭回到兼容行为');
+
+  /* 带宽预算 API 与信息字段 */
+  const vmBw = new C51.VM(STR_CODE0, hw0, null, CHIP);
+  pumpTo(vmBw, 10);
+  let bw = vmBw.usbInfo().bandwidth;
+  ok(!!bw && bw.isoPerFrame === 1 && bw.bulkPerFrame === 4 && bw.dropped === 0 && bw.nak === 0,
+    '默认带宽预算：同步 1 包/帧、批量 4 包/帧，丢弃与 NAK 计数从 0 起');
+  const setBw = vmBw.usbHostSetBandwidth({ isoPerFrame: 2, bulkPerFrame: 2 });
+  bw = vmBw.usbInfo().bandwidth;
+  ok(setBw.ok && bw.isoPerFrame === 2 && bw.bulkPerFrame === 2, '带宽预算 API 可调整每帧同步/批量包数');
+
+  /* 同步端点超本帧预算丢弃：EP3 植为同步 OUT，isoPerFrame=1，排队 3 包 → 1 投递、2 丢弃 */
+  vmBw.usbHostSetBandwidth({ isoPerFrame: 1, bulkPerFrame: 2 });
+  const h3 = vmBw.usb.host;
+  h3.descEps[3] = { outType: 1, inType: 0, outMaxp: 16, inMaxp: 0, outInterval: 1, inInterval: 0 };
+  h3.configured[3] = { out: true, in: false };
+  vmBw.usb.ep[3].out.maxp = 16;
+  vmBw.usb.ep[3].outQueue = [[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
+    [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36],
+    [31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46]];
+  vmBw.usb.ep[3].out.fifo = []; vmBw.usb.ep[3].out.count = 0;
+  vmBw.usb.ep[3].out.csr1 &= ~0x01;
+  pumpTo(vmBw, Math.ceil(vmBw.vtime) + 2);
+  bw = vmBw.usbInfo().bandwidth;
+  ok(bw.dropped === 2 && (h3.outByEp[3] || 0) === 1,
+    '同步端点：本帧预算 1 包，超额 2 包丢弃，仅 1 包投递');
+  ok(vmBw.usbInfo().trace.some(t => t.ep === 3 && t.status === 'DROP' && /超本帧预算/.test(t.name)),
+    '分析仪记录同步超额包 DROP 事务与原因');
+
+  /* 中断端点按 bInterval 轮询：间隔 10 帧，frame=3 不在窗口（NAK），frame=10 进入窗口 */
+  const schedOff = vmBw.usbEpSchedule(2, 'out');
+  vmBw.usb.frame = 3;
+  const ep2 = h3.descEps[2] || (h3.descEps[2] = {});
+  ep2.outType = 3; ep2.outInterval = 10; ep2.inType = 0; ep2.outMaxp = 8;
+  let s2 = vmBw.usbEpSchedule(2, 'out');
+  ok(!s2.due && s2.type === 3 && s2.interval === 10, '中断端点 frame=3 不在 10 帧轮询窗口，判为未调度');
+  vmBw.usb.frame = 10;
+  s2 = vmBw.usbEpSchedule(2, 'out');
+  ok(s2.due && s2.type === 3, '中断端点 frame=10 进入轮询窗口，可投递');
+
+  /* 示例 7：复合端点 + 类请求 + 端点停止 */
+  const CLASS_CODE = DEMO.STC8H_USB_CLASS_DEMO_CODE || '';
+  ok(!!CLASS_CODE && /CfgDesc\[46\]/.test(CLASS_CODE) && /0xA1/.test(CLASS_CODE),
+    '示例 7 固件已拆到 demo-firmware：46 B 复合配置描述符与类接口 IN 请求');
+  const vm7 = new C51.VM(CLASS_CODE, hw0, null, CHIP);
+  pumpTo(vm7, 20);
+  let u7 = vm7.usbInfo();
+  ok(!vm7.error && u7.enumReady && u7.configuredCount === 3,
+    '示例 7：EP1 批量 / EP2 中断 / EP3 同步三个端点全部配置完成');
+  const epTypes = u7.endpoints.map(e => e.n + ':' + e.descOutType + '/' + e.descInType).join(',');
+  ok(epTypes.indexOf('1:2/2') === 0 && epTypes.indexOf('2:0/3') > 0 && epTypes.indexOf('3:0/1') > 0,
+    '示例 7：EP1 批量双向、EP2 中断 IN、EP3 同步 IN，类型与方向正确');
+  function ctl7(setup, opts) {
+    const r = vm7.usbHostControl(setup, opts);
+    pumpTo(vm7, Math.ceil(vm7.vtime) + 10);
+    return vm7.usbInfo().lastCtrl;
+  }
+  let l7 = ctl7([0x82, 0x00, 0, 0, 1, 0, 2, 0]);
+  ok(l7 && l7.ok && /GET_STATUS/.test(l7.name) && l7.data.join(',') === '0,0',
+    '示例 7：GET_STATUS(EP1) 返回 2 字节，端点未停止');
+  l7 = ctl7([0x00, 0x03, 0, 0, 1, 0, 0, 0]);
+  ok(l7 && l7.ok && vm7.usb.host.epHalted[1] === true,
+    '示例 7：SET_FEATURE(EP1 HALT) 端点置为停止');
+  l7 = ctl7([0x82, 0x00, 0, 0, 1, 0, 2, 0]);
+  ok(l7 && l7.ok && l7.data.join(',') === '1,0',
+    '示例 7：再次 GET_STATUS(EP1) 返回 bit0=1，反映 HALT');
+  l7 = ctl7([0x00, 0x01, 0, 0, 1, 0, 0, 0]);
+  ok(l7 && l7.ok && vm7.usb.host.epHalted[1] === false,
+    '示例 7：CLEAR_FEATURE(EP1 HALT) 清除端点停止');
+  l7 = ctl7([0x82, 0x00, 0, 0, 1, 0, 2, 0]);
+  ok(l7 && l7.ok && l7.data.join(',') === '0,0', '示例 7：清除后 GET_STATUS(EP1) 回到 00 00');
+  l7 = ctl7([0xA1, 0x01, 0, 0, 0, 0, 2, 0]);
+  ok(l7 && l7.ok && l7.data.join(',') === '1,0', '示例 7：类接口 IN 返回 2 B 计数 1');
+  l7 = ctl7([0xA1, 0x01, 0, 0, 0, 0, 2, 0]);
+  ok(l7 && l7.ok && l7.data.join(',') === '2,0', '示例 7：第二次类接口 IN 计数递增为 2');
+
+  /* 导出头新增宏：C51 与 SDCC 镜像 */
+  const proj7 = { name: 'USB 类请求示例', chipId: CHIP, files: [{ path: 'main.c', content: CLASS_CODE }], groups: [] };
+  const h7 = EXPORT.build(proj7, 'keil').generated.find(x => /STC8H8K64U\.H$/i.test(x.name));
+  ok(!!h7 && /USB_REQ_SET_ADDRESS/.test(h7.content) && /USB_REQ_GET_CONFIGURATION/.test(h7.content)
+    && /USB_FEATURE_ENDPOINT_HALT/.test(h7.content) && /USB_RECIP_ENDPOINT/.test(h7.content),
+    'C51 导出头新增 SET_ADDRESS/GET_CONFIGURATION 请求码、HALT 特性与端点接收方宏');
+  const h7s = EXPORT.build(proj7, 'sdcc').generated.find(x => /STC8H8K64U\.H$/i.test(x.name));
+  ok(!!h7s && /USB_REQ_SET_ADDRESS/.test(h7s.content) && /USB_FEATURE_ENDPOINT_HALT/.test(h7s.content)
+    && /USB_RECIP_ENDPOINT/.test(h7s.content), 'SDCC 导出头镜像同样的新增宏');
+}
+
 /* ---------- 2.3.45 USB D-/D+ 与 UART1 复用引脚冲突检测 ---------- */
 {
   const vm = runVm([

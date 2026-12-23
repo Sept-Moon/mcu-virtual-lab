@@ -538,6 +538,8 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <div class="dev-meta"><span>EP0 <b id="usb-ep0">CSR0 0x00 · CNT 0</b></span></div>
               <div class="dev-meta"><span>EP1 OUT <b id="usb-ep1-out">0x00 · 0 B</b></span><span>IN <b id="usb-ep1-in">0x00 · 0 B</b></span></div>
               <div class="dev-meta"><span>枚举 <b id="usb-enum">未连接</b></span><span id="usb-host-count">OUT 0 · IN 0</span></div>
+              <div class="dev-meta"><span>帧调度 <b id="usb-bw">—</b></span><span id="usb-autoread-state">枚举后自动读取字符串：关</span></div>
+              <label class="dev-row" style="gap:8px"><input id="usb-enum-autoread" type="checkbox" aria-label="枚举完成后自动串联读取字符串描述符"><span>枚举完成后自动读取字符串</span></label>
               <div class="dev-note" id="usb-eps">端点：未配置</div>
 <div class="dev-meta"><span>字符串 <b id="usb-strings">—</b></span></div>
               <div class="dev-row dev-uart-row">
@@ -559,6 +561,10 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <div class="usb-ctrl" id="usb-ctrl-panel">
                 <div class="usb-ctrl-btns">
                   <button type="button" class="ghost dev-action" data-usb-ctrl="status" title="bmRequestType=0x80 bRequest=0x00 wLength=2">GET_STATUS</button>
+                  <button type="button" class="ghost dev-action" data-usb-ctrl="ep-status" title="GET_STATUS(EP1) · bmRequestType=0x82 bRequest=0x00 wIndex=1">GET_STATUS(EP)</button>
+                  <button type="button" class="ghost dev-action" data-usb-ctrl="set-feature" title="SET_FEATURE(EP1 HALT) · bmRequestType=0x00 bRequest=0x03 wIndex=1">停止 EP1</button>
+                  <button type="button" class="ghost dev-action" data-usb-ctrl="clear-feature" title="CLEAR_FEATURE(EP1 HALT) · bmRequestType=0x00 bRequest=0x01 wIndex=1">解除停止</button>
+                  <button type="button" class="ghost dev-action" data-usb-ctrl="class-in" title="类接口 IN · bmRequestType=0xA1 bRequest=0x01 wLength=2">类 IN</button>
                   <button type="button" class="ghost dev-action" data-usb-ctrl="config" title="GET_CONFIGURATION · bmRequestType=0x80 bRequest=0x08 wLength=1">GET_CONFIG</button>
                   <button type="button" class="ghost dev-action" data-usb-ctrl="iface" title="GET_INTERFACE · bmRequestType=0x81 bRequest=0x0A wLength=1">GET_IFACE</button>
                   <button type="button" class="ghost dev-action" data-usb-ctrl="vendor" title="0x40/0x10 写 AB CD，再 0xC0/0x11 读回 2 B">厂商 OUT→IN</button>
