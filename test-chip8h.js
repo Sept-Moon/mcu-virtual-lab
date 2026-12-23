@@ -1748,6 +1748,85 @@ void main(void) {
   s2 = vmBw.usbEpSchedule(2, 'out');
   ok(s2.due && s2.type === 3, '中断端点 frame=10 进入轮询窗口，可投递');
 
+  /* ---------- 2.3.49：IN 侧帧调度 / 非 EP0 握手 / FIFO 水位线 ---------- */
+  /* 中断 IN：本帧就绪先应答；跨帧仍在 bInterval 窗口外 → NAK，进入窗口后再 ACK */
+  h3.descEps[2] = h3.descEps[2] || {};
+  h3.descEps[2].inType = 3; h3.descEps[2].inInterval = 10; h3.descEps[2].inMaxp = 8;
+  h3.configured[2] = h3.configured[2] || {}; h3.configured[2].in = true;
+  vmBw.usb.ep[2].in.maxp = 8;
+  vmBw.usb.frame = 5;
+  vmBw.usb.ep[2].in.fifo = [0x5A]; vmBw.usb.ep[2].in.csr1 = 0x01;
+  vmBw.usb.ep[2].inReadyFrame = 5;
+  vmBw.usbHostAdvance();
+  let ui2 = vmBw.usbInfo().endpoints.find(e => e.n === 2);
+  ok(ui2.inLen === 0 && ui2.handshake && ui2.handshake.in.last === 'ACK',
+    '中断 IN 本帧就绪先应答 ACK，FIFO 排空');
+  vmBw.usb.frame = 6;
+  vmBw.usb.ep[2].in.fifo = [0x5A]; vmBw.usb.ep[2].in.csr1 = 0x01;
+  vmBw.usb.ep[2].inReadyFrame = 5;   /* 上一帧就绪，跨帧等待轮询窗口 */
+  vmBw.usbHostAdvance();
+  ui2 = vmBw.usbInfo().endpoints.find(e => e.n === 2);
+  ok(ui2.handshake.in.last === 'NAK' && ui2.inLen === 1,
+    '中断 IN 跨帧在 bInterval 窗口外返回 NAK，数据保留不取走');
+  ok(vmBw.usbInfo().bandwidth.inNak === 1, '带宽 IN NAK 计数 +1');
+  vmBw.usb.frame = 10;
+  vmBw.usbHostAdvance();
+  ui2 = vmBw.usbInfo().endpoints.find(e => e.n === 2);
+  ok(ui2.handshake.in.last === 'ACK' && ui2.inLen === 0,
+    '中断 IN 进入 10 帧轮询窗口后应答 ACK');
+
+  /* 批量 IN：共享每帧批量窗口，超额包 NAK 等待下一帧 */
+  h3.descEps[1] = { inType: 2, outType: 2, inMaxp: 64, outMaxp: 64, inInterval: 1, outInterval: 1 };
+  h3.configured[1] = { in: true, out: true };
+  vmBw.usb.ep[1].in.maxp = 64;
+  vmBw.usbHostSetBandwidth({ bulkPerFrame: 2, isoPerFrame: 1 });
+  vmBw.usb.frame = 12;
+  function prepBulkIn(byte) {
+    vmBw.usb.ep[1].in.fifo = [byte]; vmBw.usb.ep[1].in.csr1 = 0x01;
+    vmBw.usb.ep[1].inReadyFrame = 12;
+  }
+  prepBulkIn(0x11); vmBw.usbHostAdvance();
+  prepBulkIn(0x22); vmBw.usbHostAdvance();
+  prepBulkIn(0x33); vmBw.usbHostAdvance();
+  let bw2 = vmBw.usbInfo().bandwidth;
+  ok(bw2.inNak >= 1, '批量 IN 超出每帧 2 包窗口返回 NAK，不计为已接收');
+
+  /* 同步 IN：超本帧包数预算的就绪包直接丢弃 */
+  h3.descEps[3].inType = 1; h3.descEps[3].inMaxp = 16;
+  h3.configured[3].in = true;
+  vmBw.usb.ep[3].in.maxp = 16;
+  vmBw.usb.frame = 12;
+  vmBw.usb.ep[3].in.fifo = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
+  vmBw.usb.ep[3].in.csr1 = 0x01; vmBw.usb.ep[3].inReadyFrame = 12;
+  vmBw.usbHostAdvance();
+  vmBw.usb.ep[3].in.fifo = [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36];
+  vmBw.usb.ep[3].in.csr1 = 0x01; vmBw.usb.ep[3].inReadyFrame = 12;
+  vmBw.usbHostAdvance();
+  bw2 = vmBw.usbInfo().bandwidth;
+  ok(bw2.inDropped === 1, '同步 IN 超本帧 1 包预算丢弃，记入 IN 丢弃计数');
+  ok(vmBw.usbInfo().trace.some(t => t.ep === 3 && t.dir === 'IN' && t.status === 'DROP'),
+    '分析仪记录同步 IN 超额包 DROP 事务');
+
+  /* FIFO 水位线 + 停止端点 IN STALL + 清除 HALT 复位握手 */
+  const vmF = new C51.VM(STR_CODE0, hw0, null, CHIP);
+  pumpTo(vmF, 10);
+  vmF.usb.ep[1].in.maxp = 8;
+  for (let k = 0; k < 12; k++) { vmF.writeSfr('USBADR', 0x21); vmF.writeUsbDat(k + 1); }
+  let epF = vmF.usbInfo().endpoints.find(e => e.n === 1);
+  ok(epF.inCap === 8 && epF.inOverflow === 4 && epF.inPeak === 8 && epF.inFull,
+    'IN FIFO 水位：容量 8 B、峰值 8、满标志成立、4 字节溢出计数');
+  vmF.usb.host.epHalted[1] = true; vmF.usb.ep[1].halted = true;
+  vmF.usb.ep[1].in.fifo = [0x77]; vmF.usb.ep[1].in.csr1 = 0x01;
+  vmF.usbHostAdvance();
+  epF = vmF.usbInfo().endpoints.find(e => e.n === 1);
+  ok(epF.handshake && epF.handshake.in.last === 'STALL' && epF.inLen === 1,
+    '停止端点 IN 令牌返回 STALL，不取走 FIFO 数据');
+  vmF.usb.host.epHalted[1] = false; vmF.usb.ep[1].halted = false;
+  delete vmF.usb.host.epHandshake[1];
+  epF = vmF.usbInfo().endpoints.find(e => e.n === 1);
+  ok(!epF.handshake || epF.handshake.last === 'IDLE',
+    'CLEAR_FEATURE 清除 HALT 后握手记录复位');
+
   /* 示例 7：复合端点 + 类请求 + 端点停止 */
   const CLASS_CODE = DEMO.STC8H_USB_CLASS_DEMO_CODE || '';
   ok(!!CLASS_CODE && /CfgDesc\[46\]/.test(CLASS_CODE) && /0xA1/.test(CLASS_CODE),

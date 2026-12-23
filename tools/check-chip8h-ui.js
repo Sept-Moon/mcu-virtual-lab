@@ -1023,7 +1023,9 @@ const strSerial = await readString('string-serial', '序列号');
       eps: document.getElementById('usb-eps').textContent,
       bw: document.getElementById('usb-bw').textContent,
       arState: document.getElementById('usb-autoread-state').textContent,
-      arToggle: !!document.getElementById('usb-enum-autoread')
+      arToggle: !!document.getElementById('usb-enum-autoread'),
+      fifo: document.getElementById('usb-fifo') && document.getElementById('usb-fifo').textContent,
+      handshake: document.getElementById('usb-handshake') && document.getElementById('usb-handshake').textContent
     }));
     ok(classReady.chip === 'stc8h8k64u' && /运行中/.test(classReady.status) && /^0 Error/.test(classReady.problems),
       '示例 7 编译运行 0 错误：' + classReady.status + ' / ' + classReady.problems);
@@ -1031,6 +1033,10 @@ const strSerial = await readString('string-serial', '序列号');
       '示例 7 枚举成功，端点卡片标注批量/中断/同步类型：' + classReady.eps);
     ok(/同步 \d+ 包\/帧/.test(classReady.bw) && /批量 \d+ 包\/帧/.test(classReady.bw) && /丢弃 \d+/.test(classReady.bw) && /NAK \d+/.test(classReady.bw),
       '帧调度/带宽行显示每帧包数、丢弃与 NAK 计数：' + classReady.bw);
+    ok(typeof classReady.fifo === 'string' && /峰值|—/.test(classReady.fifo),
+      'FIFO 水位行显示峰值/溢出或空闲：' + classReady.fifo);
+    ok(typeof classReady.handshake === 'string' && classReady.handshake !== '',
+      '握手行显示各端点最近 ACK/NAK/STALL：' + classReady.handshake);
     ok(classReady.arToggle && /枚举后自动读取字符串：关/.test(classReady.arState),
       '枚举自动读取开关存在且默认关闭：' + classReady.arState);
     const clickCtrl = async (key) => {
