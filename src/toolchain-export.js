@@ -330,13 +330,21 @@
 
   var STC8H_USB_MACROS = [
     ['EUSB', '0x80'],
+    /* 描述符类型 bDescriptorType */
+    ['USB_DT_DEVICE', '0x01'], ['USB_DT_CONFIG', '0x02'], ['USB_DT_STRING', '0x03'],
+    ['USB_DT_INTERFACE', '0x04'], ['USB_DT_ENDPOINT', '0x05'],
+    /* 端点属性 bmAttributes 低 2 位 */
+    ['USB_EP_TYPE_CTRL', '0x00'], ['USB_EP_TYPE_ISO', '0x01'],
+    ['USB_EP_TYPE_BULK', '0x02'], ['USB_EP_TYPE_INT', '0x03'],
+    /* 端点方向：端点地址最高位 1=IN */
+    ['USB_EP_DIR_IN', '0x80'], ['USB_EP_DIR_OUT', '0x00'],
     ['USB_FADDR', '0x00'], ['USB_POWER', '0x01'], ['USB_INTRIN1', '0x02'], ['USB_INTROUT1', '0x04'],
     ['USB_INTRUSB', '0x06'], ['USB_INTRIN1E', '0x07'], ['USB_INTROUT1E', '0x09'], ['USB_INTRUSBE', '0x0B'],
     ['USB_INDEX', '0x0E'], ['USB_INMAXP', '0x10'], ['USB_CSR0', '0x11'], ['USB_INCSR1', '0x11'],
     ['USB_INCSR2', '0x12'], ['USB_OUTMAXP', '0x13'], ['USB_OUTCSR1', '0x14'], ['USB_OUTCSR2', '0x15'],
     ['USB_COUNT0', '0x16'], ['USB_OUTCOUNT1', '0x16'], ['USB_OUTCOUNT2', '0x17'],
     ['USB_FIFO0', '0x20'], ['USB_FIFO1', '0x21'], ['USB_FIFO2', '0x22'],
-    ['USB_FIFO3', '0x23'], ['USB_FIFO4', '0x24'],
+    ['USB_FIFO3', '0x23'], ['USB_FIFO4', '0x24'], ['USB_FIFO5', '0x25'],
     ['USB_EP0IF', '0x01'], ['USB_EP1INIF', '0x02'], ['USB_EP1OUTIF', '0x02'], ['USB_RSTIF', '0x04'],
     ['USB_OPRDY', '0x01'], ['USB_IPRDY', '0x02'], ['USB_STSTL', '0x04'], ['USB_DATEND', '0x08'],
     ['USB_SUEND', '0x10'], ['USB_SDSTL', '0x20'], ['USB_SOPRDY', '0x40'], ['USB_SSUEND', '0x80'],
@@ -412,6 +420,9 @@
     STC8H_C51_MACROS.forEach(function (item) {
       out += '#define ' + item[0] + ' ' + item[1] + '\n';
     });
+    out += '\n/* USB 描述符与端点配置参考：\n'
+      + '   设备/配置/字符串/接口/端点描述符类型见 USB_DT_*；端点 bmAttributes 低 2 位见 USB_EP_TYPE_*；\n'
+      + '   端点地址最高位 1=IN、0=OUT；wMaxPacketSize 为 16 位，bInterval 仅中断/同步端点有效。 */\n';
     out += '\n/* 扩展 SFR 区（0xFC00～0xFFFF）：sfr 关键字写不了 16 位地址，\n'
       + '   用绝对地址宏；读写前先 P_SW2 |= 0x80 打开 EAXFR。 */\n';
     STC8H_C51_XSFRS.forEach(function (item) {
@@ -998,6 +1009,8 @@
       spec.macros.forEach(function (item) {
         out += '#define ' + item[0] + ' ' + item[1] + '\n';
       });
+      out += '\n/* USB 描述符与端点配置参考：USB_DT_* 为描述符类型，USB_EP_TYPE_* 为端点属性低 2 位，\n'
+        + '   USB_EP_DIR_IN/OUT 为端点方向；wMaxPacketSize 16 位，bInterval 仅中断/同步端点有效。 */\n';
     }
     if (spec.bits.length) out += '\n';
     spec.bits.forEach(function (item) {

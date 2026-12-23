@@ -1481,6 +1481,92 @@ void main(void) {
   ok(lc && !lc.ok && lc.status === 'STALL', '示例 5：未实现请求（CLEAR_FEATURE）返回 STALL 并记录到 lastCtrl');
 }
 
+/* ---------- 11e. USB 字符串描述符 + 批量/中断/同步端点 ---------- */
+{
+  const demoWin = {};
+  new Function('window', fs.readFileSync(path.join(__dirname, 'src', 'demo-firmware.js'), 'utf8'))(demoWin);
+  const DEMO = demoWin.C51DemoFirmware || {};
+  const FW = DEMO.STC8H_USB_STR_DEMO_CODE || '';
+  ok(!!FW && FW.indexOf('CfgDesc[53]') >= 0 && FW.indexOf('ProdDesc[32]') >= 0
+    && FW.indexOf('SerialDesc[22]') >= 0,
+    '字符串示例固件已拆到 demo-firmware：配置描述符 53 B 与制造商/产品名/序列号字符串表');
+  const hw = { onPortWrite() {}, onBitWrite() {}, readPort(p, v) { return v; }, service() {}, syncAll() {} };
+  const vm = new C51.VM(FW, hw, null, CHIP);
+  pumpTo(vm, 10);
+  let ui = vm.usbInfo();
+  ok(!vm.error && ui.attached && ui.enumReady && ui.enumStep === 5 && ui.setups === 5,
+    '字符串示例固件完成 5 步枚举（不破坏既有枚举计数断言）');
+  const eps = {};
+  (ui.endpoints || []).forEach(function (e) { eps[e.n] = e; });
+  ok(eps[1].descIn === 64 && eps[1].descOut === 64 && eps[1].descInType === 2 && eps[1].descOutType === 2
+    && eps[1].inTypeLabel === '批量' && eps[1].outTypeLabel === '批量',
+    'EP1 解析为批量 IN/OUT 64 B');
+  ok(eps[2].descIn === 8 && eps[2].descOut === 8 && eps[2].descInType === 3 && eps[2].descOutType === 3
+    && eps[2].descInInterval === 10 && eps[2].descOutInterval === 10
+    && eps[2].inTypeLabel === '中断' && eps[2].outTypeLabel === '中断',
+    'EP2 解析为中断 IN/OUT 8 B，bInterval=10');
+  ok(eps[3].descIn === 16 && eps[3].descOut === 0 && eps[3].descInType === 1
+    && eps[3].inTypeLabel === '同步',
+    'EP3 解析为同步 IN 16 B，无 OUT 方向');
+
+  function readStr(idx) {
+    const r = vm.usbHostGetString(idx);
+    ok(r.ok, '主机发起字符串描述符索引 ' + idx + ' 请求');
+    pumpTo(vm, Math.ceil(vm.vtime) + 5);
+    return vm.usbInfo().lastCtrl;
+  }
+  let c0 = readStr(0);
+  ok(c0 && c0.ok && c0.string && c0.string.langId === 0x0409,
+    '索引 0 返回语言 ID 0x0409');
+  let c1 = readStr(1);
+  ok(c1 && c1.ok && c1.string && c1.string.text === 'McuLab',
+    '索引 1 制造商字符串解码 McuLab');
+  let c2 = readStr(2);
+  ok(c2 && c2.ok && c2.string && c2.string.text === 'MCU Virtual Lab',
+    '索引 2 产品名字符串解码 MCU Virtual Lab');
+  let c3 = readStr(3);
+  ok(c3 && c3.ok && c3.string && c3.string.text === 'SN20261223',
+    '索引 3 序列号字符串解码 SN20261223');
+  let c4 = readStr(9);
+  ok(c4 && !c4.ok && c4.status === 'STALL',
+    '未知字符串索引 9 由固件返回 STALL');
+  ui = vm.usbInfo();
+  ok(ui.strings[1] && ui.strings[2] && ui.strings[3] && ui.lastString && ui.lastString.text === 'SN20261223',
+    '主机状态保存已解码字符串表（制造商/产品名/序列号）');
+
+  const s1 = vm.usbHostSend([0x41], 1);
+  ok(s1.ok && s1.epType === 2, 'EP1 批量 OUT 发送成功（端点类型 2=批量）');
+  pumpTo(vm, Math.ceil(vm.vtime) + 5);
+  ui = vm.usbInfo();
+  ok(ui.hostIn >= 1 && ui.hostLog[ui.hostLog.length - 1].dir === 'IN',
+    'EP1 批量回显到主机 IN');
+  const s2 = vm.usbHostSend([0x42], 2);
+  ok(s2.ok && s2.epType === 3, 'EP2 中断 OUT 发送成功（端点类型 3=中断）');
+  pumpTo(vm, Math.ceil(vm.vtime) + 5);
+  ui = vm.usbInfo();
+  ok(ui.hostIn >= 2, 'EP2 中断回显到主机 IN');
+  const s3 = vm.usbHostSend([0x43], 3);
+  ok(!s3.ok && /STALL/.test(s3.reason), 'EP3 同步 IN 端点拒绝主机 OUT（STALL）');
+
+  /* 导出：C51 与 SDCC 头文件都带新描述符/端点类型宏，SDCC 源码保留描述符数组 */
+  const proj = { name: 'USB 字符串示例', chipId: CHIP, files: [{ path: 'main.c', content: FW }], groups: [] };
+  const c51 = EXPORT.build(proj, 'keil');
+  const c51Head = c51.generated.find(x => /STC8H8K64U\.H$/i.test(x.name));
+  ok(!!c51Head && /USB_DT_STRING|USB_DT_CONFIG/.test(c51Head.content)
+    && /USB_EP_TYPE_BULK|USB_EP_TYPE_INT|USB_EP_TYPE_ISO/.test(c51Head.content)
+    && /USB_EP_DIR_IN/.test(c51Head.content),
+    'C51 导出头包含字符串/配置描述符类型、批量/中断/同步端点类型与方向宏');
+  const sdcc = EXPORT.build(proj, 'sdcc');
+  const sdccHead = sdcc.generated.find(x => /STC8H8K64U\.H$/i.test(x.name));
+  ok(!!sdccHead && /USB_DT_STRING/.test(sdccHead.content)
+    && /USB_EP_TYPE_BULK|USB_EP_TYPE_INT|USB_EP_TYPE_ISO/.test(sdccHead.content)
+    && /USB_EP_DIR_IN/.test(sdccHead.content),
+    'SDCC 导出头镜像同样的描述符与端点类型宏');
+  const sdccSrc = sdcc.sources[0].content;
+  ok(/CfgDesc\[53\]/.test(sdccSrc) && /ProdDesc\[32\]/.test(sdccSrc) && /SerialDesc\[22\]/.test(sdccSrc),
+    'SDCC 转换后源码保留配置/产品名/序列号描述符数组');
+}
+
 /* ---------- 2.3.45 USB D-/D+ 与 UART1 复用引脚冲突检测 ---------- */
 {
   const vm = runVm([
