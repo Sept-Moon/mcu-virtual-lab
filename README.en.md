@@ -128,8 +128,8 @@ The desktop app shares the same page core but has a native-style shell: a custom
 
 | Edition | File | Notes |
 | --- | --- | --- |
-| Portable | `McuLab-2.3.47-win-x64.exe` (size in Release assets) | Run directly, no registry writes; extracts to a temp folder on first launch |
-| Installer | `McuLab-Setup-2.3.47-x64.exe` (size in Release assets) | Choose install folder, desktop shortcut, uninstall from "Apps & features" |
+| Portable | `McuLab-2.3.47-win-x64.exe` (110.89 MB) | Run directly, no registry writes; extracts to a temp folder on first launch |
+| Installer | `McuLab-Setup-2.3.47-x64.exe` (127.12 MB) | Choose install folder, desktop shortcut, uninstall from "Apps & features" |
 
 Both 2.3.47 packages ship `sw.js` cache `c51lab-v97` and keep only the zh-CN / en-US Electron language packs; SHA-256 checksums are in `SHA256SUMS.txt` on the Release page. The release assets are the two exes plus `SHA256SUMS.txt`; no `latest.yml` is published. Older releases are on the [Releases](https://github.com/Sept-Moon/mcu-virtual-lab/releases) page.
 

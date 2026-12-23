@@ -159,8 +159,8 @@
 
 | 版本 | 文件 | 特点 |
 | --- | --- | --- |
-| 免安装绿色版 | `McuLab-2.3.47-win-x64.exe`（体积见 Release 附件） | 双击即用，不写注册表；首次启动会解压到临时目录 |
-| 安装版 | `McuLab-Setup-2.3.47-x64.exe`（体积见 Release 附件） | 可选安装目录、创建桌面快捷方式、可从"应用和功能"卸载 |
+| 免安装绿色版 | `McuLab-2.3.47-win-x64.exe`（110.89 MB） | 双击即用，不写注册表；首次启动会解压到临时目录 |
+| 安装版 | `McuLab-Setup-2.3.47-x64.exe`（127.12 MB） | 可选安装目录、创建桌面快捷方式、可从"应用和功能"卸载 |
 
 两个 2.3.47 包内 `sw.js` 均为 `c51lab-v97`（仅保留 zh-CN / en-US 语言包）；SHA-256 见 Release 里的 `SHA256SUMS.txt`。本仓发布流程只上传两个 exe 与 `SHA256SUMS.txt`，不提供 `latest.yml`。已发布版本也可以从 [Releases](https://github.com/Sept-Moon/mcu-virtual-lab/releases) 页面下载。
 
