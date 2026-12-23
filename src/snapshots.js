@@ -226,11 +226,12 @@
     };
   }
 
-  /* ---------------- 恢复撤销栈（一步退路，可持久化到 localStorage） ----------------
-     栈里只留最近一次「恢复前」的工程；序列化有数量与大小上限，损坏数据兜底为空。 */
+  /* ---------------- 恢复撤销栈（多步历史，可持久化到 localStorage） ----------------
+     栈按时间顺序保留最近若干次「恢复前」的工程，栈尾为当前可撤销目标。
+     条数上限 MAX_UNDO，总大小上限 MAX_UNDO_BYTES；损坏数据兜底为空。 */
   var UNDO_FORMAT = 'c51lab-restore-undo';
-  var UNDO_VERSION = 1;
-  var MAX_UNDO = 1;
+  var UNDO_VERSION = 2;
+  var MAX_UNDO = 8;
   var MAX_UNDO_BYTES = 1024 * 1024;
 
   function validUndoEntry(entry) {
@@ -239,19 +240,55 @@
       entry.data && typeof entry.data === 'object' && Array.isArray(entry.data.files);
   }
 
-  function buildUndoStack(entry) {
-    var entries = validUndoEntry(entry)
-      ? [{ name: String(entry.name), data: entry.data }]
-      : [];
+  function cloneUndoEntry(entry) {
+    return { name: String(entry.name), data: entry.data };
+  }
+
+  /* 过滤坏条目并截断到 MAX_UNDO；返回新数组，不改动入参 */
+  function normalizeUndoEntries(list) {
+    var out = [];
+    if (!Array.isArray(list)) return out;
+    for (var i = 0; i < list.length; i++) {
+      if (!validUndoEntry(list[i])) continue;
+      out.push(cloneUndoEntry(list[i]));
+      if (out.length >= MAX_UNDO) break;
+    }
+    return out;
+  }
+
+  function undoPayloadBytes(list) {
+    try { return JSON.stringify({ entries: list }).length; }
+    catch (e) { return Number.MAX_SAFE_INTEGER; }
+  }
+
+  /* 新建栈包装；入参可为单条目或条目数组 */
+  function buildUndoStack(entries) {
+    var list = normalizeUndoEntries(Array.isArray(entries) ? entries
+      : (validUndoEntry(entries) ? [entries] : []));
     return {
       format: UNDO_FORMAT,
       version: UNDO_VERSION,
       savedAt: new Date().toISOString(),
-      entries: entries
+      entries: list
     };
   }
 
-  /* 容错解析：接受新版包装对象、旧版裸条目、旧版裸数组；坏条目丢弃，永不抛异常。 */
+  /* 推入一条恢复前退路：保留连续历史，不做内容去重。
+     条数超限丢最旧；总大小超限也从最旧开始丢，直到只剩一条。
+     返回 { entries, dropped }。 */
+  function pushUndoEntry(entries, entry) {
+    var list = normalizeUndoEntries(entries);
+    if (!validUndoEntry(entry)) return { entries: list, dropped: 0 };
+    list.push(cloneUndoEntry(entry));
+    var dropped = 0;
+    while (list.length > MAX_UNDO) { list.shift(); dropped++; }
+    while (list.length > 1 && undoPayloadBytes(list) > MAX_UNDO_BYTES) {
+      list.shift(); dropped++;
+    }
+    return { entries: list, dropped: dropped };
+  }
+
+  /* 容错解析：兼容 v1 单条包装、旧版裸条目、旧版裸数组；坏条目丢弃，永不抛异常。 */
   function parseUndoStack(raw) {
     var list = null;
     if (typeof raw === 'string') {
@@ -262,16 +299,11 @@
     } else if (raw && typeof raw === 'object') {
       if (raw.format && raw.format !== UNDO_FORMAT) return { entries: [] };
       if (raw.version != null && Number(raw.version) > UNDO_VERSION) return { entries: [] };
-      list = Array.isArray(raw.entries) ? raw.entries : (validUndoEntry(raw) ? [raw] : null);
+      list = Array.isArray(raw.entries) ? raw.entries
+        : (validUndoEntry(raw) ? [raw] : null);
     }
     if (!Array.isArray(list)) return { entries: [] };
-    var entries = [];
-    for (var i = 0; i < list.length; i++) {
-      if (!validUndoEntry(list[i])) continue;
-      entries.push({ name: String(list[i].name), data: list[i].data });
-      if (entries.length >= MAX_UNDO) break;
-    }
-    return { entries: entries };
+    return { entries: normalizeUndoEntries(list) };
   }
 
   return {
@@ -294,6 +326,7 @@
     MAX_UNDO_BYTES: MAX_UNDO_BYTES,
     validUndoEntry: validUndoEntry,
     buildUndoStack: buildUndoStack,
+    pushUndoEntry: pushUndoEntry,
     parseUndoStack: parseUndoStack
   };
 }));

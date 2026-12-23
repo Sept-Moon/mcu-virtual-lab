@@ -172,32 +172,62 @@ console.log('快照差异对比');
   eq(ld.removed, 1, '行差异移除一行');
 }
 
-/* ---------- 恢复撤销栈持久化 ---------- */
-console.log('恢复撤销栈持久化');
+/* ---------- 恢复撤销栈：多步历史 / 容错 / 旧格式迁移 ---------- */
+console.log('恢复撤销栈多步历史');
 {
-  const entry = { name: '改前工程', data: { files: [{ path: 'main.c', content: 'P1 = 0;' }] } };
-  const stack = Snap.buildUndoStack(entry);
-  eq(stack.format, Snap.UNDO_FORMAT, '撤销栈格式标记正确');
-  eq(stack.version, Snap.UNDO_VERSION, '撤销栈版本号正确');
-  eq(stack.entries.length, Snap.MAX_UNDO, '撤销栈条数受上限约束');
+  const mk = (name, code) => ({ name, data: { files: [{ path: 'main.c', content: code }] } });
+  const a = mk('改前 A', 'P1 = 0;');
+  const b = mk('改前 B', 'P1 = 1;');
+  const c = mk('改前 C', 'P1 = 2;');
+
+  /* 单条目入参保持旧调用兼容 */
+  const one = Snap.buildUndoStack(a);
+  eq(one.entries.length, 1, '单条目入参落一条退路');
+  eq(one.format, Snap.UNDO_FORMAT, '撤销栈格式标记正确');
+  eq(one.version, Snap.UNDO_VERSION, '撤销栈版本号正确');
+
+  /* 多条目：按时间顺序保留，栈尾为最新退路 */
+  const stack = Snap.buildUndoStack([a, b, c]);
+  eq(stack.entries.length, 3, '三条退路都保留');
+  eq(stack.entries[0].name, '改前 A', '最旧退路在栈底');
+  eq(stack.entries[2].name, '改前 C', '最新退路在栈尾');
 
   const parsed = Snap.parseUndoStack(JSON.stringify(stack));
-  eq(parsed.entries.length, 1, '持久化记录能读回');
-  eq(parsed.entries[0].name, '改前工程', '退路工程名保留');
-  eq(parsed.entries[0].data.files[0].content, 'P1 = 0;', '退路工程文件保留');
+  eq(parsed.entries.length, 3, '持久化记录能读回');
+  eq(parsed.entries[2].data.files[0].content, 'P1 = 2;', '退路工程文件保留');
+
+  /* 条数超限：丢最旧，保留栈尾 MAX_UNDO 条 */
+  let hist = [];
+  for (let i = 0; i < Snap.MAX_UNDO + 2; i++) hist = Snap.pushUndoEntry(hist, mk('工程 ' + i, 'x' + i)).entries;
+  eq(hist.length, Snap.MAX_UNDO, '条数上限截断到 MAX_UNDO');
+  eq(hist[0].name, '工程 2', '超限后最旧两条被丢弃');
+  eq(hist[hist.length - 1].name, '工程 ' + (Snap.MAX_UNDO + 1), '栈尾保留最新退路');
+
+  /* 坏条目推入被忽略，历史不变 */
+  const before = hist.length;
+  hist = Snap.pushUndoEntry(hist, { name: '坏' }).entries;
+  eq(hist.length, before, '非法条目不进入历史');
+
+  /* 总容量上限：超大工程占用容量时从最旧开始淘汰，至少保留一条 */
+  const huge = mk('超大工程', 'x'.repeat(1100000));
+  const big = Snap.pushUndoEntry([a, b], huge);
+  ok(big.entries.length >= 1, '超限时仍至少保留一条退路');
+  ok(big.dropped >= 2, '超限淘汰了旧条目');
 
   /* 损坏 JSON / 坏格式 / 坏版本兜底为空 */
   eq(Snap.parseUndoStack('{ bad json').entries.length, 0, '损坏 JSON 返回空栈');
   eq(Snap.parseUndoStack({ format: 'other', version: 1, entries: [] }).entries.length, 0, '格式不符返回空栈');
   eq(Snap.parseUndoStack({ format: Snap.UNDO_FORMAT, version: 99, entries: [] }).entries.length, 0, '版本过新返回空栈');
 
-  /* 旧数据兼容：裸条目 / 裸数组 */
-  eq(Snap.parseUndoStack(entry).entries.length, 1, '旧版裸条目可读');
-  const legacyArr = Snap.parseUndoStack([entry, { name: '坏' }]);
+  /* 旧数据兼容：v1 单条包装、裸条目、裸数组 */
+  const v1 = { format: Snap.UNDO_FORMAT, version: 1, savedAt: '...', entries: [a] };
+  eq(Snap.parseUndoStack(JSON.stringify(v1)).entries.length, 1, '旧 v1 包装可读并迁移');
+  eq(Snap.parseUndoStack(a).entries.length, 1, '旧版裸条目可读');
+  const legacyArr = Snap.parseUndoStack([a, { name: '坏' }]);
   eq(legacyArr.entries.length, 1, '旧版裸数组丢弃坏条目');
 
-  /* 坏条目（缺 files / 缺名）丢弃 */
-  const mixed = Snap.parseUndoStack({ entries: [entry, { name: 'x', data: {} }, { data: { files: [] } }] });
+  /* 坏条目（缺 files / 缺名）过滤 */
+  const mixed = Snap.parseUndoStack({ entries: [a, { name: 'x', data: {} }, { data: { files: [] } }] });
   eq(mixed.entries.length, 1, '损坏条目被过滤');
 
   eq(Snap.parseUndoStack(null).entries.length, 0, '空输入返回空栈');
