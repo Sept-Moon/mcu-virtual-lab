@@ -321,6 +321,7 @@
     '内部时钟': 'Internal clock',
     '编码器 1': 'Encoder 1',
     '编码器 2': 'Encoder 2',
+    '编码器 3': 'Encoder 3',
     '门控': 'Gated',
     '触发': 'Trigger',
     '外部时钟 1': 'Ext clock 1',

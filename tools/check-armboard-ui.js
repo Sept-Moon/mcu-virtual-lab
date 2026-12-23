@@ -421,11 +421,11 @@ async function overlays(page) {
     wr(B2 + 0x08, 0x0001);
     wr(B2 + 0x18, 0x0201);
     wr(B2 + 0x00, 0x0001);
-    /* TIM3 外部时钟 2：SMS=111（ETR） */
-    wr(B3 + 0x08, 0x0007);
+    /* TIM3 外部时钟 2：ECE bit14 使能（ETR），与 SMS 位域无关 */
+    wr(B3 + 0x08, 0x4000);
     wr(B3 + 0x00, 0x0001);
-    /* TIM4 ITR1 复位从模式：SMS=011，TS=001 */
-    wr(B4 + 0x08, 0x03 | (1 << 4));
+    /* TIM4 ITR1 复位从模式：SMS=100，TS=001 */
+    wr(B4 + 0x08, 0x04 | (1 << 4));
     wr(B4 + 0x00, 0x0001);
     window.ArmBoard.render(vm, { running: true });
     const read = (id) => ({
