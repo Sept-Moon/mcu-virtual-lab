@@ -1567,6 +1567,115 @@ void main(void) {
     'SDCC 转换后源码保留配置/产品名/序列号描述符数组');
 }
 
+/* ---------- 11f. USB 同步流传输 / 多语言字符串 / 自动读取 / 标准请求 ---------- */
+{
+  const win = {};
+  new Function('window', fs.readFileSync(path.join(__dirname, 'src', 'demo-firmware.js'), 'utf8'))(win);
+  const DEMO = win.C51DemoFirmware || {};
+
+  /* UTF-16LE 编码（BMP + 代理对），用于构造非 ASCII 字符串描述符 */
+  function u16le(str) {
+    const out = [];
+    for (const ch of str) {
+      const cp = ch.codePointAt(0);
+      if (cp > 0xFFFF) {
+        const hi = 0xD800 + ((cp - 0x10000) >> 10), lo = 0xDC00 + ((cp - 0x10000) & 0x3FF);
+        out.push(hi & 0xFF, hi >> 8, lo & 0xFF, lo >> 8);
+      } else out.push(cp & 0xFF, cp >> 8);
+    }
+    return out;
+  }
+
+  /* 解码器：多语言索引 0（两条语言 ID）、中文 UTF-16LE、非法格式 */
+  const STR_CODE0 = DEMO.STC8H_USB_STR_DEMO_CODE || '';
+  const hw0 = { onPortWrite() {}, onBitWrite() {}, readPort(p, v) { return v; }, service() {}, syncAll() {} };
+  const vm0 = new C51.VM(STR_CODE0, hw0, null, CHIP);
+  const langDesc = [0x06, 0x03, 0x09, 0x04, 0x04, 0x08];
+  const lang = vm0.usbDecodeStringDesc(langDesc);
+  ok(!!lang && lang.langIds.length === 2 && lang.langId === 0x0409
+    && lang.langIds[1] === 0x0804, '索引 0 语言列表解析出 en-US(0x0409) 与 zh-CN(0x0804)');
+  const zh = u16le('虚拟实验台');
+  const zhDesc = [2 + zh.length, 0x03].concat(zh);
+  const zhDec = vm0.usbDecodeStringDesc(zhDesc);
+  ok(!!zhDec && zhDec.text === '虚拟实验台' && zhDec.length === zhDesc[0] && zhDec.valid === true,
+    'UTF-16LE 中文字符串描述符正确解码为中文，长度与合法性记录在案');
+  const emoji = u16le('Hi😀');
+  const emDesc = [2 + emoji.length, 0x03].concat(emoji);
+  const emDec = vm0.usbDecodeStringDesc(emDesc);
+  ok(!!emDec && emDec.text === 'Hi😀', '代理对表情字符按码点组合解码，不拆成两个乱码');
+  ok(vm0.usbDecodeStringDesc([0x04, 0x01, 0x00, 0x00]) === null, '描述符类型非 0x03 判为非法');
+  ok(vm0.usbDecodeStringDesc([0x08, 0x03, 0x41, 0x00]) === null, '声明长度超出实际字节判为非法');
+  ok(vm0.usbDecodeStringDesc([0x05, 0x03, 0x41, 0x00, 0x42]) === null, '长度为奇数判为非法');
+
+  /* 自动读取字符串：枚举完成后按 0→1→2→3 顺序串联读取 */
+  const hw = { onPortWrite() {}, onBitWrite() {}, readPort(p, v) { return v; }, service() {}, syncAll() {} };
+  const vm = new C51.VM(STR_CODE0, hw, null, CHIP);
+  pumpTo(vm, 10);
+  let ui = vm.usbInfo();
+  ok(ui.enumReady && ui.configuredCount >= 1, '字符串示例固件完成枚举');
+  const auto = vm.usbHostStartAutoReadStrings();
+  ok(auto.ok && auto.queued.join(',') === '0,1,2,3', '主机排队自动读取索引 0/1/2/3 四条字符串');
+  pumpTo(vm, Math.ceil(vm.vtime) + 30);
+  ui = vm.usbInfo();
+  ok(ui.autoReadCount === 4 && ui.autoReadPending.length === 0,
+    '自动读取四条全部完成，队列排空');
+  ok(!!ui.strings[0] && ui.strings[0].langIds.length >= 1, '索引 0 语言列表已缓存');
+  ok(!!ui.strings[1] && ui.strings[1].text === 'McuLab' && !!ui.strings[2] && ui.strings[2].text === 'MCU Virtual Lab'
+    && !!ui.strings[3] && ui.strings[3].text === 'SN20261223', '制造商/产品名/序列号三条字符串缓存到主机');
+  ok(ui.trace.filter(t => t.kind === 'SETUP' && /String/.test(t.name)).length === 4,
+    '分析仪记录四次字符串 GET_DESCRIPTOR 请求');
+
+  /* 批量端点分帧：100 B 按 maxp 64 切成两包，DATA0/DATA1 交替，队列逐包排空 */
+  const bulk = [];
+  for (let i = 0; i < 100; i++) bulk.push(i & 0xFF);
+  const send1 = vm.usbHostSend(bulk, 1);
+  ok(send1.ok && send1.packets === 2 && send1.queued === 1 && send1.length === 64,
+    '批量端点 100 B 拆成 2 包，首包 64 B，次包进入 OUT 队列');
+  let ep1 = vm.usbInfo().endpoints.find(e => e.n === 1);
+  ok(ep1.outQueued === 1, '端点面板状态记录待发队列长度 1');
+  /* 模拟固件取走首包 FIFO，触发队列投递下一包 */
+  vm.usb.ep[1].out.fifo = []; vm.usb.ep[1].out.count = 0;
+  vm.usb.ep[1].out.csr1 &= ~0x01;
+  for (let k = 0; k < 120; k++) { vm.pump(200, 5); if (vm.usbInfo().endpoints.find(e => e.n === 1).outQueued === 0) break; }
+  ui = vm.usbInfo();
+  const ep1Out = ui.trace.filter(t => t.kind === 'OUT' && t.ep === 1);
+  ok(ep1Out.length === 2 && ep1Out[0].pid === 'DATA0' && ep1Out[1].pid === 'DATA1'
+    && ep1Out[0].len === 64 && ep1Out[1].len === 64,
+    '第二包在固件取走首包后投递，按 maxp 64 B 成帧，数据开关 DATA0→DATA1');
+  ep1 = ui.endpoints.find(e => e.n === 1);
+  ok(ep1.outQueued === 0, '次包投递后待发队列排空');
+
+  /* 端点 HALT：停止后主机返回 STALL，清除后复位数据翻转 */
+  vm.usb.ep[1].halted = true;
+  const haltSend = vm.usbHostSend([0x01], 1);
+  ok(!haltSend.ok && /HALT/.test(haltSend.reason), '端点停止（HALT）后主机发送返回 STALL');
+  ui = vm.usbInfo();
+  ep1 = ui.endpoints.find(e => e.n === 1);
+  ok(ep1.halted === true, '面板状态反映端点处于 HALT');
+  vm.usb.ep[1].halted = false;
+  vm.usb.ep[1].outQueue = [];
+
+  /* 标准请求缓存：GET_CONFIGURATION / GET_STATUS / SET_INTERFACE */
+  const CTRL_CODE = DEMO.STC8H_USB_CTRL_DEMO_CODE || '';
+  const vmc = new C51.VM(CTRL_CODE, hw, null, CHIP);
+  pumpTo(vmc, 10);
+  let uiC = vmc.usbInfo();
+  ok(uiC.enumReady, '控制传输示例固件完成枚举');
+  vmc.usbHostControl([0x80, 0x08, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00]);
+  pumpTo(vmc, Math.ceil(vmc.vtime) + 5);
+  uiC = vmc.usbInfo();
+  ok(uiC.configuredConfig === 1 && uiC.lastCtrl.statusValue === 1,
+    'GET_CONFIGURATION 缓存当前配置值 1');
+  vmc.usbHostControl([0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00]);
+  pumpTo(vmc, Math.ceil(vmc.vtime) + 5);
+  uiC = vmc.usbInfo();
+  ok(uiC.statusWord === 0 && uiC.lastCtrl.statusValue === 0, 'GET_STATUS 缓存设备状态字 0x0000');
+  vmc.usbHostControl([0x01, 0x0B, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00]);
+  pumpTo(vmc, Math.ceil(vmc.vtime) + 5);
+  uiC = vmc.usbInfo();
+  ok(uiC.altSetting[0] === 1, 'SET_INTERFACE 缓存接口 0 备用设置 1');
+}
+
 /* ---------- 2.3.45 USB D-/D+ 与 UART1 复用引脚冲突检测 ---------- */
 {
   const vm = runVm([

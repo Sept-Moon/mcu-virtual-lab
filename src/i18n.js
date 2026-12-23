@@ -591,6 +591,7 @@
     '批量': 'Bulk', '中断': 'Interrupt', '同步': 'Isochronous', '控制': 'Control',
     '字符串描述符': 'String descriptors', '字符串': 'String',
     '字符串 制造商': 'String manufacturer', '字符串 产品名': 'String product', '字符串 序列号': 'String serial',
+    '字符串 自动读取': 'String auto-read', '正在自动读取字符串描述符…': 'Auto-reading string descriptors…',
     '制造商': 'Manufacturer', '产品名': 'Product', '序列号': 'Serial number', '语言 ID': 'Language ID',
     'ENUSB=0 · USBCON.ENUSB+PUEN 接入，USBADR/USBDAT 间址访问 SIE': 'ENUSB=0 · Set USBCON.ENUSB+PUEN to attach; access SIE through USBADR/USBDAT',
     'T0/T1/T2 由 INTCLKO 使能；T3/T4 在 T4T3M，T3T4PIN=1 时切到 P0.1/P0.3': 'T0/T1/T2 are enabled by INTCLKO; T3/T4 live in T4T3M and move to P0.1/P0.3 when T3T4PIN=1',
@@ -867,8 +868,8 @@
     [/^自定义 SETUP：控制写请求需要 OUT 数据（wLength=(\d+)）$/, 'Custom SETUP: control write needs OUT data (wLength=$1)'],
     [/^挂起中断 (.+)$/, 'Pending interrupts $1'],
     [/^(端点：.*)$/, function (m) {
-      var typeMap = { '批量': 'Bulk', '中断': 'Interrupt', '同步': 'Isochronous', '控制': 'Control', '周期': 'Interval', '字符串描述符': 'string descriptor', '字符串': 'string' };
-      return 'Endpoints: ' + m.replace(/^端点：/, '').replace(/字符串描述符|字符串|批量|中断|同步|控制|周期/g, function (w) { return typeMap[w] || w; });
+      var typeMap = { '批量': 'Bulk', '中断': 'Interrupt', '同步': 'Isochronous', '控制': 'Control', '周期': 'Interval', '字符串描述符': 'string descriptor', '字符串': 'string', '待发': 'Queued', '停止': 'Stopped' };
+      return 'Endpoints: ' + m.replace(/^端点：/, '').replace(/字符串描述符|字符串|批量|中断|同步|控制|周期|待发|停止/g, function (w) { return typeMap[w] || w; });
     }],
     [/^端点：(.+)$/, 'Endpoints: $1'],
     [/^字符串：(.+)$/, 'String: $1'],
@@ -876,6 +877,7 @@
       var smap = { '制造商': 'Manufacturer', '产品名': 'Product', '序列号': 'Serial number', '语言': 'Language ID' };
       return smap[a] + ' ' + rest.replace(/制造商|产品名|序列号|语言/g, function (w) { return smap[w] || w; });
     }],
+    [/^自动读取 (\d+) 条字符串 · ACK$/, 'Auto-read $1 strings · ACK'],
     [/^已枚举 · (\d+) 个端点就绪$/, 'Enumerated · $1 endpoint(s) ready'],
     [/^已枚举 · 端点未就绪$/, 'Enumerated · endpoints not ready'],
     [/^主机已枚举 · VID (0x[0-9A-Fa-f]+) · PID (0x[0-9A-Fa-f]+) · 地址 (0x[0-9A-Fa-f]+) · 设备就绪 · 读 (\d+) 次 · 写 (\d+) 次 · SIE 复位 (\d+) 次$/, 'Host enumerated · VID $1 · PID $2 · address $3 · device ready · reads $4 · writes $5 · SIE resets $6'],
