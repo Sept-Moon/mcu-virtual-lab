@@ -886,6 +886,60 @@ function withVectors(reset, handler15) {
   etr.x.timExternalTrigger(2, true, 1);
   ok(etr.x.timerInfo(2).cnt === 3, 'TIM2 外部时钟 2：ETP=1 时下降沿计数');
 
+  /* TRC 捕获（CCxS=3）：触发事件把当前 CNT 锁进 CCR1，置 CC1IF/CC1OF 并记捕获次数 */
+  const trc = timerSetup(2);
+  trc.x.write32(trc.base + 0x28, 0);
+  trc.x.write32(trc.base + 0x2C, 100);
+  trc.x.write32(trc.base + 0x18, 0x0003);  /* CH1 输入映射到 TRC（CC1S=11） */
+  trc.x.write32(trc.base + 0x20, 0x0001);  /* CC1E=1 */
+  trc.x.write32(trc.base + 0x0C, 0x0002);  /* CC1IE */
+  trc.x.write32(trc.base + 0x08, 0x00 | (6 << 4)); /* SMS=000 内部时钟，TS=TI2FP2 触发源 */
+  trc.x.write32(trc.base + 0x00, 0x0001);
+  trc.x.advance(7);
+  trc.x.timInputEdge(2, 1, true, 1);
+  const trcCh = trc.x.timerInfo(2).channels[0];
+  ok(trc.x.readTim(2, 0x34) === 7 && (trc.x.readTim(2, 0x10) & 0x02) !== 0
+    && trcCh.trc === true && trcCh.captures === 1 && trc.x.pendingTim2 === true,
+    'TIM2 TRC 捕获：触发沿把 CNT=7 锁进 CCR1，置 CC1IF 与通道中断挂起');
+  trc.x.advance(3);
+  trc.x.timInputEdge(2, 1, true, 1);
+  ok(trc.x.readTim(2, 0x34) === 10 && (trc.x.readTim(2, 0x10) & 0x200) !== 0
+    && trc.x.timerInfo(2).channels[0].captures === 2,
+    'TIM2 TRC 捕获：未读走再次捕获置 CC1OF，CCR1 更新为 CNT=10');
+
+  /* ETF/ETPS 滤波编码记录：寄存器值进快照；滤波时序未建模，边沿不被拦截 */
+  const etf = timerSetup(2);
+  etf.x.write32(etf.base + 0x28, 0);
+  etf.x.write32(etf.base + 0x2C, 100);
+  etf.x.write32(etf.base + 0x08, 0x07 | (0xF << 8)); /* SMS=111，ETF=1111，ETPS=00 */
+  etf.x.write32(etf.base + 0x00, 0x0001);
+  ok(etf.x.timerInfo(2).etf === 15 && etf.x.timerInfo(2).etps === 0,
+    'TIM2 ETF/ETPS 滤波编码记录进 timerInfo');
+  etf.x.timExternalTrigger(2, false, 0);
+  etf.x.timExternalTrigger(2, true, 1);
+  ok(etf.x.timerInfo(2).cnt === 1,
+    'TIM2 ETF 滤波时序未建模：上升沿不被滤波拦截，ETPS=00 下 CNT=1');
+
+  /* ITR 门控：主 TIM2 运行期间从 TIM3 门控计数；主更新沿开门，从定时器跟随 */
+  const gateItr = new STM32F103();
+  const G_RCC = 0x40021000;
+  const G2 = 0x40000000, G3 = 0x40000400;
+  gateItr.write32(G_RCC + 0x04, (7 << 18) | (1 << 16) | 2);
+  gateItr.write32(G_RCC, 0x01010000);
+  gateItr.write32(G_RCC + 0x1C, (1 << 0) | (1 << 1));   /* TIM2/TIM3 时钟使能 */
+  gateItr.write32(G2 + 0x28, 0);
+  gateItr.write32(G2 + 0x2C, 4);                        /* 主 TIM2 ARR=4 */
+  gateItr.write32(G2 + 0x00, 0x0001);
+  gateItr.write32(G3 + 0x28, 0);
+  gateItr.write32(G3 + 0x2C, 100);
+  gateItr.write32(G3 + 0x08, 0x04 | (1 << 4));          /* SMS=100 门控，TS=ITR1(TIM2) */
+  gateItr.write32(G3 + 0x00, 0x0001);
+  ok(gateItr.tim3.gateLevel === 0, 'TIM3 ITR 门控：主更新沿前门控关闭，从定时器不计数');
+  gateItr.advance(5);                                    /* 主 TIM2 溢出更新 → 开门 */
+  ok(gateItr.tim3.gateLevel === 1 && gateItr.timerInfo(3).cnt > 0
+    && gateItr.tim3.unsupported === false,
+    'TIM3 ITR 门控：主定时器运行期间门控打开，从定时器跟随计数');
+
   /* ITR 内部触发：主 TIM2 更新事件复位从 TIM3（TIM3 ITR1=TIM2），同一实例内连线 */
   const itr = new STM32F103();
   const ITR_RCC = 0x40021000;
@@ -916,16 +970,12 @@ function withVectors(reset, handler15) {
   itr.advance(5);
   ok(itr.timRunning(4) === true, 'TIM4 触发模式：收到 TIM2 更新沿后启动计数');
 
-  /* ITR3 触发源（TIM5）与 ITR 门控电平未建模，停表并记账 */
+  /* ITR3 触发源（TIM5）未建模：停表并记账 */
   const badItr = timerSetup(3);
   badItr.x.write32(badItr.base + 0x08, 0x03 | (3 << 4));  /* TS=ITR3（TIM5） */
   ok(badItr.x.tim3.unsupported === true
     && badItr.x.board.faults.some(f => f.indexOf('ITR3') >= 0),
     'TIM3 ITR3 触发源（TIM5）未建模：停表并写 faults');
-  badItr.x.write32(badItr.base + 0x08, 0x04 | (1 << 4));  /* SMS=100 门控，TS=ITR1 */
-  ok(badItr.x.tim3.unsupported === true
-    && badItr.x.board.faults.some(f => f.indexOf('ITR 门控电平') >= 0),
-    'TIM3 ITR 门控电平未建模：停表并写 faults');
   badItr.x.write32(badItr.base + 0x08, 0x00);
   ok(badItr.x.tim3.unsupported === false, 'TIM3 清掉 SMCR 后恢复可运行');
 }
@@ -2784,6 +2834,14 @@ function runMs(st, ms, max) {
   try { st.read32(0x40020000); } catch (e) { threw = e; }
   ok(threw instanceof ArmError, '访问未建模的 DMA 抛 ArmError');
   ok(threw && threw.addr === 0x40020000, '错误里带外设地址');
+
+  /* SPI2 / I2C2 / DMA2 本批次仍未建模：访问地址同样抛 ArmError，不静默返回 0 */
+  const unmodeledBus = [0x40003800, 0x40005800, 0x40020400];
+  let busThrew = true;
+  for (const a of unmodeledBus) {
+    try { st.read32(a); busThrew = false; } catch (e) { if (!(e instanceof ArmError)) busThrew = false; }
+  }
+  ok(busThrew, '访问未建模的 SPI2/I2C2/DMA2 地址同样抛 ArmError');
 
   let flashThrew = null;
   try { st.cpu.write32(FLASH_BASE, 0); } catch (e) { flashThrew = e; }
