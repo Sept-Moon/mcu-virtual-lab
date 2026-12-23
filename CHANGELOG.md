@@ -1,5 +1,44 @@
 # 更新记录
 
+## 2.3.47 — 2026-12-23（STM32 TIM 边界补齐 · STC8H USB 流传输与字符串 · IDE 快照差异/回滚 · 文档门禁与冷启动实测）
+
+并行四项合入并统一集成：补齐 STM32F103 TIM2~4 的 TRC 捕获、ITR 门控电平与滤波编码记录；STC8H8K64U USB 增加同步端点流传输语义、UTF-16LE 多语言字符串描述符、主机自动读取字符串与更多标准请求缓存；IDE 增加快照差异对比/恢复撤销与问题面板筛选后错误跳转；README 双语截图与 CI/浏览器门禁补强，并实测 2.3.46 发布包冷启动。
+
+### STM32F103 TIM2~4 边界补齐
+
+- `src/stm32f103.js`：新增 TRC 捕获（CCxS=3，触发事件将 CNT 锁入 CCRx，置 CCxIF/CCxOF 并按 CCxIE 触发中断）、ITR 门控电平（SMS=4，计数使能跟随主定时器运行电平）、ETF[11:8]/ETPS[13:12] 与各通道 ICxF 滤波编码记录；修正 ETR 预分频误读 ETF 位的问题。
+- `test-stm32.js` 新增 TRC/门控/滤波记录与总线边界用例（884 通过 / 0 失败，基线 878）；`docs/stm32-integration-design.md` 同步边界；`tools/check-armboard-ui.js` 增加 TIM 编码器 1、外部时钟 2（ETR）、ITR1 复位模式断言（85 项通过）。
+- 边界：双沿编码器（真实 SMS=011 与模型既有复位位域冲突）、ITR3（TIM5）触发源、滤波采样时序未建模；DMA1/2、SPI2、I2C2 评估后未建模（引脚冲突或请求源未接线），访问对应地址抛 `ArmError`。
+
+### STC8H USB 流传输、字符串与标准请求
+
+- `src/vm.js`：端点负载按 `wMaxPacketSize` 分帧入待发队列，忙时 NAK、停止端点 STALL、同步端点不翻转数据位、固件取走首包后续投、FIFO 排空清 OPRDY；字符串描述符改为 UTF-16LE 解码（含代理对）并支持索引 0 多语言 ID 列表与合法性校验；主机新增自动读取字符串 API；控制传输完成时缓存 GET_STATUS / GET_INTERFACE / GET_CONFIGURATION / SET_INTERFACE / SET_FEATURE / CLEAR_FEATURE（端点停止）。
+- `src/app.js` / `src/i18n.js` / `src/index.template.html`：端点卡片显示待发/停止状态、字符串行列出多语言 ID，「字符串 自动读取」按钮轮询读取 4 条字符串并展示结果，中英文同步。
+- `src/toolchain-export.js`：C51 / SDCC 头补充标准请求码与端点停止特性选择宏。
+- `test-chip8h.js` 252 通过 / 0 失败（基线 230）；`tools/check-chip8h-ui.js` 96 通过 / 0 失败（原 91）；集成后重拍 `docs/screenshots/stc8h-usb*.png`。
+- 边界：同步端点按分包队列建模，未做帧速率/带宽调度；自动读取为独立主机 API，未并入固定 5 步枚举计数；演示固件对 SET_FEATURE/CLEAR_FEATURE 仍 STALL，内核已按端点停止建模。
+
+### IDE 快照差异/回滚与问题面板筛选跳转
+
+- `src/snapshots.js`：新增文件级增/删/改/未变与 LCS 行级差异纯逻辑 `diffProjects` / `lineDiff`。
+- `src/app.js` / `src/index.template.html` / `src/style.css` / `src/i18n.js`：快照差异弹窗（对比当前工程或另一快照，展示增删行与计数）；恢复快照二次确认并留存恢复前工程，支持「撤销上次恢复」一步回滚（内存态，刷新清空）；问题面板新增关键词搜索（说明文本/文件名）并与级别筛选叠加，上一个/下一个严格按筛选后顺序循环，显示 `x / y` 与 aria-live 播报。
+- `test-snapshot-nav.js` 68 通过 / 0 失败（基线 53）；新增 `tools/check-snapshot-diff-ui.js`（17 项，已接入 `test:ui`）；截图 `docs/screenshots/snap-diff-dark.png`、`snap-restore-confirm.png`、`problems-filtered.png` 等。
+- 桌面冷启动：新增 `docs/desktop-cold-start-2.3.46.md`（便携版首帧中位 25742 ms、安装版 599 ms；页面段 467 ms / 394 ms）；便携版耗时主要来自 electron-builder 自解压，本轮未改启动代码。
+
+### 展示文档、截图与门禁
+
+- README / README.en 补入 STM32 TIM 编码器/外部时钟 2/ITR 与 STC8H USB 字符串描述符/多类型端点截图区与说明，补齐英文缺的 4 组截图；新增 `tools/shots-tim-modes.js`；`tools/check-docs-images.js` 增加图片非空与中英文 README 截图集合一致性校验。
+- `tools/check-chip8h-ui.js` 补强端点类型/包长/间隔与逐条读取制造商/产品名/序列号断言；`tools/check-armboard-ui.js` 补 TIM 模式断言；CI 注释同步。
+
+### 集成修复与全量回归
+
+- 四分支合并冲突处理：生成文件 `index.html`/`hardware.html` 由 `python build.py` 重建；`tools/check-chip8h-ui.js` 保留双方断言（96 项）；`docs/screenshots/stc8h-usb-str.png` 用集成后界面重拍。
+- 集成后验证：`python build.py`、`npm run lint` 零告警、`npm run test:wording`、`npm run check:docs-images` 通过；`npm test` 17 套全绿（编码 30、导出 15 组、讲义 222、test.js 159、STC15 199、STC12 129、STC8A 254、STC8H 252、ARM 38、STM32 884、时序 13、界面 36、诊断 22、持久化 15、快照导航 68、C51 7、ARM 工具链 38）；`npm run test:desktop` 24 项通过（首轮偶发壳回归超时，重跑通过）；浏览器验收 `check-armboard-ui.js` 85、`check-armboard-adv-ui.js` 24、`check-chip8h-ui.js` 96、`check-snapshot-diff-ui.js` 17、`check-i18n-ui.js`、`check-a11y.js --strict` 全过。
+
+### 构建与版本
+
+- `package.json` / `package-lock.json` 升 `2.3.47`，`sw.js` 缓存升 `c51lab-v97`；重新构建 `index.html` / `hardware.html`，同步 README / README.en / 芯片文档版本与计数。
+
 ## 2.3.46 — 2026-12-23（STM32 TIM 编码器/外部时钟 2/ITR · STC8H USB 字符串描述符与多类型端点 · IDE 快照管理与错误跳转）
 
 并行四项合入并统一集成：补齐 STM32F103 TIM2~4 未建模的编码器模式、外部时钟模式 2 与 ITR 触发/复位；STC8H8K64U 增加 USB 字符串描述符与批量/中断/同步端点类型；IDE 增加快照重命名/导入导出与问题面板上/下一个错误跳转；对外文档、截图/GIF 与 CI 门禁同步维护，并完成 2.3.45 合并后的全量回归与集成修复。
