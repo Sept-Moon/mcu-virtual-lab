@@ -50,6 +50,10 @@ jobs:
       - name: 文案断言
         run: npm run test:wording
 
+      # 展示文档图片引用：README 与 docs 内相对路径必须存在，避免断图
+      - name: 图片引用检查
+        run: npm run check:docs-images
+
       - name: 回归测试
         run: npm test
 
@@ -89,8 +93,17 @@ jobs:
       - name: STM32 / ARM 开发板浏览器验收
         run: node tools/check-armboard-ui.js
 
+      - name: STM32 高级外设浏览器验收
+        run: node tools/check-armboard-adv-ui.js
+
       - name: STC8H USB 与协议分析仪浏览器验收
         run: node tools/check-chip8h-ui.js
+
+      - name: 讲义目录导航浏览器验收
+        run: node tools/check-lesson-nav-ui.js
+
+      - name: 37 讲载入并运行闭环浏览器验收
+        run: node tools/check-lesson-run-ui.js
 
       - name: 手机软键盘工具条验收
         run: node tools/check-softkeys-ui.js

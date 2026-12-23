@@ -155,10 +155,10 @@
 
 | 版本 | 文件 | 特点 |
 | --- | --- | --- |
-| 免安装绿色版 | `McuLab-2.3.44-win-x64.exe`（110.86 MB） | 双击即用，不写注册表；首次启动会解压到临时目录 |
-| 安装版 | `McuLab-Setup-2.3.44-x64.exe`（127.09 MB） | 可选安装目录、创建桌面快捷方式、可从"应用和功能"卸载 |
+| 免安装绿色版 | `McuLab-2.3.45-win-x64.exe`（110.88 MB） | 双击即用，不写注册表；首次启动会解压到临时目录 |
+| 安装版 | `McuLab-Setup-2.3.45-x64.exe`（127.11 MB） | 可选安装目录、创建桌面快捷方式、可从"应用和功能"卸载 |
 
-两个 2.3.44 包内 `sw.js` 均为 `c51lab-v94`（仅保留 zh-CN / en-US 语言包）；SHA-256 见 Release 里的 `SHA256SUMS.txt`，`dist/latest.yml` 对应安装版。已发布版本也可以从 [Releases](https://github.com/Sept-Moon/mcu-virtual-lab/releases) 页面下载。
+两个 2.3.45 包内 `sw.js` 均为 `c51lab-v95`（仅保留 zh-CN / en-US 语言包）；SHA-256 见 Release 里的 `SHA256SUMS.txt`。本仓发布流程只上传两个 exe 与 `SHA256SUMS.txt`，不提供 `latest.yml`。已发布版本也可以从 [Releases](https://github.com/Sept-Moon/mcu-virtual-lab/releases) 页面下载。
 
 - 桌面版仍然是**离线**的：`index.html`、`hardware.html`和虚拟机都在安装包里，不联网也能运行；首次打开是一个空白 `main.c`。
 - 文件选择器（"打开文件夹 / 磁盘工程"）在 Electron 里可用，权限只给本地文件选择，不开放 Node API。
@@ -274,12 +274,19 @@ npm run test:desktop
 │   ├── index.template.html   # 页面骨架，构建时填入 CSS / JS
 │   ├── style.css
 │   ├── vm.js                 # C51 预处理 / 词法 / 语法 / 虚拟机 / 工程级链接
-│   ├── hw.js                 # 虚拟硬件模型（LED、数码管、按键、LCD、串口）
+│   ├── hw.js                 # 8051 虚拟硬件模型（LED、数码管、按键、LCD、串口）
+│   ├── arm.js                # ARM Cortex-M3 / Thumb 最小核（纯逻辑，可 Node 测）
+│   ├── stm32f103.js          # STM32F103C8T6 芯片模型（RCC / GPIO / USART / TIM / …）
+│   ├── arm-board.js          # 主界面 STM32 板级接线与板级视图
+│   ├── stm32-demo.js         # STM32 示例固件生成器（手写 Thumb 机器码）
+│   ├── stm32-firmware.js     # STM32 HEX / bin 固件装载与镜像校验
+│   ├── stm32-export.js       # MDK-ARM（.uvprojx）工程包生成器
 │   ├── encoding.js           # 源码编码识别与按原编码写回
 │   ├── diagnostics.js        # 编译诊断与静态提醒
 │   ├── lessons.js            # 讲义文本（知识点 + 可选例程；37 讲可载入运行）
+│   ├── i18n.js               # 界面中英文词典与动态文案翻译
 │   ├── desktop-menu.js       # 桌面标题栏菜单（文件 / 编辑 / 视图 / 运行 / 帮助）
-│   ├── demo-firmware.js      # STC8 / STC8H 示例固件源码（独立模块，构建时内联到 app.js 之前）
+│   ├── demo-firmware.js       # STC8 / STC8H 示例固件源码（独立模块，构建时内联到 app.js 之前）
 │   ├── toolchain-export.js   # C51（.uvproj）/ SDCC 工程包生成器（纯函数，Node 可测）
 │   ├── app.js                # 界面、工程树、编辑器、时序图、分享
 │   └── hardware.html         # 硬件实验室（单文件）
@@ -290,7 +297,7 @@ npm run test:desktop
 │   ├── icon.ico              # Windows 应用图标
 │   └── make_icon.py          # 图标生成脚本
 ├── build.py              # 把 src/ 拼成两个 HTML
-├── test.js               # 虚拟机与硬件模型回归（142 条）
+├── test.js               # 虚拟机与硬件模型回归（159 条）
 ├── test-chip.js          # 第二颗芯片 STC15 定时器/中断/UART1 FE·溢出/UART2/SPI/CCP/时钟/T2 外部计数与重装寄存器/12T 切换重基准/内存边界回归（199 条）
 ├── test-chip8.js         # 第四颗芯片 STC8A8K64S4A12 核表/GPIO/定时器/T2 外部计数/UART1/ADC/PCA/SPI/UART2/硬件 I2C/增强型 PWM/故障注入/ETADC 示例/导出/内存边界回归（254 条）
 ├── test-chip8h.js        # 第六颗芯片 STC8H8K64U 核表/P0~P7/EAXFR/T3·T4/T2 外部计数/时钟输出/UART3·4/SPI/I2C/ADC/高级 PWM/MDU16/USB 枚举·分析仪·控制传输/长描述符示例 5/比较器 B/引脚冲突/导出回归（206 条）
@@ -345,7 +352,7 @@ src/*.js + style.css + index.template.html
 ## 测试
 
 ```bash
-npm test          # 十五套全跑，不依赖浏览器
+npm test          # 十六套全跑，不依赖浏览器
 npm run lint      # ESLint，源码零告警
 npm run test:desktop  # 真实 Electron 窗口，Windows 桌面环境
 npm run test:chip-ui  # 真实浏览器切芯验收（需要本机 Chrome）
@@ -369,13 +376,13 @@ npm run test:uart2-parity-ui    # 只跑第 22 讲：代码块、复制、DU/EU 
 | `test-encoding.js` | UTF-8 / UTF-8 BOM / GBK / GB18030 / UTF-16 识别，CRLF 写回与状态栏标签 | 30 条断言 |
 | `test-export.js` | C51 `.uvproj` 分组与文件路径、STC89/STC15/STC8 器件与内存、`REGX52.H` 兼容垫片、STC8 自包含 C51 头、SDCC Makefile、SDCC 源码关键字转换（含 `sfr16` 与宏体 `xdata`）与汇编文件不转换、STC12/STC15/STC8 SDCC 芯片头地址与 STC15 扩展 RAM 宏、空工程报错 | 15 组 |
 | `test-lessons.js` | 讲义 UART2 + SPI Flash 例程：上电读参数、`?` 查询、`W` 写入、其他字节回显、重新上电保持；16 位软件 PWM 例程：PCA 中断 7、边沿测周期/占空比、`PWM_HIGH` 参数化；PCA 16 位捕获例程：T0CLKO 自捕获、`highCnt/periodCnt`、P3.5 捕获模式；UART2 9 位帧例程：`S2CON=0xB0`、地址 0x32 命中/不命中、数据帧丢弃与恢复、`OK/NO/DA/DC` 日志；PCA 比较例程：`CCAPM0=0x49`、10 ms 比较中断、比较值重装、`total/ticks` 心跳；SPI WCOL 例程：`SPCTL=0xD3`、连续两次 `SPDAT`、WCOL 置位/清零、当前传输继续、只发生 2 次交换；UART2 奇偶校验例程：`S2CON=0x90`、逐位异或、`S2TB8/S2RB8` 掩码、`DU/EU` 判定、清 `S2RI`；STC12 七讲：ADC 注入 0/640/512/1023 后 `P2=0xFF/0xE0/0xF0/0x80`、PCA 9 位 PWM 46875 Hz 且占空比在变、UART2 BRT 9615 bps 回显 `[A]/[Z]`、SPI 读回 `EF 40 18`、LVD 两次注入 `LVD 1/LVD 2` 且 LVDF 清 0、PCA 捕获 140 ms 内高电平 5000、周期 10000、关掉波形源不产生边沿、重复写设置不丢事件、T0 `2500 Hz` 且 FE 打印后清 0；STC8H 四讲：PWMA/PWMB 频率与占空比、MDU16 300 余 100、UART3 输出 `STC8H OK`、比较器 B/T3 62.5 kHz/USB 地址 0x15、USB 两阶段枚举与 EP1 回显、多端点 EP1~EP3 回显 | 222 条断言 |
-| `test.js` | 端口位操作、数码管扫描、按键消抖、矩阵键盘（列扫描 + 行扫描 + 键码编号）、LCD、定时器与中断（模式 0/1/2）、串口、多文件链接、宏与条件编译（含 `#if` 里的宏数值）、struct / union / 位域 / 函数指针、指针、有符号 int、IP 位别名、工程压平、浮点常量与强制转换、DS1302 / XPT2046 / DS18B20（含负温）/ 595 点阵 / LM358 / 红外 / 直流电机 PWM 与方向 / AT24C02 读写与掉电保留 / LCD12864 / NRF24L01 回环 | 142 条断言 |
+| `test.js` | 端口位操作、数码管扫描、按键消抖、矩阵键盘（列扫描 + 行扫描 + 键码编号）、LCD、定时器与中断（模式 0/1/2）、串口、多文件链接、宏与条件编译（含 `#if` 里的宏数值）、struct / union / 位域 / 函数指针、指针、有符号 int、IP 位别名、工程压平、浮点常量与强制转换、DS1302 / XPT2046 / DS18B20（含负温）/ 595 点阵 / LM358 / 红外 / 直流电机 PWM 与方向 / AT24C02 读写与掉电保留 / LCD12864 / NRF24L01 回环 | 159 条断言 |
 | `test-chip.js` | STC15F2K60S2：默认 12T、AUXR 1T、T2 自动重装/独立重装寄存器（运行中写 T2H/T2L 不重置当前计数）、T2 外部计数（P3.1/T2 下降沿、T2_CT、溢出中断 12、单步/脉冲源）、运行中 12T/1T 重基准、UART1 帧错误 FE（SMOD0/方式锁存/波特率不受影响）、UART1 接收溢出丢帧统计（`serial1Stats`/日志/RI 未清不覆盖 SBUF）、UART2 收发/中断/波特率/引脚/9 位帧、SPI Flash 与回环/从机/CPOL/CPHA/主机与从机 WCOL、三组引脚切换、CCP 捕获/16 位比较/TOG/中断 7、6/7 位 PWM、16 位软件 PWM、可编程时钟、端口模式寄存器，以及 89C52 上误用 T2 / ADC_CONTR / S2CON 的明确报错、ADC SPEED1:0 四档转换时序与 SPI Flash WEL/页回绕/UID/SR2/整片擦除、容量与 XRAM 越界拦截 | 199 条断言 |
 | `test-chip12.js` | STC12C5A60S2：核表边界、GPIO/P4、端口模式、T0/T1 12T 与 AUXR 1T、运行中 12T/1T 重基准、INT0/INT1、UART1（含 FE/BRT 源/UART_M0x6/接收溢出丢帧）、LVD 中断 6、ADC（AUXR1.ADRJ）、2 路 9 位 PWM（EPCnH/EPCnL）与 PCA 时钟（T0 溢出/ECI 上升沿）、捕获/比较/中断 7/P4 捕获、SPI Flash/回环/中断 9/P4 切脚、UART2 方式 0/1/2/3 与 BRT 波特率/引脚/中断 8/9 位帧、T0/T1 时钟输出、ADC SPEED1:0 四档时序、容量与 XRAM 0x0400 越界拦截、导出器件描述 | 129 条断言 |
 | `test-chip8.js` | STC8A8K64S4A12：核表与 AUXR 复位、P0～P7 与位寻址、T0/T1 模式 0 16 位自动重装、T0 模式 3 自动重装与 NMI 锁存、T1 模式 3 停止、T2 自动重装/T2IF/中断 12/时钟输出、UART1 方式 0/2 与 T1/T2 两种波特率源、16 路 12 位 ADC 左右对齐、4 路 PCA/PWM 占空比/频率/10 位 PWM 重装/`P_SW1` 引脚组、UART2 的 `S2SM0` 单选 8/9 位与 T2 波特率/`P_SW2` 引脚/轮询接收、SPI 四组引脚（含 `11`）/3 MHz 分频/读 JEDEC、C51 / SDCC 导出头（含 UART2/SPI SFR）、看门狗 `WDT_CONTR`（PS 分频/喂狗/溢出复位/0xC1 反面案例）、片内 EEPROM/IAP（5A→A5 触发、页擦、乱序与 IAPEN=0 报 CMD_FAIL）、模拟比较器（1.344 V 判限、`P_SW2` 切 P3.4/P4.1 输出、中断 21）、软件复位 `SWRST`、P4～P7 扩展口、绝对 xdata 与扩展 SFR 寻址、I2C 板级读数与示例例程、增强型 PWM（8 通道/双翻转点/`Cn_S`/HLD/中断 22/T2 时钟/故障检测/导出宏/示例工程/互补死区、四组一键、三相互补预设、ETADC 触发 ADC、故障注入与中断计数、PWM 触发 ADC 示例、ADCCFG.SPEED 32～512 时钟转换时序、容量/静态栈估算与 XRAM 0x2000 越界拦截、T2 运行中 12T→1T 重基准、T2 外部计数（`T2_CT` 置位 AUXR、P3.1 下降沿与溢出中断 12）、UART1 错误帧 FE 注入与接收统计） | 254 条断言 |
 | `test-timing.js` | 语句时间不再落在 50 µs 网格；UART1 一帧 0.3 ms 时 TI 仍为 0、1.2 ms 后完成；UART1 发送/接收逐位边沿与帧宽、RI 延迟；UART2 发送逐位边沿、S2TI 到停止位才置位 | 13 条断言 |
 | `test-arm.js` | ARM Thumb 最小核 + Thumb-2 子集：复位向量、存储器映射、16 位指令、BL/CBZ/PUSH/POP/LDM/STM，32 位数据处理与立即数展开、MOVW/MOVT、UBFX/SBFX、IT 块、ADD Rd,SP 与 ADR 区分，未实现编码报错 | 38 条断言 |
-| `test-arm-toolchain.js` | 桌面版 ARM 通道：找 gcc、7 套导出工程真编译、hex 校验与装载、跑满 2 万步；仓库里有精简集时再验「优先用随包那份」与「清空 `PATH` 也能真编」；没有工具链时跳过 | `npm test`（38 条断言） |
+| `test-arm-toolchain.js` | 桌面版 ARM 通道：找 gcc、7 套导出工程真编译、hex 校验与装载、跑满 2 万步；仓库里有精简集时再验「优先用随包那份」与「清空 `PATH` 也能真编」；没有工具链时跳过 | `npm test`（36 条断言） |
 | `test-stm32.js` | STM32F103C8T6 芯片模型：RCC（含就绪位）/GPIO/USART1–3/SysTick/NVIC、TIM1 高级定时器（互补 PWM、死区四段编码与 CKD、RCR 重复计数、MOE/AOE/BKE 刹车、BKIN 与异常 40/41/43、部分/完全重映射告警）、TIM2–4（PWM、更新与比较中断、TIM2/TIM3 重映射、向下计数、中央对齐、输入捕获/CCxOF/CCxIE、从模式复位/门控/触发/外部时钟 1，编码器与外部时钟 2 仍报未建模）、IWDG（解锁/重载/启动、/32 分频超时复位与复位原因/次数）、内部 RTC（BDCR 时钟选择、CNF 写保护、SECF/ALRF/OWF、32 位溢出、闹钟与异常 19、备份域跨复位保留）、内部 Flash 控制器（KEYR 解锁、页擦/整片擦/半字编程、EOP/PGERR/WRPRTERR、末页 1 KB 掉电保存页跨 load/loadInto 保留、清空数据页）、EXTI 与 ISER1、ADC1（含校准与 ADCCLK）、SPI1（含八档分频、OVR/MODF）、I2C1 主机 + 板载 AT24C02、USART 接收队列/ORE/RXNE 中断（异常 53–55）、USART1–3 RX 线路逐位采样（起始位中点校验、帧错误 FE、校验错误 PE、9 位帧、EIE/PEIE 错误中断）、总线边界、固件装载、真实编译产物、MDK-ARM 导出包（59 项向量、寄存器头基址与本核对、20 个示例关键数值）、板载显示/点阵/蜂鸣器、I2C RTC、DS18B20、DHT11 与 4 套 2.3.38 示例固件 | `npm run test:stm32`（867 条断言） |
 | `test-ui.js` | 用极简 DOM 桩跑真实界面代码：工程树、文件夹、新建文件、断点、自动缩进、Ctrl+/ 等 | 36 条断言 |
 | `test-diagnostics.js` | 编译诊断的 did-you-mean、静态提醒与误报防护 | 22 项 |
@@ -407,8 +414,8 @@ npm run test:uart2-parity-ui    # 只跑第 22 讲：代码块、复制、DU/EU 
 
 CI 在每次 push / PR 时跑两条 job（见 `.github/workflows/ci.yml`）：
 
-- `test`（ubuntu）：构建 → 校验产物无残留占位符 → lint → 文案断言 → Node 回归（`npm test`）。
-- `browser`（windows）：真实浏览器验收 —— C51 开发板 `check-c51-board.js`、STM32 开发板 `check-armboard-ui.js` 与 `check-armboard-adv-ui.js`、STC8H USB/协议分析仪与 T2 卡片 `check-chip8h-ui.js`、手机软键盘 `check-softkeys-ui.js`、无障碍审计 `check-a11y.js --strict`。
+- `test`（ubuntu）：构建 → 校验产物无残留占位符 → lint → 文案断言 → 展示文档图片引用检查 → Node 回归（`npm test`）。
+- `browser`（windows）：真实浏览器验收 —— C51 开发板 `check-c51-board.js`、STM32 开发板 `check-armboard-ui.js` 与 `check-armboard-adv-ui.js`、STC8H USB/协议分析仪与 T2 卡片 `check-chip8h-ui.js`、讲义目录 `check-lesson-nav-ui.js`、37 讲载入并运行闭环 `check-lesson-run-ui.js`、手机软键盘 `check-softkeys-ui.js`、无障碍审计 `check-a11y.js --strict`。
 
 想在真实浏览器里验证：`npm install && npm run verify`（会下载一次 Chrome）。
 

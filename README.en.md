@@ -112,10 +112,10 @@ The desktop app shares the same page core but has a native-style shell: a custom
 
 | Edition | File | Notes |
 | --- | --- | --- |
-| Portable | `McuLab-2.3.44-win-x64.exe` (110.86 MB) | Run directly, no registry writes; extracts to a temp folder on first launch |
-| Installer | `McuLab-Setup-2.3.44-x64.exe` (127.09 MB) | Choose install folder, desktop shortcut, uninstall from "Apps & features" |
+| Portable | `McuLab-2.3.45-win-x64.exe` (110.88 MB) | Run directly, no registry writes; extracts to a temp folder on first launch |
+| Installer | `McuLab-Setup-2.3.45-x64.exe` (127.11 MB) | Choose install folder, desktop shortcut, uninstall from "Apps & features" |
 
-Both 2.3.44 packages ship `sw.js` cache `c51lab-v94` and only keep the zh-CN / en-US Electron language packs; SHA-256 checksums are in `SHA256SUMS.txt` on the Release page. Older releases are on the [Releases](https://github.com/Sept-Moon/mcu-virtual-lab/releases) page.
+Both 2.3.45 packages ship `sw.js` cache `c51lab-v95` and keep only the zh-CN / en-US Electron language packs; SHA-256 checksums are in `SHA256SUMS.txt` on the Release page. The release assets are the two exes plus `SHA256SUMS.txt`; no `latest.yml` is published. Older releases are on the [Releases](https://github.com/Sept-Moon/mcu-virtual-lab/releases) page.
 
 - The desktop app is **offline**: `index.html`, `hardware.html` and the virtual machine are all inside the package. On first launch you get a blank `main.c`.
 - File pickers ("Open folder / disk project") work in Electron; only local file selection is granted, no Node API is exposed.
@@ -226,10 +226,17 @@ npm run test:desktop
 │   ├── index.template.html   # page skeleton; CSS / JS injected at build time
 │   ├── style.css
 │   ├── vm.js                 # C51 preprocessing / lexer / parser / VM / project-level linking
-│   ├── hw.js                 # virtual hardware models (LED, 7-seg, keys, LCD, UART)
+│   ├── hw.js                 # 8051 virtual hardware models (LED, 7-seg, keys, LCD, UART)
+│   ├── arm.js                # ARM Cortex-M3 / Thumb minimal core (pure logic, Node-testable)
+│   ├── stm32f103.js          # STM32F103C8T6 chip model (RCC / GPIO / USART / TIM / …)
+│   ├── arm-board.js          # STM32 board wiring and board view in the main UI
+│   ├── stm32-demo.js          # STM32 example firmware generator (hand-written Thumb machine code)
+│   ├── stm32-firmware.js     # STM32 HEX / bin firmware loading and image validation
+│   ├── stm32-export.js        # MDK-ARM (.uvprojx) project packager
 │   ├── encoding.js           # source encoding detection & write-back
 │   ├── diagnostics.js        # build diagnostics & static hints
 │   ├── lessons.js            # lesson texts (37 lessons, loadable & runnable)
+│   ├── i18n.js               # UI zh / en dictionary and dynamic-text translation
 │   ├── desktop-menu.js       # desktop title-bar menu
 │   ├── toolchain-export.js   # C51 (.uvproj) / SDCC project packagers (pure functions, Node-testable)
 │   ├── app.js                # UI, project tree, editor, timing view, sharing
@@ -257,14 +264,14 @@ The web core has no runtime npm dependencies — concatenation is the build. Ele
 ## Testing
 
 ```bash
-npm test          # 15 Node suites, no browser needed
+npm test          # 16 Node suites, no browser needed
 npm run lint      # ESLint, zero warnings
 npm run test:desktop  # real Electron window (Windows desktop)
 npm run test:ui   # real-browser UI acceptance suites (needs local Chrome / puppeteer)
 npm run test:a11y # axe-core WCAG 2.0/2.1/2.2 A/AA audit of index.html & hardware.html
 ```
 
-CI runs two jobs on every push / PR (see `.github/workflows/ci.yml`): `test` on ubuntu (build → placeholder check → lint → wording check → Node regression suites) and `browser` on windows (real-browser acceptance: C51 board `check-c51-board.js`, STM32 board `check-armboard-ui.js`, mobile soft keys `check-softkeys-ui.js`, strict axe-core accessibility audit `check-a11y.js --strict`). The full per-suite breakdown is in the [Chinese README](./README.md#测试).
+CI runs two jobs on every push / PR (see `.github/workflows/ci.yml`): `test` on ubuntu (build → placeholder check → lint → wording check → docs image-reference check → Node regression suites) and `browser` on windows (real-browser acceptance: C51 board `check-c51-board.js`, STM32 board `check-armboard-ui.js` and `check-armboard-adv-ui.js`, STC8H USB / protocol analyzer `check-chip8h-ui.js`, lesson directory `check-lesson-nav-ui.js`, 37-lesson load-and-run loop `check-lesson-run-ui.js`, mobile soft keys `check-softkeys-ui.js`, strict axe-core accessibility audit `check-a11y.js --strict`). The full per-suite breakdown is in the [Chinese README](./README.md#测试).
 
 ## FAQ
 

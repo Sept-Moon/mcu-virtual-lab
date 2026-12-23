@@ -31,6 +31,13 @@ jobs:
       - name: 安装依赖（含 Electron 运行时）
         run: npm ci
 
+      # 打包前先跑静态检查与纯 Node 回归，避免把构建不过的版本发成 Release。
+      - name: 静态检查
+        run: npm run lint
+
+      - name: 回归测试
+        run: npm test
+
       # 精简 ARM 工具链随安装包一起走，别的机器装完就能编 STM32。
       # 仓库里不带这 58 MB 二进制，CI 现下官方包再抽，抽完脚本会自检一遍。
       - name: 准备随包 ARM 工具链（精简集）
