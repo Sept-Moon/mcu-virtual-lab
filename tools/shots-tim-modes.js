@@ -1,4 +1,4 @@
-/* 重拍 STM32 TIM2/3/4 面板截图：编码器 1、外部时钟模式 2（ETR）、ITR 复位从模式。
+/* 重拍 STM32 TIM2/3/4 面板截图：编码器 3（双沿）、外部时钟模式 2（ETR）、ITR 复位从模式。
    不改动 src 业务逻辑：在页面里直接构造 STM32F103 实例、按测试用例口径写定时器寄存器，
    再走 ArmBoard.render 画到真实板级面板上，截下 TIM 卡片存回 docs/screenshots/。
    用法：node tools/shots-tim-modes.js
@@ -44,17 +44,17 @@ async function switchChip(page, chip) {
     /* TIM2/3/4 时钟使能（APB1ENR 位 0/1/2） */
     wr(apb1enr, (1 << 0) | (1 << 1) | (1 << 2));
 
-    /* TIM2：编码器模式 1（SMS=001，CC1S=01 接 TI1FP1，CC2S=10 接 TI2FP2） */
-    wr(base[2] + 0x08, 0x0001);   /* SMCR SMS=001 */
+    /* TIM2：编码器模式 3（SMS=011 双沿，CC1S=01 接 TI1FP1，CC2S=10 接 TI2FP2） */
+    wr(base[2] + 0x08, 0x0003);   /* SMCR SMS=011 */
     wr(base[2] + 0x18, 0x0201);   /* CCMR1：CC1S=01，CC2S=10 */
     wr(base[2] + 0x00, 0x0001);   /* CR1 CEN=1 */
 
-    /* TIM3：外部时钟模式 2（SMS=111，ETR 输入） */
-    wr(base[3] + 0x08, 0x0007);   /* SMCR SMS=111 */
+    /* TIM3：外部时钟模式 2（ECE bit14 使能，ETR 输入，与 SMS 位域无关） */
+    wr(base[3] + 0x08, 0x4000);   /* SMCR ECE=1 */
     wr(base[3] + 0x00, 0x0001);
 
-    /* TIM4：ITR1 复位从模式（SMS=011 复位，TS=001 选 ITR1=TIM2） */
-    wr(base[4] + 0x08, 0x03 | (1 << 4));
+    /* TIM4：ITR1 复位从模式（SMS=100 复位，TS=001 选 ITR1=TIM2） */
+    wr(base[4] + 0x08, 0x04 | (1 << 4));
     wr(base[4] + 0x00, 0x0001);
 
     window.ArmBoard.render(vm, { running: true });

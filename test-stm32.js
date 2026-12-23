@@ -766,7 +766,10 @@ function withVectors(reset, handler15) {
   let s = timerSetup(2);
   s.x.write32(s.base + 0x28, 0);
   s.x.write32(s.base + 0x2C, 100);
-  s.x.write32(s.base + 0x08, 0x03 | (6 << 4));     /* SMS=011 复位，TS=110 TI2FP2 */
+  /* SMS 位域已按 RM0008 重构：100 复位 / 101 门控 / 110 触发 / 111 外部时钟 1；
+     旧模型把复位/门控/触发/外部时钟 1/外部时钟 2 记作 SMS=3/4/5/6/7，
+     与真实位域冲突，旧断言随语义迁移更新。 */
+  s.x.write32(s.base + 0x08, 0x04 | (6 << 4));     /* SMS=100 复位，TS=110 TI2FP2 */
   s.x.write32(s.base + 0x00, 0x0001);
   s.x.advance(10);
   ok(s.x.timerInfo(2).cnt === 10 && s.x.tim2.unsupported === false, 'TIM2 复位模式前先计到 10');
@@ -779,7 +782,7 @@ function withVectors(reset, handler15) {
   s = timerSetup(2);
   s.x.write32(s.base + 0x28, 0);
   s.x.write32(s.base + 0x2C, 100);
-  s.x.write32(s.base + 0x08, 0x04 | (6 << 4));     /* SMS=100 门控，TS=TI2FP2 */
+  s.x.write32(s.base + 0x08, 0x05 | (6 << 4));     /* SMS=101 门控，TS=TI2FP2 */
   s.x.write32(s.base + 0x00, 0x0001);
   s.x.advance(10);
   const g0 = s.x.timerInfo(2).cnt;
@@ -794,7 +797,7 @@ function withVectors(reset, handler15) {
   s = timerSetup(2);
   s.x.write32(s.base + 0x28, 0);
   s.x.write32(s.base + 0x2C, 100);
-  s.x.write32(s.base + 0x08, 0x05 | (5 << 4));     /* SMS=101 触发，TS=TI1FP1 */
+  s.x.write32(s.base + 0x08, 0x06 | (5 << 4));     /* SMS=110 触发，TS=TI1FP1 */
   s.x.write32(s.base + 0x00, 0x0000);              /* 不置 CEN，等触发沿启动 */
   s.x.advance(5);
   const t0 = s.x.timerInfo(2).cnt;
@@ -807,7 +810,7 @@ function withVectors(reset, handler15) {
   s = timerSetup(2);
   s.x.write32(s.base + 0x28, 1);                   /* PSC=1：外部沿 2 分频 */
   s.x.write32(s.base + 0x2C, 100);
-  s.x.write32(s.base + 0x08, 0x06 | (6 << 4));     /* SMS=110 外部时钟 1，TS=TI2FP2 */
+  s.x.write32(s.base + 0x08, 0x07 | (6 << 4));     /* SMS=111 外部时钟 1，TS=TI2FP2 */
   s.x.write32(s.base + 0x00, 0x0001);
   s.x.advance(1000);
   ok(s.x.timerInfo(2).cnt === 0, 'TIM2 外部时钟模式 1：内部时钟不再推进 CNT');
@@ -867,11 +870,32 @@ function withVectors(reset, handler15) {
     && enc2.x.tim3.unsupported === false,
     'TIM3 编码器 2：TI1 高电平时 TI2 三个跳变沿向上计到 3');
 
-  /* 外部时钟模式 2（SMS=7）：ETP 极性 + ETPS 预分频，内部时钟停表 */
+  /* 编码器模式 3（SMS=011 双沿）：TI1/TI2 跳变沿都计数，方向看另一路电平 */
+  const enc3 = timerSetup(2);
+  enc3.x.write32(enc3.base + 0x28, 0);
+  enc3.x.write32(enc3.base + 0x2C, 100);
+  enc3.x.write32(enc3.base + 0x08, 0x03);          /* SMS=011 编码器 3 双沿 */
+  enc3.x.write32(enc3.base + 0x00, 0x0001);
+  enc3.x.timInputEdge(2, 1, true, 1);              /* TI2=1：向上基线 */
+  enc3.x.timInputEdge(2, 0, false, 0);             /* TI1 基线低 */
+  enc3.x.timInputEdge(2, 0, true, 1);              /* TI1 上升沿：TI2=1 → 向上 +1 */
+  enc3.x.timInputEdge(2, 0, false, 0);             /* TI1 下降沿：TI2=1 → 向上 +1 */
+  ok(enc3.x.timerInfo(2).cnt === 2 && enc3.x.timerInfo(2).dir === 0
+    && enc3.x.tim2.unsupported === false,
+    'TIM2 编码器 3：TI2 高电平时 TI1 双沿向上计到 2');
+  enc3.x.timInputEdge(2, 1, false, 0);             /* TI2 下降沿：TI1=0 → 向下 -1 */
+  enc3.x.timInputEdge(2, 1, true, 1);              /* TI2 上升沿：TI1=0 → 向下 -1 */
+  ok(enc3.x.timerInfo(2).cnt === 0 && enc3.x.timerInfo(2).dir === 1,
+    'TIM2 编码器 3：TI1 低电平时 TI2 双沿向下计数，方向位置 1');
+  enc3.x.advance(1000);
+  ok(enc3.x.timerInfo(2).cnt === 0, 'TIM2 编码器 3 不跟内部时钟走');
+
+  /* 外部时钟模式 2（SMCR.ECE bit14 使能，真实位域与 SMS 无关）：ETP 极性 + ETPS 预分频，
+     内部时钟停表。旧模型把外部时钟 2 记作 SMS=111，迁移后改由 ECE 位控制。 */
   const etr = timerSetup(2);
   etr.x.write32(etr.base + 0x28, 1);               /* PSC=1：外部沿 2 分频 */
   etr.x.write32(etr.base + 0x2C, 100);
-  etr.x.write32(etr.base + 0x08, 0x07);            /* SMS=111 外部时钟 2 */
+  etr.x.write32(etr.base + 0x08, 0x4000);          /* ECE=1 外部时钟模式 2 */
   etr.x.write32(etr.base + 0x00, 0x0001);
   etr.x.timExternalTrigger(2, false, 0);           /* ETR 基线低 */
   for (let k = 0; k < 4; k++) etr.x.timExternalTrigger(2, k % 2 === 0, k % 2);
@@ -880,7 +904,7 @@ function withVectors(reset, handler15) {
   etr.x.advance(1000);
   ok(etr.x.timerInfo(2).cnt === 2, 'TIM2 外部时钟 2 不跟内部时钟走');
   /* ETP=1：下降沿有效 */
-  etr.x.write32(etr.base + 0x08, 0x07 | 0x8000);
+  etr.x.write32(etr.base + 0x08, 0x4000 | 0x8000);
   etr.x.timExternalTrigger(2, true, 1);
   etr.x.timExternalTrigger(2, false, 0);
   etr.x.timExternalTrigger(2, true, 1);
@@ -907,18 +931,36 @@ function withVectors(reset, handler15) {
     && trc.x.timerInfo(2).channels[0].captures === 2,
     'TIM2 TRC 捕获：未读走再次捕获置 CC1OF，CCR1 更新为 CNT=10');
 
-  /* ETF/ETPS 滤波编码记录：寄存器值进快照；滤波时序未建模，边沿不被拦截 */
+  /* ETF/ETPS 滤波：编码进快照；数字滤波按采样数逐拍判定（fDTS 分频系数只记录口径，
+     不换算 HCLK 周期）。ETF=1111 采样数 N=16，未攒够 N 次同电平的毛刺边沿不计数。 */
   const etf = timerSetup(2);
   etf.x.write32(etf.base + 0x28, 0);
   etf.x.write32(etf.base + 0x2C, 100);
-  etf.x.write32(etf.base + 0x08, 0x07 | (0xF << 8)); /* SMS=111，ETF=1111，ETPS=00 */
+  etf.x.write32(etf.base + 0x08, 0x4000 | (0xF << 8)); /* ECE=1，ETF=1111，ETPS=00 */
   etf.x.write32(etf.base + 0x00, 0x0001);
   ok(etf.x.timerInfo(2).etf === 15 && etf.x.timerInfo(2).etps === 0,
     'TIM2 ETF/ETPS 滤波编码记录进 timerInfo');
   etf.x.timExternalTrigger(2, false, 0);
-  etf.x.timExternalTrigger(2, true, 1);
-  ok(etf.x.timerInfo(2).cnt === 1,
-    'TIM2 ETF 滤波时序未建模：上升沿不被滤波拦截，ETPS=00 下 CNT=1');
+  etf.x.timExternalTrigger(2, true, 1);   /* 只 1 次高电平采样，未达 N=16 → 滤波拦截 */
+  ok(etf.x.timerInfo(2).cnt === 0,
+    'TIM2 ETF=1111：不足 16 次同电平采样的毛刺边沿被滤波拦截');
+
+  /* ICxF 数字滤波：IC1F=0010 采样数 N=4；不足 4 次同电平的毛刺边沿不捕获，
+     稳定电平攒够采样数后滤波提交上升沿。fDTS 分频系数只记录口径，不换算 HCLK 周期。 */
+  const icf = timerSetup(2);
+  icf.x.write32(icf.base + 0x28, 0);
+  icf.x.write32(icf.base + 0x2C, 100);
+  icf.x.write32(icf.base + 0x18, 0x0022);          /* CH1 接 TI1，IC1F=0010(N=4)，IC1PSC=00 */
+  icf.x.write32(icf.base + 0x20, 0x0001);          /* CC1E=1，CC1P=0 上升沿 */
+  icf.x.write32(icf.base + 0x00, 0x0001);
+  icf.x.advance(7);
+  icf.x.timInputEdge(2, 0, true, 1);               /* 毛刺：1 次高电平后翻回低 */
+  icf.x.timInputEdge(2, 0, false, 0);
+  ok((icf.x.readTim(2, 0x10) & 0x02) === 0 && icf.x.readTim(2, 0x34) === 0,
+    'TIM2 IC1F=0010：未达 4 次同电平采样的毛刺边沿被滤波拦截，不捕获');
+  for (let k = 0; k < 4; k++) icf.x.timInputEdge(2, 0, true, 1);
+  ok((icf.x.readTim(2, 0x10) & 0x02) !== 0 && icf.x.readTim(2, 0x34) === 7,
+    'TIM2 IC1F=0010：4 次稳定高电平采样后滤波提交上升沿，捕获 CNT=7');
 
   /* ITR 门控：主 TIM2 运行期间从 TIM3 门控计数；主更新沿开门，从定时器跟随 */
   const gateItr = new STM32F103();
@@ -932,7 +974,7 @@ function withVectors(reset, handler15) {
   gateItr.write32(G2 + 0x00, 0x0001);
   gateItr.write32(G3 + 0x28, 0);
   gateItr.write32(G3 + 0x2C, 100);
-  gateItr.write32(G3 + 0x08, 0x04 | (1 << 4));          /* SMS=100 门控，TS=ITR1(TIM2) */
+  gateItr.write32(G3 + 0x08, 0x05 | (1 << 4));          /* SMS=101 门控，TS=ITR1(TIM2) */
   gateItr.write32(G3 + 0x00, 0x0001);
   ok(gateItr.tim3.gateLevel === 0, 'TIM3 ITR 门控：主更新沿前门控关闭，从定时器不计数');
   gateItr.advance(5);                                    /* 主 TIM2 溢出更新 → 开门 */
@@ -952,7 +994,7 @@ function withVectors(reset, handler15) {
   itr.write32(B2 + 0x00, 0x0001);
   itr.write32(B3 + 0x28, 0);
   itr.write32(B3 + 0x2C, 100);
-  itr.write32(B3 + 0x08, 0x03 | (1 << 4));           /* 从 TIM3 复位，TS=ITR1 */
+  itr.write32(B3 + 0x08, 0x04 | (1 << 4));           /* 从 TIM3 复位，TS=ITR1 */
   itr.write32(B3 + 0x00, 0x0001);
   itr.advance(20);
   const beforeReset = itr.timerInfo(3).cnt;
@@ -964,20 +1006,85 @@ function withVectors(reset, handler15) {
   /* ITR 触发模式：主 TIM2 更新沿启动从 TIM4（TIM4 ITR1=TIM2） */
   itr.write32(B4 + 0x28, 0);
   itr.write32(B4 + 0x2C, 100);
-  itr.write32(B4 + 0x08, 0x05 | (1 << 4));           /* SMS=101 触发，TS=ITR1 */
+  itr.write32(B4 + 0x08, 0x06 | (1 << 4));           /* SMS=110 触发，TS=ITR1 */
   itr.write32(B4 + 0x00, 0x0000);
   ok(itr.timRunning(4) === false, 'TIM4 触发模式：ITR 触发沿前不计数');
   itr.advance(5);
   ok(itr.timRunning(4) === true, 'TIM4 触发模式：收到 TIM2 更新沿后启动计数');
 
-  /* ITR3 触发源（TIM5）未建模：停表并记账 */
-  const badItr = timerSetup(3);
-  badItr.x.write32(badItr.base + 0x08, 0x03 | (3 << 4));  /* TS=ITR3（TIM5） */
-  ok(badItr.x.tim3.unsupported === true
-    && badItr.x.board.faults.some(f => f.indexOf('ITR3') >= 0),
-    'TIM3 ITR3 触发源（TIM5）未建模：停表并写 faults');
-  badItr.x.write32(badItr.base + 0x08, 0x00);
-  ok(badItr.x.tim3.unsupported === false, 'TIM3 清掉 SMCR 后恢复可运行');
+  /* TIM5 时基与更新事件：APB1ENR bit3 时钟使能，ARR=4 向上计数溢出产生更新并置 UIF。
+     边界：TIM5 只建模时基/更新事件，通道/输出/编码器未建模。 */
+  const tim5 = new STM32F103();
+  const T5_RCC = 0x40021000;
+  const T5 = 0x40000C00;
+  tim5.write32(T5_RCC + 0x04, (7 << 18) | (1 << 16) | 2);
+  tim5.write32(T5_RCC, 0x01010000);
+  tim5.write32(T5_RCC + 0x1C, (1 << 3));              /* TIM5 时钟使能 */
+  tim5.write32(T5 + 0x28, 0);
+  tim5.write32(T5 + 0x2C, 4);
+  tim5.write32(T5 + 0x0C, 0x0001);                    /* UIE */
+  tim5.write32(T5 + 0x00, 0x0001);
+  tim5.advance(20);
+  ok(tim5.tim5.updates >= 1 && tim5.readTim(5, 0x24) < 5,
+    'TIM5 时基：ARR=4 向上计数溢出产生更新事件，CNT 留在周期内');
+  ok((tim5.readTim(5, 0x10) & 1) === 1 && tim5.pendingTim5 === true,
+    'TIM5 更新后置 UIF，UIE=1 时置起更新中断挂起');
+
+  /* ITR3 主定时器 TIM5：复位从 TIM3（TIM3 ITR3=TIM5）。
+     边界：批次节拍按定时器分组推进，主更新沿与从定时器走拍不逐拍交错，
+     这里用更新次数对齐锁定复位事件接线；从定时器两更新沿之间的逐拍计数由
+     TIM2 主定时器的 ITR 用例覆盖。 */
+  const itr5r = new STM32F103();
+  itr5r.write32(T5_RCC + 0x04, (7 << 18) | (1 << 16) | 2);
+  itr5r.write32(T5_RCC, 0x01010000);
+  itr5r.write32(T5_RCC + 0x1C, (1 << 1) | (1 << 3));  /* TIM3/TIM5 时钟使能 */
+  const C3 = 0x40000400;
+  itr5r.write32(T5 + 0x28, 0);
+  itr5r.write32(T5 + 0x2C, 4);
+  itr5r.write32(T5 + 0x00, 0x0001);
+  itr5r.write32(C3 + 0x28, 0);
+  itr5r.write32(C3 + 0x2C, 100);
+  itr5r.write32(C3 + 0x08, 0x04 | (3 << 4));          /* 复位，TS=ITR3(TIM5) */
+  itr5r.write32(C3 + 0x00, 0x0001);
+  itr5r.advance(8);
+  ok(itr5r.tim3.updates === itr5r.tim5.updates
+    && itr5r.tim3.unsupported === false,
+    'TIM3 复位模式：ITR3 随 TIM5 更新事件复位 CNT，更新次数与主定时器对齐');
+
+  /* ITR3 门控：TIM5 更新沿开门；批次分组下从定时器在开门前的拍次不计数，
+     门控电平由主定时器运行状态锁定。 */
+  const itr5g = new STM32F103();
+  itr5g.write32(T5_RCC + 0x04, (7 << 18) | (1 << 16) | 2);
+  itr5g.write32(T5_RCC, 0x01010000);
+  itr5g.write32(T5_RCC + 0x1C, (1 << 2) | (1 << 3));  /* TIM4/TIM5 时钟使能 */
+  const C4 = 0x40000800;
+  itr5g.write32(T5 + 0x28, 0);
+  itr5g.write32(T5 + 0x2C, 4);
+  itr5g.write32(T5 + 0x00, 0x0001);
+  itr5g.write32(C4 + 0x28, 0);
+  itr5g.write32(C4 + 0x2C, 100);
+  itr5g.write32(C4 + 0x08, 0x05 | (3 << 4));          /* 门控，TS=ITR3(TIM5) */
+  itr5g.write32(C4 + 0x00, 0x0001);
+  itr5g.advance(8);
+  ok(itr5g.tim4.gateLevel === 1 && itr5g.tim4.unsupported === false,
+    'TIM4 ITR3 门控：TIM5 运行期间门控打开');
+
+  /* ITR3 触发：TIM5 更新沿启动从 TIM2 */
+  const itr5t = new STM32F103();
+  itr5t.write32(T5_RCC + 0x04, (7 << 18) | (1 << 16) | 2);
+  itr5t.write32(T5_RCC, 0x01010000);
+  itr5t.write32(T5_RCC + 0x1C, (1 << 0) | (1 << 3));  /* TIM2/TIM5 时钟使能 */
+  const C2 = 0x40000000;
+  itr5t.write32(T5 + 0x28, 0);
+  itr5t.write32(T5 + 0x2C, 4);
+  itr5t.write32(T5 + 0x00, 0x0001);
+  itr5t.write32(C2 + 0x28, 0);
+  itr5t.write32(C2 + 0x2C, 100);
+  itr5t.write32(C2 + 0x08, 0x06 | (3 << 4));          /* 触发，TS=ITR3(TIM5) */
+  itr5t.write32(C2 + 0x00, 0x0000);
+  ok(itr5t.timRunning(2) === false, 'TIM2 ITR3 触发：触发沿前不计数');
+  itr5t.advance(8);
+  ok(itr5t.timRunning(2) === true, 'TIM2 ITR3 触发：收到 TIM5 更新沿后启动计数');
 }
 
 /* ---------- TIM3 / TIM4 更新中断 ---------- */
