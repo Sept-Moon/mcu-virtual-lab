@@ -18,7 +18,7 @@
   "scripts": {
     "build": "python build.py",
     "build:cm": "esbuild src/vendor/codemirror-entry.js --bundle --minify --format=iife --target=es2018 --outfile=src/vendor/codemirror.bundle.js",
-    "test": "node test-encoding.js && node test-export.js && node test-lessons.js && node test.js && node test-chip.js && node test-chip12.js && node test-chip8.js && node test-chip8h.js && node test-arm.js && node test-stm32.js && node test-timing.js && node test-ui.js && node test-diagnostics.js && node test-persistence.js && node test-c51-toolchain.js && node test-arm-toolchain.js",
+    "test": "node test-encoding.js && node test-export.js && node test-lessons.js && node test.js && node test-chip.js && node test-chip12.js && node test-chip8.js && node test-chip8h.js && node test-arm.js && node test-stm32.js && node test-timing.js && node test-ui.js && node test-diagnostics.js && node test-persistence.js && node test-snapshot-nav.js && node test-c51-toolchain.js && node test-arm-toolchain.js",
     "test:arm": "node test-arm.js",
     "test:stm32": "node test-stm32.js",
     "test:desktop": "node test-desktop.js",

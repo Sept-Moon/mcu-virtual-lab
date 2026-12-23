@@ -589,6 +589,7 @@
     '打开 USB 控制传输示例工程（STC8H）': 'Open USB control-transfer example (STC8H)',
     '打开 USB 字符串描述符示例工程（STC8H）': 'Open USB string-descriptor example (STC8H)',
     '批量': 'Bulk', '中断': 'Interrupt', '同步': 'Isochronous', '控制': 'Control',
+    '字符串描述符': 'String descriptors', '字符串': 'String',
     '字符串 制造商': 'String manufacturer', '字符串 产品名': 'String product', '字符串 序列号': 'String serial',
     '制造商': 'Manufacturer', '产品名': 'Product', '序列号': 'Serial number', '语言 ID': 'Language ID',
     'ENUSB=0 · USBCON.ENUSB+PUEN 接入，USBADR/USBDAT 间址访问 SIE': 'ENUSB=0 · Set USBCON.ENUSB+PUEN to attach; access SIE through USBADR/USBDAT',
@@ -865,9 +866,9 @@
     [/^自定义：(.+) · ACK$/, 'Custom: $1 · ACK'],
     [/^自定义 SETUP：控制写请求需要 OUT 数据（wLength=(\d+)）$/, 'Custom SETUP: control write needs OUT data (wLength=$1)'],
     [/^挂起中断 (.+)$/, 'Pending interrupts $1'],
-    [/^(端点：.*)$/, function (m, rest) {
-      var typeMap = { '批量': 'Bulk', '中断': 'Interrupt', '同步': 'Isochronous', '控制': 'Control' };
-      return 'Endpoints: ' + rest.replace(/批量|中断|同步|控制/g, function (w) { return typeMap[w] || w; });
+    [/^(端点：.*)$/, function (m) {
+      var typeMap = { '批量': 'Bulk', '中断': 'Interrupt', '同步': 'Isochronous', '控制': 'Control', '周期': 'Interval', '字符串描述符': 'string descriptor', '字符串': 'string' };
+      return 'Endpoints: ' + m.replace(/^端点：/, '').replace(/字符串描述符|字符串|批量|中断|同步|控制|周期/g, function (w) { return typeMap[w] || w; });
     }],
     [/^端点：(.+)$/, 'Endpoints: $1'],
     [/^字符串：(.+)$/, 'String: $1'],
