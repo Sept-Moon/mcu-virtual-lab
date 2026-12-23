@@ -16,7 +16,7 @@
   <img src="./icon.svg" alt="McuLab Logo" width="96" height="96" />
 </p>
 
-<h1 align="center">MCU Lab | 8051 &amp; STM32 virtual dev boards and IDE in your browser</h1>
+<h3 align="center">MCU Lab | 8051 &amp; STM32 virtual dev boards and IDE in your browser</h3>
 
 <p align="center">
   <a href="https://github.com/Sept-Moon/mcu-virtual-lab/stargazers">

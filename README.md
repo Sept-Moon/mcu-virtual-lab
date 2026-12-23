@@ -20,7 +20,7 @@
   <img src="./icon.svg" alt="McuLab Logo" width="96" height="96" />
 </p>
 
-<h1 align="center">MCU 实验台｜浏览器里的 8051 / STM32 虚拟开发板与 IDE</h1>
+<h3 align="center">MCU 实验台｜浏览器里的 8051 / STM32 虚拟开发板与 IDE</h3>
 
 <p align="center">
   <a href="https://github.com/Sept-Moon/mcu-virtual-lab/stargazers">
