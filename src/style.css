@@ -2292,6 +2292,8 @@ body.resizing-build { cursor: row-resize; user-select: none; }
 .prob-row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .prob-row:hover { background: rgba(var(--fg-rgb), var(--fill)); }
 .prob-row .msg { white-space: normal; word-break: break-word; }
+.prob-mark { background: var(--accent-soft); color: var(--accent); border-radius: var(--r-sm); padding: 0 2px; }
+.prob-empty { color: var(--faint); font-size: var(--fs-2); padding: 8px 16px; }
 .prob-row.err .lvl { color: var(--err); }
 .prob-row.warn .lvl { color: #f0c987; }
 .prob-head {

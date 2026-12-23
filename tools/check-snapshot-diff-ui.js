@@ -109,7 +109,7 @@ const BAD_CODE = [
   await page.click('#dlg-cancel');
   await sleep(200);
 
-  /* 真正恢复 → 出现撤销 → 撤销回退 */
+  /* 真正恢复 → 出现撤销 → 撤销栈持久化 → 刷新后仍可撤销 */
   const beforeRestore = await page.evaluate(() => document.getElementById('code').value);
   await page.evaluate(() => {
     const row = document.querySelector('#snap-list .snap-row');
@@ -126,15 +126,28 @@ const BAD_CODE = [
   ok(undoVisible, '恢复后出现「撤销上次恢复」按钮');
   const restored = await page.evaluate(() => document.getElementById('code').value);
   ok(restored.indexOf('void main(){ while(1){} }') >= 0, '工作区已恢复为快照内容');
+  const persisted = await page.evaluate(() => localStorage.getItem('c51.restore-undo'));
+  ok(!!persisted, '恢复后撤销栈已写入 localStorage');
+
+  await page.reload({ waitUntil: 'load' });
+  await sleep(500);
+  const afterReload = await page.evaluate(() => {
+    const b = document.getElementById('snap-undo');
+    return { visible: !!b && !b.hidden, code: document.getElementById('code').value };
+  });
+  ok(afterReload.visible, '刷新后「撤销上次恢复」按钮仍可见');
+  ok(afterReload.code.indexOf('void main(){ while(1){} }') >= 0, '刷新后工作区仍是恢复内容');
 
   await page.evaluate(() => document.getElementById('snap-undo').click());
   await sleep(400);
   const afterUndo = await page.evaluate(() => ({
     code: document.getElementById('code').value,
-    hidden: document.getElementById('snap-undo').hidden
+    hidden: document.getElementById('snap-undo').hidden,
+    persisted: localStorage.getItem('c51.restore-undo')
   }));
-  ok(afterUndo.code === beforeRestore, '撤销后回到恢复前代码');
+  ok(afterUndo.code === beforeRestore, '刷新后撤销仍回到恢复前代码');
   ok(afterUndo.hidden, '撤销后按钮隐藏');
+  ok(!afterUndo.persisted, '撤销后持久化退路已清除');
 
   /* 问题面板：关键词筛选 + 上一个 / 下一个 + x/y */
   await page.evaluate(() => { const m = document.getElementById('dlg-snap'); if (m) m.classList.remove('on'); });
@@ -147,31 +160,64 @@ const BAD_CODE = [
   });
   if (collapsed) { await page.click('#btn-build-toggle'); await sleep(250); }
 
-  await page.evaluate(() => {
-    const q = document.querySelector('.prob-search');
-    q.value = 'undefinedVar';
-    q.dispatchEvent(new Event('input', { bubbles: true }));
-  });
-  await sleep(250);
+  async function setProblemQuery(text) {
+    await page.evaluate((t) => {
+      const q = document.querySelector('.prob-search');
+      q.value = t;
+      q.dispatchEvent(new Event('input', { bubbles: true }));
+    }, text);
+    await sleep(250);
+  }
+  async function problemRows() {
+    return page.evaluate(() => ({
+      rows: document.querySelectorAll('#build-problems .prob-row:not(.prob-head)').length,
+      count: document.querySelector('.prob-count').textContent.trim(),
+      active: document.querySelectorAll('#build-problems .prob-row.active').length,
+      marks: document.querySelectorAll('#build-problems .prob-mark').length,
+      empty: !!document.querySelector('#build-problems .prob-empty'),
+      lines: [...document.querySelectorAll('#build-problems .prob-row:not(.prob-head) .msg')].map(m => m.textContent.trim())
+    }));
+  }
+
+  await setProblemQuery('undefinedVar');
   await page.evaluate(() => {
     const b = document.querySelector('.prob-next');
     if (b && !b.disabled) b.click();
   });
   await sleep(250);
-  const filtered = await page.evaluate(() => ({
-    rows: [...document.querySelectorAll('#build-problems .prob-row:not(.prob-head)')],
-    count: document.querySelector('.prob-count').textContent.trim(),
-    active: document.querySelectorAll('#build-problems .prob-row.active').length
-  }));
-  ok(filtered.rows.length === 1, '关键词筛选后只剩匹配问题：' + filtered.rows.length);
-  ok(/^\d+ \/ \d+$/.test(filtered.count), '指示器显示当前 x/y：' + filtered.count);
+  const filtered = await problemRows();
+  ok(filtered.rows === 1, '关键词筛选后只剩匹配问题：' + filtered.rows);
+  ok(/^\d+ \/ \d+/.test(filtered.count), '指示器显示当前 x/y：' + filtered.count);
+  ok(/共 \d+/.test(filtered.count), '筛选指示器显示总数：' + filtered.count);
   ok(filtered.active === 1, '跳转后当前行高亮唯一');
+  ok(filtered.marks >= 1, '命中片段有高亮标记：' + filtered.marks);
+
+  /* 多关键词 AND：文件名 + 说明同时命中才保留 */
+  await setProblemQuery('main.c undefinedVar');
+  const multi = await problemRows();
+  ok(multi.rows === 1, '多关键词 AND 后唯一命中：' + multi.rows);
+
+  /* 行号搜索：纯数字匹配对应行 */
+  await setProblemQuery('2');
+  const byLine = await problemRows();
+  ok(byLine.rows >= 1, '按行号搜索有命中：' + byLine.rows);
+
+  /* 无匹配：显示空状态，导航禁用 */
+  await setProblemQuery('zzzqqqnomatch');
+  const none = await problemRows();
+  ok(none.rows === 0 && none.empty, '无匹配时显示空状态：' + none.rows);
+
+  /* 清空搜索：恢复完整列表 */
+  await setProblemQuery('');
+  const restoredList = await problemRows();
+  ok(restoredList.rows >= 2, '清空搜索后恢复全部问题：' + restoredList.rows);
+  ok(!restoredList.empty, '清空后无空状态提示');
 
   /* 上一个回到第一条边界：循环模式下不报错 */
   await page.evaluate(() => { const b = document.querySelector('.prob-prev'); if (b && !b.disabled) b.click(); });
   await sleep(200);
   const prevCount = await page.evaluate(() => document.querySelector('.prob-count').textContent.trim());
-  ok(/^\d+ \/ \d+$/.test(prevCount), '上一个后指示器仍有效：' + prevCount);
+  ok(/^\d+ \/ \d+/.test(prevCount), '上一个后指示器仍有效：' + prevCount);
 
   ok(errs.length === 0, '无页面脚本报错' + (errs.length ? '：' + errs.join(' | ') : ''));
   await browser.close();

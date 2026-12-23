@@ -226,6 +226,54 @@
     };
   }
 
+  /* ---------------- 恢复撤销栈（一步退路，可持久化到 localStorage） ----------------
+     栈里只留最近一次「恢复前」的工程；序列化有数量与大小上限，损坏数据兜底为空。 */
+  var UNDO_FORMAT = 'c51lab-restore-undo';
+  var UNDO_VERSION = 1;
+  var MAX_UNDO = 1;
+  var MAX_UNDO_BYTES = 1024 * 1024;
+
+  function validUndoEntry(entry) {
+    return entry && typeof entry === 'object' &&
+      typeof entry.name === 'string' && entry.name &&
+      entry.data && typeof entry.data === 'object' && Array.isArray(entry.data.files);
+  }
+
+  function buildUndoStack(entry) {
+    var entries = validUndoEntry(entry)
+      ? [{ name: String(entry.name), data: entry.data }]
+      : [];
+    return {
+      format: UNDO_FORMAT,
+      version: UNDO_VERSION,
+      savedAt: new Date().toISOString(),
+      entries: entries
+    };
+  }
+
+  /* 容错解析：接受新版包装对象、旧版裸条目、旧版裸数组；坏条目丢弃，永不抛异常。 */
+  function parseUndoStack(raw) {
+    var list = null;
+    if (typeof raw === 'string') {
+      try { raw = JSON.parse(raw); } catch (e) { return { entries: [] }; }
+    }
+    if (Array.isArray(raw)) {
+      list = raw;
+    } else if (raw && typeof raw === 'object') {
+      if (raw.format && raw.format !== UNDO_FORMAT) return { entries: [] };
+      if (raw.version != null && Number(raw.version) > UNDO_VERSION) return { entries: [] };
+      list = Array.isArray(raw.entries) ? raw.entries : (validUndoEntry(raw) ? [raw] : null);
+    }
+    if (!Array.isArray(list)) return { entries: [] };
+    var entries = [];
+    for (var i = 0; i < list.length; i++) {
+      if (!validUndoEntry(list[i])) continue;
+      entries.push({ name: String(list[i].name), data: list[i].data });
+      if (entries.length >= MAX_UNDO) break;
+    }
+    return { entries: entries };
+  }
+
   return {
     FORMAT: FORMAT,
     VERSION: VERSION,
@@ -239,6 +287,13 @@
     entryKey: entryKey,
     validEntry: validEntry,
     diffProjects: diffProjects,
-    lineDiff: lineDiff
+    lineDiff: lineDiff,
+    UNDO_FORMAT: UNDO_FORMAT,
+    UNDO_VERSION: UNDO_VERSION,
+    MAX_UNDO: MAX_UNDO,
+    MAX_UNDO_BYTES: MAX_UNDO_BYTES,
+    validUndoEntry: validUndoEntry,
+    buildUndoStack: buildUndoStack,
+    parseUndoStack: parseUndoStack
   };
 }));
