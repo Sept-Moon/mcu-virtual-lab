@@ -6438,6 +6438,7 @@
     }
     return [
       { id: 'proj-slots', label: '工程槽位…' },
+      { id: 'proj-snap', label: '工程快照…' },
       { sep: true },
       { id: 'proj-save', label: '存为工程文件（另存为）' },
       { id: 'proj-zip', label: '导出源码 ZIP' },
@@ -6505,6 +6506,7 @@
   function runSrcAction(id) {
     closeSrcMenu();
     if (id === 'proj-slots') { slotsOpen(); return; }
+    if (id === 'proj-snap') { snapOpen(); return; }
     if (id === 'proj-save') { exportProjectFile(); return; }
     if (id === 'proj-zip') { exportZip(); return; }
     if (id === 'proj-keil') {
@@ -8831,6 +8833,8 @@
 
   /* ---------------- 工程快照：存到 localStorage，随时恢复 ---------------- */
   var SNAP_KEY = 'c51.snapshots';
+  var Snap = (typeof C51Snapshots !== 'undefined' && C51Snapshots) ||
+    (typeof window !== 'undefined' && window.C51Snapshots) || null;
   function snapAll() {
     try {
       var arr = JSON.parse(localStorage.getItem(SNAP_KEY) || '[]');
@@ -8853,6 +8857,91 @@
     if (!m) return;
     m.classList.remove('on');
     m.setAttribute('aria-hidden', 'true');
+  }
+  function snapSafeFileName(name) {
+    return String(name || 'snapshot').replace(/[\\/:*?"<>|]/g, '_').slice(0, 60) || 'snapshot';
+  }
+  function snapDownload(pkg, fileName) {
+    var blob = new Blob([JSON.stringify(pkg, null, 2)], { type: 'application/json;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 120);
+  }
+  function snapExportEntry(entry) {
+    if (!Snap) return;
+    var pkg = Snap.buildExport([entry]);
+    snapDownload(pkg, snapSafeFileName(entry.name) + '.snapshots.json');
+    log('已导出快照「' + (entry.name || '') + '」', 'ok');
+  }
+  function snapExportAll() {
+    var arr = snapAll();
+    if (!arr.length) { log('还没有快照可以导出。', 'dim'); return; }
+    if (!Snap) return;
+    var pkg = Snap.buildExport(arr);
+    var stamp = new Date().toISOString().slice(0, 10);
+    snapDownload(pkg, 'snapshots-' + stamp + '.snapshots.json');
+    log('已导出全部 ' + arr.length + ' 个快照', 'ok');
+  }
+  var SNAP_IMPORT_ERRORS = {
+    'invalid-json': '导入失败：文件不是有效的 JSON，可能已损坏。',
+    'bad-format': '导入失败：文件不是本工具的快照格式。',
+    'bad-version': '导入失败：快照文件版本比当前工具新，请先更新工具。',
+    'bad-schema': '导入失败：快照文件结构不完整，缺少快照条目。',
+    'bad-entry': '导入失败：部分条目缺少工程文件，已自动跳过。'
+  };
+  function snapImportFile(file) {
+    if (!file) return;
+    if (!Snap) return;
+    var reader = new FileReader();
+    reader.onerror = function () { log('导入失败：文件读取中断，请重试。', 'err'); };
+    reader.onload = function () {
+      var res = Snap.parseImport(String(reader.result || ''));
+      if (!res.entries.length) {
+        var errKey = res.errors[0] || 'bad-schema';
+        log(SNAP_IMPORT_ERRORS[errKey] || SNAP_IMPORT_ERRORS['bad-schema'], 'err');
+        return;
+      }
+      var merged = Snap.mergeInto(snapAll(), res.entries);
+      if (!snapWrite(merged.merged)) return;
+      snapRender();
+      var msg = '已导入 ' + merged.added + ' 个快照';
+      if (merged.skippedDup) msg += '，跳过 ' + merged.skippedDup + ' 个重复';
+      if (res.skipped) msg += '，跳过 ' + res.skipped + ' 个损坏条目';
+      log(msg, 'ok');
+    };
+    reader.readAsText(file);
+  }
+  function snapRename(i) {
+    var arr = snapAll();
+    var entry = arr[i];
+    if (!entry || !Snap) return;
+    var others = arr.map(function (x) { return x.name; });
+    var ask = function (prefill) {
+      askModal('重命名快照', {
+        msg: '输入新的快照名称（不超过 40 个字，不能与其他快照重名）。',
+        input: true, ok: '保存', value: prefill || entry.name || ''
+      }).then(function (val) {
+        if (val === null || val === false) return;
+        var v = Snap.validateName(val, others, entry.name);
+        if (!v.ok) {
+          if (v.error === 'empty') { log('快照名称不能为空。', 'err'); ask(''); return; }
+          if (v.error === 'too-long') { log('快照名称太长，最多 40 个字。', 'err'); ask(v.name); return; }
+          log('已经有叫「' + v.name + '」的快照，请换一个名字。', 'err'); ask(v.name); return;
+        }
+        var arr2 = snapAll();
+        if (!arr2[i]) return;
+        arr2[i].name = v.name;
+        if (!snapWrite(arr2)) return;
+        snapRender();
+        log('快照已改名为「' + v.name + '」', 'ok');
+      });
+    };
+    ask('');
   }
   function snapRender() {
     var host = $('snap-list');
@@ -8889,6 +8978,16 @@
           snapClose();
         });
       };
+      var rename = document.createElement('button');
+      rename.type = 'button';
+      rename.className = 'ghost';
+      rename.textContent = '重命名';
+      rename.onclick = function () { snapRename(i); };
+      var exportBtn = document.createElement('button');
+      exportBtn.type = 'button';
+      exportBtn.className = 'ghost';
+      exportBtn.textContent = '导出';
+      exportBtn.onclick = function () { snapExportEntry(s); };
       var del = document.createElement('button');
       del.type = 'button';
       del.className = 'ghost';
@@ -8901,6 +9000,8 @@
       };
       row.appendChild(meta);
       row.appendChild(open);
+      row.appendChild(rename);
+      row.appendChild(exportBtn);
       row.appendChild(del);
       host.appendChild(row);
     });
@@ -8914,7 +9015,7 @@
       time: new Date().toLocaleString('zh-CN', { hour12: false }),
       data: projectData()
     });
-    if (arr.length > 8) arr.length = 8;
+    if (arr.length > (Snap ? Snap.MAX_SNAPSHOTS : 8)) arr.length = (Snap ? Snap.MAX_SNAPSHOTS : 8);
     if (!snapWrite(arr)) return;
     if (input) input.value = '';
     snapRender();
@@ -8923,6 +9024,17 @@
   if ($('btn-snap')) $('btn-snap').onclick = snapOpen;
   if ($('snap-save')) $('snap-save').onclick = snapSave;
   if ($('snap-close')) $('snap-close').onclick = snapClose;
+  if ($('snap-export-all')) $('snap-export-all').onclick = snapExportAll;
+  if ($('snap-import')) $('snap-import').onclick = function () {
+    var inp = $('snap-file');
+    if (inp) inp.click();
+  };
+  var snapFileInput = $('snap-file');
+  if (snapFileInput) snapFileInput.addEventListener('change', function (e) {
+    var f = e && e.target && e.target.files && e.target.files[0];
+    snapImportFile(f);
+    if (snapFileInput) snapFileInput.value = '';
+  });
   var snapMask = $('dlg-snap');
   if (snapMask) snapMask.addEventListener('click', function (e) { if (e.target === snapMask) snapClose(); });
   if ($('snap-name')) $('snap-name').addEventListener('keydown', function (e) {
@@ -11263,12 +11375,16 @@
   /* 编译输出：仿 IDE 的 Build Output，错误行可点 */
   var problems = [];
   var probFilter = 'all';
+  var probCursor = -1;
+  var ProbNav = (typeof C51ProbNav !== 'undefined' && C51ProbNav) ||
+    (typeof window !== 'undefined' && window.C51ProbNav) || null;
 
   function clearBuild() {
     var h = $('build-log');
     if (h) h.innerHTML = '';
     problems = [];
     probFilter = 'all';
+    probCursor = -1;
     renderProblems();
   }
   function addProblem(level, file, line, msg) {
@@ -11293,31 +11409,81 @@
     var log = $('build-log');
     host.hidden = !problems.length || !!(log && log.hidden);
   }
+  function filteredProblems() {
+    return problems.filter(function (p) {
+      return probFilter === 'all' || p.level === probFilter;
+    });
+  }
+  /* 跳到指定问题：打开对应文件、定位到行，编辑器槽位与面板行同时高亮 */
+  function jumpToProblem(p, idx) {
+    if (!p) return;
+    probCursor = idx;
+    if (p.line) {
+      errFile = p.file || project.active || '';
+      errLine = p.line;
+      gotoFileLine(p.file || project.active, p.line);
+    }
+    renderProblems();
+  }
+  function navProblem(dir) {
+    var filtered = filteredProblems();
+    if (!filtered.length) return;
+    var next = ProbNav ? ProbNav.navigate(filtered.length, probCursor, dir, true) : null;
+    if (next == null) return;
+    jumpToProblem(filtered[next], next);
+  }
   /* 结构化问题列表：级别 / 文件 / 行 / 说明；点一行跳到源码对应位置 */
   function renderProblems() {
     var host = $('build-problems');
     if (!host) return;
     if (!problems.length) {
       host.innerHTML = '';
+      probCursor = -1;
       syncBuildProblems();
       return;
     }
     host.hidden = false;
     host.innerHTML = '';
+    var filtered = filteredProblems();
+    if (probCursor >= filtered.length) probCursor = -1;
     var nErr = problems.filter(function (p) { return p.level === 'error'; }).length;
     var nWarn = problems.length - nErr;
 
     var bar = document.createElement('div');
     bar.className = 'prob-filter';
+    var filterBox = document.createElement('div');
+    filterBox.className = 'prob-filter-btns';
     [['all', '全部 ' + problems.length], ['error', '错误 ' + nErr], ['warn', '警告 ' + nWarn]]
       .forEach(function (it) {
         var b = document.createElement('button');
         b.type = 'button';
         b.textContent = it[1];
         if (probFilter === it[0]) b.className = 'on';
-        b.addEventListener('click', function () { probFilter = it[0]; renderProblems(); });
-        bar.appendChild(b);
+        b.addEventListener('click', function () { probFilter = it[0]; probCursor = -1; renderProblems(); });
+        filterBox.appendChild(b);
       });
+    var navBox = document.createElement('div');
+    navBox.className = 'prob-nav';
+    var prevBtn = document.createElement('button');
+    prevBtn.type = 'button';
+    prevBtn.className = 'ghost prob-prev';
+    prevBtn.textContent = '‹ 上一个';
+    prevBtn.title = '上一个错误（Shift + F8）';
+    prevBtn.setAttribute('aria-label', '上一个错误');
+    prevBtn.disabled = !filtered.length;
+    prevBtn.addEventListener('click', function () { navProblem(-1); });
+    var nextBtn = document.createElement('button');
+    nextBtn.type = 'button';
+    nextBtn.className = 'ghost prob-next';
+    nextBtn.textContent = '下一个 ›';
+    nextBtn.title = '下一个错误（F8）';
+    nextBtn.setAttribute('aria-label', '下一个错误');
+    nextBtn.disabled = !filtered.length;
+    nextBtn.addEventListener('click', function () { navProblem(1); });
+    navBox.appendChild(prevBtn);
+    navBox.appendChild(nextBtn);
+    bar.appendChild(filterBox);
+    bar.appendChild(navBox);
     host.appendChild(bar);
 
     var head = document.createElement('div');
@@ -11329,11 +11495,10 @@
     });
     host.appendChild(head);
 
-    problems.filter(function (p) {
-      return probFilter === 'all' || p.level === probFilter;
-    }).forEach(function (p) {
+    filtered.forEach(function (p, idx) {
       var row = document.createElement('div');
       row.className = 'prob-row ' + (p.level === 'error' ? 'err' : 'warn');
+      if (idx === probCursor) row.className += ' active';
       var a = document.createElement('span');
       a.className = 'lvl';
       a.textContent = p.level === 'error' ? '错误' : '警告';
@@ -11355,7 +11520,7 @@
         row.appendChild(hintEl);
       }
       if (p.line) {
-        row.addEventListener('click', function () { gotoFileLine(p.file || project.active, p.line); });
+        row.addEventListener('click', function () { jumpToProblem(p, idx); });
       }
       host.appendChild(row);
     });
@@ -12463,6 +12628,11 @@
     if (e.key === 'F11') {
       e.preventDefault();
       doStep(e.shiftKey ? 'out' : 'in');
+      return;
+    }
+    if (e.key === 'F8' && !inField) {
+      e.preventDefault();
+      navProblem(e.shiftKey ? -1 : 1);
       return;
     }
     if (e.key === 'F12') {

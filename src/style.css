@@ -2254,6 +2254,12 @@ body.resizing-build { cursor: row-resize; user-select: none; }
   cursor: pointer;
 }
 .prob-filter button.on { color: var(--ink); border-color: rgba(var(--fg-rgb), var(--hair)); background: rgba(var(--fg-rgb), var(--fill)); }
+.prob-filter { justify-content: space-between; align-items: center; }
+.prob-filter-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.prob-nav { display: flex; gap: 6px; margin-left: auto; }
+.prob-nav button:disabled { opacity: .38; cursor: default; }
+.prob-nav button:not(:disabled):hover { color: var(--ink); }
+.prob-row.active { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
 .prob-row {
   display: grid;
   grid-template-columns: 44px 92px 40px 1fr;
@@ -3372,6 +3378,8 @@ html.light .bit.one {
 .snap-save { display: flex; gap: 8px; margin-bottom: 10px; }
 .snap-save input { flex: 1; min-width: 0; }
 .snap-save button { flex: none; }
+.snap-bar { display: flex; gap: 8px; margin: -4px 0 10px; }
+.snap-bar button { flex: none; font-size: var(--fs-3); }
 .snap-list { max-height: 260px; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
 .snap-row {
   display: flex; align-items: center; gap: 8px; padding: 8px 8px;
