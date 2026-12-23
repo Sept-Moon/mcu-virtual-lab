@@ -5789,7 +5789,8 @@
       errors: 0, failReason: '', lastEvent: '', logs: [],
       trace: [], traceSeq: 0, traceSession: 0,
       outToggle: {}, inToggle: {},
-      ctrl: null, lastCtrl: null, ctrlSeq: 0, ctrlCount: 0, ctrlRetries: 0
+      ctrl: null, lastCtrl: null, ctrlSeq: 0, ctrlCount: 0, ctrlRetries: 0,
+      strings: {}, lastString: null
     };
   }
   /* 协议分析仪的原始事务记录：SETUP / IN / OUT / STATUS / BUS，最多保留 40 条 */
@@ -5807,6 +5808,7 @@
       pid: entry.pid || '',
       len: entry.len != null ? entry.len : (entry.data ? entry.data.length : 0),
       status: entry.status || 'ACK',
+      etype: entry.etype != null ? entry.etype : -1,
       name: entry.name || '',
       note: entry.note || '',
       setup: entry.setup ? entry.setup.slice() : null,
@@ -5846,6 +5848,7 @@
     h.outToggle = {}; h.inToggle = {};
     h.ctrl = null; h.lastCtrl = null; h.ctrlSeq = 0; h.ctrlCount = 0; h.ctrlRetries = 0;
     h.failReason = ''; h.lastEvent = '总线复位';
+    h.strings = {}; h.lastString = null;
   };
   VM.prototype.usbHostDetach = function () {
     var h = this.usb.host;
@@ -6021,6 +6024,30 @@
     u.writes++;
     if (s.USBADR & 0x40) s.USBADR = 0x40 | ((target + 1) & 0x3F);   /* AUTORD 自动递增 */
   };
+  /* 端点属性 bmAttributes 低 2 位：0 控制 / 1 同步 / 2 批量 / 3 中断 */
+  VM.prototype.usbEpTypeLabel = function (type) {
+    switch (type & 0x03) {
+      case 1: return '同步';
+      case 2: return '批量';
+      case 3: return '中断';
+      default: return '控制';
+    }
+  };
+  /* 解析 UTF-16LE 字符串描述符：返回 { index, langId, text }；格式非法返回 null */
+  VM.prototype.usbDecodeStringDesc = function (bytes) {
+    if (!bytes || bytes.length < 2) return null;
+    var len = bytes[0] & 0xFF, dtype = bytes[1] & 0xFF;
+    if (dtype !== 0x03 || len < 2 || bytes.length < len) return null;
+    var langId = 0, text = '', i;
+    if (len >= 4) {                       /* 索引 0：语言 ID（低字节在前） */
+      langId = (bytes[2] & 0xFF) | ((bytes[3] & 0xFF) << 8);
+    }
+    for (i = 2; i + 1 < len; i += 2) {
+      var ch = (bytes[i] & 0xFF) | ((bytes[i + 1] & 0xFF) << 8);
+      text += ch >= 32 && ch < 127 ? String.fromCharCode(ch) : '·';
+    }
+    return { index: 1, langId: langId, text: text };
+  };
   /* 简化主机：把标准请求送进 EP0 的 OUT FIFO，并置 OPRDY / EP0IF */
   /* 控制传输请求名：用于协议分析仪与 lastCtrl */
   VM.prototype.usbControlName = function (setup) {
@@ -6031,8 +6058,10 @@
     if (kind === 0x20) return 'CLASS ' + (t & 0x80 ? 'IN' : 'OUT') + ' 0x' + hx(r);
     if (kind === 0x40) return 'VENDOR ' + (t & 0x80 ? 'IN' : 'OUT') + ' 0x' + hx(r);
     if (t === 0x80 && r === 0x06) {
-      var nm = { 1: 'Device', 2: 'Config', 3: 'String', 6: 'DeviceQualifier' }[v >> 8] || ('0x' + hx(v >> 8));
-      if (v >> 8 === 2 && wLen === 9) nm += ' · 头 9 B';
+      var dt = v >> 8;
+      var nm = { 1: 'Device', 2: 'Config', 3: 'String', 6: 'DeviceQualifier' }[dt] || ('0x' + hx(dt));
+      if (dt === 2 && wLen === 9) nm += ' · 头 9 B';
+      if (dt === 3) nm += ' #' + (v & 0xFF);
       return 'GET_DESCRIPTOR(' + nm + ')';
     }
     if (t === 0x80 && r === 0x00) return 'GET_STATUS';
@@ -6200,11 +6229,23 @@
     var h = this.usb.host;
     h.ctrlSeq = (h.ctrlSeq || 0) + 1;
     h.ctrlCount = (h.ctrlCount || 0) + 1;
+    var strInfo = null;
+    if (ok && c.setup[1] === 0x06 && (c.setup[3] & 0xFF) === 0x03) {
+      var dec = this.usbDecodeStringDesc(c.inData);
+      if (dec) {
+        var idx = c.setup[2] & 0xFF;
+        dec.index = idx;
+        h.strings[idx] = dec;
+        h.lastString = dec;
+        strInfo = dec;
+      }
+    }
     h.lastCtrl = {
       seq: h.ctrlSeq, name: c.name, setup: c.setup.slice(), dirIn: c.dirIn, wLength: c.wLength,
       status: status, ok: !!ok, error: error || '', data: c.inData.slice(),
       outData: c.outData.slice(), outSent: c.outOffset, packets: c.packets, outPackets: c.outPackets,
-      retries: c.retriesUsed, startedAt: c.startedAt, endedAt: Math.floor(this.vtime)
+      retries: c.retriesUsed, startedAt: c.startedAt, endedAt: Math.floor(this.vtime),
+      string: strInfo
     };
     h.ctrl = null;
     h.lastEvent = c.name + (ok ? ' 完成' : ' 失败：' + error);
@@ -6339,6 +6380,14 @@
     return { ok: true, queued: true, name: name, dirIn: dirIn, wLength: wLength,
       timeoutMs: h.ctrl.timeoutMs, retries: h.ctrl.retriesLeft };
   };
+  /* 简化主机：读取字符串描述符（索引 0 为语言 ID，1..N 为制造商/产品/序列号）。
+     未知索引由固件返回 STALL，主机在 lastCtrl / 协议分析仪里记录 STALL。 */
+  VM.prototype.usbHostGetString = function (index) {
+    var idx = Number(index) | 0;
+    if (!(idx >= 0 && idx <= 255)) return { ok: false, reason: '字符串索引必须是 0~255' };
+    var setup = [0x80, 0x06, idx, 0x03, 0x00, 0x00, 0x40, 0x00];
+    return this.usbHostControl(setup, { timeoutMs: 40, retries: 1 });
+  };
   VM.prototype.usbHostAdvance = function () {
     var u = this.usb;
     if (!u) return;
@@ -6361,8 +6410,9 @@
         u.regs[2] |= (1 << n);                /* INTRIN1.EPnINIF：IN 事务完成 */
         var inPid = h.inToggle[n] ? 'DATA1' : 'DATA0';
         h.inToggle[n] = h.inToggle[n] ? 0 : 1;
+        var inDesc = h.descEps && h.descEps[n];
         usbTraceAdd(u, { t: this.vtime, kind: 'IN', ep: n, dir: 'IN', pid: inPid,
-          len: pkt.length, status: 'ACK', data: pkt });
+          len: pkt.length, status: 'ACK', etype: inDesc ? inDesc.inType : 0, data: pkt });
         h.lastEvent = '主机收到 EP' + n + ' IN ' + pkt.length + ' 字节';
       }
     }
@@ -6423,10 +6473,27 @@
     if (!h.ready) return { ok: false, reason: '主机尚未完成枚举，先让固件打开 USB 中断并响应 EP0' };
     if (!(n >= 1 && n <= 5) || Math.floor(n) !== n) return { ok: false, reason: '端点号必须是 EP1~EP5' };
     var desc = h.descEps && h.descEps[n];
-    if (!desc) return { ok: false, reason: 'EP' + n + ' 未在配置描述符中声明' };
+    if (!desc) {
+      usbTraceAdd(u, { t: this.vtime, kind: 'OUT', ep: n, dir: 'OUT', pid: 'STALL',
+        len: 0, status: 'STALL', note: '端点未在配置描述符中声明' });
+      return { ok: false, reason: 'EP' + n + ' 未在配置描述符中声明' };
+    }
     var cf = h.configured && h.configured[n];
     var ep = u.ep[n];
+    var outType = desc.outType & 0x03;
+    if (desc.outMaxp === 0 && desc.inMaxp > 0) {
+      usbTraceAdd(u, { t: this.vtime, kind: 'OUT', ep: n, dir: 'OUT', pid: 'STALL',
+        len: 0, status: 'STALL', etype: desc.inType, note: '端点声明为 IN 方向，主机不能发 OUT' });
+      return { ok: false, reason: 'EP' + n + ' 描述符声明为 IN 方向，主机不能发起 OUT（STALL）' };
+    }
+    if (outType === 1) {
+      usbTraceAdd(u, { t: this.vtime, kind: 'OUT', ep: n, dir: 'OUT', pid: 'STALL',
+        len: 0, status: 'STALL', etype: outType, note: '同步端点不适用主机批量/中断收发（简化建模）' });
+      return { ok: false, reason: 'EP' + n + ' 为同步（Isochronous）端点，主机批量/中断收发不适用（简化建模，STALL）' };
+    }
     if (!ep || !ep.out.maxp || !cf || !cf.out) {
+      usbTraceAdd(u, { t: this.vtime, kind: 'OUT', ep: n, dir: 'OUT', pid: 'STALL',
+        len: 0, status: 'STALL', etype: outType, note: 'OUT 尚未配置' });
       return { ok: false, reason: 'EP' + n + ' OUT 尚未配置，固件需在 SET_CONFIGURATION 里设置 OUTMAXP 与描述符一致' };
     }
     if (ep.out.csr1 & 0x01) {
@@ -6435,7 +6502,7 @@
       while (busyPkt.length < (ep.out.maxp || 8)) busyPkt.push(0);
       usbTraceAdd(u, { t: this.vtime, kind: 'OUT', ep: n, dir: 'OUT',
         pid: h.outToggle[n] ? 'DATA1' : 'DATA0', len: busyPkt.length, status: 'NAK',
-        note: '端点忙：上一包固件还没取走', data: busyPkt });
+        etype: outType, note: '端点忙：上一包固件还没取走', data: busyPkt });
       return { ok: false, reason: 'EP' + n + ' OUT 上一包尚未被固件取走' };
     }
     var maxp = ep.out.maxp || 8;
@@ -6453,9 +6520,9 @@
     var outPid = h.outToggle[n] ? 'DATA1' : 'DATA0';
     h.outToggle[n] = h.outToggle[n] ? 0 : 1;
     usbTraceAdd(u, { t: this.vtime, kind: 'OUT', ep: n, dir: 'OUT', pid: outPid,
-      len: pkt.length, status: 'ACK', data: pkt });
+      len: pkt.length, status: 'ACK', etype: outType, data: pkt });
     h.lastEvent = '主机发送 EP' + n + ' OUT ' + pkt.length + ' 字节';
-    return { ok: true, ep: n, data: pkt, length: pkt.length };
+    return { ok: true, ep: n, data: pkt, length: pkt.length, epType: outType };
   };
   VM.prototype.usbClearTrace = function () {
     var h = this.usb && this.usb.host;
@@ -6503,7 +6570,8 @@
       var tr = h.trace[ti];
       trace.push({
         seq: tr.seq, t: tr.t, kind: tr.kind, ep: tr.ep, dir: tr.dir, pid: tr.pid,
-        len: tr.len, status: tr.status, name: tr.name, note: tr.note,
+        len: tr.len, status: tr.status, etype: tr.etype != null ? tr.etype : -1,
+        name: tr.name, note: tr.note,
         setup: tr.setup ? tr.setup.slice() : null, data: tr.data.slice()
       });
     }
@@ -6520,6 +6588,10 @@
         outCsr1: eout.csr1 & 0xFF, outCsr2: eout.csr2 & 0xFF,
         outCount: eout.count & 0xFF, outLen: eout.fifo.length,
         descIn: d ? d.inMaxp : 0, descOut: d ? d.outMaxp : 0,
+        descInType: d ? d.inType & 0x03 : 0, descOutType: d ? d.outType & 0x03 : 0,
+        descInInterval: d ? d.inInterval : 0, descOutInterval: d ? d.outInterval : 0,
+        inTypeLabel: this.usbEpTypeLabel(d ? d.inType : 0),
+        outTypeLabel: this.usbEpTypeLabel(d ? d.outType : 0),
         inConfigured: !!(cf && cf.in), outConfigured: !!(cf && cf.out),
         configured: !!(cf && (cf.in || cf.out))
       });
@@ -6531,7 +6603,8 @@
         seq: src.seq, name: src.name, setup: src.setup.slice(), dirIn: src.dirIn, wLength: src.wLength,
         status: src.status, ok: src.ok, error: src.error, data: src.data.slice(),
         outData: src.outData.slice(), outSent: src.outSent, packets: src.packets,
-        outPackets: src.outPackets, retries: src.retries, startedAt: src.startedAt, endedAt: src.endedAt
+        outPackets: src.outPackets, retries: src.retries, startedAt: src.startedAt, endedAt: src.endedAt,
+        string: src.string || null
       };
     }
     return {
@@ -6554,6 +6627,7 @@
       configValue: h.configValue, configTotal: h.configTotal,
       hostOut: h.outPackets, hostIn: h.inPackets, setups: h.setups, hostLog: logs,
       hostOutByEp: h.outByEp, hostInByEp: h.inByEp, endpoints: eps,
+      strings: h.strings, lastString: h.lastString,
       trace: trace, traceSeq: h.traceSeq || 0, traceSession: h.traceSession || 0,
       ctrlBusy: !!h.ctrl, ctrlSeq: h.ctrlSeq || 0, ctrlCount: h.ctrlCount || 0,
       ctrlRetries: h.ctrlRetries || 0, lastCtrl: lc,

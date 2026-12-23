@@ -539,6 +539,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
               <div class="dev-meta"><span>EP1 OUT <b id="usb-ep1-out">0x00 · 0 B</b></span><span>IN <b id="usb-ep1-in">0x00 · 0 B</b></span></div>
               <div class="dev-meta"><span>枚举 <b id="usb-enum">未连接</b></span><span id="usb-host-count">OUT 0 · IN 0</span></div>
               <div class="dev-note" id="usb-eps">端点：未配置</div>
+<div class="dev-meta"><span>字符串 <b id="usb-strings">—</b></span></div>
               <div class="dev-row dev-uart-row">
                 <select id="usb-host-ep" class="serial-tx usb-ep-pick" aria-label="主机发送端点">
                   <option value="1">EP1</option><option value="2">EP2</option><option value="3">EP3</option><option value="4">EP4</option><option value="5">EP5</option>
@@ -575,6 +576,12 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
                     <button type="button" class="ghost dev-action" data-usb-preset="config" title="bmRequestType=0x00 bRequest=0x09 wValue=1 wLength=0">SET_CONFIG 1</button>
                     <button type="button" class="ghost dev-action" data-usb-preset="vendor-in" title="bmRequestType=0xC0 bRequest=0x11 wLength=2">厂商 IN</button>
                     <button type="button" class="ghost dev-action" data-usb-preset="vendor-out" title="bmRequestType=0x40 bRequest=0x10 wLength=2，OUT AB CD">厂商 OUT</button>
+                  </div>
+                  <div class="usb-ctrl-presets" id="usb-string-presets">
+                    <span class="usb-ctrl-presets-label">字符串描述符</span>
+                    <button type="button" class="ghost dev-action" data-usb-preset="string-manu" title="GET_DESCRIPTOR(String #1) 制造商字符串">字符串 制造商</button>
+                    <button type="button" class="ghost dev-action" data-usb-preset="string-prod" title="GET_DESCRIPTOR(String #2) 产品名字符串">字符串 产品名</button>
+                    <button type="button" class="ghost dev-action" data-usb-preset="string-serial" title="GET_DESCRIPTOR(String #3) 序列号字符串">字符串 序列号</button>
                   </div>
                   <div class="usb-ctrl-recent" id="usb-ctrl-recent" hidden>
                     <span class="usb-ctrl-presets-label">最近使用</span>

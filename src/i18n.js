@@ -587,6 +587,10 @@
     '打开 USB 枚举 + EP1 回显示例工程（STC8H）': 'Open USB enumeration + EP1 echo example (STC8H)',
     '打开多端点 USB 回显示例工程（STC8H）': 'Open multi-endpoint USB echo example (STC8H)',
     '打开 USB 控制传输示例工程（STC8H）': 'Open USB control-transfer example (STC8H)',
+    '打开 USB 字符串描述符示例工程（STC8H）': 'Open USB string-descriptor example (STC8H)',
+    '批量': 'Bulk', '中断': 'Interrupt', '同步': 'Isochronous', '控制': 'Control',
+    '字符串 制造商': 'String manufacturer', '字符串 产品名': 'String product', '字符串 序列号': 'String serial',
+    '制造商': 'Manufacturer', '产品名': 'Product', '序列号': 'Serial number', '语言 ID': 'Language ID',
     'ENUSB=0 · USBCON.ENUSB+PUEN 接入，USBADR/USBDAT 间址访问 SIE': 'ENUSB=0 · Set USBCON.ENUSB+PUEN to attach; access SIE through USBADR/USBDAT',
     'T0/T1/T2 由 INTCLKO 使能；T3/T4 在 T4T3M，T3T4PIN=1 时切到 P0.1/P0.3': 'T0/T1/T2 are enabled by INTCLKO; T3/T4 live in T4T3M and move to P0.1/P0.3 when T3T4PIN=1',
     '打开比较器 + T3 时钟输出 + USB 示例工程（STC8H）': 'Open Comparator + T3 clock output + USB example (STC8H)',
@@ -839,7 +843,16 @@
     [/^自定义：(.+) · ACK$/, 'Custom: $1 · ACK'],
     [/^自定义 SETUP：控制写请求需要 OUT 数据（wLength=(\d+)）$/, 'Custom SETUP: control write needs OUT data (wLength=$1)'],
     [/^挂起中断 (.+)$/, 'Pending interrupts $1'],
+    [/^(端点：.*)$/, function (m, rest) {
+      var typeMap = { '批量': 'Bulk', '中断': 'Interrupt', '同步': 'Isochronous', '控制': 'Control' };
+      return 'Endpoints: ' + rest.replace(/批量|中断|同步|控制/g, function (w) { return typeMap[w] || w; });
+    }],
     [/^端点：(.+)$/, 'Endpoints: $1'],
+    [/^字符串：(.+)$/, 'String: $1'],
+    [/^(制造商|产品名|序列号|语言) (.+)$/, function (m, a, rest) {
+      var smap = { '制造商': 'Manufacturer', '产品名': 'Product', '序列号': 'Serial number', '语言': 'Language ID' };
+      return smap[a] + ' ' + rest.replace(/制造商|产品名|序列号|语言/g, function (w) { return smap[w] || w; });
+    }],
     [/^已枚举 · (\d+) 个端点就绪$/, 'Enumerated · $1 endpoint(s) ready'],
     [/^已枚举 · 端点未就绪$/, 'Enumerated · endpoints not ready'],
     [/^主机已枚举 · VID (0x[0-9A-Fa-f]+) · PID (0x[0-9A-Fa-f]+) · 地址 (0x[0-9A-Fa-f]+) · 设备就绪 · 读 (\d+) 次 · 写 (\d+) 次 · SIE 复位 (\d+) 次$/, 'Host enumerated · VID $1 · PID $2 · address $3 · device ready · reads $4 · writes $5 · SIE resets $6'],

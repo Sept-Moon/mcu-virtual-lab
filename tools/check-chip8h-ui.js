@@ -483,15 +483,15 @@ async function chooseChip(page, chipId) {
       })),
       detail: document.getElementById('usb-trace-detail').textContent
     }));
-    ok(traceMulti.count === '18 条事务'
+    ok(traceMulti.count === '19 条事务'
       && traceMulti.rows.some(r => r.dir === 'OUT' && r.main.indexOf('EP2') === 0 && r.pid === 'DATA0' && r.status === 'ACK')
       && traceMulti.rows.some(r => r.dir === 'IN' && r.main.indexOf('EP2') === 0 && r.main.indexOf('EP2...') >= 0)
       && traceMulti.rows.some(r => r.dir === 'OUT' && r.main.indexOf('EP3') === 0 && r.pid === 'DATA0' && r.status === 'ACK')
       && traceMulti.rows.some(r => r.dir === 'IN' && r.main.indexOf('EP3') === 0 && r.main.indexOf('ABC...') >= 0)
-      && /EP3 IN · DATA0 · 8 B · ACK/.test(traceMulti.detail) && /ASCII：ABC/.test(traceMulti.detail),
-      '协议分析仪：多端点 EP2/EP3 各自 OUT/IN 事务按端点分列，最新选中的 EP3 IN 详情正确');
+      && /EP4 OUT · STALL/.test(traceMulti.detail) && /端点未在配置描述符中声明/.test(traceMulti.detail),
+      '协议分析仪：多端点 EP2/EP3 各自 OUT/IN 事务按端点分列，EP4 拒绝事务入分析仪并显示 STALL 原因');
 
-    /* 暂停冻结快照：暂停后再发一包，列表仍保持 18 条；继续后补上新事务 */
+    /* 暂停冻结快照：暂停后再发一包，列表仍保持 19 条；继续后补上新事务 */
     await page.evaluate(() => document.getElementById('usb-trace-pause').click());
     await sleep(150);
     await page.evaluate(() => {
@@ -507,7 +507,7 @@ async function chooseChip(page, chipId) {
       rows: document.querySelectorAll('#usb-trace-list .usb-tr').length
     }));
     ok(paused.label === '继续' && paused.pressed === 'true'
-      && paused.count === '18 条事务 · 已暂停' && paused.rows === 18,
+      && paused.count === '19 条事务 · 已暂停' && paused.rows === 19,
       '协议分析仪：暂停后按钮变「继续」并冻结快照，新发的 EP1 包不刷新列表：' + paused.count);
     await page.evaluate(() => document.getElementById('usb-trace-pause').click());
     await sleep(250);
@@ -519,10 +519,10 @@ async function chooseChip(page, chipId) {
         main: r.querySelector('.usb-tr-main').textContent
       }))
     }));
-    ok(resumed.label === '暂停' && resumed.count === '20 条事务'
+    ok(resumed.label === '暂停' && resumed.count === '21 条事务'
       && resumed.rows.some(r => r.dir === 'OUT' && r.main.indexOf('EP1') === 0 && r.main.indexOf('Z...') >= 0)
       && resumed.rows.some(r => r.dir === 'IN' && r.main.indexOf('EP1') === 0 && r.main.indexOf('Z...') >= 0),
-      '协议分析仪：继续后补上新发的 EP1 OUT/IN，共 20 条事务：' + resumed.count);
+      '协议分析仪：继续后补上新发的 EP1 OUT/IN，共 21 条事务：' + resumed.count);
 
     await page.evaluate(() => document.getElementById('usb-trace-clear').click());
     await sleep(200);
@@ -924,6 +924,54 @@ async function chooseChip(page, chipId) {
     await page.screenshot({ path: path.join(OUT, 'stc8h-usb-fold-390.png') });
     await page.setViewport({ width: 1440, height: 900 });
     await sleep(300);
+
+    /* 字符串描述符 + 多类型端点示例：枚举、类型/方向、字符串解码、截图 */
+    await page.evaluate(() => document.querySelector('.nav-item[data-page="code"]').click());
+    await sleep(300);
+    await page.click('#src-badge');
+    await sleep(200);
+    const hasStrDemo = await page.evaluate(() => Array.from(document.getElementById('src-menu').querySelectorAll('button'))
+      .some(b => b.textContent.indexOf('打开 USB 字符串描述符示例工程') >= 0));
+    ok(hasStrDemo, '工程菜单里有「打开 USB 字符串描述符示例工程（STC8H）」');
+    await page.evaluate(() => {
+      const btn = Array.from(document.getElementById('src-menu').querySelectorAll('button'))
+        .find(b => b.textContent.indexOf('打开 USB 字符串描述符示例工程') >= 0);
+      if (btn) btn.click();
+    });
+    await sleep(2200);
+    const strReady = await page.evaluate(() => ({
+      chip: document.getElementById('chip-select').value,
+      status: document.getElementById('status').textContent,
+      problems: document.getElementById('build-sum').textContent,
+      out: document.getElementById('usb-out').textContent,
+      enumTxt: document.getElementById('usb-enum').textContent,
+      eps: document.getElementById('usb-eps').textContent,
+      strings: document.getElementById('usb-strings').textContent
+    }));
+    ok(strReady.chip === 'stc8h8k64u' && /运行中/.test(strReady.status) && /^0 Error/.test(strReady.problems),
+      '字符串示例编译运行 0 错误：' + strReady.status + ' / ' + strReady.problems);
+    ok(strReady.out === '已枚举' && /批量/.test(strReady.eps) && /中断/.test(strReady.eps) && /同步/.test(strReady.eps),
+      '枚举成功，端点卡片标注批量/中断/同步类型：' + strReady.eps);
+    await page.evaluate(() => document.querySelector('#usb-ctrl-panel [data-usb-preset="string-prod"]').click());
+    await page.waitForFunction(() => {
+      const el = document.getElementById('usb-ctrl-result');
+      return el && el.textContent.indexOf('产品名') >= 0;
+    }, { timeout: 4000 });
+    const strProd = await page.evaluate(() => ({
+      result: document.getElementById('usb-ctrl-result').textContent,
+      strings: document.getElementById('usb-strings').textContent
+    }));
+    ok(/产品名：MCU Virtual Lab/.test(strProd.result), '字符串 产品名：解码显示 MCU Virtual Lab：' + strProd.result);
+    await page.evaluate(() => {
+      const side = document.querySelector('.side');
+      const card = document.getElementById('dev-usb-card');
+      if (side && card) {
+        const top = card.getBoundingClientRect().top - side.getBoundingClientRect().top + side.scrollTop;
+        side.scrollTop = Math.max(0, top + 20);
+      }
+    });
+    await sleep(400);
+    await page.screenshot({ path: path.join(OUT, 'stc8h-usb-str.png') });
 
     /* 2.3.45 STC8H T2 外部计数卡片：加载示例、单步脉冲与溢出重装 */
     await page.evaluate(() => document.querySelector('.nav-item[data-page="code"]').click());

@@ -1390,6 +1390,26 @@
     }
     return out;
   }
+  function usbEpTypeLbl(t) {
+    switch (t & 0x03) {
+      case 1: return '同步';
+      case 2: return '批量';
+      case 3: return '中断';
+      default: return '控制';
+    }
+  }
+  function usbDecodeUtf16(bytes) {
+    if (!bytes || bytes.length < 2) return '';
+    var len = bytes[0] & 0xFF, dtype = bytes[1] & 0xFF;
+    if (dtype !== 0x03 || bytes.length < len) return '';
+    if (len === 2) return '';
+    var text = '', i;
+    for (i = 2; i + 1 < len; i += 2) {
+      var ch = (bytes[i] & 0xFF) | ((bytes[i + 1] & 0xFF) << 8);
+      text += ch >= 32 && ch < 127 ? String.fromCharCode(ch) : '·';
+    }
+    return text;
+  }
   function usbTraceKindLabel(rec) {
     if (rec.kind === 'SETUP') return 'SETUP';
     if (rec.kind === 'IN') return 'IN';
@@ -1423,7 +1443,10 @@
       return usbTraceLoc((rec.name || '状态阶段') + (rec.note ? ' · ' + rec.note : ''));
     }
     if (rec.kind === 'IN' || rec.kind === 'OUT') {
-      return usbTraceLoc('EP' + rec.ep + ' · ' + rec.len + ' B' + (rec.len ? ' · "' + usbTraceAscii(rec.data) + '"' : ''));
+      var tLbl = rec.etype != null && rec.etype >= 0 ? usbEpTypeLbl(rec.etype) : '';
+      var strTxt = rec.setup && rec.setup[3] === 0x03 ? usbDecodeUtf16(rec.data) : '';
+      return usbTraceLoc('EP' + rec.ep + ' · ' + rec.len + ' B' + (tLbl ? ' · ' + tLbl : '')
+        + (strTxt ? ' · "' + strTxt + '"' : (rec.len ? ' · "' + usbTraceAscii(rec.data) + '"' : '')));
     }
     return usbTraceLoc(rec.note || rec.name || '');
   }
@@ -1445,7 +1468,12 @@
         + ' wLength=0x' + u16(s[6], s[7]));
       lines.push('SETUP 数据：' + usbTraceHex(s));
     } else if (rec.kind === 'IN' || rec.kind === 'OUT') {
-      lines.push('EP' + rec.ep + ' ' + rec.dir + ' · ' + (rec.pid || 'DATA?') + ' · ' + rec.len + ' B · ' + rec.status);
+      var dType = rec.etype != null && rec.etype >= 0 ? ' · ' + usbEpTypeLbl(rec.etype) : '';
+      lines.push('EP' + rec.ep + ' ' + rec.dir + ' · ' + (rec.pid || 'DATA?') + ' · ' + rec.len + ' B · ' + rec.status + dType);
+      if (rec.setup && rec.setup[3] === 0x03) {
+        var dStr = usbDecodeUtf16(rec.data);
+        if (dStr) lines.push('字符串：' + dStr);
+      }
     } else if (rec.kind === 'STATUS') {
       lines.push('EP0 ' + rec.dir + ' · ' + (rec.pid || '') + ' · ' + rec.len + ' B · ' + rec.status);
     }
@@ -1484,7 +1512,10 @@
     'status': { rt: '80', req: '00', val: '0000', idx: '0000', len: '02', out: '' },
     'config': { rt: '00', req: '09', val: '0001', idx: '0000', len: '00', out: '' },
     'vendor-in': { rt: 'C0', req: '11', val: '0000', idx: '0000', len: '02', out: '' },
-    'vendor-out': { rt: '40', req: '10', val: '1234', idx: '0000', len: '02', out: 'AB CD' }
+    'vendor-out': { rt: '40', req: '10', val: '1234', idx: '0000', len: '02', out: 'AB CD' },
+    'string-manu': { rt: '80', req: '06', val: '0301', idx: '0000', len: '40', out: '' },
+    'string-prod': { rt: '80', req: '06', val: '0302', idx: '0000', len: '40', out: '' },
+    'string-serial': { rt: '80', req: '06', val: '0303', idx: '0000', len: '40', out: '' }
   };
   function usbCtrlPadHex(v, width) {
     return ('00000000' + (v & 0xFFFFFFFF).toString(16).toUpperCase()).slice(-width);
@@ -1891,6 +1922,33 @@
       });
     });
   }
+  function runUsbStringPreset(idx) {
+    if (!vm || !vm.usbHostGetString) return;
+    var info = vm.usbInfo();
+    if (!info.enumReady) {
+      log('USB 主机尚未完成枚举，字符串描述符暂不可用。', 'warn');
+      renderDevices();
+      return;
+    }
+    if (info.ctrlBusy) return;
+    var token = ++usbCtrlToken;
+    setUsbCtrlNote(token, '正在读取字符串描述符…', '', false);
+    var r = vm.usbHostGetString(idx);
+    if (!r.ok) { setUsbCtrlNote(token, '读取被拒绝：' + r.reason, 'err', true); return; }
+    usbCtrlPoll(token, 0, function (after) {
+      var lc = after && after.lastCtrl;
+      if (!lc) { setUsbCtrlNote(token, '字符串描述符 · 无结果', 'err', true); return; }
+      if (lc.ok && lc.string) {
+        var label = idx === 0 ? '语言 ID' : (idx === 1 ? '制造商' : (idx === 2 ? '产品名' : '序列号'));
+        var txt = lc.string.index === 0
+          ? ('0x' + (lc.string.langId || 0).toString(16).toUpperCase())
+          : lc.string.text;
+        setUsbCtrlNote(token, label + '：' + txt + ' · ACK', 'ok', true);
+      } else {
+        setUsbCtrlNote(token, usbCtrlErrorText(lc), 'err', true);
+      }
+    });
+  }
   function renderUsbCtrl(usb) {
     var panel = $('usb-ctrl-panel');
     if (!panel) return;
@@ -2263,12 +2321,26 @@
                 var epRow = epList[usbEi];
                 if (!epRow.configured) continue;
                 var dirs = [];
-                if (epRow.inConfigured) dirs.push('IN');
-                if (epRow.outConfigured) dirs.push('OUT');
+                var typeLbls = [];
+                if (epRow.inConfigured) {
+                  dirs.push('IN');
+                  typeLbls.push(epRow.inTypeLabel + (epRow.descInInterval ? ' · 周期 ' + epRow.descInInterval : ''));
+                }
+                if (epRow.outConfigured) {
+                  dirs.push('OUT');
+                  typeLbls.push(epRow.outTypeLabel + (epRow.descOutInterval ? ' · 周期 ' + epRow.descOutInterval : ''));
+                }
                 epParts.push('EP' + epRow.n + ' ' + dirs.join('/')
-                  + ' ' + (epRow.outConfigured ? epRow.outMaxp : epRow.inMaxp) + ' B');
+                  + ' ' + (epRow.outConfigured ? epRow.outMaxp : epRow.inMaxp) + ' B · ' + typeLbls.join('/'));
               }
               setTxt('usb-eps', epParts.length ? ('端点：' + epParts.join(' · ')) : '端点：未配置');
+              var strParts = [];
+              var strMap = usb.strings || {};
+              if (strMap[1] && strMap[1].text) strParts.push('制造商 ' + strMap[1].text);
+              if (strMap[2] && strMap[2].text) strParts.push('产品名 ' + strMap[2].text);
+              if (strMap[3] && strMap[3].text) strParts.push('序列号 ' + strMap[3].text);
+              if (strMap[0]) strParts.push('语言 0x' + (strMap[0].langId || 0).toString(16).toUpperCase());
+              setTxt('usb-strings', strParts.length ? strParts.join(' · ') : '—');
               setTxt('usb-host-count', 'OUT ' + usb.hostOut + ' · IN ' + usb.hostIn);
               var enumTxt;
               if (!usb.attached) enumTxt = usb.enabled ? '等待上拉' : '未连接';
@@ -2311,7 +2383,7 @@
               renderUsbTrace(usb);
             } else {
               ['usb-con', 'usb-faddr', 'usb-adr', 'usb-dat', 'usb-power', 'usb-intr', 'usb-inmaxp', 'usb-index',
-                'usb-ep0', 'usb-ep1-out', 'usb-ep1-in', 'usb-enum', 'usb-host-count', 'usb-eps'].forEach(function (uid) { setTxt(uid, '—'); });
+                'usb-ep0', 'usb-ep1-out', 'usb-ep1-in', 'usb-enum', 'usb-host-count', 'usb-eps', 'usb-strings'].forEach(function (uid) { setTxt(uid, '—'); });
               setTxt('usb-pullup', '关'); setTxt('usb-ie', 'INTRUSBE —'); setTxt('usb-frame', '—');
               setTxt('usb-pending', '挂起中断 —');
               setTxt('usb-log', 'EP 日志：等待运行');
@@ -3229,7 +3301,11 @@
         var hit = e.target && e.target.closest ? e.target : null;
         var pbtn = hit ? hit.closest('[data-usb-preset]') : null;
         if (pbtn) {
-          fillUsbCtrlForm(USB_CTRL_PRESETS[pbtn.getAttribute('data-usb-preset')]);
+          var presetKey = pbtn.getAttribute('data-usb-preset');
+          fillUsbCtrlForm(USB_CTRL_PRESETS[presetKey]);
+          if (presetKey === 'string-manu') { runUsbStringPreset(1); return; }
+          if (presetKey === 'string-prod') { runUsbStringPreset(2); return; }
+          if (presetKey === 'string-serial') { runUsbStringPreset(3); return; }
           return;
         }
         var hbtn = hit ? hit.closest('[data-usb-hist]') : null;
@@ -6377,6 +6453,7 @@
       { id: 'proj-stc8h-usb-demo', label: '打开 USB 枚举 + EP1 回显示例工程（STC8H）' },
       { id: 'proj-stc8h-usb-multi-demo', label: '打开多端点 USB 回显示例工程（STC8H）' },
       { id: 'proj-stc8h-usb-ctrl-demo', label: '打开 USB 控制传输示例工程（STC8H）' },
+      { id: 'proj-stc8h-usb-str-demo', label: '打开 USB 字符串描述符示例工程（STC8H）' },
       { id: 'proj-close', label: '关闭工程，回到空白工程' }
     ];
   }
@@ -6446,6 +6523,7 @@
       if (id === 'proj-stc8h-usb-demo') { openStc8hUsbDemo(); return; }
       if (id === 'proj-stc8h-usb-multi-demo') { openStc8hUsbMultiDemo(); return; }
       if (id === 'proj-stc8h-usb-ctrl-demo') { openStc8hUsbCtrlDemo(); return; }
+    if (id === 'proj-stc8h-usb-str-demo') { openStc8hUsbStrDemo(); return; }
     if (id === 'proj-epwm-adc-demo') { openEpwmAdcDemo(); return; }
     if (id === 'proj-close') { closeProject(); return; }
     if (id === 'fs-save') {
@@ -10023,6 +10101,7 @@
   var STC8H_USB_DEMO_CODE = DEMO_FW.STC8H_USB_DEMO_CODE || '';
   var STC8H_USB_MULTI_DEMO_CODE = DEMO_FW.STC8H_USB_MULTI_DEMO_CODE || '';
   var STC8H_USB_CTRL_DEMO_CODE = DEMO_FW.STC8H_USB_CTRL_DEMO_CODE || '';
+  var STC8H_USB_STR_DEMO_CODE = DEMO_FW.STC8H_USB_STR_DEMO_CODE || '';
   var EPWM_ADC_DEMO_CODE = DEMO_FW.EPWM_ADC_DEMO_CODE || '';
   function openI2cDemo() {
     flushSave();
@@ -10221,6 +10300,34 @@
     renderDebug();
     setPage('board');
     log('STC8H USB 控制传输示例已载入并开始运行：在「USB 从机 · 枚举与端点」卡片的「主机控制请求」里点 GET_STATUS / GET_CONFIGURATION / GET_INTERFACE / 厂商 OUT→IN，观察返回结果与协议分析仪事务。', 'dim');
+  }
+
+  /* STC8H8K64U 示例 6：字符串描述符 + 多类型端点。配置描述符声明 EP1 批量、EP2 中断、EP3 同步，
+     固件提供语言 ID / 制造商 / 产品名 / 序列号字符串描述符；主机面板可读取字符串，分析仪解码显示。 */
+  function openStc8hUsbStrDemo() {
+    flushSave();
+    openBlankProject(true, 'stc8h8k64u');
+    project.name = 'STC8H 示例：USB 字符串描述符与多类型端点';
+    var f = fileOf('main.c');
+    if (f) { f.content = STC8H_USB_STR_DEMO_CODE; f.dirty = false; }
+    setCodeValue(STC8H_USB_STR_DEMO_CODE);
+    histReset('main.c', STC8H_USB_STR_DEMO_CODE);
+    refreshGutter();
+    paintCode();
+    saveProject();
+    buildLine('STC8H USB 字符串示例：EP1 批量、EP2 中断、EP3 同步；字符串描述符含制造商/产品名/序列号。', 'dim');
+    state = 'stopped';
+    if (!build()) {
+      setPage('code');
+      return;
+    }
+    state = 'running';
+    pausedAtBp = false;
+    setStatus('running', '运行中');
+    updateButtons();
+    renderDebug();
+    setPage('board');
+    log('STC8H USB 字符串示例已载入并开始运行：在「USB 从机 · 枚举与端点」卡片读取字符串描述符，观察端点类型（批量/中断/同步）与协议分析仪解码。', 'dim');
   }
 
   /* ETADC 示例：PWM 计数器走到 TADC 时硬件自己发 ADC 启动，软件只管读结果，
