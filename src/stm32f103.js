@@ -2,8 +2,8 @@
  * STM32F103C8T6 芯片模型（预览版 M1）
  *
  * 依赖 src/arm.js 的 ThumbCore，通过 periph 接口接收外设访问。
- * 已建模：RCC 时钟树、GPIOA/B/C、SysTick、NVIC 最小异常、USART1/2/3 收发（RX 注入 + RXNE 中断）、TIM2/3/4（计数/PWM/更新与比较中断、输入捕获、TRC 捕获、编码器 1/2/3 双沿/外部时钟/ITR 复位/门控/触发从模式）、TIM5 时基与更新事件（ITR3 主定时器）、ICxF/ETF 数字滤波采样、EXTI 外部中断、ADC1（规则通道）、SPI1（主机帧级收发）、I2C1 主机 + 板载 AT24C02。
- * 未建模：TIM1 高级定时器之外的 CAN、USB、DMA、ADC 注入通道、SPI 从机/半双工/CRC/I2S、I2C 从机/SMBus/10 位地址、TIM5 通道/输出/编码器、位带、低功耗。
+ * 已建模：RCC 时钟树、GPIOA/B/C、SysTick、NVIC 最小异常、USART1/2/3 收发（RX 注入 + RXNE 中断）、TIM2/3/4/5（计数/PWM/更新与比较中断、输入捕获、TRC 捕获、编码器 1/2/3 双沿/外部时钟/ITR 复位/门控/触发从模式）、ICxF/ETF 数字滤波采样（CKD→fDTS 分频与 fSAMPLING 换算口径）、EXTI 外部中断、ADC1（规则通道）、SPI1（主机帧级收发）、I2C1 主机 + 板载 AT24C02。
+ * 未建模：CAN、USB、DMA、ADC 注入通道、SPI2、I2C2、SPI 从机/半双工/CRC/I2S、I2C 从机/SMBus/10 位地址、位带、低功耗。
  * 未建模的外设地址一律抛 ArmError，不静默返回 0。
  * ========================================================================== */
 (function (root, factory) {
@@ -114,17 +114,39 @@
   /* APB1ENR 里的定时器时钟使能位：TIM2/TIM3/TIM4/TIM5 分别是 bit0/1/2/3 */
   var TIM_EN_BIT = { 2: 0, 3: 1, 4: 2, 5: 3 };
   /* ITR0..ITR3 内部触发源（主定时器号）：TIM5 作为 ITR3 主定时器，
-     只建模时基与更新事件（CR1/CNT/PSC/ARR/EGR/SR/DIER），不建模通道/输出/编码器。 */
+     同时可作为从定时器接入 ITR0..ITR2。 */
   var TIM_ITR_MAP = {
     2: [1, 3, 4, 5],
     3: [1, 2, 4, 5],
     4: [1, 2, 3, 5],
     5: [1, 2, 3, 4]
   };
-  /* ICxF/ETF 滤波编码 → 采样数 N。0000 无滤波。
-     边界：本模型输入事件不是按 fCK_INT 逐拍采样的，fDTS 分频系数只记录口径，
-     不换算成 HCLK 周期；滤波按「连续 N 次同电平才更新滤波电平」的逐采样模型实现。 */
-  var TIM_FILTER_SAMPLES = [0, 2, 4, 8, 6, 8, 6, 8, 8, 8, 8, 8, 12, 16, 12, 16];
+  /* ICxF/ETF 滤波编码 → 采样时钟源 + 采样数 N（RM0008 表 149/150）。
+     时钟源编码：0=fCK_INT，1=fDTS，2=fDTS/2，3=fDTS/4；
+     0000 无滤波。fDTS 由 CR1.CKD[1:0] 分频 fCK_INT 得到（00=1/01=2/10=4）。
+     边界：本模型输入事件按「事件」喂入而非按 fCK_INT 逐拍采样，滤波仍按
+     「连续 N 次同电平才更新滤波电平」的逐采样模型实现；换算出的采样周期
+     （fCK_INT 周期）只作为口径记录与面板/测试读数，不逐拍驱动滤波状态机。 */
+  var TIM_FILTER_CLK = ['fCK_INT', 'fDTS', 'fDTS/2', 'fDTS/4'];
+  var TIM_FILTER_DESC = [
+    { clk: 0, n: 0 },    /* 0000 无滤波 */
+    { clk: 1, n: 2 },    /* 0001 fDTS, 2 次 */
+    { clk: 1, n: 4 },    /* 0010 fDTS, 4 次 */
+    { clk: 1, n: 8 },    /* 0011 fDTS, 8 次 */
+    { clk: 0, n: 6 },    /* 0100 fCK_INT, 6 次 */
+    { clk: 0, n: 8 },    /* 0101 fCK_INT, 8 次 */
+    { clk: 0, n: 6 },    /* 0110 fCK_INT, 6 次 */
+    { clk: 0, n: 8 },    /* 0111 fCK_INT, 8 次 */
+    { clk: 2, n: 8 },    /* 1000 fDTS/2, 8 次 */
+    { clk: 2, n: 8 },    /* 1001 fDTS/2, 8 次 */
+    { clk: 3, n: 8 },    /* 1010 fDTS/4, 8 次 */
+    { clk: 3, n: 8 },    /* 1011 fDTS/4, 8 次 */
+    { clk: 2, n: 12 },   /* 1100 fDTS/2, 12 次 */
+    { clk: 2, n: 16 },   /* 1101 fDTS/2, 16 次 */
+    { clk: 3, n: 12 },   /* 1110 fDTS/4, 12 次 */
+    { clk: 3, n: 16 }    /* 1111 fDTS/4, 16 次 */
+  ];
+
   /* ADC1_2 共用一根中断线，异常 34 */
   var ADC_IRQN = 18;
   var ADC_EXCEPTION = 34;
@@ -171,6 +193,8 @@
   ];
   /* TIM4 固定引脚：PB6/PB7/PB8/PB9，没有重映射 */
   var TIM4_PINS = [['B', 6], ['B', 7], ['B', 8], ['B', 9]];
+  /* TIM5 固定引脚：PA0/PA1/PA2/PA3，没有重映射 */
+  var TIM5_PINS = [['A', 0], ['A', 1], ['A', 2], ['A', 3]];
 
   var APB2_BIT = { A: 2, B: 3, C: 4 };
   var HSE_HZ = 8000000;
@@ -446,6 +470,13 @@
         level: 0, driven: false, base: 0, edges: []
       });
     }
+    /* 索引 20~23 = TIM5 CH1~CH4（固定 PA0~PA3） */
+    for (ch = 0; ch < 4; ch++) {
+      this.board.pwm.push({
+        timer: 5, ch: ch + 1, comp: false, port: TIM5_PINS[ch][0], pin: TIM5_PINS[ch][1],
+        level: 0, driven: false, base: 0, edges: []
+      });
+    }
     /* 板载传感器：环境温湿度由界面滑杆/测试设置，累计读取统计由板级分析器记录；
        MCU 复位保留环境与累计统计，只清空正在进行的单总线协议状态。 */
     if (!this.env) this.env = { tempC: 25, humidity: 60 };
@@ -524,7 +555,7 @@
     if (inRange(addr, NVIC_BASE, 0x300)) return this.readNvic(addr - NVIC_BASE);
     if (inRange(addr, SCB_BASE, 0x100)) return this.readScb(addr - SCB_BASE);
     if (inRange(addr, FLASH_R_BASE, 0x400)) return this.readFlashIf(addr - FLASH_R_BASE);
-    throw new ARM.ArmError('访问未建模外设（当前支持 RCC/AFIO/EXTI/GPIO/SysTick/NVIC/USART1-3/TIM1-4/IWDG/RTC/ADC1/SPI1/I2C1/FLASH）', addr);
+    throw new ARM.ArmError('访问未建模外设（当前支持 RCC/AFIO/EXTI/GPIO/SysTick/NVIC/USART1-3/TIM1-5/IWDG/RTC/ADC1/SPI1/I2C1/FLASH）', addr);
   };
 
   STM32F103.prototype.write32 = function (addr, value) {
@@ -556,7 +587,7 @@
     if (inRange(addr, NVIC_BASE, 0x300)) return this.writeNvic(addr - NVIC_BASE, value);
     if (inRange(addr, SCB_BASE, 0x100)) return this.writeScb(addr - SCB_BASE, value);
     if (inRange(addr, FLASH_R_BASE, 0x400)) return this.writeFlashIf(addr - FLASH_R_BASE, value);
-    throw new ARM.ArmError('访问未建模外设（当前支持 RCC/AFIO/EXTI/GPIO/SysTick/NVIC/USART1-3/TIM1-4/IWDG/RTC/ADC1/SPI1/I2C1/FLASH）', addr);
+    throw new ARM.ArmError('访问未建模外设（当前支持 RCC/AFIO/EXTI/GPIO/SysTick/NVIC/USART1-3/TIM1-5/IWDG/RTC/ADC1/SPI1/I2C1/FLASH）', addr);
   };
 
   /* ---------- 内部 Flash 接口（擦写 + 末页掉电保存数据区） ----------
@@ -2768,8 +2799,8 @@
     }
   };
 
-  /* ---------- TIM2 / TIM3 / TIM4（通用定时器） ----------
-   TIM2/TIM3/TIM4 同在 APB1，寄存器布局一致，共用这一套通用定时器逻辑：
+  /* ---------- TIM2 / TIM3 / TIM4 / TIM5（通用定时器） ----------
+   TIM2/TIM3/TIM4/TIM5 同在 APB1，寄存器布局一致，共用这一套通用定时器逻辑：
    PSC/ARR/CCR 影子寄存器、8 种输出比较模式、PWM1/PWM2、CCxIF/UIF、
    UIE/CCxIE 中断；向上/向下计数、中央对齐（CMS 1/2/3，周期 2×ARR）；
    输入捕获（CCxS=01/10，ICxPSC 分频、CCxP 极性、CCxOF 溢出）；
@@ -2779,9 +2810,9 @@
    011 为 TI1/TI2 双沿计数）；
    外部时钟模式 2（SMCR.ECE bit14 使能，ETP 极性、ETPS 预分频）；TS 可选 ITR0..3 内部触发、
    TI1FP1/TI2FP2/ETR。
-   TIM5 建模时基与更新事件（CR1/CNT/PSC/ARR/EGR/SR/DIER），作为 ITR3 主定时器接入；
-   ICxF/ETF 数字滤波按采样数逐拍判定（fDTS 分频系数记录口径，不换算 HCLK 周期）。
-   未建模：DMA、SPI2、I2C2、TIM5 通道/输出/编码器——遇到时停表并写 board.faults。 */
+   ICxF/ETF 数字滤波：CKD[1:0] 分频出 fDTS，按 RM0008 表换算采样时钟源与 fCK_INT 周期
+   采样窗口；滤波状态机仍按「连续 N 次同电平才更新」的逐采样口径判定。
+   未建模：DMA、SPI2、I2C2——访问对应地址抛 ArmError，不静默返回 0。 */
 
   STM32F103.prototype.timPending = function (id) {
     if (id === 1) return this.pendingTim1 || this.pendingTim1CC || this.pendingTim1Brk;
@@ -2814,10 +2845,30 @@
     return ppre1 === 1 ? this.pclk1() : this.pclk1() * 2;
   };
 
+  /* CR1.CKD[1:0] → fDTS 对 fCK_INT 的分频比：00=1，01=2，10=4（11 保留按 4 处理） */
+  STM32F103.prototype.timDtsDiv = function (id) {
+    var ckd = (this.timers[id].cr1 >>> 8) & 3;
+    return [1, 2, 4, 4][ckd];
+  };
+
+  /* 滤波编码 → 采样时钟源名、采样数 N、单次采样占 fCK_INT 周期数、累计观测窗口（fCK_INT 周期）。
+     clk 0=fCK_INT，1=fDTS，2=fDTS/2，3=fDTS/4；fDTS = fCK_INT / timDtsDiv。 */
+  STM32F103.prototype.timFilterInfo = function (id, code) {
+    var desc = TIM_FILTER_DESC[code] || TIM_FILTER_DESC[0];
+    var dts = this.timDtsDiv(id);
+    var perSample = desc.clk === 0 ? 1 : dts * [1, 2, 4][desc.clk - 1];
+    return {
+      code: code, clk: TIM_FILTER_CLK[desc.clk], clkCode: desc.clk,
+      n: desc.n,
+      perSampleCycles: desc.n ? perSample : 0,
+      windowCycles: desc.n ? desc.n * perSample : 0
+    };
+  };
+
   STM32F103.prototype.timRunning = function (id) {
     var t = this.timers[id];
     if (!t || !this.timOn(id) || t.unsupported) return false;
-    if (t.slaveMode === 6) return !!t.slaveRun;      /* 触发模式：触发沿启动后才计数 */
+    if (t.slaveMode === 6) return !!t.slaveRun;      /* 触发沿启动后才计数 */
     return (t.cr1 & 1) === 1;
   };
 
@@ -2858,13 +2909,14 @@
 
   STM32F103.prototype.timSlot = function (id, i, comp) {
     if (id === 1) return 12 + (comp ? 4 : 0) + i;
-    return (id - 2) * 4 + i;
+    var base = { 2: 0, 3: 4, 4: 8, 5: 20 }[id] || 0;
+    return base + i;
   };
 
   /* 面板与测试用的通道快照 */
   STM32F103.prototype.timChannel = function (id, i) {
     var t = this.timers[id];
-    var w = id === 1 ? this.board.pwm[this.timSlot(1, i, false)] : this.board.pwm[(id - 2) * 4 + i];
+    var w = this.board.pwm[this.timSlot(id, i, false)];
     var cw = id === 1 && i < 3 ? this.board.pwm[this.timSlot(1, i, true)] : null;
     return {
       timer: id,
@@ -2877,6 +2929,7 @@
       capture: t.ccs[i] !== 0,
       trc: t.ccs[i] === 3,
       icf: t.icF[i],
+      filter: this.timFilterInfo(id, t.icF[i]),
       captures: t.captureCount[i] || 0,
       pwm: this.timDuty(id, i) >= 0,
       duty: this.timDuty(id, i),
@@ -2916,6 +2969,10 @@
       extClk2: t.extClk2,
       etf: t.etf,
       etps: t.etps,
+      ckd: (t.cr1 >>> 8) & 3,
+      dtsDiv: this.timDtsDiv(id),
+      dtsClock: 'fCK_INT / ' + this.timDtsDiv(id),
+      etfFilter: this.timFilterInfo(id, t.etf),
       channels: chs
     };
   };
@@ -2960,9 +3017,9 @@
       if (t.cr1 & 0x10) bad.push('向下计数');
       if ((t.cr1 >>> 5) & 3) bad.push('中央对齐');
       if (t.smcr & 7) bad.push('从模式');
-    } else if (id >= 2 && id <= 4) {
-      /* 编码器 1/2/3、复位/门控/触发/外部时钟 1、外部时钟 2（ETR）与 ITR0..3
-         （含 ITR3=TIM5 主定时器）已建模；TIM5 自身只建模时基与更新事件。 */
+    } else if (id >= 2 && id <= 5) {
+      /* TIM2/3/4/5 通用定时器：编码器 1/2/3、复位/门控/触发/外部时钟 1、
+         外部时钟 2（ETR）与 ITR0..3（含 ITR3=TIM5 主定时器）均已建模。 */
     }
     t.unsupported = bad.length > 0;
     if (bad.length) this.timFault(id, bad.join('、'));
@@ -3148,7 +3205,7 @@
     var master = this.timers[masterId];
     var active = !!master && (master.cr1 & 1) === 1 && !master.unsupported;
     for (var s = 2; s <= 5; s++) {
-      if (s === masterId || s === 5) continue;   /* TIM5 只作主定时器，不接收从模式触发 */
+      if (s === masterId) continue;
       var map = TIM_ITR_MAP[s];
       if (!map) continue;
       var st = this.timers[s];
@@ -3167,7 +3224,8 @@
     if (id === 1) return this.tim1PinSet().main;
     if (id === 2) return TIM2_REMAP_PINS[(mapr >>> 8) & 3] || TIM2_REMAP_PINS[0];
     if (id === 3) return TIM3_REMAP_PINS[(mapr >>> 10) & 3] || TIM3_REMAP_PINS[0];
-    return TIM4_PINS;
+    if (id === 4) return TIM4_PINS;
+    return TIM5_PINS;
   };
 
   STM32F103.prototype.tim1PinSet = function () {
@@ -3179,7 +3237,7 @@
   STM32F103.prototype.timOutput = function (id, i, level) {
     var t = this.timers[id];
     var p = this.timPins(id)[i];
-    var wi = (id - 2) * 4 + i;
+    var wi = this.timSlot(id, i, false);
     var w = this.board.pwm[wi];
     w.timer = id;
     w.port = p[0];
@@ -3588,10 +3646,12 @@
   };
 
   /* 数字滤波逐采样判定：raw 电平连续稳定 N 个采样周期后才更新滤波电平；
-     中途翻回候选电平视为毛刺滤掉。N 与 fDTS 分频系数由 ICxF/ETF 编码查表。
-     边界：输入事件不是按 fCK_INT 逐拍采样的，分频系数只记录口径，不换算 HCLK 周期。 */
+     中途翻回候选电平视为毛刺滤掉。N 与采样时钟源由 ICxF/ETF 编码查表，
+     fDTS 分频与 fSAMPLING 周期换算见 timFilterInfo。
+     边界：输入事件按事件喂入而非按 fCK_INT 逐拍采样，换算出的采样周期只作口径
+     记录与面板/测试读数，不逐拍驱动滤波状态机。 */
   STM32F103.prototype.timFilterChannel = function (t, ch, raw) {
-    var n = TIM_FILTER_SAMPLES[t.icF[ch] || 0];
+    var n = TIM_FILTER_DESC[t.icF[ch] || 0].n;
     if (n === 0) return raw;
     if (t.fltLevel[ch] === raw) { t.fltCand[ch] = null; t.fltCnt[ch] = 0; return raw; }
     if (t.fltCand[ch] === raw) t.fltCnt[ch]++;
@@ -3606,7 +3666,7 @@
   };
 
   STM32F103.prototype.timFilterEtr = function (t, raw) {
-    var n = TIM_FILTER_SAMPLES[t.etf || 0];
+    var n = TIM_FILTER_DESC[t.etf || 0].n;
     if (n === 0) return raw;
     if (t.etFltLevel === raw) { t.etFltCand = null; t.etFltCnt = 0; return raw; }
     if (t.etFltCand === raw) t.etFltCnt++;
@@ -3698,7 +3758,7 @@
   STM32F103.prototype.sampleTimInputs = function (port) {
     var g = this.gpio[port];
     if (!g) return;
-    for (var id = 2; id <= 4; id++) {
+    for (var id = 2; id <= 5; id++) {
       var t = this.timers[id];
       if (!t || !this.timOn(id)) continue;
       var pins = this.timPins(id);
@@ -4066,7 +4126,7 @@
       this.enterException(TIM4_EXCEPTION);
       return;
     }
-    if (this.pendingTim5 && (this.tim5.dier & 1) && this.nvicEnabled(TIM5_IRQN)) {
+    if (this.pendingTim5 && (this.tim5.dier & 0x1F) && this.nvicEnabled(TIM5_IRQN)) {
       this.pendingTim5 = false;
       this.enterException(TIM5_EXCEPTION);
       return;
