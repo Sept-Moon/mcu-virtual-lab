@@ -1,5 +1,44 @@
 # 更新记录
 
+## 2.3.46 — 2026-12-23（STM32 TIM 编码器/外部时钟 2/ITR · STC8H USB 字符串描述符与多类型端点 · IDE 快照管理与错误跳转）
+
+并行四项合入并统一集成：补齐 STM32F103 TIM2~4 未建模的编码器模式、外部时钟模式 2 与 ITR 触发/复位；STC8H8K64U 增加 USB 字符串描述符与批量/中断/同步端点类型；IDE 增加快照重命名/导入导出与问题面板上/下一个错误跳转；对外文档、截图/GIF 与 CI 门禁同步维护，并完成 2.3.45 合并后的全量回归与集成修复。
+
+### STM32 TIM2~4 补齐
+
+- `src/stm32f103.js`：TIM2/TIM3/TIM4 支持编码器模式 1/2（TI1FP1/TI2FP2 计数边沿、TI2/TI1 电平决定方向、CC1P/CC2P 极性、DIR 与 UIF 状态）、外部时钟模式 2（SMS=111，ETR 引脚、ETP 极性、ETPS 预分频）与 ITR 复位/触发从模式（TIM2 更新事件复位 TIM3、触发 TIM4）；ITR3（TIM5）与 ITR 门控电平停表并写 faults，TRC、双沿编码器、DMA 保持未建模。
+- `src/arm-board.js` / `src/index.template.html` / `src/style.css` / `src/i18n.js`：定时器面板显示模式、计数方向与触发源，中英文同步。
+- `test-stm32.js` 新增 14 条断言（878 通过 / 0 失败，基线 867），`tools/check-armboard-ui.js` 82 项通过；`docs/stm32-integration-design.md` 同步边界说明；新增截图 `docs/screenshots/stm32-tim-modes.png`。
+
+### STC8H USB 字符串描述符与多类型端点
+
+- `src/vm.js`：主机支持 `GET_DESCRIPTOR(String)` 索引 0（语言 ID 0x0409）与 1~3 制造商/产品名/序列号（UTF-16LE 解码），未知索引 STALL；端点类型解析（批量/中断/同步/控制、方向、wMaxPacketSize、bInterval），访问未声明端点、IN-only 发 OUT、同步端点批量/中断收发均 STALL 并记入协议分析仪；`usbInfo()` 透出 `strings` 与端点类型。
+- `src/demo-firmware.js`：新增第六套示例 `STC8H_USB_STR_DEMO_CODE`（53 B 配置描述符：EP1 批量 64 B、EP2 中断 8 B 周期 10、EP3 同步 16 B；字符串表 0~3）。
+- `src/toolchain-export.js`：C51 / SDCC 头补充 `USB_DT_*`、`USB_EP_TYPE_CTRL/ISO/BULK/INT`、`USB_EP_DIR_IN/OUT`、`USB_FIFO5` 等宏与配置参考注释。
+- `src/app.js` / `src/index.template.html` / `src/i18n.js`：端点类型/周期渲染、字符串信息行与独立「字符串描述符」预设分组、示例菜单入口；`test-chip8h.js` 230 通过 / 0 失败（基线 206），`tools/check-chip8h-ui.js` 91 通过 / 0 失败，新增截图 `docs/screenshots/stc8h-usb-str.png`。同步端点仅声明描述符不参与流传输，非 ASCII 字符以 `·` 占位。
+
+### IDE 快照管理与问题面板错误跳转
+
+- 新增纯逻辑模块 `src/snapshots.js`（名称校验、导入解析、合并去重、导出包装）与 `src/prob-nav.js`（上/下一个错误的循环与边界规则），并接入 `build.py`。
+- 快照管理：重命名（空名/重名/超长校验）、导出单个/全部 JSON、导入校验 schema/版本/条目、内容去重、同名自动改名、8 条上限、兼容旧 localStorage；工程菜单补「工程快照…」入口。
+- 问题面板：上一个/下一个错误按钮与 F8 / Shift+F8，跳转后自动打开文件、定位到行并高亮，无诊断时禁用；中英文 i18n 与深浅色样式同步。
+- 新增 `test-snapshot-nav.js`（53 项断言）并纳入 `npm test`（现 17 套）；截图 `docs/screenshots/snapshots-dark.png`、`problems-dark.png`、`problems-light.png`。
+
+### 展示文档、截图与 CI
+
+- README / README.en 订正测试计数（test.js 159、ARM 工具链 38、17 套件等）、补全源码结构清单、更新桌面发布表与 `c51lab-v96`；新增 `tools/check-docs-images.js` 并接入 CI。
+- 重拍网页/桌面/STC8H 展示截图与 `demo.gif`；`ci.yml` 补充 `check-armboard-adv-ui.js`、`check-lesson-nav-ui.js`、`check-lesson-run-ui.js` 与图片引用检查；`release.yml` 打包前新增 `npm run lint` + `npm test` 门禁。
+- 桌面冷启动基线（Electron 45.5.0 开发模式，5 轮，空 userData）：进程就绪中位 413 ms（219~515 ms），首帧可见中位 788 ms（687~819 ms），报告见 `docs/desktop-cold-start-2.3.45.md`。
+
+### 集成修复与全量回归
+
+- 修复英文界面 USB 端点串残留中文：`src/i18n.js` 补「字符串描述符 / 字符串」词典，端点串内「周期」译为 Interval 并去掉前缀。
+- 集成后全量验证：`python build.py` 重建；`npm run lint` 零告警；`npm run test:wording`、`npm run check:docs-images` 通过；`npm test` 17 套全绿（编码 30、导出 15 组、讲义 222、test.js 159、STC15 199、STC12 129、STC8A 254、STC8H 230、ARM 38、STM32 878、时序 13、界面 36、诊断 22、持久化 15、快照导航 53、C51 7、ARM 工具链 38）；`npm run test:desktop` 24 项通过；浏览器验收 `check-chip8h-ui.js` 91、`check-armboard-ui.js` 82、`check-armboard-adv-ui.js` 24、`check-lesson-nav-ui.js` 33、`check-lesson-run-ui.js` 205、`check-a11y.js --strict` 与 `check-i18n-ui.js` 全过。
+
+### 构建与版本
+
+- `package.json` / `package-lock.json` 升 `2.3.46`，`sw.js` 缓存升 `c51lab-v96`；重新构建 `index.html` / `hardware.html`，同步 README / README.en / 芯片文档版本与计数。
+
 ## 2.3.45 — 2026-12-22（STC8H 四讲讲义 · USB 协议分析仪 · USB 主机协议补齐）
 
 五项按顺序落地：把 STC8H8K64U 的四套示例做成第 34～37 讲讲义；给 USB 从机卡片加入协议分析仪；补齐 USB 主机协议缺口（配置描述符两阶段读取与 >64 B 多包、通用控制传输 OUT 数据阶段、更多标准请求解码、STALL 与超时重试、EP5 FIFO）。随后继续把新主机能力接到界面上：新增「主机控制请求」快捷面板和第五套 88 B 长配置描述符 + 控制传输示例，并修正一条过期的 STC8 比较器界面断言；最后给协议分析仪补上「最新」「复制详情」「导出当前筛选 CSV」以及自动跟底/手动选行保留滚动位置。
