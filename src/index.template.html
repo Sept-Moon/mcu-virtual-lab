@@ -1728,6 +1728,11 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
       <input id="snap-name" type="text" placeholder="快照名称，例如：定时器秒表完成版" maxlength="40">
       <button id="snap-save" type="button">保存当前工程</button>
     </div>
+    <div class="snap-bar">
+      <button id="snap-import" type="button">导入快照</button>
+      <button id="snap-export-all" type="button">导出全部</button>
+      <input id="snap-file" type="file" accept=".json,application/json" hidden>
+    </div>
     <div class="snap-list" id="snap-list"></div>
     <div class="dlg-f"><button id="snap-close" type="button">关闭</button></div>
   </div>
@@ -1769,6 +1774,8 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
 /*__LESSONS__*/
 /*__DESKTOP_MENU__*/
 /*__TOOLCHAIN__*/
+/*__SNAPSHOTS__*/
+/*__PROBNAV__*/
 /*__C51GEOM__*/
 /*__I18N__*/
 /*__DEMOFIRMWARE__*/
