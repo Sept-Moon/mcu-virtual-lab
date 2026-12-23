@@ -962,6 +962,15 @@ async function chooseChip(page, chipId) {
       strings: document.getElementById('usb-strings').textContent
     }));
     ok(/产品名：MCU Virtual Lab/.test(strProd.result), '字符串 产品名：解码显示 MCU Virtual Lab：' + strProd.result);
+    await page.evaluate(() => document.querySelector('[data-usb-preset="string-auto"]').click());
+    await page.waitForFunction(() => /自动读取 \d+ 条字符串/.test(document.getElementById('usb-ctrl-result').textContent), { timeout: 4000 });
+    const strAuto = await page.evaluate(() => ({
+      result: document.getElementById('usb-ctrl-result').textContent,
+      strings: document.getElementById('usb-strings').textContent
+    }));
+    ok(/自动读取 4 条字符串/.test(strAuto.result) && /制造商/.test(strAuto.strings)
+      && /产品名/.test(strAuto.strings) && /序列号/.test(strAuto.strings) && /0x0409/.test(strAuto.strings),
+      '自动读取四条字符串：面板列出制造商/产品名/序列号与语言 ID：' + strAuto.strings);
     await page.evaluate(() => {
       const side = document.querySelector('.side');
       const card = document.getElementById('dev-usb-card');

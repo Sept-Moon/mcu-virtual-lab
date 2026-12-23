@@ -1941,13 +1941,38 @@
       if (lc.ok && lc.string) {
         var label = idx === 0 ? '语言 ID' : (idx === 1 ? '制造商' : (idx === 2 ? '产品名' : '序列号'));
         var txt = lc.string.index === 0
-          ? ('0x' + (lc.string.langId || 0).toString(16).toUpperCase())
+          ? ('0x' + (lc.string.langId || 0).toString(16).padStart(4, '0').toUpperCase())
           : lc.string.text;
         setUsbCtrlNote(token, label + '：' + txt + ' · ACK', 'ok', true);
       } else {
         setUsbCtrlNote(token, usbCtrlErrorText(lc), 'err', true);
       }
     });
+  }
+  function runUsbAutoReadStrings() {
+    if (!vm || !vm.usbHostStartAutoReadStrings) return;
+    var info = vm.usbInfo();
+    if (!info.enumReady) {
+      log('USB 主机尚未完成枚举，字符串描述符暂不可用。', 'warn');
+      renderDevices();
+      return;
+    }
+    if (info.ctrlBusy) return;
+    var token = ++usbCtrlToken;
+    setUsbCtrlNote(token, '正在自动读取字符串描述符…', '', false);
+    var r = vm.usbHostStartAutoReadStrings();
+    if (!r.ok) { setUsbCtrlNote(token, '自动读取被拒绝：' + r.reason, 'err', true); return; }
+    var pollAuto = function (tries) {
+      if (token !== usbCtrlToken) return;
+      var cur = vm.usbInfo();
+      var drained = !cur.ctrlBusy && (!cur.autoReadPending || cur.autoReadPending.length === 0);
+      if (drained || tries >= 160) {
+        setUsbCtrlNote(token, '自动读取 ' + (cur.autoReadCount || 0) + ' 条字符串 · ACK', 'ok', true);
+        return;
+      }
+      setTimeout(function () { pollAuto(tries + 1); }, 30);
+    };
+    pollAuto(0);
   }
   function renderUsbCtrl(usb) {
     var panel = $('usb-ctrl-panel');
@@ -2330,8 +2355,12 @@
                   dirs.push('OUT');
                   typeLbls.push(epRow.outTypeLabel + (epRow.descOutInterval ? ' · 周期 ' + epRow.descOutInterval : ''));
                 }
+                var epTail = [];
+                if (epRow.outQueued > 0) epTail.push('待发 ' + epRow.outQueued);
+                if (epRow.halted) epTail.push('停止');
                 epParts.push('EP' + epRow.n + ' ' + dirs.join('/')
-                  + ' ' + (epRow.outConfigured ? epRow.outMaxp : epRow.inMaxp) + ' B · ' + typeLbls.join('/'));
+                  + ' ' + (epRow.outConfigured ? epRow.outMaxp : epRow.inMaxp) + ' B · ' + typeLbls.join('/')
+                  + (epTail.length ? ' · ' + epTail.join(' · ') : ''));
               }
               setTxt('usb-eps', epParts.length ? ('端点：' + epParts.join(' · ')) : '端点：未配置');
               var strParts = [];
@@ -2339,7 +2368,10 @@
               if (strMap[1] && strMap[1].text) strParts.push('制造商 ' + strMap[1].text);
               if (strMap[2] && strMap[2].text) strParts.push('产品名 ' + strMap[2].text);
               if (strMap[3] && strMap[3].text) strParts.push('序列号 ' + strMap[3].text);
-              if (strMap[0]) strParts.push('语言 0x' + (strMap[0].langId || 0).toString(16).toUpperCase());
+              if (strMap[0] && (strMap[0].langIds || []).length) {
+                var langs = strMap[0].langIds.map(function (l) { return '0x' + l.toString(16).padStart(4, '0').toUpperCase(); });
+                strParts.push('语言 ' + langs.join('/'));
+              }
               setTxt('usb-strings', strParts.length ? strParts.join(' · ') : '—');
               setTxt('usb-host-count', 'OUT ' + usb.hostOut + ' · IN ' + usb.hostIn);
               var enumTxt;
@@ -3306,6 +3338,7 @@
           if (presetKey === 'string-manu') { runUsbStringPreset(1); return; }
           if (presetKey === 'string-prod') { runUsbStringPreset(2); return; }
           if (presetKey === 'string-serial') { runUsbStringPreset(3); return; }
+          if (presetKey === 'string-auto') { runUsbAutoReadStrings(); return; }
           return;
         }
         var hbtn = hit ? hit.closest('[data-usb-hist]') : null;

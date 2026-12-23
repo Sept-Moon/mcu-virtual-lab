@@ -338,6 +338,13 @@
     ['USB_EP_TYPE_BULK', '0x02'], ['USB_EP_TYPE_INT', '0x03'],
     /* 端点方向：端点地址最高位 1=IN */
     ['USB_EP_DIR_IN', '0x80'], ['USB_EP_DIR_OUT', '0x00'],
+    /* 标准请求码 bRequest */
+    ['USB_REQ_GET_STATUS', '0x00'], ['USB_REQ_CLEAR_FEATURE', '0x01'],
+    ['USB_REQ_SET_FEATURE', '0x03'], ['USB_REQ_GET_DESCRIPTOR', '0x06'],
+    ['USB_REQ_SET_CONFIGURATION', '0x09'], ['USB_REQ_GET_INTERFACE', '0x0A'],
+    ['USB_REQ_SET_INTERFACE', '0x0B'],
+    /* 特性选择器：0 = 端点停止（HALT） */
+    ['USB_FEATURE_ENDPOINT_HALT', '0x00'],
     ['USB_FADDR', '0x00'], ['USB_POWER', '0x01'], ['USB_INTRIN1', '0x02'], ['USB_INTROUT1', '0x04'],
     ['USB_INTRUSB', '0x06'], ['USB_INTRIN1E', '0x07'], ['USB_INTROUT1E', '0x09'], ['USB_INTRUSBE', '0x0B'],
     ['USB_INDEX', '0x0E'], ['USB_INMAXP', '0x10'], ['USB_CSR0', '0x11'], ['USB_INCSR1', '0x11'],
