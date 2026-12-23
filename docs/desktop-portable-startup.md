@@ -92,3 +92,9 @@ zip 包 `McuLab-2.3.47-win-x64.zip`，体积 159.3 MB；解压到临时目录后
 - 首帧代理指标依赖页面按钮渲染；若首帧骨架屏先出现、按钮后出现，该值偏保守。
 - 本轮仅在本机 Windows x64 验证；绿色目录包 / zip 包未接入发布工作流，`.github/workflows/release.yml` 目前仍只上传 portable + nsis 两个 exe。后续若要把绿色包作为发行资产，可在发版流程里追加 `dist:dir` / `dist:zip` 产物（zip 体积约为目录包的四成），并在 Release 说明里区分「一次性解压的绿色 zip」与「每次自解压的单文件便携 exe」。
 - 目录包不可单文件分发；若要保留单文件免安装体验又避免每次自解压，可另行评估 portable 目标的自解压目录复用 / 常驻配置，本轮未涉及。
+
+## 2.3.48 发布接入
+
+- 2.3.48 起 `package.json` 新增 `dist:release`（`electron-builder --win portable nsis zip --x64 --publish never`），一次打包同时产出单文件便携 exe、安装版 exe 与绿色 zip（`dist/McuLab-<version>-win-x64.zip`）。
+- `.github/workflows/release.yml` 保留 `npm run lint` 与 `npm test` 门禁；产物检查会校验三个包存在且 >50 MB，且绿色 zip 含 `MCU实验台.exe`、`resources/app.asar` 与 `resources/vendor/arm-gcc-slim/`、不含卸载器；`SHA256SUMS.txt` 覆盖三个包，Release 说明补充绿色 zip 用法。
+- 上述 2.3.47 实测数据作为该打包形态的基线保留；2.3.48 发布包实际体积以 Release 资产为准。

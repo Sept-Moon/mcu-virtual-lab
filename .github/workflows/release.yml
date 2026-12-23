@@ -44,27 +44,57 @@ jobs:
         shell: pwsh
         run: node tools/make-arm-slim.js --download
 
-      - name: 构建免安装版 + 安装版
-        run: npm run dist:win
+      # 一次打包同时产出：单文件免安装 exe（portable）、安装版 exe（nsis）、绿色 zip 目录包。
+      - name: 构建免安装版 + 安装版 + 绿色 zip
+        run: npm run dist:release
 
-      - name: 检查产物
+      - name: 检查产物与绿色 zip 门禁
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $files = Get-ChildItem dist -Filter '*.exe' | Where-Object { $_.Name -notmatch '__uninstaller' }
-          if ($files.Count -lt 2) { throw "没有找到两个 exe 产物" }
-          $files | Format-Table Name, Length
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $portable = Join-Path 'dist' "McuLab-$version-win-x64.exe"
+          $installer = Join-Path 'dist' "McuLab-Setup-$version-x64.exe"
+          $zip = Join-Path 'dist' "McuLab-$version-win-x64.zip"
+          foreach ($path in @($portable, $installer, $zip)) {
+            if (-not (Test-Path -LiteralPath $path)) { throw "缺少产物：$path" }
+            $size = (Get-Item -LiteralPath $path).Length
+            if ($size -lt 50MB) { throw "产物体积异常：$path（$size 字节）" }
+          }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $zip).Path)
+          try {
+            $names = @($archive.Entries | ForEach-Object { $_.FullName })
+            if ($names -notcontains 'MCU实验台.exe') { throw '绿色 zip 缺少 MCU实验台.exe' }
+            if ($names -notcontains 'resources/app.asar') { throw '绿色 zip 缺少 resources/app.asar' }
+            if (-not ($names | Where-Object { $_ -like 'resources/vendor/arm-gcc-slim/*' })) { throw '绿色 zip 缺少随包 ARM 工具链' }
+            if ($names | Where-Object { $_ -match '__uninstaller' }) { throw '绿色 zip 不应包含卸载器' }
+            "绿色 zip 条目数：$($names.Count)"
+          } finally {
+            $archive.Dispose()
+          }
+          @($portable, $installer, $zip) | ForEach-Object {
+            $item = Get-Item -LiteralPath $_
+            "{0}  {1} bytes" -f $item.Name, $item.Length
+          }
 
       - name: 生成 SHA-256 校验和
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $files = Get-ChildItem dist -Filter '*.exe' | Where-Object { $_.Name -notmatch '__uninstaller' }
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $files = @(
+            Join-Path 'dist' "McuLab-$version-win-x64.exe",
+            Join-Path 'dist' "McuLab-Setup-$version-x64.exe",
+            Join-Path 'dist' "McuLab-$version-win-x64.zip"
+          )
           $lines = foreach ($file in $files) {
-            $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLower()
-            "$hash  $($file.Name)"
+            if (-not (Test-Path -LiteralPath $file)) { throw "缺少校验文件：$file" }
+            $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLower()
+            "$hash  $(Split-Path -Leaf $file)"
           }
           $lines | Set-Content -LiteralPath dist/SHA256SUMS.txt -Encoding ascii
+          Get-Content dist/SHA256SUMS.txt
 
       - name: 创建 Release 并上传附件
         shell: pwsh
@@ -75,13 +105,34 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $tag = $env:TAG
           if ($tag -notmatch '^v') { throw "tag 必须以 v 开头：$tag" }
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
           gh release view $tag --json tagName 2>$null | Out-Null
           if ($LASTEXITCODE -ne 0) {
             gh release create $tag --title "MCU 实验台 $tag" --generate-notes
           }
-          $assets = Get-ChildItem dist -Filter '*.exe' | Where-Object { $_.Name -notmatch '__uninstaller' }
+          $assets = @(
+            (Join-Path 'dist' "McuLab-$version-win-x64.exe"),
+            (Join-Path 'dist' "McuLab-Setup-$version-x64.exe"),
+            (Join-Path 'dist' "McuLab-$version-win-x64.zip"),
+            (Join-Path 'dist' 'SHA256SUMS.txt')
+          )
           foreach ($asset in $assets) {
-            gh release upload $tag $asset.FullName --clobber
+            if (-not (Test-Path -LiteralPath $asset)) { throw "缺少上传文件：$asset" }
+            gh release upload $tag $asset --clobber
           }
-          gh release upload $tag (Join-Path (Get-Location) 'dist/SHA256SUMS.txt') --clobber
+          $notes = gh release view $tag --json body --jq .body
+          if ($notes -notmatch '绿色 zip 包') {
+            $extra = @(
+              '',
+              '## 下载说明',
+              '',
+              '- `McuLab-' + $version + '-win-x64.exe`：单文件免安装便携版（首次启动会自解压到临时目录）。',
+              '- `McuLab-Setup-' + $version + '-x64.exe`：安装版（NSIS），可选安装目录并创建桌面快捷方式。',
+              '- `McuLab-' + $version + '-win-x64.zip`：绿色 zip 包，一次性解压后直接运行，无需每次启动自解压，冷启动更快（见 docs/desktop-portable-startup.md）。',
+              '- `SHA256SUMS.txt`：以上三个产物的 SHA-256 校验和。'
+            ) -join "`n"
+            $notesFile = Join-Path $env:RUNNER_TEMP 'release-notes.md'
+            Set-Content -LiteralPath $notesFile -Value ($notes.TrimEnd() + "`n" + $extra + "`n") -Encoding utf8
+            gh release edit $tag --notes-file $notesFile
+          }
           gh release view $tag --json url,assets --jq '{url: .url, assets: [.assets[].name]}'

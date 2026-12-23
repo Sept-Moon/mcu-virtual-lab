@@ -1,5 +1,45 @@
 # 更新记录
 
+## 2.3.48 — 2026-12-23（绿色 ZIP 发布形态 · STM32 双沿/TIM5/ITR3 · STC8H USB 帧调度与示例 7 · IDE 撤销栈持久化与搜索增强）
+
+本版本把 `dist:dir` / `dist:zip` 绿色包接入发布流程，并把上一批并行成果（STM32 TIM 边界、STC8H USB 帧调度、IDE 快照/问题搜索、冷启动实测）随版本发布。
+
+### 桌面发布与绿色 ZIP
+
+- 新增 `dist:release`（`electron-builder --win portable nsis zip`）并把 `dist:dir` / `dist:zip` 绿色包方案接入 `.github/workflows/release.yml`：保留 `lint` + `npm test` 门禁，一次打包产出单文件便携 exe、安装版 exe 与 `McuLab-<version>-win-x64.zip`，上传三个包与 `SHA256SUMS.txt`，并在 Release 说明注明绿色 zip 用法。
+- 打包门禁：校验三个产物存在且 >50 MB，绿色 zip 内必须包含 `MCU实验台.exe`、`resources/app.asar` 与随包 ARM 工具链且不含卸载器；SHA-256 覆盖三个产物。
+- 冷启动实测（2.3.47 基线，见 `docs/desktop-portable-startup.md`）：绿色目录包中位 222 ms 就绪 / 657 ms 首帧（页面段 436 ms），绿色 zip 一次性解压后 355 ms / 533 ms（页面段 185 ms）；对比旧单文件便携 exe 25280 ms / 25742 ms 与安装版 211 ms / 599 ms，消除了每次启动自解压等待。
+
+### STM32F103 TIM 细化
+
+- SMS 位域按 RM0008 重构（复位 100、门控 101、触发 110、外部时钟 1 为 111；外部时钟 2 改由 ECE bit14 使能），新增编码器 3 双沿（TI1/TI2 双沿计数、另一路电平判向），编码器 1/2 语义迁移后保持正确。
+- TIM5 时基（CR1/CNT/PSC/ARR/EGR/SR/DIER，更新事件与中断）接入 TIM2～4 的 ITR3 触发源，复位/门控/触发从模式均有用例；ICxF/ETF 滤波按采样数逐次判定毛刺（fDTS 分频仅记录口径）。
+- `test-stm32.js` 884→893；`tools/check-armboard-ui.js` 85 项同步新位域；重拍 `docs/screenshots/stm32-tim-modes.png`；`docs/stm32-integration-design.md` 同步边界。
+- 边界：TIM5 通道/输出比较/输入捕获/编码器未建模；fDTS 未按 fCK_INT 周期换算；批次节拍按定时器分组推进；DMA/SPI2/I2C2 未建模（访问抛 `ArmError`）。
+
+### STC8H8K64U USB 细化
+
+- 1 ms 帧节拍下的帧调度/带宽预算：同步端点按每帧包数、批量端点共享每帧窗口（默认 4）、中断端点按 bInterval 轮询；超预算同步包丢弃并记 DROP、窗口外 OUT 返回 NAK；`usbInfo().bandwidth` 暴露计数，API `usbHostSetBandwidth` 可调。
+- 枚举自动读取字符串增加兼容开关（默认关闭，保持 2.3.47 五步枚举事务数；面板复选框或 `usbHostSetEnumAutoRead` 打开后在 step5 后串联读取 4 条字符串并如实记日志）。
+- 演示固件支持 GET_STATUS（设备/接口/端点 HALT）、SET_FEATURE/CLEAR_FEATURE（端点停止）、SET_ADDRESS、SET_CONFIGURATION、GET_DESCRIPTOR、类接口 IN（0xA1/0x01）；新增第七套「复合端点 + 类请求 + 端点停止」示例（EP1 批量 64 B、EP2 中断 8 B/1、EP3 同步 16 B/1）与 C51/SDCC 导出宏。
+- `test-chip8h.js` 252→277；`tools/check-chip8h-ui.js` 96→106；新增截图 `docs/screenshots/stc8h-usb-class.png`，同步 `docs/chips/stc8h8k64u.md`。
+- 边界：IN 侧保持即时策略未按帧调度；帧调度为教学模型，未建模真实总线带宽/FIFO 水位线/非 EP0 握手；演示固件未实现的类请求仍 STALL。
+
+### IDE 快照与问题搜索
+
+- 快照恢复撤销栈持久化到 `localStorage`（`c51.restore-undo`，v1 schema，最多 1 条/1 MB 上限，坏 JSON/坏格式/旧裸条目/裸数组兜底）；刷新或重启后仍可「撤销上次恢复」，删除快照、换工程、切槽位、清空工程等路径自动清理失效退路；写盘失败退化为内存态。
+- 问题搜索支持多关键词 AND（说明文本/文件名）、纯数字匹配行号、命中高亮、`当前 x / 过滤后 y · 共 z` 计数与空状态，Escape/清空恢复完整列表，筛选后上/下一个错误导航继续在过滤集内循环。
+- `test-snapshot-nav.js` 68→89；`tools/check-snapshot-diff-ui.js` 17→28 项断言（含刷新后撤销、搜索增强）；重拍 `docs/screenshots/problems-{dark,filtered,light}.png`。
+
+### 文档、截图与回归
+
+- README / README.en 更新 2.3.48 发布表（单文件便携 exe、安装版 exe、绿色 zip、SHA256SUMS）、构建/发布说明、绿色 zip 冷启动报告链接、STM32/STC8H/IDE 能力与计数（STM32 893、STC8H 277、UI 106、快照 89、check 28）。
+- 集成验证：`python build.py`、`npm run lint`、`npm run test:wording`、`npm run check:docs-images` 通过；`npm test` 17 套全绿；`npm run test:desktop` 24 项；`check-armboard-ui` 85、`check-armboard-adv-ui` 24、`check-chip8h-ui` 106、`check-snapshot-diff-ui` 28 项断言、`check-i18n-ui`、`check-a11y.js --strict` 全过。
+
+### 构建与版本
+
+- `package.json` / `package-lock.json` 升 `2.3.48`，`sw.js` 缓存升 `c51lab-v98`；新增 `dist:release`；重新构建 `index.html` / `hardware.html`。
+
 ## 2.3.47 — 2026-12-23（STM32 TIM 边界补齐 · STC8H USB 流传输与字符串 · IDE 快照差异/回滚 · 文档门禁与冷启动实测）
 
 并行四项合入并统一集成：补齐 STM32F103 TIM2~4 的 TRC 捕获、ITR 门控电平与滤波编码记录；STC8H8K64U USB 增加同步端点流传输语义、UTF-16LE 多语言字符串描述符、主机自动读取字符串与更多标准请求缓存；IDE 增加快照差异对比/恢复撤销与问题面板筛选后错误跳转；README 双语截图与 CI/浏览器门禁补强，并实测 2.3.46 发布包冷启动。
