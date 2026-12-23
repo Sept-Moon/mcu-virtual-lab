@@ -815,18 +815,119 @@ function withVectors(reset, handler15) {
   ok(s.x.timerInfo(2).cnt === 2 && s.x.tim2.unsupported === false,
     'TIM2 外部时钟模式 1：4 个 TI2 上升沿经 PSC=1 分频后 CNT=2');
 
-  /* 真正未建模的编码器模式 / 外部时钟 2 仍停表并记账 */
+  /* 编码器模式 1（SMS=1）：TI1FP1 边沿计数，TI2FP2 电平定方向 */
   const enc = timerSetup(2);
+  enc.x.write32(enc.base + 0x28, 0);
+  enc.x.write32(enc.base + 0x2C, 100);
   enc.x.write32(enc.base + 0x08, 0x01);            /* SMS=001 编码器 1 */
-  ok(enc.x.tim2.unsupported === true && enc.x.timRunning(2) === false
-    && enc.x.board.faults.some(f => f.indexOf('TIM2 尚未建模') >= 0 && f.indexOf('编码器模式') >= 0),
-    'TIM2 编码器模式未建模：停表并写 faults');
-  enc.x.write32(enc.base + 0x08, 0x07);            /* SMS=111 外部时钟 2 */
-  ok(enc.x.tim2.unsupported === true && enc.x.timRunning(2) === false
-    && enc.x.board.faults.some(f => f.indexOf('外部时钟模式 2') >= 0),
-    'TIM2 外部时钟模式 2 未建模：停表并写 faults');
-  enc.x.write32(enc.base + 0x08, 0x00);
-  ok(enc.x.tim2.unsupported === false, 'TIM2 清掉 SMCR 后恢复可运行');
+  enc.x.write32(enc.base + 0x00, 0x0001);
+  enc.x.timInputEdge(2, 1, true, 1);               /* TI2=1：向上计数基线 */
+  enc.x.timInputEdge(2, 0, false, 0);              /* TI1 基线低 */
+  enc.x.timInputEdge(2, 0, true, 1);
+  enc.x.timInputEdge(2, 0, false, 0);
+  enc.x.timInputEdge(2, 0, true, 1);
+  ok(enc.x.timerInfo(2).cnt === 3 && enc.x.timerInfo(2).dir === 0
+    && enc.x.tim2.unsupported === false,
+    'TIM2 编码器 1：TI2 高电平时 TI1 三个跳变沿向上计到 3');
+  enc.x.timInputEdge(2, 1, false, 0);              /* TI2=0：转为向下 */
+  enc.x.timInputEdge(2, 0, false, 0);
+  enc.x.timInputEdge(2, 0, true, 1);
+  ok(enc.x.timerInfo(2).cnt === 1 && enc.x.timerInfo(2).dir === 1,
+    'TIM2 编码器 1：TI2 低电平后两个跳变沿向下计数，方向位置 1');
+  enc.x.advance(1000);
+  ok(enc.x.timerInfo(2).cnt === 1, 'TIM2 编码器模式不跟内部时钟走');
+
+  /* 编码器模式 1 极性：CC1P=1 改为下降沿计数，CC2P=1 反相方向电平 */
+  const pol = timerSetup(2);
+  pol.x.write32(pol.base + 0x28, 0);
+  pol.x.write32(pol.base + 0x2C, 100);
+  pol.x.write32(pol.base + 0x08, 0x01);
+  pol.x.write32(pol.base + 0x20, 0x0023);          /* CC1E/CC2E、CC1P=1、CC2P=1 */
+  pol.x.write32(pol.base + 0x00, 0x0001);
+  pol.x.timInputEdge(2, 1, false, 0);               /* TI2 原始 0，CC2P=1 后 FP2=1 → 向上 */
+  pol.x.timInputEdge(2, 0, true, 1);               /* TI1 基线高 */
+  pol.x.timInputEdge(2, 0, false, 0);
+  pol.x.timInputEdge(2, 0, true, 1);
+  pol.x.timInputEdge(2, 0, false, 0);
+  ok(pol.x.timerInfo(2).cnt === 3 && pol.x.timerInfo(2).dir === 0,
+    'TIM2 编码器 1：CCxP=1 反相后 FP 跳变沿仍计数，方向由反相后的 TI2 电平决定');
+
+  /* 编码器模式 2（SMS=2）：TI2FP2 边沿计数，TI1FP1 电平定方向（TIM3 验证通用性） */
+  const enc2 = timerSetup(3);
+  enc2.x.write32(enc2.base + 0x28, 0);
+  enc2.x.write32(enc2.base + 0x2C, 100);
+  enc2.x.write32(enc2.base + 0x08, 0x02);          /* SMS=010 编码器 2 */
+  enc2.x.write32(enc2.base + 0x00, 0x0001);
+  enc2.x.timInputEdge(3, 0, true, 1);              /* TI1=1：向上 */
+  enc2.x.timInputEdge(3, 1, false, 0);             /* TI2 基线低 */
+  enc2.x.timInputEdge(3, 1, true, 1);
+  enc2.x.timInputEdge(3, 1, false, 0);
+  enc2.x.timInputEdge(3, 1, true, 1);
+  ok(enc2.x.timerInfo(3).cnt === 3 && enc2.x.timerInfo(3).dir === 0
+    && enc2.x.tim3.unsupported === false,
+    'TIM3 编码器 2：TI1 高电平时 TI2 三个跳变沿向上计到 3');
+
+  /* 外部时钟模式 2（SMS=7）：ETP 极性 + ETPS 预分频，内部时钟停表 */
+  const etr = timerSetup(2);
+  etr.x.write32(etr.base + 0x28, 1);               /* PSC=1：外部沿 2 分频 */
+  etr.x.write32(etr.base + 0x2C, 100);
+  etr.x.write32(etr.base + 0x08, 0x07);            /* SMS=111 外部时钟 2 */
+  etr.x.write32(etr.base + 0x00, 0x0001);
+  etr.x.timExternalTrigger(2, false, 0);           /* ETR 基线低 */
+  for (let k = 0; k < 4; k++) etr.x.timExternalTrigger(2, k % 2 === 0, k % 2);
+  ok(etr.x.timerInfo(2).cnt === 2 && etr.x.tim2.unsupported === false,
+    'TIM2 外部时钟 2：4 个 ETR 上升沿经 PSC=1 分频后 CNT=2');
+  etr.x.advance(1000);
+  ok(etr.x.timerInfo(2).cnt === 2, 'TIM2 外部时钟 2 不跟内部时钟走');
+  /* ETP=1：下降沿有效 */
+  etr.x.write32(etr.base + 0x08, 0x07 | 0x8000);
+  etr.x.timExternalTrigger(2, true, 1);
+  etr.x.timExternalTrigger(2, false, 0);
+  etr.x.timExternalTrigger(2, true, 1);
+  ok(etr.x.timerInfo(2).cnt === 3, 'TIM2 外部时钟 2：ETP=1 时下降沿计数');
+
+  /* ITR 内部触发：主 TIM2 更新事件复位从 TIM3（TIM3 ITR1=TIM2），同一实例内连线 */
+  const itr = new STM32F103();
+  const ITR_RCC = 0x40021000;
+  itr.write32(ITR_RCC + 0x04, (7 << 18) | (1 << 16) | 2);
+  itr.write32(ITR_RCC, 0x01010000);
+  itr.write32(ITR_RCC + 0x1C, (1 << 0) | (1 << 1) | (1 << 2)); /* TIM2/3/4 时钟使能 */
+  const B2 = 0x40000000, B3 = 0x40000400, B4 = 0x40000800;
+  itr.write32(B2 + 0x28, 0);
+  itr.write32(B2 + 0x2C, 4);                          /* 主 TIM2 ARR=4 */
+  itr.write32(B2 + 0x00, 0x0001);
+  itr.write32(B3 + 0x28, 0);
+  itr.write32(B3 + 0x2C, 100);
+  itr.write32(B3 + 0x08, 0x03 | (1 << 4));           /* 从 TIM3 复位，TS=ITR1 */
+  itr.write32(B3 + 0x00, 0x0001);
+  itr.advance(20);
+  const beforeReset = itr.timerInfo(3).cnt;
+  itr.advance(5);                                    /* 主 TIM2 溢出更新 → 复位 TIM3 */
+  ok(beforeReset > 0 && itr.tim3.updates === itr.tim2.updates
+    && itr.timerInfo(3).cnt < beforeReset && itr.tim3.unsupported === false,
+    'TIM3 复位模式：ITR1 随 TIM2 更新事件复位 CNT，更新次数与主定时器对齐');
+
+  /* ITR 触发模式：主 TIM2 更新沿启动从 TIM4（TIM4 ITR1=TIM2） */
+  itr.write32(B4 + 0x28, 0);
+  itr.write32(B4 + 0x2C, 100);
+  itr.write32(B4 + 0x08, 0x05 | (1 << 4));           /* SMS=101 触发，TS=ITR1 */
+  itr.write32(B4 + 0x00, 0x0000);
+  ok(itr.timRunning(4) === false, 'TIM4 触发模式：ITR 触发沿前不计数');
+  itr.advance(5);
+  ok(itr.timRunning(4) === true, 'TIM4 触发模式：收到 TIM2 更新沿后启动计数');
+
+  /* ITR3 触发源（TIM5）与 ITR 门控电平未建模，停表并记账 */
+  const badItr = timerSetup(3);
+  badItr.x.write32(badItr.base + 0x08, 0x03 | (3 << 4));  /* TS=ITR3（TIM5） */
+  ok(badItr.x.tim3.unsupported === true
+    && badItr.x.board.faults.some(f => f.indexOf('ITR3') >= 0),
+    'TIM3 ITR3 触发源（TIM5）未建模：停表并写 faults');
+  badItr.x.write32(badItr.base + 0x08, 0x04 | (1 << 4));  /* SMS=100 门控，TS=ITR1 */
+  ok(badItr.x.tim3.unsupported === true
+    && badItr.x.board.faults.some(f => f.indexOf('ITR 门控电平') >= 0),
+    'TIM3 ITR 门控电平未建模：停表并写 faults');
+  badItr.x.write32(badItr.base + 0x08, 0x00);
+  ok(badItr.x.tim3.unsupported === false, 'TIM3 清掉 SMCR 后恢复可运行');
 }
 
 /* ---------- TIM3 / TIM4 更新中断 ---------- */

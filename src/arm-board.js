@@ -591,7 +591,15 @@
     if (dot) dot.className = 'ba-dot on';
   }
 
-  /* TIM2 / TIM3 / TIM4 三颗定时器的频率、更新次数与四路通道占空比 */
+  var TIM_MODE_NAMES = ['内部时钟', '编码器 1', '编码器 2', '复位', '门控', '触发', '外部时钟 1', '外部时钟 2'];
+  function timSourceName(sel) {
+    if (sel <= 3) return 'ITR' + sel;
+    if (sel === 4 || sel === 5) return 'TI1';
+    if (sel === 6) return 'TI2';
+    return 'ETR';
+  }
+
+  /* TIM2 / TIM3 / TIM4 三颗定时器的频率、更新次数、模式/方向与四路通道占空比 */
   function renderTimers(vm) {
     var running = 0;
     for (var id = 2; id <= 4; id++) {
@@ -608,6 +616,17 @@
         ? (f >= 1000 ? (f / 1000).toFixed(2).replace(/\.?0+$/, '') + ' kHz' : f.toFixed(1) + ' Hz')
         : '—');
       setText('ba-t' + id + '-up', info ? String(info.updates) : '0');
+      var modeName = '—', subName = '—';
+      if (info && info.supported) {
+        var sm = info.slaveMode || 0;
+        modeName = TIM_MODE_NAMES[sm] || '—';
+        if (sm === 1 || sm === 2) subName = info.dir === 1 ? '向下' : '向上';
+        else if (sm === 3 || sm === 4 || sm === 5 || sm === 6) subName = timSourceName(info.triggerSel || 0);
+        else if (sm === 7) subName = 'ETR';
+        else subName = info.running ? '向上' : '—';
+      }
+      setText('ba-t' + id + '-mode', modeName);
+      setText('ba-t' + id + '-dir', subName);
       for (var i = 0; i < 4; i++) {
         var ch = info ? info.channels[i] : null;
         setText('ba-t' + id + '-p' + i, ch ? 'P' + ch.port + ch.pin : '—');
