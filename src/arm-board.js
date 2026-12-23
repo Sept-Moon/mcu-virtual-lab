@@ -82,13 +82,17 @@
 
   function timerPins(vm) {
     var map = {};
-    for (var id = 2; id <= 4; id++) {
+    for (var id = 2; id <= 5; id++) {
       for (var i = 0; i < 4; i++) {
         var info = vm.timChannel ? vm.timChannel(id, i) : (id === 2 && vm.tim2Channel ? vm.tim2Channel(i) : null);
         if (!info) continue;
-        map[info.port + info.pin] = {
-          timer: id, ch: i, enabled: info.enabled, duty: info.duty
-        };
+        var key = info.port + info.pin;
+        var prev = map[key];
+        /* TIM2/TIM5 固定复用 PA0–PA3：引脚角色冲突时优先保留已使能的通道，
+           未使能的一方不覆盖先登记的一方。 */
+        if (!prev || (!prev.enabled && info.enabled)) {
+          map[key] = { timer: id, ch: i, enabled: info.enabled, duty: info.duty };
+        }
       }
     }
     return map;
@@ -599,10 +603,10 @@
     return 'ETR';
   }
 
-  /* TIM2 / TIM3 / TIM4 三颗定时器的频率、更新次数、模式/方向与四路通道占空比 */
+  /* TIM2 / TIM3 / TIM4 / TIM5 四栏定时器的频率、更新次数、模式/方向与四路通道占空比 */
   function renderTimers(vm) {
     var running = 0;
-    for (var id = 2; id <= 4; id++) {
+    for (var id = 2; id <= 5; id++) {
       var info = vm && vm.timerInfo ? vm.timerInfo(id) : null;
       if (info && info.running) running++;
       var tag = $('ba-t' + id + '-tag');

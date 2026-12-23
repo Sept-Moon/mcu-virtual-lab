@@ -686,7 +686,7 @@ function withVectors(reset, handler15) {
     x.write32(RCC + 0x04, (7 << 18) | (1 << 16) | 2);
     x.write32(RCC, 0x01010000);
     x.write32(RCC + 0x1C, 1 << (id - 2));
-    const base = id === 2 ? 0x40000000 : id === 3 ? 0x40000400 : 0x40000800;
+    const base = { 2: 0x40000000, 3: 0x40000400, 4: 0x40000800, 5: 0x40000C00 }[id];
     return { x, base };
   }
 
@@ -1013,7 +1013,7 @@ function withVectors(reset, handler15) {
   ok(itr.timRunning(4) === true, 'TIM4 触发模式：收到 TIM2 更新沿后启动计数');
 
   /* TIM5 时基与更新事件：APB1ENR bit3 时钟使能，ARR=4 向上计数溢出产生更新并置 UIF。
-     边界：TIM5 只建模时基/更新事件，通道/输出/编码器未建模。 */
+     TIM5 通道/输出比较/输入捕获/编码器在本批次按 TIM2-4 同一套通用模型补齐，见后续 TIM5 专项块。 */
   const tim5 = new STM32F103();
   const T5_RCC = 0x40021000;
   const T5 = 0x40000C00;
@@ -1085,6 +1085,97 @@ function withVectors(reset, handler15) {
   ok(itr5t.timRunning(2) === false, 'TIM2 ITR3 触发：触发沿前不计数');
   itr5t.advance(8);
   ok(itr5t.timRunning(2) === true, 'TIM2 ITR3 触发：收到 TIM5 更新沿后启动计数');
+
+  /* ---------- TIM5 通道：OC/PWM、输入捕获、TRC、编码器、从模式与 fDTS 滤波换算 ---------- */
+  {
+    const oc5 = timerSetup(5);
+    oc5.x.write32(oc5.base + 0x28, 0);
+    oc5.x.write32(oc5.base + 0x2C, 99);
+    oc5.x.write32(oc5.base + 0x34, 50);
+    oc5.x.write32(oc5.base + 0x18, 0x0068);            /* OC1M=6 PWM1，OC1PE */
+    oc5.x.write32(oc5.base + 0x20, 0x0001);
+    oc5.x.write32(oc5.base + 0x00, 0x0001);
+    oc5.x.advance(200);
+    const oc5ch = oc5.x.timerInfo(5).channels[0];
+    ok(oc5ch.port === 'A' && oc5ch.pin === 0 && Math.abs(oc5ch.duty - 0.5) < 1e-9,
+      'TIM5 CH1 PWM1：PA0 输出 50% 占空比');
+    oc5.x.write32(oc5.base + 0x38, 10);
+    oc5.x.write32(oc5.base + 0x3C, 20);
+    oc5.x.write32(oc5.base + 0x40, 30);
+    ok(oc5.x.readTim(5, 0x38) === 10 && oc5.x.readTim(5, 0x3C) === 20 && oc5.x.readTim(5, 0x40) === 30,
+      'TIM5 CCR2/3/4 读写保持');
+
+    const ic5 = timerSetup(5);
+    ic5.x.write32(ic5.base + 0x28, 0);
+    ic5.x.write32(ic5.base + 0x2C, 100);
+    ic5.x.write32(ic5.base + 0x18, 0x0001);            /* CC1S=01 输入 TI1 */
+    ic5.x.write32(ic5.base + 0x20, 0x0001);
+    ic5.x.write32(ic5.base + 0x0C, 0x0002);             /* CC1IE */
+    ic5.x.write32(ic5.base + 0x00, 0x0001);
+    ic5.x.advance(7);
+    const r5 = ic5.x.timInputEdge(5, 0, true, 1);
+    ok(r5.captured === true && ic5.x.readTim(5, 0x34) === 7 && (ic5.x.readTim(5, 0x10) & 2) !== 0
+      && ic5.x.timerInfo(5).channels[0].captures === 1 && ic5.x.pendingTim5 === true,
+      'TIM5 输入捕获：上升沿把 CNT=7 锁进 CCR1，置 CC1IF 并挂起通道中断');
+
+    const trc5 = timerSetup(5);
+    trc5.x.write32(trc5.base + 0x28, 0);
+    trc5.x.write32(trc5.base + 0x2C, 100);
+    trc5.x.write32(trc5.base + 0x18, 0x0003);          /* CC1S=11 TRC */
+    trc5.x.write32(trc5.base + 0x20, 0x0001);
+    trc5.x.write32(trc5.base + 0x08, 0x00 | (6 << 4)); /* TS=TI2FP2 */
+    trc5.x.write32(trc5.base + 0x00, 0x0001);
+    trc5.x.advance(7);
+    trc5.x.timInputEdge(5, 1, true, 1);
+    const trc5ch = trc5.x.timerInfo(5).channels[0];
+    ok(trc5.x.readTim(5, 0x34) === 7 && trc5ch.trc === true && trc5ch.captures === 1,
+      'TIM5 TRC 捕获：TI2FP2 触发沿把 CNT=7 锁进 CCR1');
+
+    const enc5 = timerSetup(5);
+    enc5.x.write32(enc5.base + 0x28, 0);
+    enc5.x.write32(enc5.base + 0x2C, 100);
+    enc5.x.write32(enc5.base + 0x08, 0x01);            /* SMS=001 编码器 1 */
+    enc5.x.write32(enc5.base + 0x00, 0x0001);
+    enc5.x.timInputEdge(5, 1, true, 1);
+    enc5.x.timInputEdge(5, 0, false, 0);
+    enc5.x.timInputEdge(5, 0, true, 1);
+    enc5.x.timInputEdge(5, 0, false, 0);
+    enc5.x.timInputEdge(5, 0, true, 1);
+    ok(enc5.x.timerInfo(5).cnt === 3 && enc5.x.timerInfo(5).dir === 0,
+      'TIM5 编码器 1：TI2 高电平期间 TI1 三个跳变沿向上计到 3');
+
+    const sl5 = new STM32F103();
+    sl5.write32(T5_RCC + 0x04, (7 << 18) | (1 << 16) | 2);
+    sl5.write32(T5_RCC, 0x01010000);
+    sl5.write32(T5_RCC + 0x1C, (1 << 0) | (1 << 3));  /* TIM2/TIM5 时钟 */
+    sl5.write32(C2 + 0x28, 0);
+    sl5.write32(C2 + 0x2C, 4);
+    sl5.write32(C2 + 0x00, 0x0001);
+    sl5.write32(T5 + 0x28, 0);
+    sl5.write32(T5 + 0x2C, 100);
+    sl5.write32(T5 + 0x08, 0x04 | (1 << 4));           /* 复位，TS=ITR1(TIM2) */
+    sl5.write32(T5 + 0x00, 0x0001);
+    sl5.advance(8);
+    ok(sl5.tim5.updates === sl5.tim2.updates && sl5.tim5.unsupported === false,
+      'TIM5 复位从模式：ITR1(TIM2) 更新沿复位 CNT，更新次数对齐主定时器');
+
+    const fd5 = timerSetup(5);
+    fd5.x.write32(fd5.base + 0x00, 0x0100);            /* CKD=01 → fDTS=fCK_INT/2 */
+    let f5 = fd5.x.timFilterInfo(5, 1);
+    ok(fd5.x.timerInfo(5).ckd === 1 && fd5.x.timerInfo(5).dtsDiv === 2
+      && f5.clk === 'fDTS' && f5.n === 2 && f5.perSampleCycles === 2 && f5.windowCycles === 4,
+      'CKD=01：ICxF=0001 按 fDTS 采样 2 次，窗口 4 个 fCK_INT 周期');
+    f5 = fd5.x.timFilterInfo(5, 8);
+    ok(f5.clk === 'fDTS/2' && f5.n === 8 && f5.perSampleCycles === 4 && f5.windowCycles === 32,
+      'ICxF=1000：fDTS/2 采样 8 次，窗口 32 个 fCK_INT 周期');
+    f5 = fd5.x.timFilterInfo(5, 4);
+    ok(f5.clk === 'fCK_INT' && f5.n === 6 && f5.perSampleCycles === 1 && f5.windowCycles === 6,
+      'ICxF=0100：fCK_INT 采样 6 次，窗口 6 个 fCK_INT 周期');
+    fd5.x.write32(fd5.base + 0x00, 0x0200);            /* CKD=10 → fDTS=fCK_INT/4 */
+    f5 = fd5.x.timFilterInfo(5, 1);
+    ok(fd5.x.timerInfo(5).dtsDiv === 4 && f5.perSampleCycles === 4 && f5.windowCycles === 8,
+      'CKD=10：fDTS=fCK_INT/4，ICxF=0001 窗口 8 个 fCK_INT 周期');
+  }
 }
 
 /* ---------- TIM3 / TIM4 更新中断 ---------- */
@@ -2577,7 +2668,7 @@ function runMs(st, ms, max) {
   }
 
   const st = new STM32F103();
-  ok(st.board.pwm.length === 20, 'board.pwm 扩到 20 槽：TIM2~4 十二路 + TIM1 四主四补');
+  ok(st.board.pwm.length === 24, 'board.pwm 扩到 24 槽：TIM2~4 十二路 + TIM1 四主四补 + TIM5 四路');
   ok(st.timers[1] && st.timerInfo(1).clock === false, 'TIM1 状态已初始化，APB2 时钟未开时不可访问');
   st.write32(0x40021018, 1 << 11);
   ok(st.timOn(1) === true && st.timClock(1) === st.pclk2(), 'APB2ENR.TIM1EN 打开 TIM1 时钟（APB2 72 MHz）');
