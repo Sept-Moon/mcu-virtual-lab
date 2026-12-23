@@ -2,8 +2,8 @@
  * STM32F103C8T6 芯片模型（预览版 M1）
  *
  * 依赖 src/arm.js 的 ThumbCore，通过 periph 接口接收外设访问。
- * 已建模：RCC 时钟树、GPIOA/B/C、SysTick、NVIC 最小异常、USART1/2/3 收发（RX 注入 + RXNE 中断）、TIM2/3/4（计数/PWM/更新与比较中断、输入捕获、编码器/外部时钟/ITR 从模式）、EXTI 外部中断、ADC1（规则通道）、SPI1（主机帧级收发）、I2C1 主机 + 板载 AT24C02。
- * 未建模：TIM1 高级定时器之外的 CAN、USB、DMA、ADC 注入通道、SPI 从机/半双工/CRC/I2S、I2C 从机/SMBus/10 位地址、TRC 捕获、ITR3 源（TIM5）、ICx/ETF 滤波时序、位带、低功耗。
+ * 已建模：RCC 时钟树、GPIOA/B/C、SysTick、NVIC 最小异常、USART1/2/3 收发（RX 注入 + RXNE 中断）、TIM2/3/4（计数/PWM/更新与比较中断、输入捕获、TRC 捕获、编码器/外部时钟/ITR 复位/门控/触发从模式）、EXTI 外部中断、ADC1（规则通道）、SPI1（主机帧级收发）、I2C1 主机 + 板载 AT24C02。
+ * 未建模：TIM1 高级定时器之外的 CAN、USB、DMA、ADC 注入通道、SPI 从机/半双工/CRC/I2S、I2C 从机/SMBus/10 位地址、编码器双沿（真实 SMS=011 位域冲突）、ITR3 源（TIM5）、ICx/ETF 滤波时序、位带、低功耗。
  * 未建模的外设地址一律抛 ArmError，不静默返回 0。
  * ========================================================================== */
 (function (root, factory) {
@@ -380,6 +380,8 @@
         /* 计数方向/中央对齐、输入捕获与从模式状态 */
         dir: 0, icPsc: [0, 0, 0, 0], icCnt: [0, 0, 0, 0], captureCount: [0, 0, 0, 0],
         icF: [0, 0, 0, 0],
+        /* ETF/ETPS 仅记录编码（滤波采样频率与长度），边沿检测未按真实滤波时序建模 */
+        etf: 0, etps: 0,
         /* 编码器/ETR 通道经极性处理后的最近电平与 ETR 预分频计数 */
         fpLevel: [null, null, null, null], etLevel: null, etrDivCnt: 0,
         slaveMode: 0, triggerSel: 0, gateLevel: 0, slaveRun: false,
@@ -2754,12 +2756,13 @@
    PSC/ARR/CCR 影子寄存器、8 种输出比较模式、PWM1/PWM2、CCxIF/UIF、
    UIE/CCxIE 中断；向上/向下计数、中央对齐（CMS 1/2/3，周期 2×ARR）；
    输入捕获（CCxS=01/10，ICxPSC 分频、CCxP 极性、CCxOF 溢出）；
-   从模式（SMS=3 复位 / 4 门控 / 5 触发 / 6 外部时钟 1）；
+   TRC 捕获（CCxS=3，触发事件把 CNT 锁存到对应 CCRx）；
+   从模式（本模型 SMS 约定：3 复位 / 4 门控 / 5 触发 / 6 外部时钟 1）；
    编码器模式（SMS=1/2，TI1/TI2 边沿计数、另一路电平定方向、CCxP 极性）；
    外部时钟模式 2（SMS=7，ETP 极性、ETPS 预分频）；TS 可选 ITR0..3 内部触发、
    TI1FP1/TI2FP2/ETR。
-   未建模：编码器双沿模式（SMS=011，本模型 011 约定为复位模式）、TRC 捕获、
-   ITR3 触发源（TIM5）、ITR 门控电平、ICx/ETF 滤波时序、DMA——
+   未建模：编码器双沿模式（真实 SMS=011，与本模型复位位域冲突）、ITR3 触发源（TIM5）、
+   ICx/ETF 滤波时序（滤波编码仅记录，不做边沿滤波/去抖）、DMA——
    遇到时停表并写 board.faults。 */
 
   STM32F103.prototype.timPending = function (id) {
@@ -2852,6 +2855,8 @@
       enabled: t.cce[i] === 1,
       mode: t.ocm[i],
       capture: t.ccs[i] !== 0,
+      trc: t.ccs[i] === 3,
+      icf: t.icF[i],
       captures: t.captureCount[i] || 0,
       pwm: this.timDuty(id, i) >= 0,
       duty: this.timDuty(id, i),
@@ -2888,6 +2893,8 @@
       slaveMode: t.slaveMode,
       triggerSel: t.triggerSel,
       smcr: t.smcr & 0xFFFF,
+      etf: t.etf,
+      etps: t.etps,
       channels: chs
     };
   };
@@ -2921,23 +2928,23 @@
       }
       if (id === 1) {
         if (t.ccs[i] !== 0) bad.push('CH' + (i + 1) + ' 输入捕获');
-      } else if (t.ccs[i] === 3) {
-        bad.push('CH' + (i + 1) + ' TRC 捕获');
       }
     }
     t.slaveMode = t.smcr & 7;
     t.triggerSel = (t.smcr >>> 4) & 7;
+    t.etf = (t.smcr >>> 8) & 0xF;
+    t.etps = (t.smcr >>> 12) & 3;
     if (id === 1) {
       if (t.cr1 & 0x10) bad.push('向下计数');
       if ((t.cr1 >>> 5) & 3) bad.push('中央对齐');
       if (t.smcr & 7) bad.push('从模式');
     } else {
-      /* 编码器 1/2 与外部时钟 2（ETR）已建模；ITR 内部触发按源定时器判断 */
+      /* 编码器 1/2 与外部时钟 2（ETR）已建模；ITR 内部触发按源定时器判断。
+         ITR3 源接 TIM5，本模型未建模 TIM5 → 停表记账；ITR 门控电平已建模。 */
       var its = t.triggerSel;
       if (its <= 3) {
         var itrSrc = TIM_ITR_MAP[id][its];
-        if (itrSrc === 5) bad.push('ITR' + its + ' 触发源未建模');
-        else if (t.slaveMode === 4) bad.push('ITR 门控电平未建模');
+        if (itrSrc === 5) bad.push('ITR' + its + ' 触发源（TIM5）未建模');
       }
     }
     t.unsupported = bad.length > 0;
@@ -3112,8 +3119,11 @@
     this.timSlaveNotify(id);
   };
 
-  /* 主定时器更新事件后，按 ITR 连线把触发沿送给从定时器（复位/触发/外部时钟 1） */
+  /* 主定时器更新事件后，按 ITR 连线把触发沿送给从定时器（复位/门控/触发/外部时钟 1）。
+     门控模式下从定时器的计数使能跟随主定时器运行电平（主从模式 MMS 未建模）。 */
   STM32F103.prototype.timSlaveNotify = function (masterId) {
+    var master = this.timers[masterId];
+    var active = !!master && (master.cr1 & 1) === 1 && !master.unsupported;
     for (var s = 2; s <= 4; s++) {
       if (s === masterId) continue;
       var map = TIM_ITR_MAP[s];
@@ -3121,7 +3131,7 @@
       var st = this.timers[s];
       if (!st || st.unsupported) continue;
       for (var it = 0; it < 4; it++) {
-        if (map[it] === masterId && st.triggerSel === it) this.timTriggerEvent(s, true);
+        if (map[it] === masterId && st.triggerSel === it) this.timTriggerEvent(s, true, active ? 1 : 0);
       }
     }
   };
@@ -3492,7 +3502,7 @@
      ch=0..3 对应 TI1..TI4，ch=-1 代表 ETR（外部触发）。
    同时做三件事：输入通道按极性/ICxPSC 捕获 CNT；触发选择 TS=4/5/6/7
    命中时驱动从模式（复位/门控/触发启动/外部时钟 1）。 */
-  STM32F103.prototype.timTriggerEvent = function (id, rising) {
+  STM32F103.prototype.timTriggerEvent = function (id, rising, level) {
     var t = this.timers[id];
     if (!t || !this.timOn(id) || t.unsupported) return;
     if (t.slaveMode === 3) {                 /* 复位模式：清零 CNT/PSC 并发更新 */
@@ -3500,12 +3510,30 @@
       t.pscCnt = 0;
       if ((t.cr1 >>> 5) & 3) { t.dir = 0; t.cr1 &= ~0x10; }
       this.timUpdate(id);
+    } else if (t.slaveMode === 4) {         /* 门控模式：触发电平决定计数使能 */
+      if (level !== undefined) t.gateLevel = level ? 1 : 0;
     } else if (t.slaveMode === 5) {          /* 触发模式：触发沿启动计数 */
       t.slaveRun = true;
     } else if (t.slaveMode === 6 && (t.cr1 & 1)) {   /* 外部时钟 1：每个触发沿走一拍 */
       t.slaveRun = true;
       this.stepTim(id, true);
     }
+    /* TRC 捕获（CCxS=3）：触发事件把当前 CNT 锁进对应 CCRx */
+    for (var i = 0; i < 4; i++) {
+      if (t.ccs[i] === 3) this.timTrcCapture(id, i);
+    }
+  };
+
+  /* TRC 捕获：通道配成 CCxS=3 时，触发事件把 CNT 锁进 CCRx；
+     上次捕获未读走置 CCxOF，CCxIE=1 时置通道中断挂起。 */
+  STM32F103.prototype.timTrcCapture = function (id, i) {
+    var t = this.timers[id];
+    if (t.sr & (2 << i)) t.sr |= 1 << (9 + i);       /* CCxOF：上次还没读走 */
+    t.ccr[i] = t.cnt & 0xFFFF;
+    t.ccrAct[i] = t.cnt & 0xFFFF;
+    t.captureCount[i] = (t.captureCount[i] || 0) + 1;
+    t.sr |= 2 << i;                                   /* CCxIF */
+    if (t.dier & (2 << i)) this.setTimPending(id, true);
   };
 
   /* 编码器模式：mode1 仅 TI1FP1 边沿计数、方向看 TI2FP2；mode2 仅 TI2FP2 边沿计数、
@@ -3544,7 +3572,7 @@
     if (prev === null) return;
     var active = etp ? (prev === 1 && level === 0) : (prev === 0 && level === 1);
     if (!active) return;
-    var div = [1, 2, 4, 8][(t.smcr >>> 8) & 3];
+    var div = [1, 2, 4, 8][(t.smcr >>> 12) & 3];   /* ETPS[1:0] 外部触发预分频 */
     t.etrDivCnt++;
     if (t.etrDivCnt < div) return;
     t.etrDivCnt = 0;
