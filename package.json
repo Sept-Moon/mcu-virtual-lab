@@ -60,6 +60,7 @@
     "shots": "node tools/shots.js",
     "shots:demo": "node tools/demo-gif.js",
     "shots:desktop": "node tools/shots-desktop.js",
+    "shots:tim-modes": "node tools/shots-tim-modes.js",
     "release:local": "npm run build && npm run lint && npm test && npm run test:desktop && npm run arm:slim && npm run dist:win",
     "verify": "node tools/verify.js",
     "test:stm32-ui": "node tools/check-armboard-ui.js",

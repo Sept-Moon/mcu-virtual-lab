@@ -50,7 +50,7 @@ jobs:
       - name: 文案断言
         run: npm run test:wording
 
-      # 展示文档图片引用：README 与 docs 内相对路径必须存在，避免断图
+      # 展示文档图片引用：README 与 docs 内相对路径必须存在、非空，中英文 README 截图集合一致
       - name: 图片引用检查
         run: npm run check:docs-images
 

@@ -952,16 +952,30 @@ async function chooseChip(page, chipId) {
       '字符串示例编译运行 0 错误：' + strReady.status + ' / ' + strReady.problems);
     ok(strReady.out === '已枚举' && /批量/.test(strReady.eps) && /中断/.test(strReady.eps) && /同步/.test(strReady.eps),
       '枚举成功，端点卡片标注批量/中断/同步类型：' + strReady.eps);
-    await page.evaluate(() => document.querySelector('#usb-ctrl-panel [data-usb-preset="string-prod"]').click());
-    await page.waitForFunction(() => {
-      const el = document.getElementById('usb-ctrl-result');
-      return el && el.textContent.indexOf('产品名') >= 0;
-    }, { timeout: 4000 });
-    const strProd = await page.evaluate(() => ({
-      result: document.getElementById('usb-ctrl-result').textContent,
-      strings: document.getElementById('usb-strings').textContent
-    }));
+    ok(/EP1 IN\/OUT 64 B/.test(strReady.eps) && /EP2 IN\/OUT 8 B/.test(strReady.eps)
+      && /EP3 IN 16 B/.test(strReady.eps) && /周期 10/.test(strReady.eps),
+      '端点类型/包长/间隔：EP1 批量 64 B、EP2 中断 8 B 周期 10、EP3 同步 16 B：' + strReady.eps);
+    /* 逐个读取制造商 / 产品名 / 序列号字符串，卡片字符串行同步解码 */
+    const readString = async (preset, label) => {
+      await page.evaluate((p) => document.querySelector('#usb-ctrl-panel [data-usb-preset="' + p + '"]').click(), preset);
+      await page.waitForFunction((lbl) => {
+        const el = document.getElementById('usb-ctrl-result');
+        return el && el.textContent.indexOf(lbl) >= 0;
+      }, { timeout: 4000 }, label);
+      return page.evaluate(() => ({
+        result: document.getElementById('usb-ctrl-result').textContent,
+        strings: document.getElementById('usb-strings').textContent
+      }));
+    };
+    const strManu = await readString('string-manu', '制造商');
+    ok(/制造商/.test(strManu.result), '字符串 制造商：解码显示制造商名：' + strManu.result);
+    const strProd = await readString('string-prod', '产品名');
     ok(/产品名：MCU Virtual Lab/.test(strProd.result), '字符串 产品名：解码显示 MCU Virtual Lab：' + strProd.result);
+    const strSerial = await readString('string-serial', '序列号');
+    ok(/序列号：SN2026/.test(strSerial.result), '字符串 序列号：解码显示序列号：' + strSerial.result);
+    ok(/制造商/.test(strSerial.strings) && /产品名 MCU Virtual Lab/.test(strSerial.strings)
+      && /序列号 SN2026/.test(strSerial.strings),
+      '字符串行解码制造商/产品名/序列号：' + strSerial.strings);
     await page.evaluate(() => {
       const side = document.querySelector('.side');
       const card = document.getElementById('dev-usb-card');
