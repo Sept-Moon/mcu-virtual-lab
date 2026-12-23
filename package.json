@@ -27,7 +27,7 @@
     "test:lesson-run": "node tools/check-lesson-run-ui.js",
     "test:lesson-nav": "node tools/check-lesson-nav-ui.js",
     "test:lesson30-ui": "node tools/check-lesson-stc8-spi-u2-ui.js",
-    "test:ui": "npm run test:lesson-ui && npm run test:softkeys-ui && node tools/check-chip-ui.js && node tools/check-chip-diff-ui.js && node tools/check-chip8-ui.js && node tools/check-ext-memory-ui.js && node tools/check-t2-serial-ui.js && node tools/check-slots-ui.js && node tools/check-lvd-ui.js && node tools/check-adc-pwm-ui.js && node tools/check-ccp-ui.js && node tools/check-uart2-spi-ui.js && node tools/check-stc15-batch3-ui.js && node tools/check-export-ui.js && node tools/check-armboard-ui.js && node tools/check-armboard-adv-ui.js && node tools/check-i18n-ui.js",
+    "test:ui": "npm run test:lesson-ui && npm run test:softkeys-ui && node tools/check-chip-ui.js && node tools/check-chip-diff-ui.js && node tools/check-chip8-ui.js && node tools/check-ext-memory-ui.js && node tools/check-t2-serial-ui.js && node tools/check-slots-ui.js && node tools/check-lvd-ui.js && node tools/check-adc-pwm-ui.js && node tools/check-ccp-ui.js && node tools/check-uart2-spi-ui.js && node tools/check-stc15-batch3-ui.js && node tools/check-export-ui.js && node tools/check-armboard-ui.js && node tools/check-armboard-adv-ui.js && node tools/check-snapshot-diff-ui.js && node tools/check-i18n-ui.js",
     "test:wording": "node tools/check-wording.js",
     "check:docs-images": "node tools/check-docs-images.js",
     "test:a11y": "node tools/check-a11y.js",

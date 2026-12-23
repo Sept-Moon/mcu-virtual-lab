@@ -628,6 +628,20 @@
     '导入失败：快照文件结构不完整，缺少快照条目。': 'Import failed: the snapshot file is incomplete and has no entries.',
     '导入失败：部分条目缺少工程文件，已自动跳过。': 'Import failed: some entries have no project files and were skipped automatically.',
     '导入失败：文件读取中断，请重试。': 'Import failed: the file could not be read. Please try again.',
+    '快照差异对比': 'Snapshot diff',
+    '对比快照': 'Compare snapshot',
+    '对比': 'Compare',
+    '撤销上次恢复': 'Undo last restore',
+    '选择对比对象': 'Select comparison side',
+    '新增': 'Added',
+    '移除': 'Removed',
+    '修改': 'Modified',
+    '未变': 'Unchanged',
+    '两侧工程完全一致。': 'The two projects are identical.',
+    '没有可对比的快照。': 'No snapshot available to compare.',
+    '… 仅展示前 80 行': '… only the first 80 lines are shown',
+    '搜索问题…': 'Search problems…',
+    '搜索问题': 'Search problems',
     '‹ 上一个': '‹ Previous',
     '下一个 ›': 'Next ›',
     '上一个错误': 'Previous error',
@@ -899,7 +913,10 @@
     [/^占额定值 (.+) · ✓ 在 (.+) 安全线以下$/, '$1 of rating · ✓ below $2 safety line'],
     [/^Vout = Vin × R2\/\(R1\+R2\) · 设计：R总 = Vin\/Imax，R2 = R总 × Vout\/Vin$/, 'Vout = Vin × R2/(R1+R2) · Design: Rtotal = Vin/Imax, R2 = Rtotal × Vout/Vin'],
     [/^按当前 (\d+) 个源文件、最近的编译诊断和运行状态生成一份 Markdown 报告（现在还没运行过，报告里「运行观察」那一段会是空的）。继续？$/, 'Generate a Markdown report from the current $1 source file(s), latest build diagnostics and run state (not run yet, so Run observations will be empty). Continue?'],
-    [/^按当前 (\d+) 个源文件、最近的编译诊断和运行状态生成一份 Markdown 报告。继续？$/, 'Generate a Markdown report from the current $1 source file(s), latest build diagnostics and run state. Continue?']
+    [/^按当前 (\d+) 个源文件、最近的编译诊断和运行状态生成一份 Markdown 报告。继续？$/, 'Generate a Markdown report from the current $1 source file(s), latest build diagnostics and run state. Continue?'],
+    [/^新增 (\d+) · 删除 (\d+) · 修改 (\d+) · 未变 (\d+)$/, 'Added $1 · Removed $2 · Modified $3 · Unchanged $4'],
+    [/^对比快照「(.+)」$/, 'Compare snapshot "$1"'],
+    [/^会用快照「(.+)」替换当前工程，未保存的改动会丢失；恢复后可在本面板撤销。继续？$/, 'Restoring snapshot "$1" replaces the current project; unsaved changes will be lost. You can undo afterward in this panel. Continue?']
   ];
 
   var EXCLUDE = 'script,style,noscript,textarea,code,pre,.cm-editor,#hl,#code,' +

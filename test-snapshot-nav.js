@@ -129,6 +129,49 @@ console.log('旧 localStorage 数据兼容');
   assert(names.indexOf('去年例程') >= 0 && names.indexOf('期中作业') >= 0, '旧条目名称不变');
 }
 
+/* ---------- 快照差异对比 ---------- */
+console.log('快照差异对比');
+{
+  const a = {
+    files: [
+      { path: 'main.c', content: 'void main() {\n  P1 = 0;\n}' },
+      { path: 'note.txt', content: 'hello' }
+    ]
+  };
+  const b = {
+    files: [
+      { path: 'main.c', content: 'void main() {\n  P1 = 1;\n}' },
+      { path: 'new.c', content: 'int x;' }
+    ]
+  };
+  const d = Snap.diffProjects(a, b);
+  eq(d.summary.added, 1, '新增文件识别');
+  eq(d.summary.removed, 1, '移除文件识别');
+  eq(d.summary.changed, 1, '修改文件识别');
+  eq(d.summary.unchanged, 0, '无未变文件');
+  const main = d.files.find(f => f.path === 'main.c');
+  eq(main.status, 'changed', 'main.c 标记为修改');
+  assert(main.linesAdded >= 1 && main.linesRemoved >= 1, '改动行有增有删');
+  assert(main.hunks.some(h => h.type === 'add' && h.text === '  P1 = 1;'), '差异含新增行');
+  assert(main.hunks.some(h => h.type === 'del' && h.text === '  P1 = 0;'), '差异含移除行');
+  eq(d.files.find(f => f.path === 'new.c').status, 'added', '新文件标记新增');
+  eq(d.files.find(f => f.path === 'note.txt').status, 'removed', '缺文件标记移除');
+
+  const same = Snap.diffProjects(a, a);
+  eq(same.summary.added, 0, '相同工程无新增');
+  eq(same.summary.removed, 0, '相同工程无移除');
+  eq(same.summary.changed, 0, '相同工程无修改');
+  eq(same.summary.unchanged, 2, '相同工程全部未变');
+
+  const toler = Snap.diffProjects(null, { files: [] });
+  eq(toler.summary.totalFrom, 0, '缺数据按空工程处理');
+  eq(toler.files.length, 0, '缺数据不产出文件');
+
+  const ld = Snap.lineDiff('a\nb\nc', 'a\nx\nc');
+  eq(ld.added, 1, '行差异新增一行');
+  eq(ld.removed, 1, '行差异移除一行');
+}
+
 /* ---------- 问题面板导航 ---------- */
 console.log('上一个 / 下一个错误导航');
 {

@@ -1,4 +1,4 @@
-/* 快照管理（重命名 / 导入导出）与问题面板上下错误跳转的真实界面截图。
+/* 快照管理（重命名 / 导入导出 / 差异对比 / 恢复撤销）与问题面板筛选后上下错误跳转的真实界面截图。
    用法：node tools/shots-snapshot-nav.js，产物写入 docs/screenshots/。 */
 const puppeteer = require('puppeteer');
 const path = require('path');
@@ -13,10 +13,18 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const BAD_CODE = [
   'void main() {',
   '  undefinedVar = 1;',
-  '  anotherMissing = 2',
+  '  anotherMissing = 2;',
   '  P2 = thirdMissing;',
   '}'
 ].join('\n');
+
+function snapRowButton(page, label) {
+  return page.evaluate(l => {
+    const row = document.querySelector('#snap-list .snap-row');
+    const btn = row && [...row.querySelectorAll('button')].find(b => b.textContent.trim() === l);
+    if (btn) btn.click();
+  }, label);
+}
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
@@ -38,6 +46,12 @@ const BAD_CODE = [
   });
   await page.reload({ waitUntil: 'load' });
   await sleep(600);
+  await page.evaluate(src => {
+    const el = document.getElementById('code');
+    el.value = src;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }, BAD_CODE);
+  await sleep(200);
   await page.click('#src-badge');
   await sleep(200);
   await page.evaluate(() => {
@@ -50,15 +64,38 @@ const BAD_CODE = [
   let size = fs.statSync(path.join(OUT, 'snapshots-dark.png')).size;
   console.log('snapshots-dark.png  ' + (size / 1024).toFixed(0) + ' KB');
 
+  /* 1b. 差异对比：第一条快照对比当前工程，展示增 / 删 / 改行 */
+  await snapRowButton(page, '对比');
+  await sleep(300);
+  const diffInfo = await page.evaluate(() => ({
+    open: document.getElementById('dlg-snap-diff').classList.contains('on'),
+    summary: document.getElementById('snap-diff-summary').textContent.trim(),
+    rows: document.querySelectorAll('#snap-diff-list .diff-row').length
+  }));
+  console.log('差异对比：' + JSON.stringify(diffInfo));
+  await page.screenshot({ path: path.join(OUT, 'snap-diff-dark.png') });
+  size = fs.statSync(path.join(OUT, 'snap-diff-dark.png')).size;
+  console.log('snap-diff-dark.png  ' + (size / 1024).toFixed(0) + ' KB');
+
+  /* 1c. 恢复确认弹窗：二次确认，不真正覆盖（点取消） */
+  await page.click('#snap-diff-close');
+  await sleep(200);
+  await snapRowButton(page, '恢复');
+  await sleep(300);
+  const confirmInfo = await page.evaluate(() => ({
+    open: document.getElementById('dlg').classList.contains('on'),
+    msg: document.getElementById('dlg-msg').textContent.trim()
+  }));
+  console.log('恢复确认：' + JSON.stringify(confirmInfo));
+  await page.screenshot({ path: path.join(OUT, 'snap-restore-confirm.png') });
+  size = fs.statSync(path.join(OUT, 'snap-restore-confirm.png')).size;
+  console.log('snap-restore-confirm.png  ' + (size / 1024).toFixed(0) + ' KB');
+  await page.click('#dlg-cancel');
+  await sleep(200);
+
   /* 2. 问题面板（深色）：写入含多条错误的代码，点一次「下一个」展示当前行高亮 */
   await page.click('#snap-close');
   await sleep(200);
-  await page.evaluate(src => {
-    const el = document.getElementById('code');
-    el.value = src;
-    el.dispatchEvent(new Event('input', { bubbles: true }));
-  }, BAD_CODE);
-  await sleep(300);
   await page.click('#btn-run');
   await sleep(900);
   /* 展开输出区，露出问题列表 */
@@ -81,6 +118,27 @@ const BAD_CODE = [
   await page.screenshot({ path: path.join(OUT, 'problems-dark.png') });
   size = fs.statSync(path.join(OUT, 'problems-dark.png')).size;
   console.log('problems-dark.png  ' + (size / 1024).toFixed(0) + ' KB');
+
+  /* 2b. 关键词筛选后跳转：搜索框过滤，上一个 / 下一个按筛选结果顺序移动，显示 x/y */
+  await page.evaluate(() => {
+    const q = document.querySelector('.prob-search');
+    q.value = 'undefinedVar';
+    q.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await sleep(250);
+  await page.evaluate(() => {
+    const b = document.querySelector('.prob-next');
+    if (b && !b.disabled) b.click();
+  });
+  await sleep(250);
+  const filteredInfo = await page.evaluate(() => ({
+    rows: document.querySelectorAll('#build-problems .prob-row').length,
+    count: document.querySelector('.prob-count').textContent.trim()
+  }));
+  console.log('筛选后：' + JSON.stringify(filteredInfo));
+  await page.screenshot({ path: path.join(OUT, 'problems-filtered.png') });
+  size = fs.statSync(path.join(OUT, 'problems-filtered.png')).size;
+  console.log('problems-filtered.png  ' + (size / 1024).toFixed(0) + ' KB');
 
   /* 3. 浅色主题问题面板：确认深浅色下按钮与高亮都可读 */
   await page.click('#btn-theme');
