@@ -109,25 +109,36 @@ const BAD_CODE = [
   await page.click('#dlg-cancel');
   await sleep(200);
 
-  /* 真正恢复 → 出现撤销 → 撤销栈持久化 → 刷新后仍可撤销 */
+  /* 真正恢复 → 多步撤销：连续恢复两个快照，可逐步退回；刷新后历史仍在 */
   const beforeRestore = await page.evaluate(() => document.getElementById('code').value);
-  await page.evaluate(() => {
-    const row = document.querySelector('#snap-list .snap-row');
-    const btn = [...row.querySelectorAll('button')].find(b => b.textContent.trim() === '恢复');
-    btn.click();
-  });
-  await sleep(300);
-  await page.click('#dlg-ok');
-  await sleep(400);
-  const undoVisible = await page.evaluate(() => {
+  async function restoreRow(index) {
+    await page.evaluate((idx) => {
+      const rows = [...document.querySelectorAll('#snap-list .snap-row')];
+      const btn = [...rows[idx].querySelectorAll('button')].find(b => b.textContent.trim() === '恢复');
+      btn.click();
+    }, index);
+    await sleep(300);
+    await page.click('#dlg-ok');
+    await sleep(400);
+  }
+  async function undoCount() {
+    return page.evaluate(() => {
+      const raw = localStorage.getItem('c51.restore-undo');
+      try { return raw ? JSON.parse(raw).entries.length : 0; } catch (e) { return 0; }
+    });
+  }
+
+  await restoreRow(0); /* 恢复 S1 */
+  ok((await page.evaluate(() => document.getElementById('code').value)).indexOf('void main(){ while(1){} }') >= 0, '第一次恢复后工作区为 S1 内容');
+  await restoreRow(1); /* 再恢复 S2 */
+  let restored = await page.evaluate(() => document.getElementById('code').value);
+  ok(restored.indexOf('void t0() interrupt 1 {}') >= 0, '第二次恢复后工作区为 S2 内容');
+  let undoBtn = await page.evaluate(() => {
     const b = document.getElementById('snap-undo');
-    return !!b && !b.hidden && b.textContent.trim() === '撤销上次恢复';
+    return !!b && !b.hidden && b.textContent.trim() === '撤销恢复';
   });
-  ok(undoVisible, '恢复后出现「撤销上次恢复」按钮');
-  const restored = await page.evaluate(() => document.getElementById('code').value);
-  ok(restored.indexOf('void main(){ while(1){} }') >= 0, '工作区已恢复为快照内容');
-  const persisted = await page.evaluate(() => localStorage.getItem('c51.restore-undo'));
-  ok(!!persisted, '恢复后撤销栈已写入 localStorage');
+  ok(undoBtn, '恢复后出现「撤销恢复」按钮');
+  ok(await undoCount() === 2, '两步退路已持久化：' + (await undoCount()));
 
   await page.reload({ waitUntil: 'load' });
   await sleep(500);
@@ -135,19 +146,31 @@ const BAD_CODE = [
     const b = document.getElementById('snap-undo');
     return { visible: !!b && !b.hidden, code: document.getElementById('code').value };
   });
-  ok(afterReload.visible, '刷新后「撤销上次恢复」按钮仍可见');
-  ok(afterReload.code.indexOf('void main(){ while(1){} }') >= 0, '刷新后工作区仍是恢复内容');
+  ok(afterReload.visible, '刷新后撤销按钮仍可见（历史未丢）');
+  ok(afterReload.code.indexOf('void t0() interrupt 1 {}') >= 0, '刷新后工作区仍是 S2 内容');
 
+  /* 第一次撤销：退回 S1，历史还留一步 */
   await page.evaluate(() => document.getElementById('snap-undo').click());
   await sleep(400);
-  const afterUndo = await page.evaluate(() => ({
+  const afterUndo1 = await page.evaluate(() => ({
+    code: document.getElementById('code').value,
+    hidden: document.getElementById('snap-undo').hidden
+  }));
+  ok(afterUndo1.code.indexOf('void main(){ while(1){} }') >= 0, '第一次撤销退回 S1 内容');
+  ok(!afterUndo1.hidden, '第一次撤销后仍可继续撤销');
+  ok(await undoCount() === 1, '第一次撤销后剩一步退路');
+
+  /* 第二次撤销：退回最初代码，退路清空 */
+  await page.evaluate(() => document.getElementById('snap-undo').click());
+  await sleep(400);
+  const afterUndo2 = await page.evaluate(() => ({
     code: document.getElementById('code').value,
     hidden: document.getElementById('snap-undo').hidden,
     persisted: localStorage.getItem('c51.restore-undo')
   }));
-  ok(afterUndo.code === beforeRestore, '刷新后撤销仍回到恢复前代码');
-  ok(afterUndo.hidden, '撤销后按钮隐藏');
-  ok(!afterUndo.persisted, '撤销后持久化退路已清除');
+  ok(afterUndo2.code === beforeRestore, '第二次撤销回到最初代码');
+  ok(afterUndo2.hidden, '撤销到底后按钮隐藏');
+  ok(!afterUndo2.persisted, '退路清空后持久化记录已移除');
 
   /* 问题面板：关键词筛选 + 上一个 / 下一个 + x/y */
   await page.evaluate(() => { const m = document.getElementById('dlg-snap'); if (m) m.classList.remove('on'); });

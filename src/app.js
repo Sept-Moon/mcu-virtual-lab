@@ -8908,9 +8908,9 @@
   var UNDO_KEY = 'c51.restore-undo';
   var Snap = (typeof C51Snapshots !== 'undefined' && C51Snapshots) ||
     (typeof window !== 'undefined' && window.C51Snapshots) || null;
-  /* 一步撤销：记录上一次恢复前的工程；持久化到 localStorage，刷新/重启后仍可退回。
+  /* 多步撤销历史：记录每次恢复前的工程；持久化到 localStorage，刷新/重启后仍可逐步退回。
      undoLoaded 懒加载一次旧记录；栈损坏、版本过新或超限时兜底为空。 */
-  var undoRestore = null;
+  var undoEntries = null;
   var undoLoaded = false;
   /* 差异对比：snapDiffIndex 为被对比快照下标，snapDiffOther 为另一侧（'current' 或快照下标字符串） */
   var snapDiffIndex = -1;
@@ -8925,33 +8925,44 @@
     try { localStorage.setItem(SNAP_KEY, JSON.stringify(arr)); return true; }
     catch (e) { log('快照保存失败：浏览器存储空间不足，可以先删掉几个旧快照。', 'err'); return false; }
   }
-  /* 撤销栈：读旧记录（坏数据返回 null）、落盘（超限/失败只保留内存态）、清空 */
-  function undoLoadEntry() {
-    if (!Snap) return null;
+  /* 撤销栈：读旧记录（坏数据返回空数组）、落盘（超限/失败只保留内存态）、清空 */
+  function undoLoadEntries() {
+    if (!Snap) return [];
     var raw = null;
     try { raw = localStorage.getItem(UNDO_KEY); } catch (e) { raw = null; }
-    var parsed = Snap.parseUndoStack(raw);
-    return parsed.entries.length ? parsed.entries[0] : null;
+    return Snap.parseUndoStack(raw).entries;
   }
   function undoEnsureLoaded() {
     if (undoLoaded) return;
     undoLoaded = true;
-    if (!undoRestore) undoRestore = undoLoadEntry();
+    if (!undoEntries) undoEntries = undoLoadEntries();
   }
-  function undoPersist(entry) {
+  function undoPersist() {
     if (!Snap) return;
     try {
-      var stack = Snap.buildUndoStack(entry);
+      if (!undoEntries || !undoEntries.length) { localStorage.removeItem(UNDO_KEY); return; }
+      var stack = Snap.buildUndoStack(undoEntries);
       var text = JSON.stringify(stack);
       if (text.length > Snap.MAX_UNDO_BYTES) { localStorage.removeItem(UNDO_KEY); return; }
       localStorage.setItem(UNDO_KEY, text);
     } catch (e) { /* 存储空间不足等：只保留内存态，不落盘 */ }
   }
-  function undoClear() {
-    undoRestore = null;
-    try { localStorage.removeItem(UNDO_KEY); } catch (e) { /* 忽略 */ }
+  function syncUndoBtn() {
     var b = $('snap-undo');
-    if (b) b.hidden = true;
+    if (b) b.hidden = !(undoEntries && undoEntries.length);
+  }
+  function undoPush(entry) {
+    if (!Snap) return;
+    undoEnsureLoaded();
+    var r = Snap.pushUndoEntry(undoEntries, entry);
+    undoEntries = r.entries;
+    undoPersist();
+    syncUndoBtn();
+  }
+  function undoClear() {
+    undoEntries = [];
+    try { localStorage.removeItem(UNDO_KEY); } catch (e) { /* 忽略 */ }
+    syncUndoBtn();
   }
   function snapOpen() {
     var m = $('dlg-snap');
@@ -9078,16 +9089,16 @@
     m.classList.remove('on');
     m.setAttribute('aria-hidden', 'true');
   }
-  /* 撤销上一次恢复：把恢复前的工程写回工作区 */
+  /* 撤销恢复：逐步弹出恢复前的工程写回工作区 */
   function snapUndoRestore() {
     undoEnsureLoaded();
-    if (!undoRestore) return;
-    var back = undoRestore;
-    undoClear();
+    if (!undoEntries || !undoEntries.length) return;
+    var back = undoEntries.pop();
+    undoPersist();
     applyProjectData(back.data, back.name);
     snapRender();
     renderSnapDiff();
-    showToast('已撤销上次恢复');
+    showToast('已撤销恢复');
   }
   function snapSafeFileName(name) {
     return String(name || 'snapshot').replace(/[\\/:*?"<>|]/g, '_').slice(0, 60) || 'snapshot';
@@ -9178,7 +9189,7 @@
     var host = $('snap-list');
     var undoBtn = $('snap-undo');
     undoEnsureLoaded();
-    if (undoBtn) undoBtn.hidden = !undoRestore;
+    if (undoBtn) undoBtn.hidden = !(undoEntries && undoEntries.length);
     if (!host) return;
     var arr = snapAll();
     if (!arr.length) {
@@ -9208,9 +9219,8 @@
           input: false, ok: '恢复'
         }).then(function (yes) {
           if (!yes) return;
-          /* 先留下恢复前的一步退路，再把快照写回工作区；退路持久化，刷新后仍可撤销 */
-          undoRestore = { name: project.name || '工程', data: projectData() };
-          undoPersist(undoRestore);
+          /* 先留下恢复前的退路（可多步撤销），再把快照写回工作区；退路持久化，刷新后仍可撤销 */
+          undoPush({ name: project.name || '工程', data: projectData() });
           applyProjectData(s.data);
           snapClose();
           snapRender();
@@ -14466,7 +14476,7 @@
   /* 启动时读回持久化的撤销退路，并同步撤销按钮显隐 */
   undoEnsureLoaded();
   var bootUndoBtn = $('snap-undo');
-  if (bootUndoBtn) bootUndoBtn.hidden = !undoRestore;
+  if (bootUndoBtn) bootUndoBtn.hidden = !(undoEntries && undoEntries.length);
   var pm = /page=(code|notes|board|circuit|scope)/.exec(hash);
   if (pm) openPage(pm[1]);
   var pmatch = /[#&]p=([A-Za-z0-9_-]+)/.exec(hash);
