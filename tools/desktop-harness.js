@@ -51,14 +51,18 @@ async function launchDesktop(options = {}) {
   const port = options.port || 9333;
   const userDataDir = options.userDataDir
     || fs.mkdtempSync(path.join(os.tmpdir(), 'c51lab-desktop-'));
+  const env = Object.assign({}, process.env, {
+    C51_DEBUG_PORT: String(port),
+    C51_USER_DATA_DIR: userDataDir
+  });
+  /* 默认跳过启动画面，保证既有回归测试直接操作主界面；需要验证启动画面时传 splash: true。 */
+  if (options.splash === true) delete env.C51_SKIP_SPLASH;
+  else env.C51_SKIP_SPLASH = '1';
   const child = spawn(ELECTRON, [ROOT], {
     cwd: ROOT,
     windowsHide: true,
     stdio: ['ignore', 'pipe', 'pipe'],
-    env: Object.assign({}, process.env, {
-      C51_DEBUG_PORT: String(port),
-      C51_USER_DATA_DIR: userDataDir
-    })
+    env: env
   });
   let stderr = '';
   child.stderr.on('data', chunk => {

@@ -15158,5 +15158,6 @@
   log('已就绪', 'ok');
   log('F5 运行 · F9 断点 · F11 单步 · Ctrl+F 查找', 'dim');
   requestAnimationFrame(frame);
+  if (window.MCUSplash && window.MCUSplash.ready) window.MCUSplash.ready();
   if (/autorun/.test(hash)) startRun();
 })();

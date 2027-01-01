@@ -1,6 +1,12 @@
 {
   "root": true,
   "ignorePatterns": ["vendor/"],
+  "overrides": [
+    {
+      "files": ["splash.js"],
+      "parserOptions": { "sourceType": "module", "ecmaVersion": 2021 }
+    }
+  ],
   "env": {
     "browser": true,
     "es2021": true

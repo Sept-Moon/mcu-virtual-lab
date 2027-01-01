@@ -11,7 +11,9 @@ import gen_arm_board  # noqa: E402
 
 # 构建戳：标题栏右上角显示，用来确认打开的是不是最新版
 stamp = '构建 ' + datetime.datetime.now().strftime('%m-%d %H:%M')
+pkg = json.loads((base / 'package.json').read_text(encoding='utf-8'))
 tpl = (src / 'index.template.html').read_text(encoding='utf-8').replace('__BUILD__', stamp)
+tpl = tpl.replace('__APP_VERSION__', str(pkg.get('version', '')))
 
 # STM32 板面的坐标只有一个数据源：src/arm-geom.json。
 # 模板里留 <!--@ARM:xxx--> 占位，这里用生成脚本填回去，同时把同一份几何塞给交互层。
@@ -52,6 +54,8 @@ for key, fn in [('STYLE', 'style.css'), ('VM', 'vm.js'), ('HW', 'hw.js'),
                 ('UPLOT', 'vendor/uplot.iife.min.js'),
                 ('ANIME', 'vendor/anime.min.js'),
                 ('CODEMIRROR', 'vendor/codemirror.bundle.js'),
+                ('SPLASH_BOOT', 'splash-control.js'),
+                ('SPLASH_SCENE', 'vendor/splash.bundle.js'),
                 ('DEMOFIRMWARE', 'demo-firmware.js'),
                 ('APP', 'app.js')]:
     tpl = tpl.replace('/*__%s__*/' % key, (src / fn).read_text(encoding='utf-8'))

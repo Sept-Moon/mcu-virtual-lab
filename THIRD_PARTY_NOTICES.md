@@ -1,12 +1,12 @@
 # 第三方组件与资料说明
 
-更新日期：2026-12-05
+更新日期：2026-12-31
 
 本文件说明当前 `main` 分支中第三方组件、芯片资料和历史版本的处理边界。它不构成法律意见；如涉及具体许可条款，以相应权利人发布的原文为准。
 
 ## 1. 网页端运行时
 
-`index.html`、`hardware.html` 及其构建源文件不包含第三方 JavaScript/CSS 运行时库。C51 解释器、虚拟硬件模型、讲义渲染、硬件篇交互和构建脚本均为本项目实现，按根目录 `LICENSE` 的 MIT 条款发布。
+`index.html`、`hardware.html` 及其构建源文件保持为离线单文件，不依赖网络 CDN。页面内联了打开页面所需的开源运行时库（CodeMirror、uPlot、Anime.js、Three.js 等，均按各自 MIT 许可证分发，原许可证文本见对应 npm 包）；其中启动画面的 3D 徽章场景使用 Three.js 0.160.0，经 `npm run build:splash` 打包进 `src/vendor/splash.bundle.js` 后内联到 `index.html`。C51 解释器、虚拟硬件模型、启动画面造型与控制器、讲义渲染、硬件篇交互和构建脚本均为本项目实现，按根目录 `LICENSE` 的 MIT 条款发布。
 
 ## 2. 桌面端运行时
 
@@ -14,7 +14,7 @@ Windows 桌面版使用 Electron（内含 Chromium 与 Node.js）作为应用外
 
 ## 3. 开发与测试依赖
 
-`package.json` 的 `devDependencies` 当前包括 Electron、electron-builder、ESLint 和 Puppeteer。它们用于桌面打包、静态检查和浏览器回归，不随网页版分发；Electron 运行时例外，见上一节。各依赖的完整许可证以其 npm 包内 `LICENSE` 文件为准。
+`package.json` 的 `devDependencies` 包括 Electron、electron-builder、ESLint、Puppeteer、esbuild，以及用于构建页面内联脚本的 CodeMirror、uPlot、Anime.js、Three.js 等。它们用于桌面打包、单文件构建、静态检查和浏览器回归，不随网页版单独分发（内联进单文件的运行库例外，见上一节）；Electron 运行时也例外，见上一节。各依赖的完整许可证以其 npm 包内 `LICENSE` 文件为准。
 
 ## 4. 芯片寄存器与头文件
 

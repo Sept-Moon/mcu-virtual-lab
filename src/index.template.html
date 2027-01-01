@@ -51,6 +51,40 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
 </script></head>
 <body>
 
+<div class="mcu-splash" id="mcu-splash" role="status" aria-label="MCU 虚拟实验台启动中">
+  <div class="mcu-splash-fallback" aria-hidden="true">
+    <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="mcu-splash-metal" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#596874"/><stop offset=".42" stop-color="#222a32"/><stop offset="1" stop-color="#12161b"/>
+        </linearGradient>
+        <linearGradient id="mcu-splash-edge" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="rgba(255,255,255,.38)"/><stop offset=".45" stop-color="rgba(255,255,255,.04)"/><stop offset="1" stop-color="rgba(255,255,255,.12)"/>
+        </linearGradient>
+      </defs>
+      <rect x="1.6" y="1.6" width="60.8" height="60.8" rx="13" fill="url(#mcu-splash-metal)" stroke="url(#mcu-splash-edge)" stroke-width="1.2"/>
+      <g fill="none" stroke="#5ee7e7" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
+        <polygon points="32 11.5 49.4 21.5 49.4 41.5 32 51.5 14.6 41.5 14.6 21.5"/>
+        <path d="M32 31.5V11.5M32 31.5L14.6 41.5M32 31.5L49.4 41.5"/>
+      </g>
+    </svg>
+  </div>
+  <canvas class="mcu-splash-canvas" id="mcu-splash-canvas" aria-hidden="true"></canvas>
+  <div class="mcu-splash-vignette" aria-hidden="true"></div>
+  <div class="mcu-splash-ui">
+    <h1 class="mcu-splash-title">MCU 虚拟实验台</h1>
+    <p class="mcu-splash-sub">正在启动，请稍候</p>
+    <div class="mcu-splash-loader">
+      <div class="mcu-splash-track"><span class="mcu-splash-fill" id="mcu-splash-fill"></span></div>
+      <span class="mcu-splash-pct" id="mcu-splash-pct">0%</span>
+    </div>
+  </div>
+  <div class="mcu-splash-ver">McuLab <span id="mcu-splash-ver">__APP_VERSION__</span></div>
+</div>
+<script>
+/*__SPLASH_BOOT__*/
+</script>
+
 <a class="skip-link" href="#main">跳到主工作区</a>
 
 <div class="desktop-chrome" id="desktop-chrome">
@@ -1822,6 +1856,7 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
 /*__C51GEOM__*/
 /*__I18N__*/
 /*__DEMOFIRMWARE__*/
+/*__SPLASH_SCENE__*/
 /*__APP__*/
 </script>
 </body>

@@ -18,10 +18,12 @@
   "scripts": {
     "build": "python build.py",
     "build:cm": "esbuild src/vendor/codemirror-entry.js --bundle --minify --format=iife --target=es2018 --outfile=src/vendor/codemirror.bundle.js",
+    "build:splash": "esbuild src/splash.js --bundle --minify --format=iife --target=es2020 --outfile=src/vendor/splash.bundle.js",
     "test": "node test-encoding.js && node test-export.js && node test-lessons.js && node test.js && node test-chip.js && node test-chip12.js && node test-chip8.js && node test-chip8h.js && node test-arm.js && node test-stm32.js && node test-timing.js && node test-ui.js && node test-diagnostics.js && node test-persistence.js && node test-snapshot-nav.js && node test-c51-toolchain.js && node test-arm-toolchain.js",
     "test:arm": "node test-arm.js",
     "test:stm32": "node test-stm32.js",
     "test:desktop": "node test-desktop.js",
+    "test:splash": "node test-splash.js",
     "test:lessons": "node test-lessons.js",
     "test:lesson-ui": "node tools/check-lesson-uart2-spi-ui.js && node tools/check-lesson-softpwm-ui.js && node tools/check-lesson-pca-capture-ui.js && node tools/check-lesson-uart9-ui.js && node tools/check-lesson-pca-compare-ui.js && node tools/check-lesson-spi-wcol-ui.js && node tools/check-lesson-uart2-parity-ui.js && node tools/check-lesson-run-ui.js && node tools/check-lesson-nav-ui.js && node tools/check-lesson-stc8-spi-u2-ui.js",
     "test:lesson-run": "node tools/check-lesson-run-ui.js",
@@ -138,6 +140,7 @@
     "jpeg-js": "^0.4.4",
     "open-props": "^1.7.23",
     "puppeteer": "^25.18.1",
+    "three": "0.160.0",
     "uplot": "^1.6.32"
   },
   "engines": {

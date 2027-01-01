@@ -399,7 +399,7 @@ function createWindow() {
        实测比等到 ready-to-show 再显示窗口能更早看到窗口，减少“点了没反应”的等待感。 */
     show: true,
     autoHideMenuBar: true,
-    backgroundColor: '#0a0b0e',
+    backgroundColor: '#05070a',
     title: 'MCU 虚拟实验台',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -424,7 +424,12 @@ function createWindow() {
   mainWindow.on('unmaximize', notifyWindowState);
   mainWindow.on('restore', notifyWindowState);
   if (bounds.maximized) mainWindow.maximize();
-  mainWindow.loadFile(path.join(APP_DIR, 'index.html'));
+  /* 回归测试/截图工具可跳过启动画面，避免测试等待淡出；正式启动默认保留。 */
+  if (process.env.C51_SKIP_SPLASH) {
+    mainWindow.loadFile(path.join(APP_DIR, 'index.html'), { query: { nosplash: '1' } });
+  } else {
+    mainWindow.loadFile(path.join(APP_DIR, 'index.html'));
+  }
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:/i.test(url)) shell.openExternal(url);
