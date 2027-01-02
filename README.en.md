@@ -128,7 +128,7 @@ The desktop app shares the same page core but has a native-style shell: a custom
 
 | Edition | File | Notes |
 | --- | --- | --- |
-| Portable | `McuLab-2.3.49-win-x64.exe` (110.91 MB) | Run directly, no registry writes; extracts to a temp folder on first launch |
+| Portable | `McuLab-2.3.49-win-x64.exe` (110.90 MB) | Run directly, no registry writes; extracts to a temp folder on first launch |
 | Installer | `McuLab-Setup-2.3.49-x64.exe` (127.14 MB) | Choose install folder, desktop shortcut, uninstall from "Apps & features" |
 | Green zip | `McuLab-2.3.49-win-x64.zip` (159.32 MB) | Extract once and run directly; no per-launch self-extraction, faster cold start (see `docs/desktop-portable-startup.md`) |
 
