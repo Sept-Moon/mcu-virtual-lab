@@ -53,33 +53,59 @@ if (window.c51Desktop && window.c51Desktop.isDesktop) {
 
 <div class="mcu-splash" id="mcu-splash" role="status" aria-label="MCU 虚拟实验台启动中">
   <div class="mcu-splash-fallback" aria-hidden="true">
-    <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+    <svg viewBox="0 0 250 250" xmlns="http://www.w3.org/2000/svg">
       <defs>
-        <linearGradient id="mcu-splash-metal" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#596874"/><stop offset=".42" stop-color="#222a32"/><stop offset="1" stop-color="#12161b"/>
+        <linearGradient id="mcu-fb-tile" x1="0.08" y1="0" x2="0.82" y2="1">
+          <stop offset="0" stop-color="#3d4b58"/><stop offset=".25" stop-color="#2a343f"/><stop offset=".62" stop-color="#1b2129"/><stop offset="1" stop-color="#101318"/>
         </linearGradient>
-        <linearGradient id="mcu-splash-edge" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="rgba(255,255,255,.38)"/><stop offset=".45" stop-color="rgba(255,255,255,.04)"/><stop offset="1" stop-color="rgba(255,255,255,.12)"/>
+        <linearGradient id="mcu-fb-edge" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="250" y2="250">
+          <stop offset="0" stop-color="#d8eaf5" stop-opacity=".86"/><stop offset=".34" stop-color="#70879a" stop-opacity=".58"/><stop offset="1" stop-color="#192027" stop-opacity=".64"/>
         </linearGradient>
+        <linearGradient id="mcu-fb-sheen" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="74" y2="0">
+          <stop offset="0" stop-color="#cfedf5" stop-opacity="0"/><stop offset=".35" stop-color="#cfedf5" stop-opacity=".01"/><stop offset=".62" stop-color="#e2fbff" stop-opacity=".028"/><stop offset=".86" stop-color="#cfedf5" stop-opacity=".006"/><stop offset="1" stop-color="#cfedf5" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="mcu-fb-rim" gradientUnits="userSpaceOnUse" x1="6" y1="6" x2="160" y2="106">
+          <stop offset="0" stop-color="#eaf8ff" stop-opacity=".5"/><stop offset=".42" stop-color="#c2dced" stop-opacity=".22"/><stop offset="1" stop-color="#9bb9cc" stop-opacity="0"/>
+        </linearGradient>
+        <clipPath id="mcu-fb-clip">
+          <rect x="1.5" y="1.5" width="247" height="247" rx="54"/>
+        </clipPath>
+        <linearGradient id="mcu-fb-left" x1="0.15" y1="0" x2="0.6" y2="1">
+          <stop offset="0" stop-color="#3b4651"/><stop offset=".48" stop-color="#1e252d"/><stop offset="1" stop-color="#12161b"/>
+        </linearGradient>
+        <linearGradient id="mcu-fb-right" x1="0.4" y1="0" x2="0.7" y2="1">
+          <stop offset="0" stop-color="#2f3842"/><stop offset=".45" stop-color="#1b2128"/><stop offset="1" stop-color="#0e1216"/>
+        </linearGradient>
+        <linearGradient id="mcu-fb-bottom" x1="0.3" y1="0" x2="0.6" y2="1">
+          <stop offset="0" stop-color="#29323b"/><stop offset=".5" stop-color="#171c22"/><stop offset="1" stop-color="#0c0f13"/>
+        </linearGradient>
+        <linearGradient id="mcu-fb-mark" gradientUnits="userSpaceOnUse" x1="57" y1="45" x2="193" y2="201">
+          <stop offset="0" stop-color="#9dfbf8"/><stop offset=".46" stop-color="#5ee7e7"/><stop offset="1" stop-color="#2ccbd9"/>
+        </linearGradient>
+        <filter id="mcu-fb-glow" x="-30%" y="-30%" width="160%" height="160%">
+          <feGaussianBlur stdDeviation="1.7" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
       </defs>
-      <rect x="1.6" y="1.6" width="60.8" height="60.8" rx="13" fill="url(#mcu-splash-metal)" stroke="url(#mcu-splash-edge)" stroke-width="1.2"/>
-      <g fill="none" stroke="#5ee7e7" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
-        <polygon points="32 11.5 49.4 21.5 49.4 41.5 32 51.5 14.6 41.5 14.6 21.5"/>
-        <path d="M32 31.5V11.5M32 31.5L14.6 41.5M32 31.5L49.4 41.5"/>
+      <rect x="1.5" y="1.5" width="247" height="247" rx="54" fill="url(#mcu-fb-tile)" stroke="url(#mcu-fb-edge)" stroke-width="2.2"/>
+      <rect x="4.5" y="4.5" width="241" height="241" rx="51.5" fill="none" stroke="rgba(170,195,210,0.14)" stroke-width="1"/>
+      <g clip-path="url(#mcu-fb-clip)">
+        <polygon points="14,-20 88,-20 44,280 -30,280" fill="url(#mcu-fb-sheen)"/>
+      </g>
+      <path d="M 6 104 V 55 A 49 49 0 0 1 55 6 H 158" fill="none" stroke="url(#mcu-fb-rim)" stroke-width="1.05" stroke-linecap="round"/>
+      <polygon points="125,44.92 57.03,83.98 57.03,162.11 125,123.05" fill="url(#mcu-fb-left)"/>
+      <polygon points="125,44.92 125,123.05 192.97,162.11 192.97,83.98" fill="url(#mcu-fb-right)"/>
+      <polygon points="125,123.05 57.03,162.11 125,201.17 192.97,162.11" fill="url(#mcu-fb-bottom)"/>
+      <g fill="none" stroke="url(#mcu-fb-mark)" stroke-width="12.5" stroke-linejoin="round" stroke-linecap="round" filter="url(#mcu-fb-glow)">
+        <polygon points="125,44.92 192.97,83.98 192.97,162.11 125,201.17 57.03,162.11 57.03,83.98"/>
+        <path d="M125 123.05 V44.92"/>
+        <path d="M125 123.05 L57.03 162.11"/>
+        <path d="M125 123.05 L192.97 162.11"/>
       </g>
     </svg>
   </div>
+  <div class="mcu-splash-stage" aria-hidden="true"></div>
   <canvas class="mcu-splash-canvas" id="mcu-splash-canvas" aria-hidden="true"></canvas>
-  <div class="mcu-splash-vignette" aria-hidden="true"></div>
-  <div class="mcu-splash-ui">
-    <h1 class="mcu-splash-title">MCU 虚拟实验台</h1>
-    <p class="mcu-splash-sub">正在启动，请稍候</p>
-    <div class="mcu-splash-loader">
-      <div class="mcu-splash-track"><span class="mcu-splash-fill" id="mcu-splash-fill"></span></div>
-      <span class="mcu-splash-pct" id="mcu-splash-pct">0%</span>
-    </div>
-  </div>
-  <div class="mcu-splash-ver">McuLab <span id="mcu-splash-ver">__APP_VERSION__</span></div>
 </div>
 <script>
 /*__SPLASH_BOOT__*/

@@ -5940,7 +5940,8 @@ html[lang="en"] .proj-f { flex-wrap: wrap; row-gap: 4px; }
 html[lang="en"] .proj-f button { flex: 1 1 auto; padding: 6px 8px; white-space: nowrap; }
 
 /* ==========================================================================
-   启动画面（网页版与桌面版共用）：3D 金属徽章 + 克制的标题/进度条
+   启动画面（网页版与桌面版共用）：纯黑背景 + 项目图标（六边形立方体）
+   周期 5 秒：深色金属图标 → 青色高光描边 → 切为线稿 → 线稿描出 → 图标斜向扫入
    ========================================================================== */
 html.splash-on, html.splash-on body { overflow: hidden; }
 .mcu-splash {
@@ -5948,149 +5949,92 @@ html.splash-on, html.splash-on body { overflow: hidden; }
   inset: 0;
   z-index: 9999;
   overflow: hidden;
-  background: #05070a;
-  color: #eef4f7;
-  font-family: var(--sans);
-  -webkit-font-smoothing: antialiased;
+  background: #101010;
   opacity: 1;
   transition: opacity .42s ease;
 }
 .mcu-splash[hidden] { display: none !important; }
 .mcu-splash.is-leaving { opacity: 0; pointer-events: none; }
-.mcu-splash-canvas {
+.mcu-splash::before {
+  content: "";
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-  z-index: 1;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(circle 650px at 50% 50%,
+    rgba(72, 224, 232, 0.048) 0%,
+    rgba(54, 198, 214, 0.02) 22%,
+    rgba(30, 140, 160, 0) 46%);
 }
-.mcu-splash.no-webgl .mcu-splash-canvas { display: none; }
+.mcu-splash-stage {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: 50%;
+  height: min(30.556vh, 74vw);
+  aspect-ratio: 1 / 1;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.mcu-splash-canvas {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  margin: auto;
+  width: min(30.556vh, 74vw);
+  height: min(30.556vh, 74vw);
+  display: block;
+}
 .mcu-splash-fallback {
+  display: none;
   position: absolute;
   z-index: 0;
   left: 50%;
-  top: 41%;
-  width: min(40vh, 34vw, 380px);
+  top: 50%;
+  height: min(23.148vh, 56vw);
   aspect-ratio: 1 / 1;
   transform: translate(-50%, -50%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  filter: drop-shadow(0 28px 60px rgba(0, 0, 0, .62)) drop-shadow(0 0 34px rgba(94, 231, 231, .10));
 }
+.mcu-splash-fallback svg { width: 100%; height: 100%; display: block; }
 .mcu-splash-fallback::before {
   content: "";
   position: absolute;
-  inset: -24%;
-  background: radial-gradient(closest-side, rgba(56, 164, 178, .14), rgba(56, 164, 178, 0) 72%);
+  inset: -80%;
+  z-index: -1;
   pointer-events: none;
+  background: radial-gradient(circle at 50% 50%,
+    rgba(72, 224, 232, 0.055) 0%,
+    rgba(54, 198, 214, 0.022) 24%,
+    rgba(30, 140, 160, 0) 46%);
 }
-.mcu-splash-fallback svg { position: relative; width: 100%; height: 100%; display: block; }
-.mcu-splash-vignette {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
+.mcu-splash.no-canvas .mcu-splash-stage,
+.mcu-splash.no-canvas .mcu-splash-canvas { display: none; }
+.mcu-splash.no-canvas .mcu-splash-fallback { display: block; }
+
+/* 启动画面 → 主界面（A+C 浮升落位）：
+   保留 C 的图标沿弧线归位主线，融合 A 的浮起蓄力、底光柔和褪去与主页轻托入场；
+   飞行与材质叠化全部走 WAAPI 合成层，起终点外观像素对齐。 */
+.mcu-splash-morph,
+.mcu-splash-morph-end {
+  position: fixed;
+  display: block;
   pointer-events: none;
-  background:
-    radial-gradient(120% 90% at 50% 44%, rgba(0, 0, 0, 0) 46%, rgba(0, 0, 0, .40) 100%),
-    linear-gradient(180deg, rgba(0, 0, 0, .16) 0%, rgba(0, 0, 0, 0) 22%, rgba(0, 0, 0, 0) 78%, rgba(0, 0, 0, .30) 100%);
+  transform-origin: 50% 50%;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
 }
-.mcu-splash-ui {
-  position: absolute;
-  z-index: 3;
-  left: 0;
-  right: 0;
-  top: 69.6%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  opacity: 0;
-  transform: translateY(10px);
-  animation: mcu-splash-ui-in .9s cubic-bezier(.22, 1, .36, 1) .32s forwards;
-}
-@keyframes mcu-splash-ui-in {
-  to { opacity: 1; transform: translateY(0); }
-}
-.mcu-splash-title {
-  margin: 0;
-  font-size: 30px;
-  line-height: 1.25;
-  font-weight: 500;
-  letter-spacing: .11em;
-  text-indent: .11em;
-  color: #eef4f7;
-}
-.mcu-splash-sub {
-  margin: 12px 0 0;
-  font-size: 13px;
-  line-height: 1.4;
-  font-weight: 400;
-  letter-spacing: .16em;
-  text-indent: .16em;
-  color: rgba(198, 215, 224, .52);
-}
-.mcu-splash-loader {
-  margin-top: 30px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 13px;
-}
-.mcu-splash-track {
-  position: relative;
-  width: 236px;
-  height: 2px;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, .11);
-  overflow: hidden;
-}
-.mcu-splash-fill {
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 0%;
-  border-radius: 2px;
-  background: linear-gradient(90deg, rgba(72, 160, 168, .38), rgba(112, 232, 236, .96));
-  box-shadow: 0 0 12px rgba(94, 231, 231, .28);
-  transition: width .18s cubic-bezier(.25, .8, .25, 1);
-}
-.mcu-splash-pct {
-  width: 30px;
-  text-align: left;
-  font-size: 11.5px;
-  line-height: 1;
-  font-weight: 500;
-  letter-spacing: .02em;
-  color: rgba(212, 234, 240, .62);
-  font-variant-numeric: tabular-nums;
-}
-.mcu-splash-ver {
-  position: absolute;
-  z-index: 3;
-  left: 0;
-  right: 0;
-  bottom: 27px;
-  text-align: center;
-  font-size: 11.5px;
-  letter-spacing: .12em;
-  color: rgba(186, 205, 214, .30);
-  opacity: 0;
-  animation: mcu-splash-ver-in 1s ease .65s forwards;
-}
-@keyframes mcu-splash-ver-in {
-  to { opacity: 1; }
-}
-@media (max-height: 760px) {
-  .mcu-splash-ui { top: 66.5%; }
-  .mcu-splash-title { font-size: 25px; }
-  .mcu-splash-loader { margin-top: 22px; }
-}
+.mcu-splash-morph { z-index: 10000; opacity: 0; }
+.mcu-splash-morph-end { z-index: 10001; }
+.mcu-splash.morph-fading { pointer-events: none; }
+html.splash-leaving .mcu-splash.morph-fading .mcu-splash-canvas,
+html.splash-leaving .mcu-splash.morph-fading .mcu-splash-stage,
+html.splash-leaving .mcu-splash.morph-fading .mcu-splash-fallback { visibility: hidden; }
+html.splash-prep .page-head .brand-logo,
+html.splash-prep .desktop-chrome .dt-mark,
+html.splash-leaving .page-head .brand-logo,
+html.splash-leaving .desktop-chrome .dt-mark { opacity: 0; }
 @media (prefers-reduced-motion: reduce) {
   .mcu-splash { transition: none; }
-  .mcu-splash-ui { opacity: 1; transform: none; animation: none; }
-  .mcu-splash-ver { opacity: 1; animation: none; }
-  .mcu-splash-fill { transition: none; }
+  .mcu-splash-canvas, .mcu-splash-stage { display: none; }
+  .mcu-splash-fallback { display: block; }
 }

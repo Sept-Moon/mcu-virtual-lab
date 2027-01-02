@@ -128,11 +128,11 @@ The desktop app shares the same page core but has a native-style shell: a custom
 
 | Edition | File | Notes |
 | --- | --- | --- |
-| Portable | `McuLab-2.3.48-win-x64.exe` (110.89 MB) | Run directly, no registry writes; extracts to a temp folder on first launch |
-| Installer | `McuLab-Setup-2.3.48-x64.exe` (127.13 MB) | Choose install folder, desktop shortcut, uninstall from "Apps & features" |
-| Green zip | `McuLab-2.3.48-win-x64.zip` (159.31 MB) | Extract once and run directly; no per-launch self-extraction, faster cold start (see `docs/desktop-portable-startup.md`) |
+| Portable | `McuLab-2.3.49-win-x64.exe` (110.91 MB) | Run directly, no registry writes; extracts to a temp folder on first launch |
+| Installer | `McuLab-Setup-2.3.49-x64.exe` (127.14 MB) | Choose install folder, desktop shortcut, uninstall from "Apps & features" |
+| Green zip | `McuLab-2.3.49-win-x64.zip` (159.32 MB) | Extract once and run directly; no per-launch self-extraction, faster cold start (see `docs/desktop-portable-startup.md`) |
 
-All three 2.3.48 packages ship `sw.js` cache `c51lab-v98` and keep only the zh-CN / en-US Electron language packs; SHA-256 checksums are in `SHA256SUMS.txt` on the Release page (covering the portable exe, installer exe and green zip). The release assets are the two exes, the green zip and `SHA256SUMS.txt`; no `latest.yml` is published. Older releases are on the [Releases](https://github.com/Sept-Moon/mcu-virtual-lab/releases) page.
+All three 2.3.49 packages ship `sw.js` cache `c51lab-v99` and keep only the zh-CN / en-US Electron language packs; SHA-256 checksums are in `SHA256SUMS.txt` on the Release page (covering the portable exe, installer exe and green zip). The release assets are the two exes, the green zip and `SHA256SUMS.txt`; no `latest.yml` is published. Older releases are on the [Releases](https://github.com/Sept-Moon/mcu-virtual-lab/releases) page.
 
 - The desktop app is **offline**: `index.html`, `hardware.html` and the virtual machine are all inside the package. On first launch you get a blank `main.c`.
 - File pickers ("Open folder / disk project") work in Electron; only local file selection is granted, no Node API is exposed.

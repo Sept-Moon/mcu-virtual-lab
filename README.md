@@ -159,11 +159,11 @@
 
 | 版本 | 文件 | 特点 |
 | --- | --- | --- |
-| 单文件免安装版 | `McuLab-2.3.48-win-x64.exe`（110.89 MB） | 双击即用，不写注册表；首次启动会解压到临时目录 |
-| 安装版 | `McuLab-Setup-2.3.48-x64.exe`（127.13 MB） | 可选安装目录、创建桌面快捷方式、可从"应用和功能"卸载 |
-| 绿色 zip 包 | `McuLab-2.3.48-win-x64.zip`（159.31 MB） | 一次性解压后直接运行，无需每次启动自解压；冷启动更快（见 `docs/desktop-portable-startup.md`） |
+| 单文件免安装版 | `McuLab-2.3.49-win-x64.exe`（110.91 MB） | 双击即用，不写注册表；首次启动会解压到临时目录 |
+| 安装版 | `McuLab-Setup-2.3.49-x64.exe`（127.14 MB） | 可选安装目录、创建桌面快捷方式、可从"应用和功能"卸载 |
+| 绿色 zip 包 | `McuLab-2.3.49-win-x64.zip`（159.32 MB） | 一次性解压后直接运行，无需每次启动自解压；冷启动更快（见 `docs/desktop-portable-startup.md`） |
 
-三个 2.3.48 包内 `sw.js` 均为 `c51lab-v98`（仅保留 zh-CN / en-US 语言包）；SHA-256 见 Release 里的 `SHA256SUMS.txt`（覆盖单文件便携 exe、安装版 exe 与绿色 zip）。本仓发布流程上传两个 exe、绿色 zip 与 `SHA256SUMS.txt`，不提供 `latest.yml`。绿色 zip / 目录包冷启动实测见 `docs/desktop-portable-startup.md`。已发布版本也可以从 [Releases](https://github.com/Sept-Moon/mcu-virtual-lab/releases) 页面下载。
+三个 2.3.49 包内 `sw.js` 均为 `c51lab-v99`（仅保留 zh-CN / en-US 语言包）；SHA-256 见 Release 里的 `SHA256SUMS.txt`（覆盖单文件便携 exe、安装版 exe 与绿色 zip）。本仓发布流程上传两个 exe、绿色 zip 与 `SHA256SUMS.txt`，不提供 `latest.yml`。绿色 zip / 目录包冷启动实测见 `docs/desktop-portable-startup.md`。已发布版本也可以从 [Releases](https://github.com/Sept-Moon/mcu-virtual-lab/releases) 页面下载。
 
 - 桌面版仍然是**离线**的：`index.html`、`hardware.html`和虚拟机都在安装包里，不联网也能运行；首次打开是一个空白 `main.c`。
 - 文件选择器（"打开文件夹 / 磁盘工程"）在 Electron 里可用，权限只给本地文件选择，不开放 Node API。

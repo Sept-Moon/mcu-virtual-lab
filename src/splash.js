@@ -1,523 +1,573 @@
-import * as THREE from 'three';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-
 function announceSceneReady(api) {
   try {
     if (api && api.sceneReady && api.active) api.sceneReady();
   } catch (err) {}
 }
 
-/* 启动画面的 3D 金属徽章场景（由 src/splash-control.js 调度帧并负责进度条/淡出）。
- * 造型来自根目录 icon.svg：圆角方形金属底座 + 青绿色六边形嵌线与三条中心连线。 */
+/* 启动画面纯 2D Canvas 渲染：沿用原本的 5 秒节奏与材质语言，
+ * 主图形是项目图标（圆角深色底座 + 青色六边形立方体线标），
+ * 不显示任何标题、进度条或版本号。
+ * 周期 5 秒：线稿描出 → 图标沿斜线扫入 → 青色高光描边 → 静止实体帧。
+ * 全部画在一张 2D 画布上，避免动态 SVG 图层反复重栅格造成几百毫秒的长帧。 */
 function bootSplashScene() {
   const api = window.MCUSplash;
   const host = document.getElementById('mcu-splash');
   if (!api || !api.active || !host) return;
+
+  if (api.reduceMotion) {
+    host.classList.add('no-canvas');
+    announceSceneReady(api);
+    return;
+  }
+
   const canvas = document.getElementById('mcu-splash-canvas');
   if (!canvas) {
-    host.classList.add('no-webgl');
-    announceSceneReady(api);
-    return;
-  }
-  /* 系统要求减弱动态时不创建 WebGL 场景，直接用静态徽标，避免消耗 GPU/阻塞启动 */
-  if (api.reduceMotion) {
-    host.classList.add('no-webgl');
+    host.classList.add('no-canvas');
     announceSceneReady(api);
     return;
   }
 
-  let renderer;
+  let ctx = null;
   try {
-    renderer = new THREE.WebGLRenderer({
-      canvas: canvas,
-      antialias: true,
-      alpha: false,
-      powerPreference: 'high-performance'
-    });
+    /* 275×275 的小画布用 CPU 光栅化更快也更稳：GPU 2D 画布在这台机器上画线性渐变会周期性触发
+       200–700ms 的合成/Gpu 回刷，改为 willReadFrequently 后每帧约 2–4ms，启动全程保持 144Hz。 */
+    ctx = canvas.getContext('2d', { alpha: true, willReadFrequently: true });
   } catch (err) {
-    host.classList.add('no-webgl');
+    ctx = null;
+  }
+  if (!ctx) {
+    host.classList.add('no-canvas');
     announceSceneReady(api);
     return;
   }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.setSize(window.innerWidth, window.innerHeight, false);
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.0;
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-  const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(30, window.innerWidth / window.innerHeight, 0.1, 100);
-  camera.position.set(0, 0, 12.8);
-  camera.lookAt(0, -0.62, 0);
+  /* ---------- 周期时间线（秒） ---------- */
+  const PERIOD = 5.0;
+  const INTRO_PHASE = 3.30;   // 启动时从“线稿开始描边”切入
+  const WIRE_START = 3.30;
+  const FILL_START = 4.18;
+  const FILL_END = 4.93;
+  const RIM_START = 0.42;
+  const RIM_END = 1.12;
 
-  // ---------- 程序化拉丝纹理 ----------
-  function brushedTexture() {
-    const c = document.createElement('canvas');
-    c.width = c.height = 1024;
-    const g = c.getContext('2d');
-    g.fillStyle = '#e6e6e6';
-    g.fillRect(0, 0, 1024, 1024);
-    for (let i = 0; i < 2200; i++) {
-      const y = Math.random() * 1024;
-      const a = Math.random() * 0.040;
-      g.strokeStyle = Math.random() < 0.5 ? 'rgba(255,255,255,' + a + ')' : 'rgba(0,0,0,' + a + ')';
-      g.lineWidth = 0.6 + Math.random() * 1.1;
-      g.beginPath();
-      g.moveTo(-10, y);
-      g.lineTo(1034, y + (Math.random() - 0.5) * 1.4);
-      g.stroke();
+  function clamp01(v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
+  function smooth(a, b, x) {
+    if (a === b) return x < a ? 0 : 1;
+    const t = clamp01((x - a) / (b - a));
+    return t * t * (3 - 2 * t);
+  }
+  function easeOutCubic(t) { const u = 1 - t; return 1 - u * u * u; }
+  function easeInOutCubic(t) {
+    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  }
+
+  /* ---------- 斜向扫入裁剪线：保留 Q(x,y) >= d 的区域（右上 → 左下） ---------- */
+  const WIPE_BOX = [[-40, -40], [290, -40], [290, 290], [-40, 290]];
+  function wipeQ(x, y) { return 0.45 * x - 0.893 * y + 55.375; }
+  function buildWipePoints(d) {
+    const out = [];
+    for (let i = 0; i < WIPE_BOX.length; i += 1) {
+      const a = WIPE_BOX[i];
+      const b = WIPE_BOX[(i + 1) % WIPE_BOX.length];
+      const qa = wipeQ(a[0], a[1]);
+      const qb = wipeQ(b[0], b[1]);
+      const ina = qa >= d;
+      const inb = qb >= d;
+      if (ina) out.push(a);
+      if (ina !== inb) {
+        const t = (d - qa) / (qb - qa);
+        out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+      }
     }
-    // 几条极淡的宽拉丝光带
-    for (let i = 0; i < 7; i++) {
-      const y = Math.random() * 1024;
-      const h = 18 + Math.random() * 42;
-      const gr = g.createLinearGradient(0, y - h / 2, 0, y + h / 2);
-      gr.addColorStop(0, 'rgba(255,255,255,0)');
-      gr.addColorStop(0.5, 'rgba(255,255,255,' + (0.015 + Math.random() * 0.018) + ')');
-      gr.addColorStop(1, 'rgba(255,255,255,0)');
-      g.fillStyle = gr;
-      g.fillRect(0, y - h / 2, 1024, h);
+    return out;
+  }
+  const SWEEP_BOX = [[-16, -16], [266, -16], [266, 266], [-16, 266]];
+  function buildSweepLine(d) {
+    const hits = [];
+    for (let i = 0; i < SWEEP_BOX.length; i += 1) {
+      const a = SWEEP_BOX[i];
+      const b = SWEEP_BOX[(i + 1) % SWEEP_BOX.length];
+      const qa = wipeQ(a[0], a[1]) - d;
+      const qb = wipeQ(b[0], b[1]) - d;
+      if ((qa >= 0) !== (qb >= 0)) {
+        const t = qa / (qa - qb);
+        hits.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+      }
     }
-    const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.NoColorSpace;
-    t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-    return t;
+    if (hits.length < 2) return null;
+    return { x1: hits[0][0], y1: hits[0][1], x2: hits[1][0], y2: hits[1][1] };
   }
 
-  // ---------- 冷调摄影棚环境（柔光箱） ----------
-  function studioEnvironment() {
-    const W = 1024;
-    const H = 512;
-    const c = document.createElement('canvas');
-    c.width = W;
-    c.height = H;
-    const g = c.getContext('2d');
-    const base = g.createLinearGradient(0, 0, 0, H);
-    base.addColorStop(0, '#0a0d11');
-    base.addColorStop(0.5, '#050709');
-    base.addColorStop(1, '#070a0d');
-    g.fillStyle = base;
-    g.fillRect(0, 0, W, H);
-    g.globalCompositeOperation = 'lighter';
+  /* ---------- 基础路径 ---------- */
+  function roundRectPath(c, x, y, w, h, r) {
+    const rr = Math.min(r, w / 2, h / 2);
+    c.beginPath();
+    c.moveTo(x + rr, y);
+    c.lineTo(x + w - rr, y);
+    c.arcTo(x + w, y, x + w, y + rr, rr);
+    c.lineTo(x + w, y + h - rr);
+    c.arcTo(x + w, y + h, x + w - rr, y + h, rr);
+    c.lineTo(x + rr, y + h);
+    c.arcTo(x, y + h, x, y + h - rr, rr);
+    c.lineTo(x, y + rr);
+    c.arcTo(x, y, x + rr, y, rr);
+    c.closePath();
+  }
 
-    function panel(cx, cy, w, h, alpha, rgb, angle) {
-      const rot = angle || 0;
-      g.save();
-      g.translate(cx, cy);
-      g.rotate(rot);
-      const grad = g.createLinearGradient(-w / 2, 0, w / 2, 0);
-      grad.addColorStop(0, 'rgba(' + rgb + ',0)');
-      grad.addColorStop(0.28, 'rgba(' + rgb + ',' + (alpha * 0.55) + ')');
-      grad.addColorStop(0.5, 'rgba(' + rgb + ',' + alpha + ')');
-      grad.addColorStop(0.72, 'rgba(' + rgb + ',' + (alpha * 0.55) + ')');
-      grad.addColorStop(1, 'rgba(' + rgb + ',0)');
-      g.fillStyle = grad;
-      g.fillRect(-w / 2, -h / 2, w, h);
-      g.restore();
+  function traceHex(c) {
+    c.beginPath();
+    c.moveTo(125, 44.92);
+    c.lineTo(192.97, 83.98);
+    c.lineTo(192.97, 162.11);
+    c.lineTo(125, 201.17);
+    c.lineTo(57.03, 162.11);
+    c.lineTo(57.03, 83.98);
+    c.closePath();
+  }
+
+  function traceMark(c) {
+    traceHex(c);
+    c.moveTo(125, 123.05);
+    c.lineTo(125, 44.92);
+    c.moveTo(125, 123.05);
+    c.lineTo(57.03, 162.11);
+    c.moveTo(125, 123.05);
+    c.lineTo(192.97, 162.11);
+  }
+
+  function traceY(c, order) {
+    c.beginPath();
+    c.moveTo(125, 123.05);
+    if (order === 0) c.lineTo(125, 44.92);
+    else if (order === 1) c.lineTo(57.03, 162.11);
+    else c.lineTo(192.97, 162.11);
+  }
+
+  const HEX_SIDE = Math.sqrt(67.97 * 67.97 + 39.06 * 39.06);
+  const LEN_TILE = 4 * (250 - 2 * 54.7) + 2 * Math.PI * 54.7;
+  const LEN_INNER = 4 * (228 - 2 * 45.2) + 2 * Math.PI * 45.2;
+  const LEN_HEX = HEX_SIDE * 6;
+  const LEN_Y = [Math.abs(123.05 - 44.92), HEX_SIDE, HEX_SIDE];
+
+  /* ---------- 线稿层 ---------- */
+  function strokeWire(c, len, pr, width, alpha) {
+    if (pr <= 0 || alpha <= 0.001) return;
+    c.save();
+    c.lineWidth = width;
+    c.globalAlpha = alpha;
+    c.setLineDash([len, len]);
+    c.lineDashOffset = len * (1 - pr);
+    c.stroke();
+    c.restore();
+  }
+
+  function drawWires(c, local, fade) {
+    if (local < 0 || fade <= 0.001) return;
+    const grad = c.createLinearGradient(20, 16, 232, 236);
+    grad.addColorStop(0, '#ffffff');
+    grad.addColorStop(0.48, '#e7f2f6');
+    grad.addColorStop(1, '#b7c9d5');
+    c.save();
+    c.strokeStyle = grad;
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    c.shadowColor = 'rgba(176,236,246,0.32)';
+    c.shadowBlur = 4;
+
+    const prTile = easeOutCubic(clamp01((local - 0.00) / 0.46));
+    roundRectPath(c, 0, 0, 250, 250, 54.7);
+    strokeWire(c, LEN_TILE, prTile, 0.72, 0.46 * fade);
+
+    const prInner = easeOutCubic(clamp01((local - 0.05) / 0.42));
+    roundRectPath(c, 11, 11, 228, 228, 45.2);
+    strokeWire(c, LEN_INNER, prInner, 0.58, 0.22 * fade);
+
+    const prHex = easeInOutCubic(clamp01((local - 0.10) / 0.46));
+    traceHex(c);
+    strokeWire(c, LEN_HEX, prHex, 1.04, 1.0 * fade);
+
+    for (let order = 0; order < 3; order += 1) {
+      const prY = easeOutCubic(clamp01((local - (0.34 + 0.045 * order)) / 0.38));
+      traceY(c, order);
+      strokeWire(c, LEN_Y[order], prY, 0.92, 1.0 * fade);
+    }
+    c.restore();
+  }
+
+  /* ---------- 实体底座（与转场飞行图块同一套绘制参数） ---------- */
+  function drawTileFace(c, shine, sweepSx) {
+    roundRectPath(c, 0, 0, 250, 250, 54.7);
+    c.save();
+    c.clip();
+    const bg = c.createLinearGradient(0, 0, 0, 250);
+    bg.addColorStop(0, '#303d4a');
+    bg.addColorStop(0.46, '#28343f');
+    bg.addColorStop(0.8, '#1b242f');
+    bg.addColorStop(1, '#171d25');
+    c.fillStyle = bg;
+    c.fillRect(0, 0, 250, 250);
+    const side = c.createLinearGradient(0, 0, 250, 0);
+    side.addColorStop(0, 'rgba(112,146,172,0.07)');
+    side.addColorStop(0.42, 'rgba(112,146,172,0.01)');
+    side.addColorStop(0.58, 'rgba(0,0,0,0.04)');
+    side.addColorStop(1, 'rgba(0,0,0,0.30)');
+    c.fillStyle = side;
+    c.fillRect(0, 0, 250, 250);
+    const topLight = c.createRadialGradient(46, 34, 0, 46, 34, 155);
+    topLight.addColorStop(0, 'rgba(138,166,190,0.06)');
+    topLight.addColorStop(0.55, 'rgba(100,128,150,0.015)');
+    topLight.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = topLight;
+    c.fillRect(0, 0, 250, 250);
+    const topBevel = c.createLinearGradient(0, 0, 0, 16);
+    topBevel.addColorStop(0, 'rgba(174,202,224,0.30)');
+    topBevel.addColorStop(0.45, 'rgba(150,178,200,0.12)');
+    topBevel.addColorStop(1, 'rgba(150,178,200,0)');
+    c.fillStyle = topBevel;
+    c.fillRect(0, 0, 250, 16);
+    if (shine > 0.001) {
+      c.fillStyle = 'rgba(255,255,255,' + (shine * 0.055).toFixed(4) + ')';
+      c.fillRect(0, 0, 250, 250);
+    }
+    c.beginPath();
+    c.moveTo(0, -30);
+    c.lineTo(74, -30);
+    c.lineTo(30, 280);
+    c.lineTo(-44, 280);
+    c.closePath();
+    const sheen = c.createLinearGradient(0, 0, 74, 0);
+    sheen.addColorStop(0, 'rgba(207,237,245,0)');
+    sheen.addColorStop(0.35, 'rgba(207,237,245,0.016)');
+    sheen.addColorStop(0.62, 'rgba(226,251,255,0.034)');
+    sheen.addColorStop(0.86, 'rgba(207,237,245,0.012)');
+    sheen.addColorStop(1, 'rgba(207,237,245,0)');
+    c.fillStyle = sheen;
+    c.fill();
+    if (shine > 0.001) {
+      c.save();
+      c.translate(sweepSx, 0);
+      c.beginPath();
+      c.moveTo(0, -90);
+      c.lineTo(96, -90);
+      c.lineTo(46, 340);
+      c.lineTo(-50, 340);
+      c.closePath();
+      const glow = c.createLinearGradient(0, 0, 96, 0);
+      glow.addColorStop(0, 'rgba(169,237,242,0)');
+      glow.addColorStop(0.18, 'rgba(169,237,242,0.015)');
+      glow.addColorStop(0.38, 'rgba(197,246,250,0.095)');
+      glow.addColorStop(0.54, 'rgba(226,253,255,0.27)');
+      glow.addColorStop(0.62, 'rgba(236,254,255,0.32)');
+      glow.addColorStop(0.72, 'rgba(197,246,250,0.12)');
+      glow.addColorStop(0.9, 'rgba(169,237,242,0.025)');
+      glow.addColorStop(1, 'rgba(169,237,242,0)');
+      c.fillStyle = glow;
+      c.globalAlpha = shine;
+      c.fill();
+      c.restore();
+    }
+    c.restore();
+
+    c.save();
+    roundRectPath(c, 0, 0, 250, 250, 54.7);
+    c.clip();
+    c.lineCap = 'round';
+    c.lineWidth = 1.05;
+    c.globalAlpha = 0.68 + shine * 0.32;
+    const rimHigh = c.createLinearGradient(6, 6, 168, 112);
+    rimHigh.addColorStop(0, 'rgba(234,248,255,0.55)');
+    rimHigh.addColorStop(0.42, 'rgba(194,220,237,0.26)');
+    rimHigh.addColorStop(1, 'rgba(155,185,204,0)');
+    c.strokeStyle = rimHigh;
+    c.beginPath();
+    c.moveTo(4.6, 106);
+    c.lineTo(4.6, 55.3);
+    c.arc(55.3, 55.3, 50.7, Math.PI, Math.PI * 1.5, false);
+    c.lineTo(168, 4.6);
+    c.stroke();
+    const rimLow = c.createLinearGradient(250, 250, 110, 164);
+    rimLow.addColorStop(0, 'rgba(143,169,188,0.30)');
+    rimLow.addColorStop(0.5, 'rgba(96,121,139,0.12)');
+    rimLow.addColorStop(1, 'rgba(96,121,139,0)');
+    c.strokeStyle = rimLow;
+    c.beginPath();
+    c.moveTo(245.4, 142);
+    c.lineTo(245.4, 194.7);
+    c.arc(194.7, 194.7, 50.7, 0, Math.PI * 0.5, false);
+    c.lineTo(104, 245.4);
+    c.stroke();
+    c.globalAlpha = 0.8 + shine * 0.2;
+    c.lineWidth = 1.0;
+    const edge = c.createLinearGradient(0, 0, 250, 250);
+    edge.addColorStop(0, 'rgba(216,234,245,0.86)');
+    edge.addColorStop(0.16, 'rgba(169,193,211,0.72)');
+    edge.addColorStop(0.34, 'rgba(112,135,154,0.58)');
+    edge.addColorStop(0.56, 'rgba(66,81,94,0.50)');
+    edge.addColorStop(0.78, 'rgba(41,50,59,0.54)');
+    edge.addColorStop(1, 'rgba(25,32,39,0.64)');
+    c.strokeStyle = edge;
+    roundRectPath(c, 1, 1, 248, 248, 53.8);
+    c.stroke();
+    c.restore();
+  }
+
+  function drawMark(c, shine) {
+    c.save();
+    c.lineJoin = 'round';
+    c.lineCap = 'round';
+    c.lineWidth = 12.5;
+
+    c.save();
+    c.shadowColor = 'rgba(56,214,226,0.50)';
+    c.shadowBlur = 15;
+    c.strokeStyle = 'rgba(63,225,235,0.22)';
+    traceMark(c);
+    c.stroke();
+    c.restore();
+
+    c.save();
+    c.shadowColor = 'rgba(72,238,238,0.55)';
+    c.shadowBlur = 7;
+    c.strokeStyle = 'rgba(63,225,235,0.28)';
+    traceMark(c);
+    c.stroke();
+    c.restore();
+
+    const grad = c.createLinearGradient(57, 45, 193, 201);
+    grad.addColorStop(0, '#9dfbf8');
+    grad.addColorStop(0.46, '#5ee7e7');
+    grad.addColorStop(1, '#2ccbd9');
+    c.save();
+    c.shadowColor = 'rgba(94,231,231,0.32)';
+    c.shadowBlur = 2.2;
+    c.strokeStyle = grad;
+    traceMark(c);
+    c.stroke();
+    c.restore();
+
+    const bloomAlpha = 0.16 + shine * 0.44;
+    if (bloomAlpha > 0.004) {
+      c.save();
+      c.globalCompositeOperation = 'lighter';
+      c.globalAlpha = bloomAlpha;
+      c.shadowColor = 'rgba(63,225,235,0.95)';
+      c.shadowBlur = 11 + shine * 4;
+      c.strokeStyle = '#3fe1eb';
+      traceMark(c);
+      c.stroke();
+      c.restore();
     }
 
-    // 正面的大面积柔光（在图标表面形成由左至右的柔和明暗过渡）
-    g.filter = 'blur(34px)';
-    panel(792, 158, 300, 280, 0.24, '232,242,248', -0.1);
-    // 正面反射区：一条斜向玻璃高光带（映射到方形表面形成斜向光泽）
-    g.filter = 'blur(11px)';
-    const sheen = g.createLinearGradient(730, 296, 804, 206);
-    sheen.addColorStop(0.0, 'rgba(8,16,22,0)');
-    sheen.addColorStop(0.35, 'rgba(50,84,100,0.20)');
-    sheen.addColorStop(0.62, 'rgba(178,224,238,0.44)');
-    sheen.addColorStop(0.78, 'rgba(244,253,255,0.86)');
-    sheen.addColorStop(0.9, 'rgba(150,190,205,0.24)');
-    sheen.addColorStop(1.0, 'rgba(40,70,84,0)');
-    g.fillStyle = sheen;
-    g.fillRect(696, 176, 140, 152);
-    // 正面右侧竖条高光
-    g.filter = 'blur(7px)';
-    panel(884, 226, 38, 300, 0.92, '246,253,255', 0.05);
-    panel(744, 170, 16, 250, 0.45, '228,248,252', 0.02);
-    // 左侧大柔光箱（勾亮左上倒角）
-    g.filter = 'blur(24px)';
-    panel(168, 150, 230, 295, 0.95, '240,247,250', -0.12);
-    // 顶部横条
-    panel(430, 52, 370, 52, 0.82, '236,248,252', 0);
-    // 右后冷色轮廓光
-    panel(612, 205, 86, 270, 0.42, '136,208,228', 0.08);
-    // 底部微弱反弹
-    g.filter = 'blur(40px)';
-    const bounce = g.createRadialGradient(420, 480, 10, 420, 480, 340);
-    bounce.addColorStop(0, 'rgba(54,96,112,0.28)');
-    bounce.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = bounce;
-    g.fillRect(0, 0, W, H);
-
-    g.filter = 'none';
-    g.globalCompositeOperation = 'source-over';
-    const tex = new THREE.CanvasTexture(c);
-    tex.mapping = THREE.EquirectangularReflectionMapping;
-    tex.colorSpace = THREE.SRGBColorSpace;
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const rt = pmrem.fromEquirectangular(tex);
-    tex.dispose();
-    pmrem.dispose();
-    return rt.texture;
-  }
-  const envTex = studioEnvironment();
-  scene.environment = envTex;
-
-  // ---------- 背景 ----------
-  const bgMat = new THREE.ShaderMaterial({
-    depthWrite: false,
-    vertexShader: [
-      'varying vec2 vUv;',
-      'void main() {',
-      '  vUv = uv;',
-      '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);',
-      '}'
-    ].join('\n'),
-    fragmentShader: [
-      'varying vec2 vUv;',
-      'float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }',
-      'void main() {',
-      '  vec2 p = vUv - vec2(0.5, 0.59);',
-      '  float d = length(p * vec2(1.55, 1.0));',
-      '  vec3 base = vec3(0.0032, 0.0044, 0.0056);',
-      '  vec3 glow = vec3(0.024, 0.032, 0.038);',
-      '  float a = smoothstep(0.58, 0.0, d);',
-      '  vec3 col = mix(base, glow, a * a * 0.9);',
-      '  // 左上方的棚灯漫反射',
-      '  float tl = smoothstep(1.0, 0.0, length((vUv - vec2(0.10, 0.98)) * vec2(1.0, 1.15)));',
-      '  col += vec3(0.0085, 0.0105, 0.0125) * tl * 0.6;',
-      '  // 底部的极弱反光',
-      '  float bt = smoothstep(0.8, 0.0, length((vUv - vec2(0.5, -0.12)) * vec2(0.75, 1.5)));',
-      '  col += vec3(0.0030, 0.0045, 0.0058) * bt * 0.75;',
-      '  // 图标背后的极淡冷色环境光晕',
-      '  float halo = smoothstep(0.5, 0.0, length((vUv - vec2(0.5, 0.592)) * vec2(1.85, 1.0)));',
-      '  col += vec3(0.0030, 0.0105, 0.0125) * halo * 0.62;',
-      '  // 轻微抖动，防止暗部出色带',
-      '  col += (hash(gl_FragCoord.xy) - 0.5) * 0.0009;',
-      '  gl_FragColor = vec4(col, 1.0);',
-      '}'
-    ].join('\n')
-  });
-  const bgGeo = new THREE.PlaneGeometry(40, 25);
-  const bgMesh = new THREE.Mesh(bgGeo, bgMat);
-  bgMesh.position.z = -4;
-  scene.add(bgMesh);
-
-  // ---------- 灯光 ----------
-  const key = new THREE.DirectionalLight(0xfff6ec, 2.4);
-  key.position.set(-3.6, 4.8, 6.0);
-  scene.add(key);
-  const fill = new THREE.DirectionalLight(0xa9d3e2, 1.0);
-  fill.position.set(4.4, 1.2, 5.0);
-  scene.add(fill);
-  const backRim = new THREE.DirectionalLight(0xbfe8f2, 0.85);
-  backRim.position.set(3.0, -2.0, -4.0);
-  scene.add(backRim);
-  // 左前上方的点状棚灯：在金属表面留下柔和的高光过渡
-  const specLight = new THREE.PointLight(0xd8f2ff, 26, 16, 2);
-  specLight.position.set(-3.8, 3.6, 5.2);
-  scene.add(specLight);
-  scene.add(new THREE.AmbientLight(0x9fb4c0, 0.16));
-
-  // ---------- 图标主体 ----------
-  const root = new THREE.Group();
-  scene.add(root);
-
-  const S = 2.72;
-  const K = S / 64;
-  const BEVEL = 0.055;
-  const DEPTH = 0.16;
-  const FRONT_Z = DEPTH / 2 + BEVEL; // 0.135
-
-  function addRoundedRect(p, w, h, r) {
-    const x = -w / 2;
-    const y = -h / 2;
-    p.moveTo(x + r, y);
-    p.lineTo(x + w - r, y);
-    p.quadraticCurveTo(x + w, y, x + w, y + r);
-    p.lineTo(x + w, y + h - r);
-    p.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-    p.lineTo(x + r, y + h);
-    p.quadraticCurveTo(x, y + h, x, y + h - r);
-    p.lineTo(x, y + r);
-    p.quadraticCurveTo(x, y, x + r, y);
-    return p;
-  }
-  function roundedRectShape(w, h, r) {
-    return addRoundedRect(new THREE.Shape(), w, h, r);
-  }
-
-  // 圆角方形金属底座：按 icon.svg 的 14/64 圆角比例建模
-  const tileShape = roundedRectShape(S - BEVEL * 2, S - BEVEL * 2, 14 * K - BEVEL);
-  let tileGeo = new THREE.ExtrudeGeometry(tileShape, {
-    depth: DEPTH,
-    bevelEnabled: true,
-    bevelThickness: BEVEL,
-    bevelSize: BEVEL,
-    bevelSegments: 10,
-    curveSegments: 40
-  });
-  tileGeo.translate(0, 0, -DEPTH / 2);
-  tileGeo.deleteAttribute('uv');
-  tileGeo.deleteAttribute('normal');
-  tileGeo = mergeVertices(tileGeo, 1e-4);
-  tileGeo.computeVertexNormals();
-
-  // 重新生成平面 UV，用于极淡的拉丝粗糙度纹理
-  {
-    const pos = tileGeo.attributes.position;
-    const uv = new Float32Array(pos.count * 2);
-    for (let i = 0; i < pos.count; i++) {
-      uv[i * 2] = pos.getX(i) / S + 0.5;
-      uv[i * 2 + 1] = pos.getY(i) / S + 0.5;
+    if (shine > 0.004) {
+      c.save();
+      c.globalAlpha = shine * 0.9;
+      c.shadowColor = 'rgba(222,253,253,0.75)';
+      c.shadowBlur = 3;
+      c.strokeStyle = '#defdfd';
+      traceMark(c);
+      c.stroke();
+      c.restore();
     }
-    tileGeo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    c.restore();
   }
 
-  const brushTex = brushedTexture();
-  const tileMat = new THREE.MeshPhysicalMaterial({
-    color: 0x2f3841,
-    metalness: 0.56,
-    roughness: 0.36,
-    roughnessMap: brushTex,
-    clearcoat: 0.72,
-    clearcoatRoughness: 0.035,
-    envMapIntensity: 1.68
-  });
-  const tile = new THREE.Mesh(tileGeo, tileMat);
-  root.add(tile);
-
-  // 图标几何：64×64 坐标系 → 世界坐标（y 轴翻转）
-  const rawPts = [
-    [32, 11.5], [49.4, 21.5], [49.4, 41.5],
-    [32, 51.5], [14.6, 41.5], [14.6, 21.5]
-  ];
-  const pts2 = rawPts.map(function (pt) {
-    return new THREE.Vector2((pt[0] - 32) * K, (32 - pt[1]) * K);
-  });
-  const center2 = new THREE.Vector2(0, (32 - 31.5) * K);
-
-  const inlayMat = new THREE.MeshPhysicalMaterial({
-    color: 0x0a7684,
-    emissive: 0x15c6d4,
-    emissiveIntensity: 0.92,
-    roughness: 0.075,
-    metalness: 0.02,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.022,
-    envMapIntensity: 1.18,
-    specularIntensity: 1.0
-  });
-  const grooveMat = new THREE.MeshStandardMaterial({
-    color: 0x07090b, roughness: 0.52, metalness: 0.35, envMapIntensity: 0.5
-  });
-
-  const inlay = new THREE.Group();
-  root.add(inlay);
-
-  function addRod(group, a, b, radius, z, mat) {
-    const dir = new THREE.Vector3(b.x - a.x, b.y - a.y, 0);
-    const len = dir.length();
-    const geo = new THREE.CylinderGeometry(radius, radius, len, 24, 1, false);
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, z);
-    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-    group.add(mesh);
-  }
-  function addSphere(group, p, radius, z, mat) {
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 28, 20), mat);
-    mesh.position.set(p.x, p.y, z);
-    group.add(mesh);
+  /* ---------- 斜向扫入分界高光 ---------- */
+  function drawSweep(c, d, env) {
+    if (env <= 0.002) return;
+    const line = buildSweepLine(d);
+    if (!line) return;
+    c.save();
+    roundRectPath(c, 1.5, 1.5, 247, 247, 53.8);
+    c.clip();
+    c.lineCap = 'round';
+    const ox = 0.45 * 6;
+    const oy = -0.893 * 6;
+    c.save();
+    c.strokeStyle = '#63e8ee';
+    c.lineWidth = 13;
+    c.globalAlpha = env * 0.36;
+    c.shadowColor = 'rgba(99,232,238,0.85)';
+    c.shadowBlur = 9;
+    c.beginPath();
+    c.moveTo(line.x1 + ox, line.y1 + oy);
+    c.lineTo(line.x2 + ox, line.y2 + oy);
+    c.stroke();
+    c.restore();
+    const sg = c.createLinearGradient(0, 0, 250, 250);
+    sg.addColorStop(0, 'rgba(214,252,255,0.9)');
+    sg.addColorStop(0.5, 'rgba(94,231,231,0.55)');
+    sg.addColorStop(1, 'rgba(43,191,208,0.22)');
+    c.save();
+    c.strokeStyle = sg;
+    c.lineWidth = 1.15;
+    c.globalAlpha = env * 0.68;
+    c.beginPath();
+    c.moveTo(line.x1, line.y1);
+    c.lineTo(line.x2, line.y2);
+    c.stroke();
+    c.restore();
+    c.restore();
   }
 
-  // 六边形轮廓 + 中心三条连线
-  const segments = [];
-  for (let i = 0; i < 6; i++) segments.push([pts2[i], pts2[(i + 1) % 6]]);
-  segments.push([center2, pts2[0]]);
-  segments.push([center2, pts2[4]]);
-  segments.push([center2, pts2[2]]);
+  /* ---------- 外圈青色霓虹描边 ---------- */
+  function drawRim(c, rimStrength) {
+    if (rimStrength <= 0.002) return;
+    const rimR = 61.7;
+    const grad = c.createLinearGradient(0, 0, 250, 250);
+    grad.addColorStop(0, '#a8fff6');
+    grad.addColorStop(0.4, '#4ff3ea');
+    grad.addColorStop(0.75, '#28dbe9');
+    grad.addColorStop(1, '#1fb8d6');
+    c.save();
+    c.lineJoin = 'round';
+    c.lineCap = 'round';
 
-  const R_CYAN = 0.050;
-  const R_GROOVE = 0.062;
-  for (const seg of segments) {
-    addRod(inlay, seg[0], seg[1], R_GROOVE, FRONT_Z - 0.068, grooveMat);
-    addRod(inlay, seg[0], seg[1], R_CYAN, FRONT_Z - 0.002, inlayMat);
-  }
-  for (const p of pts2.concat([center2])) {
-    addSphere(inlay, p, R_GROOVE, FRONT_Z - 0.068, grooveMat);
-    addSphere(inlay, p, R_CYAN, FRONT_Z - 0.002, inlayMat);
+    const haloExpand = rimStrength * 2.6;
+    const hx = -7 - haloExpand;
+    const hw = 264 + 2 * haloExpand;
+    c.save();
+    c.strokeStyle = grad;
+    c.lineWidth = 4.6;
+    c.globalAlpha = rimStrength * 0.7;
+    c.shadowColor = 'rgba(64,238,238,0.9)';
+    c.shadowBlur = 11;
+    roundRectPath(c, hx, hx, hw, hw, rimR + haloExpand);
+    c.stroke();
+    c.restore();
+
+    const expand = rimStrength * 1.7;
+    const rx = -7 - expand;
+    const rw = 264 + 2 * expand;
+    const rr = rimR + expand;
+    c.save();
+    c.strokeStyle = grad;
+    c.lineWidth = 0.7 + 1.5 * rimStrength;
+    c.globalAlpha = rimStrength;
+    c.shadowColor = 'rgba(68,240,235,0.85)';
+    c.shadowBlur = 6.4;
+    roundRectPath(c, rx, rx, rw, rw, rr);
+    c.stroke();
+    c.restore();
+
+    c.save();
+    c.strokeStyle = grad;
+    c.lineWidth = 0.7 + 1.5 * rimStrength;
+    c.globalAlpha = rimStrength;
+    c.shadowColor = 'rgba(80,244,238,0.6)';
+    c.shadowBlur = 3;
+    roundRectPath(c, rx, rx, rw, rw, rr);
+    c.stroke();
+    c.restore();
+
+    c.restore();
   }
 
-  // 表面柔光溢色贴花（让发光嵌入件在金属面上形成轻微光晕）
-  function emblemGlowTexture() {
-    const c = document.createElement('canvas');
-    c.width = c.height = 512;
-    const g = c.getContext('2d');
-    const toC = function (p) {
-      return [(p.x / (S / 2)) * 256 + 256, 256 - (p.y / (S / 2)) * 256];
-    };
-    g.lineCap = 'round';
-    g.lineJoin = 'round';
-    function drawPath() {
-      g.beginPath();
-      const q = pts2.map(toC);
-      g.moveTo(q[0][0], q[0][1]);
-      for (let i = 1; i < 6; i++) g.lineTo(q[i][0], q[i][1]);
-      g.closePath();
-      const c0 = toC(center2);
-      g.moveTo(c0[0], c0[1]); g.lineTo(q[0][0], q[0][1]);
-      g.moveTo(c0[0], c0[1]); g.lineTo(q[4][0], q[4][1]);
-      g.moveTo(c0[0], c0[1]); g.lineTo(q[2][0], q[2][1]);
+  /* ---------- 单帧渲染 ---------- */
+  let lastCssW = 0;
+  function syncCanvasSize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cssW = canvas.clientWidth || 275;
+    if (cssW === lastCssW && canvas.width === Math.round(cssW * dpr)) return canvas.width;
+    lastCssW = cssW;
+    const px = Math.max(1, Math.round(cssW * dpr));
+    if (canvas.width !== px || canvas.height !== px) {
+      canvas.width = px;
+      canvas.height = px;
     }
-    g.shadowColor = 'rgba(74, 226, 236, 0.85)';
-    g.strokeStyle = 'rgba(86, 230, 238, 0.55)';
-    g.lineWidth = 24;
-    g.shadowBlur = 30;
-    drawPath();
-    g.stroke();
-    g.shadowBlur = 14;
-    g.strokeStyle = 'rgba(120, 240, 246, 0.42)';
-    drawPath();
-    g.stroke();
-    const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    return t;
+    return px;
   }
-  const glowTex = emblemGlowTexture();
-  const glowDecal = new THREE.Mesh(
-    new THREE.PlaneGeometry(S, S),
-    new THREE.MeshBasicMaterial({
-      map: glowTex, transparent: true, opacity: 0.10,
-      blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false
-    })
-  );
-  glowDecal.position.z = FRONT_Z + 0.001;
-  root.add(glowDecal);
 
-  // 嵌入件补光：让图标周围金属面沾染一点冷青色
-  const inlayLight = new THREE.PointLight(0x63e8ee, 0.7, 3.0, 2.0);
-  inlayLight.position.set(0, 0.0, 0.95);
-  root.add(inlayLight);
+  function render(phase) {
+    const px = syncCanvasSize();
+    const s = px / 330;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, px, px);
+    ctx.setTransform(s, 0, 0, s, 40 * s, 40 * s);
 
-  // 基准姿态：几乎正对镜头，仅留一点透视转角和立体感
-  const baseRotX = 0.045;
-  const baseRotY = -0.095;
-  const baseRotZ = -0.008;
-  root.rotation.set(baseRotX, baseRotY, baseRotZ);
+    let clipThreshold = -10;
+    let fillRaw = -1;
+    let fillProgress = -1;
+    if (phase >= WIRE_START && phase < FILL_START) {
+      clipThreshold = 2;
+    } else if (phase >= FILL_START && phase <= FILL_END) {
+      fillRaw = clamp01((phase - FILL_START) / (FILL_END - FILL_START));
+      fillProgress = fillRaw < 0.5
+        ? 4 * fillRaw * fillRaw * fillRaw
+        : 1 - Math.pow(-2 * fillRaw + 2, 3) / 2;
+      clipThreshold = 1.42 - 2.84 * fillProgress;
+    }
+    const showTile = phase >= FILL_START || phase < WIRE_START;
+    const inFill = fillProgress >= 0;
+    const wireLocal = phase - WIRE_START;
+    const wireFade = 1 - smooth(1.4, 1.66, wireLocal);
 
-  // ---------- 后期：只保留克制的辉光 ----------
-  const composer = new EffectComposer(renderer);
-  composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.16, 0.42, 0.92);
-  composer.addPass(bloom);
-  composer.addPass(new OutputPass());
+    let rimStrength = 0;
+    let shine = 0;
+    if (phase >= RIM_START && phase <= RIM_END) {
+      const t = clamp01((phase - RIM_START) / (RIM_END - RIM_START));
+      rimStrength = smooth(0, 0.22, t) * (1 - smooth(0.64, 1, t));
+      shine = smooth(0.02, 0.2, t) * (1 - smooth(0.68, 0.98, t));
+    }
+    const sweepSx = 300 - 372 * smooth(RIM_START, RIM_END - 0.06, phase);
 
-  // ---------- 交互与渲染 ----------
-  const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
-  function onPointerMove(e) {
-    pointer.tx = (e.clientX / window.innerWidth) * 2 - 1;
-    pointer.ty = (e.clientY / window.innerHeight) * 2 - 1;
+    /* 实体底座 + 图标（扫入阶段按斜线裁剪） */
+    if (showTile) {
+      ctx.save();
+      if (inFill) {
+        roundRectPath(ctx, 0, 0, 250, 250, 54.7);
+        ctx.clip();
+        const pts = buildWipePoints(clipThreshold * 125);
+        if (pts.length >= 3) {
+          ctx.beginPath();
+          ctx.moveTo(pts[0][0], pts[0][1]);
+          for (let i = 1; i < pts.length; i += 1) ctx.lineTo(pts[i][0], pts[i][1]);
+          ctx.closePath();
+          ctx.clip();
+        }
+      }
+      drawTileFace(ctx, shine, sweepSx);
+      drawMark(ctx, shine);
+      ctx.restore();
+      if (inFill && fillProgress < 1) {
+        const env = smooth(0, 0.07, fillRaw) * (1 - smooth(0.9, 1, fillRaw));
+        drawSweep(ctx, clipThreshold * 125, env);
+      }
+    }
+
+    /* 白色线稿：描出并在扫入末期淡出 */
+    if (wireLocal >= 0 && wireFade > 0.001) {
+      drawWires(ctx, wireLocal, wireFade);
+    }
+
+    drawRim(ctx, rimStrength);
+
+    let fx = 'steady';
+    if (phase >= WIRE_START && phase < FILL_START) fx = 'wire';
+    else if (phase >= FILL_START && phase <= FILL_END) fx = 'fill';
+    else if (phase >= RIM_START && phase <= RIM_END) fx = 'rim';
+    if (host.dataset.fx !== fx) host.dataset.fx = fx;
+    const shineTag = String(Math.round(shine * 10) / 10);
+    if (host.dataset.shine !== shineTag) host.dataset.shine = shineTag;
   }
-  window.addEventListener('pointermove', onPointerMove, { passive: true });
 
   let disposed = false;
-  let contextLost = false;
-  let renderedStatic = false;
-  let lastNow = 0;
-
-  function onContextLost(ev) {
-    if (ev && ev.preventDefault) ev.preventDefault();
-    contextLost = true;
-    host.classList.add('no-webgl');
-  }
-  canvas.addEventListener('webglcontextlost', onContextLost, false);
-
-  function onResize() {
-    if (disposed || contextLost) return;
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
-    renderer.setSize(w, h, false);
-    composer.setSize(w, h);
-  }
-  window.addEventListener('resize', onResize);
-
-  function renderFrame(state) {
-    if (disposed || contextLost) return;
-    if (state.reduceMotion) {
-      if (renderedStatic) return;
-      renderedStatic = true;
-    }
-    const now = performance.now();
-    const dt = Math.min((now - (lastNow || now)) / 1000, 0.05);
-    lastNow = now;
-    const elapsed = state.reduceMotion ? 2.4 : state.elapsed;
-    const intro = state.reduceMotion ? 1 : state.intro;
-
-    pointer.x += (pointer.tx - pointer.x) * Math.min(1, dt * 3.5);
-    pointer.y += (pointer.ty - pointer.y) * Math.min(1, dt * 3.5);
-
-    // 入场：轻微推近 + 落定
-    const bob = Math.sin(elapsed * 0.62) * 0.022;
-    root.position.y = -0.10 * (1 - intro) + bob;
-    root.position.z = 0;
-
-    root.rotation.x = baseRotX + 0.11 * (1 - intro) + Math.sin(elapsed * 0.5 + 0.5) * 0.006 + pointer.y * 0.035;
-    root.rotation.y = baseRotY + (1 - intro) * 0.12 + Math.sin(elapsed * 0.43) * 0.014 + pointer.x * 0.06;
-    root.rotation.z = baseRotZ + (1 - intro) * 0.02;
-    root.scale.setScalar(0.92 + 0.08 * intro);
-
-    // 嵌入件呼吸辉光
-    const pulse = 0.5 + 0.5 * Math.sin(elapsed * 1.25);
-    inlayMat.emissiveIntensity = 0.88 + 0.07 * pulse + 0.3 * (1 - intro) * (1 - intro);
-    bloom.strength = 0.14 + 0.025 * pulse + 0.2 * (1 - intro);
-    glowDecal.material.opacity = 0.085 + 0.02 * pulse + 0.16 * (1 - intro);
-    inlayLight.intensity = 0.62 + 0.12 * pulse;
-
-    try {
-      composer.render();
-    } catch (err) {
-      contextLost = true;
-      host.classList.add('no-webgl');
-    }
-  }
-
-  function disposeScene() {
+  api.onFrame(function (state) {
     if (disposed) return;
-    disposed = true;
-    window.removeEventListener('pointermove', onPointerMove);
-    window.removeEventListener('resize', onResize);
-    canvas.removeEventListener('webglcontextlost', onContextLost, false);
+    const elapsed = state && typeof state.elapsed === 'number' ? Math.max(0, state.elapsed) : 0;
+    const phase = ((elapsed + INTRO_PHASE) % PERIOD + PERIOD) % PERIOD;
     try {
-      root.traverse(function (obj) {
-        if (obj.geometry) obj.geometry.dispose();
-        const mats = Array.isArray(obj.material) ? obj.material : (obj.material ? [obj.material] : []);
-        for (let i = 0; i < mats.length; i++) {
-          if (mats[i] && mats[i].dispose) mats[i].dispose();
-        }
-      });
-      bgGeo.dispose();
-      bgMat.dispose();
-      envTex.dispose();
-      brushTex.dispose();
-      glowTex.dispose();
-      if (composer.dispose) composer.dispose();
-      renderer.dispose();
-      if (renderer.forceContextLoss) renderer.forceContextLoss();
-    } catch (err) { /* 释放失败不影响主程序 */ }
-  }
+      render(phase);
+    } catch (err) { /* 单帧绘制异常不阻塞启动 */ }
+  });
+  api.onDone(function () {
+    disposed = true;
+    ctx = null;
+  });
 
-  api.onFrame(renderFrame);
-  api.onDone(disposeScene);
+  render(INTRO_PHASE);
   announceSceneReady(api);
 }
 
-/* 让启动画面的静态底图先完成一帧绘制，再启动 WebGL，避免慢显卡上首帧被初始化卡住 */
 function launchSplashScene() {
   window.requestAnimationFrame(function () {
     window.setTimeout(function () {
@@ -525,7 +575,7 @@ function launchSplashScene() {
         bootSplashScene();
       } catch (err) {
         const splashHost = document.getElementById('mcu-splash');
-        if (splashHost) splashHost.classList.add('no-webgl');
+        if (splashHost) splashHost.classList.add('no-canvas');
         announceSceneReady(window.MCUSplash);
       }
     }, 0);
